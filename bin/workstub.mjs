@@ -9,10 +9,10 @@ import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignFolders, assignments, clients, firstLine, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned, totals } from "../lib/book.mjs";
 import { DOCS, SCHEDULES, dayEntries, entryKey, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
-import { book, make, periodName, resolvePeriod } from "../lib/run.mjs";
+import { book, make, outRoot, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
-import { forgetChats, sync as syncNow } from "../lib/sync.mjs";
-import { recordKey, useRecoveryCode } from "../lib/keys.mjs";
+import { forgetChats, newRecordKey, sync as syncNow, useCode } from "../lib/sync.mjs";
+import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
@@ -79,6 +79,8 @@ Workstub Professional (30 days free):
   workstub status                            what's been delivered and what's next
   workstub sync                              send new work to your account (runs by itself)
   workstub key [--use <recovery code>]       your record key's recovery code, or use it here
+                 [--save [file]]             save it to a file only you can read
+                 [--new [--yes]]             lost it? start over with a new key
   workstub logout
 
 Records: ${home()}`;
@@ -418,19 +420,64 @@ async function documents() {
 
 async function sync() {
   const quiet = has("quiet");
-  const { sent, chats } = await syncNow({ log: quiet ? () => {} : console.log });
-  if (!quiet) console.log(sent || chats ? [sent && `Sent ${sent} session${sent === 1 ? "" : "s"} to your account.`, chats && `Kept ${chats} chat${chats === 1 ? "" : "s"}, encrypted.`].filter(Boolean).join(" ") : "Your account is up to date.");
+  const { sent, chats, made } = await syncNow({ log: quiet ? () => {} : console.log });
+  if (quiet) return;
+  console.log(sentLine(sent, chats));
+  if (made) await showCode(made, process.stdin.isTTY && lines());
+}
+const sentLine = (sent, chats) => (sent || chats ? [sent && `Sent ${sent} session${sent === 1 ? "" : "s"} to your account.`, chats && `Kept ${chats} chat${chats === 1 ? "" : "s"}, encrypted.`].filter(Boolean).join(" ") : "Your account is up to date.");
+
+// Answers typed one line at a time (a terminal or a pipe); null once there are no more.
+function lines() {
+  const rl = createInterface({ input: process.stdin, terminal: false });
+  const it = rl[Symbol.asyncIterator]();
+  const ask = async (q) => { process.stdout.write(q); const { value, done } = await it.next(); if (!process.stdin.isTTY) process.stdout.write("\n"); return done ? null : value.trim(); };
+  ask.close = () => rl.close();
+  return ask;
 }
 
-function key() {
-  const code = flag("use");
+const codeFile = () => join(outRoot(), "workstub-recovery-code.txt");
+// A new recovery code: shown, and offered to be saved to a file when someone is there to answer.
+async function showCode(code, ask) {
+  console.log(`\nRecovery code for your record key:\n\n  ${code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.`);
+  if (!ask) return console.log(`Save it to a file: workstub key --save [file]   (${codeFile()})`);
+  const a = await ask(`Save it to ${codeFile()}? [Y/n] `);
+  ask.close();
+  if (a != null && !/^n/i.test(a)) console.log(`Saved to ${writeRecoveryCode(codeFile())}; only you can read it.`);
+}
+
+async function key() {
+  const code = flag("use"), yes = has("yes");
+  if (args.includes("--save")) {
+    try { return console.log(`Saved to ${writeRecoveryCode(resolve(flag("save") || codeFile()))}; only you can read it.`); } catch (e) { fail(e.message); }
+  }
+  if (has("new")) return newKey(yes);
   if (code) {
-    try { useRecoveryCode(code); } catch (e) { fail(e.message); }
+    try { useCode(code); } catch (e) { fail(e.message); }
     return console.log("Record key saved. Run: workstub sync");
   }
   const k = recordKey();
   if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstub sync), or entered with: workstub key --use <code>");
-  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.`);
+  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.\nSave it to a file: workstub key --save [file]`);
+}
+
+// workstub key --new (Professional): starting over after losing the recovery code.
+async function newKey(yes) {
+  await planToken();
+  console.log(pendingReset() ? "Starting over with a new record key began on this computer and didn't finish. Running it again finishes it, with the same new key." : `Starting over with a new record key, for when the recovery code is lost:
+  - Workstub deletes the encrypted records and chats your account holds now. They were
+    made with the old key, and nobody can read them without its code.
+  - This computer makes a new key and recovery code, and sends every session it has again
+    (and its chats, if you keep them).
+  - Your other computers stop syncing until you enter the new code on them
+    (workstub key --use <code>); then they send what they have.
+  - The records on this computer stay, and so do your account's hours, clients and settings.
+If one of your computers still syncs, run workstub key there to see the code instead.`);
+  const ask = yes ? null : lines();
+  if (ask && (await ask("Type yes to start over: "))?.toLowerCase() !== "yes") { ask.close(); fail("Nothing changed."); }
+  const { code, sent, chats } = await newRecordKey({ log: console.log });
+  console.log(sentLine(sent, chats));
+  await showCode(code, ask);
 }
 
 async function status() {

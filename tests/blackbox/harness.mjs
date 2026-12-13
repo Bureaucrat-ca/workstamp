@@ -14,6 +14,7 @@ import { FAKE_GSI } from "../../server/fakes.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const CLOCK = join(ROOT, "tests/blackbox/clock.mjs");
+const CRASH = join(ROOT, "tests/blackbox/crash.mjs");
 
 export async function startServer() {
   const proc = spawn("node", [join(ROOT, "server/dev.mjs"), "0", "--fake"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -51,10 +52,15 @@ export function user(server) {
   const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_OUT: join(dir, "out"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "" };
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
   const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTUB_TEST_CLOCK: String(server.offset()) } : env);
-  const ws = (...args) => {
-    const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: clocked(), encoding: "utf8", timeout: 30_000 });
+  // run({ input, env }, ...args): with what is typed (stdin) and extra environment.
+  const run = ({ input, env: extra = {} } = {}, ...args) => {
+    const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: { ...clocked(), ...extra }, input, encoding: "utf8", timeout: 30_000 });
     return { code: r.status, out: r.stdout + r.stderr };
   };
+  const ws = (...args) => run({}, ...args);
+  // A run killed right after the server answers a request to this path, as if the computer
+  // crashed then (tests/blackbox/crash.mjs).
+  const crashAfter = (path, ...args) => run({ env: { NODE_OPTIONS: `${clocked().NODE_OPTIONS || ""} --import ${CRASH}`.trim(), WORKSTUB_TEST_CRASH_AFTER: path } }, ...args);
   // A session with real duration (billable time), its events at the given times.
   const record = ({ id, cwd, start, minutes, files = [] }) => {
     const r = spawnSync("node", [join(ROOT, "tests/sample.mjs"), id, cwd, new Date(start).toISOString(), String(minutes), ...files], { env, encoding: "utf8" });
@@ -69,7 +75,7 @@ export function user(server) {
     hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
   };
-  return { dir, env, out: join(dir, "out"), ws, hook, session, record, work };
+  return { dir, env, out: join(dir, "out"), ws, run, crashAfter, hook, session, record, work };
 }
 
 // Signs a user in through the CLI, reading the code from the fake mailbox.
