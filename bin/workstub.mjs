@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
-import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
+import { placeOf, rootOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
 import { assignFolders, assignments, clients, firstLine, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned, totals } from "../lib/book.mjs";
 import { DOCS, SCHEDULES, dayEntries, entryKey, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
@@ -241,7 +241,7 @@ function findSession(ref) {
   const list = sessions();
   if (ref === "latest") {
     const cwd = flag("cwd");
-    const mine = cwd ? list.filter((s) => s.cwd === cwd) : list;
+    const mine = cwd ? list.filter((s) => sameFolder(s.cwd, cwd)) : list;
     return mine.sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   }
   return list.find((s) => shortId(s) === ref || s.session === ref || s.id === ref);
@@ -500,7 +500,7 @@ async function status() {
 }
 
 export function verifyReport(text, list = sessions()) {
-  const block = text.match(/<!-- workstub\n([\s\S]*?)\n-->/);
+  const block = text.replace(/\r\n/g, "\n").match(/<!-- workstub\n([\s\S]*?)\n-->/);
   if (!block) return { ok: false, problems: ["no workstub record block in this file"] };
   const entries = block[1].split("\n").map((l) => l.split(" "));
   const root = entries.find((e) => e[0] === "root")?.[1];
