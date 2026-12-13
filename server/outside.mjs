@@ -29,7 +29,7 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
       }
       return out;
     },
-    async checkout({ email, lookupKey, seats, success, cancel }) {
+    async checkout({ email, lookupKey, seats, success, cancel, trial = 0 }) {
       const price = (await call("/prices?active=true&lookup_keys[]=" + lookupKey)).data[0];
       if (!price) throw new Error("No Stripe price " + lookupKey + ": run scripts/stripe_setup.mjs");
       const [customer] = await customersFor(email);
@@ -40,6 +40,8 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
         "line_items[0][quantity]": String(seats),
         "subscription_data[metadata][account]": email,
         "subscription_data[metadata][app]": "workstamp",
+        // A free month with the card taken up front, as BuildData's feeds do; once per customer.
+        ...(trial ? { "subscription_data[trial_period_days]": String(trial), payment_method_collection: "always" } : {}),
         ...managed(),
         success_url: success,
         cancel_url: cancel,
@@ -54,12 +56,28 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
   };
 }
 
+// Plain text mail, or with attachments a MIME message ({ name, data: base64 }).
+export function mime({ from, to, cc, replyTo, subject, text, attachments }) {
+  const b = "ws-" + Math.random().toString(36).slice(2);
+  const wrap = (s) => s.replace(/.{1,76}/g, "$&\r\n");
+  const type = (n) => (n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : n.endsWith(".html") ? "text/html" : n.endsWith(".csv") ? "text/csv" : "text/markdown");
+  const subj = /^[\x20-\x7e]*$/.test(subject) ? subject : `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`;
+  return [
+    `From: ${from}`, `To: ${to}`, ...(cc ? [`Cc: ${cc}`] : []), ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subj}`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${b}"`, "",
+    `--${b}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64")),
+    ...attachments.flatMap((a) => [`--${b}`, `Content-Type: ${type(a.name)}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, "Content-Transfer-Encoding: base64", "", wrap(a.data)]),
+    `--${b}--`, "",
+  ].join("\r\n");
+}
+
 export async function sesMail() {
   const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
   const ses = new SESv2Client({ region: process.env.AWS_REGION || "ca-central-1" });
   const from = process.env.MAIL_FROM || "Workstamp <hello@workstamp.dev>";
-  return (to, subject, text) =>
-    ses.send(new SendEmailCommand({ FromEmailAddress: from, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+  return (to, subject, text, attachments = [], { cc, replyTo } = {}) =>
+    ses.send(new SendEmailCommand(attachments.length
+      ? { Destination: { ToAddresses: [to], ...(cc ? { CcAddresses: [cc] } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
+      : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
 }
 
 // DynamoDB: one table, key "pk", TTL attribute "expires" (seconds).

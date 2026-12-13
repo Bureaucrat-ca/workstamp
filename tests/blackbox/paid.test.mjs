@@ -2,42 +2,84 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { buy, closeBrowser, page, signIn, startServer, user } from "./harness.mjs";
+import { closeBrowser, page, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { server.stop(); await closeBrowser(); });
 
-test("a freelancer records work, buys Solo, sends a stamped invoice, and the client verifies it in a browser", async () => {
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const sent = async (to) => (await server.fake("/fake/sent?to=" + encodeURIComponent(to))).json();
+const lastMail = async (to) => (await server.fake("/fake/mail?to=" + encodeURIComponent(to))).json();
+// Moves everyone's clock to the next given weekday (0 Sunday) at the given local hour.
+async function moveTo(weekday, hour) {
+  const now = server.now(), d = new Date(now);
+  d.setHours(hour, 0, 0, 0);
+  d.setDate(d.getDate() + (((weekday - d.getDay() + 7) % 7) || 7));
+  await server.advance(d - now);
+}
+const files = (u, client, doc) => readdirSync(join(u.out, client, doc)).map((f) => join(u.out, client, doc, f));
+
+test("a freelancer records work, starts Professional, gets scheduled documents, and the client gets a verifiable copy after review", async () => {
+  await moveTo(3, 15); // a Wednesday afternoon: the work below falls inside this week
   const u = user(server);
   const app = u.work("northwind/app");
-  u.session("claude-code", "s1", app, ["src/pay.ts"]);
-  u.session("codex", "s2", app, ["api/export.py"]);
-  assert.match(u.ws("client", "add", "northwind", join(u.dir, "work/northwind"), "--rate", "110").out, /at 110\/h/);
-  const id = /(s_[0-9a-f]{6})/.exec(u.ws("log").out)[1];
+  const t = server.now().getTime();
+  u.record({ id: "s1", cwd: app, start: t - 4 * HOUR, minutes: 60, files: ["src/pay.ts"] });
+  u.record({ id: "s2", cwd: app, start: t - 2.5 * HOUR, minutes: 45, files: ["api/export.py"] });
+  const added = u.ws("client", "add", "northwind", join(u.dir, "work/northwind"), "--rate", "110", "--email", "billing@northwind.test", "--send-to-client", "--timesheet", "week", "--report", "week", "--invoice", "week");
+  assert.equal(added.code, 0, added.out);
+  assert.match(added.out, /110\/h/);
+  assert.match(added.out, /to you and to billing@northwind\.test after 48 hours/);
+  assert.match(u.ws("setup", "--from", "Lena Ortiz").out, /Lena Ortiz/);
+  const log = u.ws("log").out;
+  const id = /(s_[0-9a-f]{6})/.exec(log)[1];
   u.ws("summary", id, "Fixed duplicate charges on retry");
 
-  // Before paying: invoices need sign-in, then a plan.
-  assert.match(u.ws("invoice", "--client", "northwind", "--from", "Lena Ortiz").out, /Sign in first/);
+  // Before paying: delivery needs sign-in, then a plan.
+  assert.match(u.ws("deliver").out, /Sign in first/);
   assert.match((await signIn(server, u, "lena@example.com")).out, /Signed in as lena@example.com/);
-  assert.match(u.ws("invoice", "--client", "northwind", "--from", "Lena Ortiz").out, /needs a paid plan/);
-  assert.match(u.ws("plan").out, /no paid plan/);
+  assert.match(u.ws("plan").out, /no plan/);
+  const unpaid = u.ws("deliver");
+  assert.equal(unpaid.code, 1);
+  assert.match(unpaid.out, /needs a paid plan/);
+  assert.match(u.ws("make", "northwind", "invoice", "--email").out, /needs Workstamp Professional/);
 
-  await buy(server, u, "solo");
-  assert.match(u.ws("plan").out, /Solo, active until \d{4}-\d\d-\d\d/);
+  await startPlan(server, u);
+  assert.match(u.ws("plan").out, /Workstamp Professional, free until \d{4}-\d\d-\d\d/);
 
-  const inv = u.ws("invoice", "--client", "northwind", "--from", "Lena Ortiz", "--link");
-  assert.equal(inv.code, 0, inv.out);
-  assert.match(inv.out, /wrote invoice-\d{4}-0001\.html: 2 sessions/);
-  const link = /client link: (\S+)/.exec(inv.out)[1];
+  // Nothing is due until the week ends; then one delivery reaches the contractor.
+  assert.doesNotMatch(u.ws("status").out, /due now/);
+  assert.doesNotMatch(u.ws("deliver").out, /emailed/);
+  await server.advance(6 * DAY); // next Tuesday
+  assert.match(u.ws("status").out, /timesheet: every week, 1 due now/);
+  const d = u.ws("deliver");
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /northwind: invoice for /);
+  assert.match(d.out, /emailed to lena@example\.com/);
+
+  const deliveries = (await sent("lena@example.com")).filter((m) => /northwind/.test(m.subject));
+  assert.equal(deliveries.length, 1);
+  const names = deliveries[0].attachments;
+  assert.ok(names.some((n) => /^timesheet-.*\.xlsx$/.test(n)), names.join());
+  assert.ok(names.some((n) => /^report-.*\.pdf$/.test(n)), names.join());
+  assert.ok(names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
+  assert.ok(!names.some((n) => n.endsWith(".json")));
+  const link = /(http\S+\/v\/\S+)/.exec((await lastMail("lena@example.com")).text)[1];
   assert.match(link, /\/v\/[A-Za-z0-9_-]+#[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(await sent("billing@northwind.test"), [], "the client waits for the review");
 
-  const file = join(u.dir, readdirSync(u.dir).find((f) => f.startsWith("invoice-")));
+  // Running again sends nothing twice.
+  u.ws("deliver");
+  assert.equal((await sent("lena@example.com")).filter((m) => /northwind/.test(m.subject)).length, 1);
+  assert.deepEqual(await sent("billing@northwind.test"), []);
+
+  const file = files(u, "northwind", "invoice").find((f) => f.endsWith(".json"));
   const ok = u.ws("verify", file);
   assert.equal(ok.code, 0, ok.out);
   assert.match(ok.out, /stamped by Workstamp/);
 
-  // The client opens the link.
+  // The contractor opens the client link.
   const p = await page({ width: 390, height: 900 });
   await p.goto(link);
   await p.waitForSelector("#out[data-state]");
@@ -55,58 +97,104 @@ test("a freelancer records work, buys Solo, sends a stamped invoice, and the cli
   assert.match(await p.textContent("#out"), /missing its key/);
 
   // Editing the amount in the invoice file is caught by the stamp.
-  writeFileSync(file.replace(".html", "-edited.html"), readFileSync(file, "utf8").replace(/"amount":(\d+)/, (_, n) => `"amount":${Number(n) + 1000}`));
-  const edited = u.ws("verify", file.replace(".html", "-edited.html"));
-  assert.equal(edited.code, 1);
-  assert.match(edited.out, /changed after it was stamped/);
+  const edited = file.replace(".json", "-edited.json");
+  writeFileSync(edited, readFileSync(file, "utf8").replace(/"total": (\d+)/, (_, n) => `"total": ${Number(n) + 1000}`));
+  const bad = u.ws("verify", edited);
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /changed after it was stamped/);
 
-  // Changing the stored copy on the server is caught too.
-  const linkId = /\/v\/([^#]+)/.exec(link)[1];
-  await server.fake("/fake/tamper?id=" + linkId);
+  // During the review the contractor changes one entry's hours; after 48 hours the client gets
+  // documents made again with that change, sent in the contractor's name.
+  const entry = new RegExp(`(\\d{4}-\\d\\d-\\d\\d)  ${id}`).exec(u.ws("hours", "northwind", "--period", "last").out);
+  assert.ok(entry, "the session is listed in last period's hours");
+  assert.match(u.ws("hours", "northwind", id, entry[1], "3").out, /3 billable hours/);
+  await server.advance(47 * HOUR);
+  u.ws("deliver");
+  assert.deepEqual(await sent("billing@northwind.test"), [], "not before 48 hours");
+  await server.advance(2 * HOUR);
+  const later = u.ws("deliver");
+  assert.match(later.out, /sent to billing@northwind\.test/);
+  const toClient = await sent("billing@northwind.test");
+  assert.equal(toClient.length, 1);
+  assert.equal(toClient[0].cc, "lena@example.com");
+  assert.equal(toClient[0].replyTo, "lena@example.com");
+  assert.match(toClient[0].subject, /^Lena Ortiz: /);
+  assert.deepEqual([...toClient[0].attachments].sort(), [...names].sort());
+  assert.ok((await sent("lena@example.com")).some((m) => m.copyOf === "billing@northwind.test"));
+  const remade = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(remade.lines.find((l) => l.session === id).hours, 3);
+  assert.equal(u.ws("verify", file).code, 0);
+  u.ws("deliver");
+  assert.equal((await sent("billing@northwind.test")).length, 1, "the client copy goes once");
+
+  // The client's link shows the changed hours, verified.
+  const clientLink = /(http\S+\/v\/\S+)/.exec((await lastMail("billing@northwind.test")).text)[1];
+  await p.goto(clientLink);
+  await p.waitForSelector("#out[data-state]");
+  assert.equal(await p.getAttribute("#out", "data-state"), "ok");
+  assert.match(await p.textContent("#out"), /\$330\.00/);
+
+  // Changing the stored copy on the server is caught.
+  await server.fake("/fake/tamper?id=" + /\/v\/([^#]+)/.exec(clientLink)[1]);
   await p.goto("about:blank");
-  await p.goto(link);
+  await p.goto(clientLink);
   await p.waitForSelector("#out[data-state]");
   assert.equal(await p.getAttribute("#out", "data-state"), "error");
   assert.match(await p.textContent("#out"), /couldn't be decrypted/);
 
   // Editing a local record after invoicing is caught.
   const recs = join(u.env.WORKSTAMP_HOME, "records");
-  const month = readdirSync(recs)[0];
-  const rec = join(recs, month, readdirSync(join(recs, month))[0]);
-  writeFileSync(rec, readFileSync(rec, "utf8").replace("src/pay.ts", "src/other.ts").replace("api/export.py", "api/other.py"));
-  const after = u.ws("verify", file);
-  assert.equal(after.code, 1);
+  for (const month of readdirSync(recs)) for (const f of readdirSync(join(recs, month))) {
+    const rec = join(recs, month, f);
+    writeFileSync(rec, readFileSync(rec, "utf8").replace("src/pay.ts", "src/other.ts").replace("api/export.py", "api/other.py"));
+  }
+  assert.equal(u.ws("verify", file).code, 1);
   await p.close();
 });
 
-test("plans end: cancel in the portal, and after the paid period and grace, paid commands stop", async () => {
+test("plans end: cancel in the portal, and once the plan lapses paid commands stop; a second start has no free month", async () => {
+  await moveTo(3, 15);
   const u = user(server);
-  u.session("claude-code", "t1", u.work("acme"), ["a.ts"]);
-  u.ws("client", "add", "acme", join(u.dir, "work/acme"));
+  const dir = u.work("acme");
+  u.record({ id: "t1", cwd: dir, start: server.now().getTime() - 2 * HOUR, minutes: 40, files: ["a.ts"] });
+  u.ws("client", "add", "acme", dir);
+  u.ws("setup", "--from", "Sam");
   await signIn(server, u, "sam@example.com");
-  await buy(server, u, "team", "--seats", "3", "--yearly");
-  assert.match(u.ws("plan").out, /Team, 3 seats/);
-  assert.equal(u.ws("invoice", "--client", "acme", "--from", "Sam").code, 0);
+  await startPlan(server, u);
+  assert.match(u.ws("plan").out, /free until/);
+  assert.match(u.ws("plan", "--start").out, /already have a plan/);
+  const made = u.ws("make", "acme", "timesheet", "--email");
+  assert.equal(made.code, 0, made.out);
+  assert.match(made.out, /emailed to sam@example\.com/);
 
   const manage = /https?:\/\/\S+/.exec(u.ws("plan", "--manage").out)[0];
   assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
-  assert.match(u.ws("plan").out, /no paid plan/);
-  assert.match(u.ws("invoice", "--client", "acme", "--from", "Sam").out, /needs a paid plan/);
+  await server.advance(2 * DAY); // past the day a plan is trusted without asking the server
+  const d = u.ws("deliver");
+  assert.equal(d.code, 1);
+  assert.match(d.out, /needs a paid plan/);
+  assert.match(u.ws("make", "acme", "timesheet", "--email").out, /needs Workstamp Professional/);
+  assert.match(u.ws("plan").out, /no plan/);
+  assert.equal(u.ws("make", "acme", "timesheet").code, 0, "making documents by hand stays free");
+
+  await startPlan(server, u);
+  assert.match(u.ws("plan").out, /Workstamp Professional, active until/);
 });
 
 test("sign-in: wrong codes are limited, sessions expire", async () => {
   const u = user(server);
   u.ws("login", "kim@example.com");
-  for (let i = 0; i < 5; i++) assert.match(u.ws("login", "--code", "000000").out, /isn't right|expired/);
-  assert.match(u.ws("login", "--code", "000000").out, /Too many wrong codes|expired/);
-  const real = (await (await server.fake("/fake/mail?to=kim@example.com")).json()).code;
+  for (let i = 0; i < 5; i++) assert.match(u.ws("login", "--code", "000000").out, /isn't right/);
+  assert.match(u.ws("login", "--code", "000000").out, /Too many wrong codes/);
+  const real = (await lastMail("kim@example.com")).code;
   assert.notEqual(u.ws("login", "--code", real).code, 0, "a code must stop working after too many wrong tries");
 
   await signIn(server, u, "kim@example.com");
   assert.match(u.ws("login").out, /Signed in as kim@example.com/);
-  assert.match(u.ws("plan").out, /no paid plan/);
-  await server.fake("/fake/clock?add=" + 91 * 864e5);
-  assert.match(u.ws("plan").out, /Sign in first|no paid plan/);
+  assert.match(u.ws("plan").out, /no plan/);
+  await server.advance(91 * DAY);
+  assert.match(u.ws("plan").out, /Sign in first/);
+  assert.match(u.ws("deliver").out, /Sign in first/);
 });
 
 test("the API refuses what it should", async () => {

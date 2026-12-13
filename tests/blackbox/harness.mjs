@@ -1,13 +1,18 @@
 // Black-box harness: runs Workstamp the way a user does. A real server process (server/dev.mjs
 // --fake: Stripe, email and storage faked), the real CLI and hook as subprocesses, each with its
 // own ~/.workstamp, and a real browser for the site. Tests see only what a user could see:
-// command output, files, HTTP answers and rendered pages.
+// command output, files, emails in the fake mailbox, HTTP answers and rendered pages.
+//
+// Time: server.advance(ms) moves the server's clock and, through tests/blackbox/clock.mjs loaded
+// into every CLI run, the clock of every user of that server, so schedules come due and plans
+// and sign-ins lapse the way they would days later.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
+const CLOCK = join(ROOT, "tests/blackbox/clock.mjs");
 
 export async function startServer() {
   const proc = spawn("node", [join(ROOT, "server/dev.mjs"), "0", "--fake"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -23,8 +28,12 @@ export async function startServer() {
     proc.stderr.on("data", (d) => (log += d));
     proc.on("exit", (c) => reject(new Error(`server exited ${c}:\n${log}`)));
   });
+  let offset = 0;
   return {
     ...ready,
+    offset: () => offset,
+    now: () => new Date(Date.now() + offset),
+    advance: async (ms) => { await fetch(`${ready.url}/fake/clock?add=${ms}`); offset += ms; },
     stop: () => proc.kill(),
     log: () => log,
     fake: async (path) => (await fetch(ready.url + path, { redirect: "manual" })),
@@ -35,16 +44,22 @@ export async function startServer() {
   };
 }
 
-// A user: their own home folder, work folder and CLI pointed at the server.
+// A user: their own home folder, work folder, documents folder and CLI pointed at the server.
 export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
-  const env = { ...process.env, WORKSTAMP_HOME: join(dir, "home"), WORKSTAMP_API: server?.url ?? "http://127.0.0.1:9", WORKSTAMP_PUBLIC_KEY: server?.pub ?? "" };
+  const env = { ...process.env, WORKSTAMP_HOME: join(dir, "home"), WORKSTAMP_OUT: join(dir, "out"), WORKSTAMP_API: server?.url ?? "http://127.0.0.1:9", WORKSTAMP_PUBLIC_KEY: server?.pub ?? "" };
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
+  const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTAMP_TEST_CLOCK: String(server.offset()) } : env);
   const ws = (...args) => {
-    const r = spawnSync(join(ROOT, "bin/workstamp"), args, { cwd: dir, env, encoding: "utf8", timeout: 30_000 });
+    const r = spawnSync(join(ROOT, "bin/workstamp"), args, { cwd: dir, env: clocked(), encoding: "utf8", timeout: 30_000 });
     return { code: r.status, out: r.stdout + r.stderr };
   };
-  const hook = (agent, payload) => spawnSync("node", [join(ROOT, "hooks/record.mjs"), agent], { input: JSON.stringify(payload), env, encoding: "utf8" });
+  // A session with real duration (billable time), its events at the given times.
+  const record = ({ id, cwd, start, minutes, files = [] }) => {
+    const r = spawnSync("node", [join(ROOT, "tests/sample.mjs"), id, cwd, new Date(start).toISOString(), String(minutes), ...files], { env, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(r.stderr);
+  };
+  const hook = (agent, payload) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env, encoding: "utf8" });
   // A whole session as a coding agent would report it, at real times spaced by `gapMin` minutes.
   const session = (agent, id, cwd, files) => {
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" });
@@ -53,7 +68,7 @@ export function user(server) {
     hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
   };
-  return { dir, env, ws, hook, session, work };
+  return { dir, env, out: join(dir, "out"), ws, hook, session, record, work };
 }
 
 // Signs a user in through the CLI, reading the code from the fake mailbox.
@@ -64,9 +79,9 @@ export async function signIn(server, u, email) {
   return u.ws("login", "--code", mail.code);
 }
 
-// Buys a plan through the CLI and completes the fake Stripe Checkout.
-export async function buy(server, u, ...args) {
-  const r = u.ws("plan", "--buy", ...args);
+// Starts Workstamp Professional through the CLI and completes the fake Stripe Checkout.
+export async function startPlan(server, u) {
+  const r = u.ws("plan", "--start");
   const url = /https?:\/\/\S+/.exec(r.out)?.[0];
   if (!url) throw new Error(r.out);
   const done = await fetch(url, { redirect: "manual" });

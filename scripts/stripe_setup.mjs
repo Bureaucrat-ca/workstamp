@@ -1,5 +1,5 @@
-// Sets up the Stripe account the key points at (sandbox or live): two products, their prices for
-// both price-test variants, monthly and yearly, and the customer portal. Safe to run again: it
+// Sets up the Stripe account the key points at (sandbox or live): the Professional plan, its
+// price, and the customer portal; older plans are archived. Safe to run again: it
 // finds what's there by metadata and lookup key, and only fills gaps.
 //   node --env-file=.env scripts/stripe_setup.mjs
 // Prints what it did, never the key.
@@ -14,14 +14,13 @@ const SITE = "https://workstamp.dev";
 // SaaS for business use: the tax code Managed Payments needs to collect and remit sales tax and VAT.
 const TAX_CODE = "txcd_10103001";
 
-// Price test (site/index.html): variant a = 19/49, variant b = 29/59 (USD, per month; Team per
-// seat). Yearly = 10 months. Lookup keys are what the API asks for, so prices can change without
-// code changes.
+// One plan: Workstamp Professional, US$29 a month, tax included, with 30 days free (set at
+// checkout). The lookup key is what the API asks for, so the price can change without code changes.
 export const PLANS = {
-  solo: { name: "Workstamp Solo", description: "Stamped invoices from your coding sessions, with links clients can check. For independent developers.", a: 19, b: 29 },
-  team: { name: "Workstamp Team", description: "Everything in Solo, a seat for each developer on one bill.", a: 49, b: 59 },
+  pro: { name: "Workstamp Professional", description: "Your timesheets, work reports and invoices, made from your coding sessions and emailed on your schedule.", prices: { month: 29 } },
 };
-export const lookupKey = (plan, variant, interval) => `${plan}_${variant}_${interval}`;
+// Plans sold before Professional: archived, so they can't be bought. Existing subscriptions go on.
+const RETIRED = ["solo", "team"];
 
 async function stripe(path, form, method = form ? "POST" : "GET") {
   const res = await fetch("https://api.stripe.com/v1" + path, {
@@ -43,32 +42,28 @@ for (const [plan, p] of Object.entries(PLANS)) {
   let product = (await stripe("/products?active=true&limit=100")).data.find((x) => x.metadata?.app === "workstamp" && x.metadata?.plan === plan);
   product = product ? await stripe("/products/" + product.id, fields) : await stripe("/products", fields);
   console.log(`${plan}: product ${product.id}`);
-
-  for (const variant of ["a", "b"]) {
-    for (const interval of ["month", "year"]) {
-      const key = lookupKey(plan, variant, interval);
-      const amount = p[variant] * (interval === "year" ? 10 : 1) * 100;
-      const found = (await stripe("/prices?active=true&lookup_keys[]=" + key)).data[0];
-      if (found && found.unit_amount === amount && found.product === product.id) {
-        console.log(`  ${key}: exists ${found.id} (US$${amount / 100}/${interval})`);
-        continue;
-      }
-      // A price's amount can't change: make a new one and move the lookup key to it.
-      const price = await stripe("/prices", {
-        product: product.id, currency: "usd", unit_amount: String(amount), "recurring[interval]": interval,
-        tax_behavior: "inclusive", lookup_key: key, transfer_lookup_key: "true",
-        nickname: `${p.name}, ${interval === "year" ? "yearly" : "monthly"} (${variant})`,
-        "metadata[variant]": variant,
-      });
-      if (found) await stripe("/prices/" + found.id, { active: "false" });
-      console.log(`  ${key}: created ${price.id} (US$${amount / 100}/${interval}, tax included)`);
-    }
+  for (const [interval, usd] of Object.entries(p.prices)) {
+    const key = `${plan}_${interval}`, amount = usd * 100;
+    const found = (await stripe("/prices?active=true&lookup_keys[]=" + key)).data[0];
+    if (found && found.unit_amount === amount && found.product === product.id) { console.log(`  ${key}: exists ${found.id} (US$${usd}/${interval})`); continue; }
+    // A price's amount can't change: make a new one and move the lookup key to it.
+    const price = await stripe("/prices", {
+      product: product.id, currency: "usd", unit_amount: String(amount), "recurring[interval]": interval,
+      tax_behavior: "inclusive", lookup_key: key, transfer_lookup_key: "true", nickname: `${p.name}, ${interval}ly`,
+    });
+    if (found) await stripe("/prices/" + found.id, { active: "false" });
+    console.log(`  ${key}: created ${price.id} (US$${usd}/${interval}, tax included)`);
   }
 }
 
-// The customer portal: cancel at period end, update the card, see invoices. No plan switching:
-// the price test gives each product two prices per interval, which the portal can't offer, so
-// changing plan or seats goes through our own account page. The email can't be changed there.
+for (const product of (await stripe("/products?active=true&limit=100")).data.filter((x) => x.metadata?.app === "workstamp" && RETIRED.includes(x.metadata?.plan))) {
+  for (const price of (await stripe(`/prices?active=true&product=${product.id}&limit=100`)).data) await stripe("/prices/" + price.id, { active: "false" });
+  await stripe("/products/" + product.id, { active: "false" });
+  console.log(`${product.metadata.plan}: archived ${product.id}`);
+}
+
+// The customer portal: cancel at period end, update the card, see invoices. There is one plan, so
+// nothing to switch to. The email can't be changed there (it's the account).
 const portal = {
   "business_profile[headline]": "Workstamp: manage your plan",
   "business_profile[privacy_policy_url]": SITE + "/privacy",

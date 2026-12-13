@@ -9,12 +9,15 @@
 //   POST /api/login           {email}            emails a 6-digit code
 //   POST /api/login/verify    {email, code}      -> {session}
 //   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
-//   POST /api/checkout        Bearer session, {plan, interval, variant, seats} -> {url}
+//   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (30 days free, card upfront)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
 //   POST /api/links           Bearer plan, {data}  -> {id}       (data is ciphertext, base64url)
 //   GET  /api/links/<id>                          -> {data}
 //   DELETE /api/links/<id>    Bearer plan
+//   POST /api/deliver         Bearer plan, {subject, text, attachments:[{name, data}], to?}
+//                             emails a delivery (timesheet, report, invoice) to the account's own address,
+//                             or to the client's address with the account copied and as the reply-to
 //   GET  /api/keys                                -> {ed25519}
 import { createHash, createPublicKey, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
@@ -22,8 +25,10 @@ import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 const DAY = 864e5;
 const SESSION_DAYS = 90;
 const PLAN_GRACE = 3 * DAY;
+export const TRIAL_DAYS = 30;
 const LIVE = ["active", "trialing", "past_due"];
-const PLANS = ["solo", "team"];
+// Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
+const PLANS = ["pro", "solo", "team"];
 const MAX_LINK = 200_000; // bytes of ciphertext
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
@@ -90,17 +95,16 @@ export function api(deps) {
     const sub = await subscriptionOf(email);
     if (!sub) return { email, plan: null };
     const until = sub.periodEnd + PLAN_GRACE;
-    return { email, plan: sub.plan, seats: sub.seats, until, token: sign({ kind: "plan", email, plan: sub.plan, seats: sub.seats, exp: until }) };
+    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, exp: until }) };
   }
 
-  async function checkout(headers, { plan: p = "solo", interval = "month", variant = "a", seats = 1 }) {
+  async function checkout(headers, { plan: p = "pro" }) {
     const { email } = bearer(headers, "session");
-    if (!PLANS.includes(p)) throw bad("Unknown plan.");
-    if (!["month", "year"].includes(interval)) throw bad("Unknown billing interval.");
-    if (!["a", "b"].includes(variant)) variant = "a";
-    seats = p === "team" ? Math.min(Math.max(1, Math.floor(Number(seats) || 1)), 100) : 1;
+    if (p !== "pro") throw bad("Unknown plan.");
     if (await subscriptionOf(email)) throw bad("You already have a plan. Manage it with: workstamp plan --manage");
-    const url = await stripe.checkout({ email, lookupKey: `${p}_${variant}_${interval}`, seats, success: `${site}/account?paid=1`, cancel: `${site}/account` });
+    // The free month is for first-time customers: anyone who has had a subscription pays from day one.
+    const trial = (await stripe.subscriptionsFor(email)).length ? 0 : TRIAL_DAYS;
+    const url = await stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account`, trial });
     return { url };
   }
 
@@ -146,6 +150,38 @@ export function api(deps) {
     return { deleted: true };
   }
 
+  // A delivery goes to the paying account's own address, or to one client address with the account
+  // copied and set as the reply-to, so the contractor sees everything sent in their name. It needs
+  // attachments and is limited per day, so it is no use for mailing strangers. Nothing is kept.
+  async function deliverMail(headers, { subject, text, attachments = [], to }) {
+    const p = bearer(headers, "plan");
+    if (typeof subject !== "string" || !subject.trim() || subject.length > 200) throw bad("subject is required.");
+    if (typeof text !== "string" || text.length > 20_000) throw bad("text is required.");
+    if (!Array.isArray(attachments) || attachments.length > 6) throw bad("At most 6 attachments.");
+    let size = 0;
+    for (const a of attachments) {
+      if (!/^[\w.-]{1,100}\.(pdf|xlsx|html|csv|md)$/.test(a?.name || "")) throw bad("Attachments must be .pdf, .xlsx, .html, .csv or .md files.");
+      if (typeof a.data !== "string" || !/^[A-Za-z0-9+/=]+$/.test(a.data)) throw bad("Attachment data must be base64.");
+      size += a.data.length;
+    }
+    if (size > 4_000_000) throw new HttpError(413, "This delivery is too large to email.");
+    const clean = subject.replace(/[\r\n]+/g, " ").trim();
+    if (to !== undefined) {
+      to = String(to).trim().toLowerCase();
+      if (!EMAIL.test(to)) throw bad("The client's email address isn't valid.");
+      if (!attachments.length) throw bad("A delivery to a client needs its documents attached.");
+      if (to !== p.email) {
+        await limit(`deliver#${sha(p.email)}`, 30, DAY);
+        await limit(`deliver-to#${sha(p.email)}#${sha(to)}`, 6, DAY);
+        await mail(to, clean, text, attachments, { cc: p.email, replyTo: p.email });
+        return { sent: true, to, cc: p.email };
+      }
+    }
+    await limit(`deliver#${sha(p.email)}`, 30, DAY);
+    await mail(p.email, clean, text, attachments);
+    return { sent: true, to: p.email };
+  }
+
   return async function handle({ method, path, headers = {}, body = {}, ip = "?" }) {
     const link = /^\/api\/links\/([^/]+)$/.exec(path);
     if (method === "POST" && path === "/api/login") return login(body, ip);
@@ -157,6 +193,7 @@ export function api(deps) {
     if (method === "POST" && path === "/api/links") return createLink(headers, body);
     if (method === "GET" && link) return getLink(link[1]);
     if (method === "DELETE" && link) return deleteLink(headers, link[1]);
+    if (method === "POST" && path === "/api/deliver") return deliverMail(headers, body);
     if (method === "GET" && path === "/api/keys") return { ed25519: rawPublicKey(key) };
     throw new HttpError(404, "Not found.");
   };
@@ -169,7 +206,7 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
   let body = {};
   try {
     if (rawBody && rawBody.length) body = JSON.parse(rawBody);
-    if (rawBody && rawBody.length > 300_000) throw new HttpError(413, "Too large.");
+    if (rawBody && rawBody.length > 5_000_000) throw new HttpError(413, "Too large.");
     const path = new URL(url, "http://x").pathname;
     const out = await handle({ method, path, headers, body, ip });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };

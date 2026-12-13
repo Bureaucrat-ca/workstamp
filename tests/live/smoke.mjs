@@ -65,7 +65,7 @@ const env = { ...process.env, WORKSTAMP_HOME: join(dir, "home"), WORKSTAMP_API: 
 writeFileSync(join(dir, "dummy"), "");
 spawnSync("mkdir", ["-p", join(env.WORKSTAMP_HOME), join(dir, "work/acme")]);
 writeFileSync(join(env.WORKSTAMP_HOME, "account.json"), JSON.stringify({ email, session }));
-const hook = (p) => spawnSync("node", [join(ROOT, "hooks/record.mjs"), "claude-code"], { input: JSON.stringify({ session_id: "smoke", cwd: join(dir, "work/acme"), ...p }), env });
+const hook = (p) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), "claude-code"], { input: JSON.stringify({ session_id: "smoke", cwd: join(dir, "work/acme"), ...p }), env });
 hook({ hook_event_name: "SessionStart" });
 hook({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "app.ts" } });
 hook({ hook_event_name: "SessionEnd" });

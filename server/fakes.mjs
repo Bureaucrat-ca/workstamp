@@ -3,6 +3,7 @@
 //
 // Test-only routes (GET, fake mode only):
 //   /fake/mail?to=          the last email sent to that address (JSON)
+//   /fake/sent?to=          every email sent to that address: subjects and attachment names
 //   /fake/checkout?id=      completes a fake Stripe Checkout and redirects to its success URL
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
@@ -31,10 +32,10 @@ export function fakeStripe(base, now) {
   return {
     subs,
     async subscriptionsFor(email) { return subs.filter((s) => s.email === email); },
-    async checkout({ email, lookupKey, seats, success }) {
+    async checkout({ email, lookupKey, seats, success, trial = 0 }) {
       const id = "cs_test_" + randomBytes(6).toString("hex");
       const [plan] = lookupKey.split("_");
-      sessions.set(id, { email, plan, seats, success, lookupKey });
+      sessions.set(id, { email, plan, seats, success, lookupKey, trial });
       return `${base()}/fake/checkout?id=${id}`;
     },
     async portal(email, back) {
@@ -44,8 +45,8 @@ export function fakeStripe(base, now) {
       const s = sessions.get(id);
       if (!s) return null;
       sessions.delete(id);
-      const month = s.lookupKey.endsWith("_year") ? 365 : 31;
-      subs.push({ id: "sub_" + randomBytes(5).toString("hex"), email: s.email, status: "active", plan: s.plan, seats: s.seats, periodEnd: now() + month * 864e5, lookupKey: s.lookupKey });
+      const days = s.trial || (s.lookupKey.endsWith("_year") ? 365 : 31);
+      subs.push({ id: "sub_" + randomBytes(5).toString("hex"), email: s.email, status: s.trial ? "trialing" : "active", plan: s.plan, seats: s.seats, periodEnd: now() + days * 864e5, lookupKey: s.lookupKey });
       return s.success;
     },
     cancel(email) { for (const s of subs) if (s.email === email) s.status = "canceled"; },
@@ -57,17 +58,23 @@ export function installFakes() {
   const now = () => Date.now() + offset;
   const { privateKey } = generateKeyPairSync("ed25519");
   const mailbox = new Map();
+  const sent = [];
   let base = "http://127.0.0.1";
   const store = memoryStore(now);
   const stripe = fakeStripe(() => base, now);
   const deps = {
     store, stripe, now, key: privateKey,
-    mail: async (to, subject, text) => mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0] }),
+    mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
+      mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
+      sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(cc ? { cc, replyTo } : {}) });
+      if (cc) sent.push({ to: cc, copyOf: to, subject, attachments: attachments.map((a) => a.name) });
+    },
   };
   function page(url, res) {
     const u = new URL(url, "http://x");
     const json = (v, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(v)); };
     if (u.pathname === "/fake/mail") return json(mailbox.get(u.searchParams.get("to")) || null);
+    if (u.pathname === "/fake/sent") return json(sent.filter((m) => m.to === u.searchParams.get("to")));
     if (u.pathname === "/fake/checkout") {
       const to = stripe.complete(u.searchParams.get("id"));
       if (!to) return json({ error: "no such checkout" }, 404);
