@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, page, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -19,22 +19,29 @@ const sha = (b) => createHash("sha256").update(b).digest("hex");
 const payload = (token) => JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString());
 const linkIn = (text) => /(https?:\/\/\S+\/approve#(\S+))/.exec(text);
 
-async function contractor(email, client, extra = []) {
+async function contractor(email, client, extra = {}) {
   const u = user(server);
   u.record({ id: "a1", cwd: u.work(client), start: server.now().getTime() - 3 * HOUR, minutes: 90, files: ["a.ts"] });
-  u.ws("setup", "--from", "Lena Ortiz");
-  assert.equal(u.ws("client", "add", client, "--rate", "100", "--email", `billing@${client}.test`, ...extra).code, 0);
   u.ws("assign", "latest", client);
   await signIn(server, u, email);
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Lena Ortiz" })).status, 200);
+  assert.equal((await api("PUT", `/v1/clients/${client}`, { rate: 100, email: `billing@${client}.test`, ...extra })).status, 200);
   await startPlan(server, u);
-  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
-  return { u, plan };
+  const plan = () => sessionOf(u);
+  // Documents made and sent to the client through the account's API, as the agent does.
+  const send = async (make) => {
+    const day = server.now().toLocaleDateString("en-CA"), month = day.slice(0, 8) + "01";
+    const r = await api("POST", "/v1/documents", { client, from: month, to: day, make: [make], send: "client" });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body;
+  };
+  return { u, plan, send };
 }
 
 test("a client approves an invoice on the link in its email; the contractor is told, and the approval is stamped and shown", async () => {
-  const { u, plan } = await contractor("lena@example.com", "northwind");
-  const made = u.ws("make", "northwind", "invoice", "--send", "client");
-  assert.equal(made.code, 0, made.out);
+  const { plan, send } = await contractor("lena@example.com", "northwind");
+  const made = await send("invoice");
   const letter = (await lastMail("billing@northwind.test")).text;
   const link = linkIn(letter);
   assert.ok(link, letter);
@@ -45,8 +52,8 @@ test("a client approves an invoice on the link in its email; the contractor is t
   const p0 = payload(link[2]);
   assert.equal(p0.kind, "approve");
   assert.ok(!link[2].includes("lena") && !JSON.stringify(p0).includes("@"), "no email address in the token");
-  const pdf = readdirSync(join(u.out, "northwind", "invoice")).find((f) => f.endsWith(".pdf"));
-  assert.deepEqual(p0.files, [sha(readFileSync(join(u.out, "northwind", "invoice", pdf)))]);
+  const pdf = made.files.find((f) => f.name.endsWith(".pdf"));
+  assert.deepEqual(p0.files, [sha(Buffer.from(pdf.data, "base64"))]);
   assert.ok(p0.exp - Date.now() > 110 * DAY && p0.exp - Date.now() < 130 * DAY + server.offset());
 
   const p = await page({ width: 390 });
@@ -81,11 +88,9 @@ test("a client approves an invoice on the link in its email; the contractor is t
   const receipt = payload(doc.approved.receipt);
   assert.equal(receipt.kind, "approval");
   assert.deepEqual(receipt.files, p0.files);
-  assert.match(u.ws("documents").out, new RegExp(`approved on ${doc.approved.at.slice(0, 10)} by Pat Kim`));
-  assert.equal(JSON.parse(u.ws("documents", "--json").out).documents[0].approved.by, "Pat Kim");
 
   // Your data lists the approval with its receipt; deleting the account removes it.
-  const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
+  const session = plan();
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.approvals.map((x) => [x.document, x.receipt]), [[doc.id, doc.approved.receipt]]);
   assert.ok("timestamp" in exported.approvals[0]);
@@ -103,8 +108,8 @@ test("a client approves an invoice on the link in its email; the contractor is t
 });
 
 test("a client asks a question instead: the contractor gets it, replies go to the client", async () => {
-  const { u } = await contractor("sam@example.com", "acme");
-  assert.equal(u.ws("make", "acme", "timesheet", "--send", "client").code, 0);
+  const { send } = await contractor("sam@example.com", "acme");
+  await send("timesheet");
   const link = linkIn((await lastMail("billing@acme.test")).text);
   const p = await page();
   await p.goto(link[1]);
@@ -126,8 +131,8 @@ test("a client asks a question instead: the contractor gets it, replies go to th
 });
 
 test("the page and the email are in the client's language, and the link lapses after 120 days", async () => {
-  const { u } = await contractor("nora@example.com", "boreal", ["--locale", "fr-CA"]);
-  assert.equal(u.ws("make", "boreal", "invoice", "--send", "client").code, 0);
+  const { send } = await contractor("nora@example.com", "boreal", { locale: "fr-CA" });
+  await send("invoice");
   const letter = (await lastMail("billing@boreal.test")).text;
   assert.match(letter, /Vérifier et approuver : /);
   const link = linkIn(letter);

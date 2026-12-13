@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "delete_entry", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_client", "update_entry", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "delete_entry", "earnings", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_client", "update_entry", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -177,13 +177,37 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   await mcp.close();
 });
 
-test("an account without Workstub Professional is told so and gets no code", async () => {
+test("a free account connects and uses the tools; making documents is refused, previews are not", async () => {
+  const email = "free@example.com";
   const client = await (await register()).json();
-  const res = await signInPage(client.client_id, pkce().challenge, "nopay@example.com");
-  assert.equal(res.status, 403);
-  const html = await res.text();
-  assert.match(html, /Workstub Professional needed/);
-  assert.match(html, /href="[^"]*\/account"/);
+  const { code: c, verifier } = await authorize(client.client_id, email);
+  const issued = await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier });
+  assert.equal(issued.status, 200, JSON.stringify(issued.body));
+  const mcp = new Client({ name: "test", version: "1.0.0" });
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + issued.body.access_token } } }));
+  const body = async (name, args = {}) => { const r = await mcp.callTool({ name, arguments: args }); assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`); return JSON.parse(r.content[0].text); };
+  await body("update_client", { name: "acme", rate: 100 });
+  const day = server.now().toLocaleDateString("en-CA");
+  await body("add_entry", { client: "acme", date: day, hours: 1.5, description: "Planning call" });
+  assert.equal((await body("preview_documents", { client: "acme", from: day, to: day })).hours, 1.5);
+  // Previews as files: PDFs marked PREVIEW, with no proof, to look at.
+  const shown = await mcp.callTool({ name: "preview_documents", arguments: { client: "acme", from: day, to: day, make: ["invoice"], files: true } });
+  assert.ok(!shown.isError, shown.content[0]?.text);
+  assert.equal(JSON.parse(shown.content[0].text).hours, 1.5);
+  const pdf = Buffer.from(shown.content[1].resource.blob, "base64");
+  assert.equal(shown.content[1].resource.mimeType, "application/pdf");
+  assert.match(shown.content[1].resource.uri, /^workstub:\/\/previews\/invoice-preview/);
+  assert.equal((await checkSeal(pdf, server.pub)).status, "none");
+  const earned = (await body("earnings", { client: "acme" })).clients[0];
+  assert.deepEqual([earned.today.billable, earned.today.amount, earned.cycle.unbilled.amount], [1.5, 150, 150]);
+  const made = await mcp.callTool({ name: "make_documents", arguments: { client: "acme", from: day, to: day } });
+  assert.ok(made.isError);
+  // Not a bare refusal: what the work comes to, and where to upgrade, in words to show the user.
+  assert.match(made.content[0].text, /acme · \w{3} \d+, 20\d\d — 1\.5 billable hours · \$150\.00 ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice, timesheet and work report\. Your records stay yours\. → http\S+\/fake\/checkout\?id=\S+/);
+  assert.doesNotMatch(made.content[0].text, /trial/i);
+  // A refresh keeps working without a plan.
+  assert.equal((await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token: issued.body.refresh_token })).status, 200);
+  await mcp.close();
 });
 
 test("deleting the account stops an MCP token at once", async () => {
@@ -191,9 +215,12 @@ test("deleting the account stops an MCP token at once", async () => {
   const session = await professional(email);
   const client = await (await register()).json();
   const { code: c, verifier } = await authorize(client.client_id, email);
-  const { access_token } = (await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier })).body;
+  const { access_token, refresh_token } = (await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier })).body;
   const list = () => post("/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), "application/json", { Authorization: `Bearer ${access_token}`, Accept: "application/json, text/event-stream" });
   assert.equal((await list()).status, 200);
   assert.equal((await server.api("POST", "/api/account/delete", { confirm: email }, session)).status, 200);
   assert.equal((await list()).status, 401);
+  const refreshed = await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token });
+  assert.equal(refreshed.status, 400, "a refresh token from before the deletion doesn't bring it back");
+  assert.equal(refreshed.body.error, "invalid_grant");
 });

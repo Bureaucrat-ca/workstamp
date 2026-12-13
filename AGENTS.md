@@ -1,8 +1,8 @@
 # Workstub
 
-A command-line utility and app that record coding-agent sessions locally and turn them into
-timesheets, work reports and invoices, with an optional paid service that makes and delivers them
-by email, plus the app, an MCP server and an API on the account. Bureaucrat Inc. Repo
+A coding-agent plugin that records sessions locally and syncs them to a Workstub account, where
+the agent (MCP server), scripts (API) and the app work with hours, clients and earnings; the paid
+plan makes, proves and delivers timesheets, work reports and invoices. Bureaucrat Inc. Repo
 `bureaucrat-ca/workstub`, site https://workstub.dev.
 
 ## Positioning
@@ -17,18 +17,22 @@ was recorded. It shows records unchanged since a time, and that an invoice refer
 
 ## Free and paid
 
-Free (MIT), no account, offline: recording, `import` (past sessions rebuilt from the agents'
-transcripts, marked as imported), secret stripping, hash chains, summaries, clients
-and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make` (timesheet .xlsx,
-report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
-`workstub app` (the app on 127.0.0.1).
+Free (MIT recorder + a free account, no card): recording, `import` (past sessions rebuilt from
+the agents' transcripts, marked as imported), secret stripping, hash chains, summaries,
+assignments; sign-in (Google or emailed code), sync from every computer, the MCP server at
+workstub.dev/mcp (OAuth browser sign-in) and the /v1 API (`lib/api.mjs`) with API keys, earnings,
+the status line, and document previews (`preview: "files"`: PDFs marked PREVIEW, no proof, no
+number, not kept). 1 GB of records per account; 2000 requests a day.
 
-Workstub Professional, US$19/month, 30 days free with card upfront (Stripe lookup key
-`pro_month`): every session syncs to the account; scheduled delivery by email to the
-contractor, optional client copy after a 48-hour review, documents emailed on demand (to me or
-the client, 50 a day); the app at workstub.dev/app; the MCP server at workstub.dev/mcp (OAuth
-browser sign-in); the /v1 API (`lib/api.mjs`) with API keys from the account page; a hidden
-proof in every document (Workstub signature + RFC 3161 timestamp), checked at /verify.
+Workstub Professional, US$19/month, charged at once, no trial (Stripe lookup key `pro_month`):
+documents made on the account (timesheet .xlsx, report and invoice PDFs, en/fr/es, taxes and
+per-client terms) with a hidden proof (Workstub signature + RFC 3161 timestamp, checked at
+/verify); scheduled delivery to the contractor, optional client copy after a 48-hour review,
+client approvals, documents emailed on demand (50 a day); the app at workstub.dev/app; opt-in
+encrypted chat backup. Without it, making documents answers 402 with the conversion message
+(`server/offer.mjs`). Documents are made only on the server: there is no gate in public code.
+After a plan ends: recording, sync, MCP, API, export and delete stay; the documents list,
+approvals and ledger are deleted after 90 days.
 
 ## Layout
 
@@ -37,32 +41,40 @@ proof in every document (Workstub signature + RFC 3161 timestamp), checked at /v
   PowerShell 5.1+, no Git Bash or WSL), held to the same bytes by `tests/recorder-golden.test.mjs`
   (cases in `tests/fixtures/recorder/`): change both together. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
   `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`.
-- `bin/workstub`: sh launcher that downloads the release binary (`bin/workstub.ps1` on Windows); `bin/workstub.mjs`: the CLI.
+- `bin/workstub`: sh launcher that downloads the release binary (`bin/workstub.ps1` on Windows); `bin/workstub.mjs`: the
+  plugin's helper (status, login, logout, sync, import, statusline, key, assign, summary), run by
+  the hooks and skills, never installed on PATH. It imports no document code. See
+  `docs/helper-design.md`.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
-  `xlsx.mjs`, no dependencies), delivery (`run.mjs`), account and tokens.
-- `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/app-server.mjs`) and the
-  account (`server/book-cloud.mjs`); the app, CLI, MCP server and plugin all go through it.
+  `xlsx.mjs`, `paperwork.mjs`, no dependencies, used by the server), account and tokens, sync,
+  earnings (`earnings.mjs`, `earnings-text.mjs`), the status line cache and install
+  (`statusline.mjs`).
+- `lib/api.mjs`: the /v1 API router, on the account (`server/records.mjs`) and, for tests, on a
+  local book (`lib/book-local.mjs`); the app, the MCP server and scripts all go through it.
 - `server/`: the paid service (`app.mjs`, one handler with injected deps; AWS Lambda + DynamoDB + SES
-  in ca-central-1, Stripe). `mcp.mjs` + `oauth.mjs`: the MCP server and its sign-in.
+  in ca-central-1, Stripe). `mcp.mjs` + `oauth.mjs`: the MCP server and its sign-in; `offer.mjs`: the upgrade message.
   `server/dev.mjs --fake` runs it locally with fakes.
 - `site/`: workstub.dev (static, Vercel); `site/app.html` is the app. `skills/`: agent slash commands.
-- `tests/`: unit tests (`npm test`); `tests/blackbox/` drives the real CLI, hooks and site
-  (`npm run blackbox`).
+- `tests/`: unit tests (`npm test`); `tests/blackbox/` drives the real helper, hooks, MCP server,
+  API and site (`npm run blackbox`).
 
 ## Promises
 
 - Records live in `~/.workstub` as plain JSONL. No code, prompts or file contents leave the
-  machine, except chats a Professional user opts to keep (`--keep-chats`), encrypted with their
-  record key so we can't read them. Professional syncs settings, clients and one entry per session and day (times, hours,
+  machine, except chats a Professional user opts to keep (`keepChats`), encrypted with their
+  record key so we can't read them. A signed-in computer (free or Professional) syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder, never the folder); full records go encrypted with a key
   only the user holds.
 - What the account keeps, and nothing more: email (and Stripe's billing), business details,
   clients, assignments, entries, edits and manual entries, invoice numbers, the list of documents
   made and to whom they were sent, devices' public keys, hashes of API keys and MCP tokens,
   encrypted records, rate counters. Delivery emails are sent and not kept. Users can
-  download or delete it any time; it's deleted 90 days after a plan ends.
+  download or delete it any time. It's kept while the account exists; the documents list,
+  approvals and ledger are deleted 90 days after a plan ends.
 - No tracking without consent (GA4 after Accept only).
-- The free utility is never crippled to sell the paid service.
+- Recording, sync, your records, the MCP server, the API, export and delete are never held back
+  to sell Professional, during or after a plan. Documents (and their previews' watermark) are
+  the paid line.
 
 ## Rules
 

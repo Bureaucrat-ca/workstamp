@@ -4,7 +4,7 @@
 // Claude Code uses the signed-in account; Codex uses OpenRouter (OPENROUTER_API_KEY).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,16 +14,13 @@ const ROOT = new URL("../../", import.meta.url).pathname;
 const real = process.env.WORKSTUB_REAL_AGENTS === "1";
 const CODEX = [process.env.CODEX_BIN, join(homedir(), ".local/codex/bin/codex")].find((p) => p && existsSync(p));
 
+// What the plugin's helper sees afterwards: the session recorded, intact, and assignable.
 function expectRecorded(u, agent, file) {
-  const log = u.ws("log");
-  assert.match(log.out, new RegExp(agent), log.out);
+  const status = JSON.parse(u.ws("status", "--json").out);
+  assert.equal(status.recording.last?.agent, agent, JSON.stringify(status));
+  assert.equal(status.recording.broken, 0);
   const assigned = u.ws("assign", "latest", "t");
   assert.equal(assigned.code, 0, assigned.out);
-  const made = u.ws("make", "t", "report");
-  assert.equal(made.code, 0, made.out);
-  assert.ok(readdirSync(join(u.out, "t", "report")).some((f) => f.endsWith(".pdf")), "no report made");
-  const chain = u.ws("verify");
-  assert.equal(chain.code, 0, chain.out);
   const files = spawnSync("grep", ["-rh", file, u.env.WORKSTUB_HOME], { encoding: "utf8" }).stdout;
   assert.ok(files.includes(file), `${agent} edit of ${file} wasn't recorded`);
 }

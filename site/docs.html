@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentation · Workstub</title>
-<meta name="description" content="Install Workstub, record sessions, and make timesheets, work reports and invoices from them.">
+<meta name="description" content="Install the Workstub plugin, sign in, and ask your agent for your hours, earnings, timesheets, work reports and invoices.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
@@ -44,18 +44,18 @@ tr.miss{display:none}
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
   <nav aria-label="Main"><a href="/app">App</a><a href="/docs" aria-current="page">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
-  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
-  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Get Professional</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Get Professional</a></div></details>
 </div></header>
 <main id="main" class="wrap docs-layout">
-<aside class="side" aria-label="Documentation"><nav aria-label="On this page"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#start">Getting started</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#app">The app</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#commands">Commands</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li></ul><p class="side-h">Professional</p><ul><li><a href="#professional">Workstub Professional</a></li><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#data">Your data</a></li></ul></nav></aside>
+<aside class="side" aria-label="Documentation"><nav aria-label="On this page"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#ask">What to ask</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#free">Free and Professional</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#helper">The plugin's helper</a></li><li><a href="#statusline">Status line</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li><li><a href="#sync">Sync and your record key</a></li><li><a href="#data">Your data</a></li></ul></nav></aside>
 <article class="doc">
 <h1>Documentation</h1>
-<p class="lead">Install Workstub, record your sessions, and make timesheets, work reports and invoices from them.</p>
-<details class="contents"><summary>Contents</summary><nav aria-label="Contents"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#start">Getting started</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#app">The app</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#commands">Commands</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li></ul><p class="side-h">Professional</p><ul><li><a href="#professional">Workstub Professional</a></li><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#data">Your data</a></li></ul></nav></details>
+<p class="lead">Install the Workstub plugin, sign in, and ask your coding agent for your hours, earnings and documents.</p>
+<details class="contents"><summary>Contents</summary><nav aria-label="Contents"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#ask">What to ask</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#free">Free and Professional</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#helper">The plugin's helper</a></li><li><a href="#statusline">Status line</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li><li><a href="#sync">Sync and your record key</a></li><li><a href="#data">Your data</a></li></ul></nav></details>
 
 <h2 id="install">Install</h2>
-<p>Workstub has two parts: a plugin for your coding agent, which records sessions, and the <code>workstub</code> command, which makes documents from them. Neither needs Node.js.</p>
+<p>Workstub is a plugin for your coding agent. It records your sessions on your computer and connects your agent to your Workstub account. It doesn't need Node.js, and there is nothing else to install.</p>
 <h3>Claude Code</h3>
 <p>Send these as two separate prompts:</p>
 <pre><code>/plugin marketplace add bureaucrat-ca/workstub
@@ -65,64 +65,96 @@ tr.miss{display:none}
 <pre><code>codex plugin marketplace add bureaucrat-ca/workstub
 codex plugin add workstub@workstub</code></pre>
 <p>Recording starts with your next session.</p>
-<h3>The command</h3>
-<pre><code>curl -fsSL https://workstub.dev/install.sh | sh</code></pre>
-<p>This downloads the binary for your system (macOS, Linux, or Windows with Git Bash) from the <a href="https://github.com/bureaucrat-ca/workstub/releases">GitHub releases</a>, checks it against the release's <code>SHA256SUMS</code>, and puts it in <code>~/.local/bin</code>. You can also download it yourself from the releases page. Inside your agent, the plugin's skills run the same command for you.</p>
+<h3>Sign in</h3>
+<p>Ask your agent to sign this computer in to Workstub. It opens the sign-in page in your browser (Google, or a code we email you; no password, no card), and from then on this computer's sessions sync to your account. Do the same on each computer you work on. Connect the MCP server too, so your agent can use your account: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em>.</p>
 
-<h2 id="start">Getting started</h2>
-<pre><code>workstub setup --name "Your business"
-workstub client add acme --rate 110 --email billing@acme.example
-workstub log
-workstub make acme all</code></pre>
-<p>In your agent, <code>/workstub:summary</code> writes a client-facing summary of the current session, and <code>/workstub:report</code> shows your hours, changes them and makes documents. Documents are written to <code>~/Workstub/&lt;client&gt;/</code>.</p>
+<h2 id="ask">What to ask</h2>
+<p>Ask in your own words. For example:</p>
+<ul>
+<li>"How much have I made this month?"</li>
+<li>"Who are this week's unassigned sessions for?" Your agent asks you, then records your answer.</li>
+<li>"Add a 2-hour call with Acme yesterday."</li>
+<li>"Mark Tuesday's session as not billable."</li>
+<li>"Import my sessions from before I installed Workstub."</li>
+<li>"Preview Acme's invoice for November."</li>
+<li>"Make the November invoice for Acme and email it to them." Your agent tells you who will get it and asks first.</li>
+<li>"Add my hours to the status line."</li>
+</ul>
+<p><code>/workstub:summary</code> writes a client-facing summary of the current session; <code>/workstub:report</code> handles the rest.</p>
 
 <h2 id="clients">Clients and sessions</h2>
-<p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). Change any session's client with <code>assign</code>, <code>edit</code> or in the app.</p>
+<p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). You can change any session's client through your agent or in the app.</p>
 
-<h2 id="app">The app</h2>
-<p>See and change your work in a browser: <strong>Work</strong> lists entries for any range, asks who unassigned sessions are for, and lets you change hours, descriptions, billable or client, or add work by hand. <strong>Make</strong> previews and makes documents for any client and range. <strong>Settings</strong> holds your business details, taxes and clients.</p>
-<pre><code>workstub app</code></pre>
-<p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstub.dev/app</a>, on all your computers' work.</p>
+<h2 id="free">Free and Professional</h2>
+<p><strong>Free.</strong> Recording, and a free account: every computer you sign in on syncs to it, your agent uses it through the MCP server, and your scripts through the API. See and change your hours, clients and earnings, and preview your documents: previews are PDFs marked PREVIEW, with no proof, not numbered, and not valid as an invoice or document. A free account stores your records on our servers (see <a href="#sync">Sync</a> and <a href="/privacy">Privacy</a>), up to 1 GB.</p>
+<p><strong>Workstub Professional</strong>, <span data-price="19" data-currency="USD">US$19</span> a month, charged when you start; cancel anytime, and your records stay yours. It adds:</p>
+<ul>
+<li>Timesheets, work reports and invoices, made on your account with Workstub's proof.</li>
+<li>Delivery on each client's schedule, even when your computers are off, and by email whenever you ask.</li>
+<li>Client copies 48 hours after yours, with a link where the client approves or asks a question. Approvals are signed and independently timestamped; links work for 120 days.</li>
+<li>The app at <a href="/app">workstub.dev/app</a>: your work, documents and settings from any browser.</li>
+<li>Keeping chats (off by default): each session's transcript, encrypted on your computer with your record key so we can't read it. Up to 20 MB per chat.</li>
+</ul>
+<p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, approvals and the delivery record. Documents you already downloaded are untouched.</p>
 
-<h2 id="commands">Commands</h2>
-<div class="search" hidden><label for="cmd-q">Find a command</label><input id="cmd-q" type="search" placeholder="Try invoice, client or hours" autocomplete="off" aria-describedby="cmd-n"><p class="hint" id="cmd-n" aria-live="polite"></p></div>
+<h2 id="mcp">MCP server</h2>
+<p>Your agent reads and changes your account through the MCP server at <code>https://workstub.dev/mcp</code>, on any account, free or Professional. You sign in in the browser; there's no key to copy. The Claude Code and Codex plugins already include it. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
+<pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
+<div class="scroll"><table class="stack">
+<tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>list_clients</code>, <code>update_client</code></td><td>Clients: rate, currency, email, cc, contact, payment terms, notes, locale and delivery schedule. <code>update_client</code> adds one or changes the fields given.</td></tr>
+<tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details used on invoices.</td></tr>
+<tr><td><code>list_entries</code></td><td>Work entries in a date range, with your changes; <code>client: "none"</code> for the unassigned.</td></tr>
+<tr><td><code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code></td><td>Change an entry's hours, description, billable or client; add work by hand; delete work added by hand.</td></tr>
+<tr><td><code>earnings</code></td><td>Today's and this billing cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
+<tr><td><code>preview_documents</code></td><td>The lines and totals documents would have. With <code>files: true</code>, the documents as PDFs marked PREVIEW. Free.</td></tr>
+<tr><td><code>make_documents</code></td><td>Professional: makes the documents with proof, and with <code>send</code> emails them to you or the client.</td></tr>
+</table></div>
+
+<h2 id="api">API</h2>
+<p>The same things over HTTP, for your own scripts, on any account. Make a key on your <a href="/account">account page</a> and send it as <code>Authorization: Bearer wsk_…</code> to <code>https://workstub.dev/v1/…</code>. Errors are <code>{ "error": "…" }</code> with 400, 404 or 409, and 402 when making documents needs Professional (the error then says what your work comes to and links to start it).</p>
+<div class="scroll"><table class="stack">
+<tr><th>Endpoint</th><th>What it does</th></tr>
+<tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details; <code>null</code> clears a field. <code>hideAmounts: true</code> hides money in the app, earnings and the status line.</td></tr>
+<tr><td><code>GET /v1/clients</code>, <code>GET</code>, <code>PUT</code>, <code>DELETE /v1/clients/&lt;name&gt;</code></td><td>Clients. <code>PUT</code> adds one or changes the fields given.</td></tr>
+<tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=]</code></td><td>Entries with your changes; <code>client=none</code> for the unassigned.</td></tr>
+<tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
+<tr><td><code>GET /v1/earnings[?client=][&amp;hide=1]</code></td><td>Today's and this cycle's work and money per client and currency.</td></tr>
+<tr><td><code>POST /v1/documents</code></td><td><code>{client, from, to, make?, exclude?, preview?, send?}</code>. <code>preview: true</code>: lines and totals; <code>preview: "files"</code>: also PDFs marked PREVIEW (both free). Otherwise, with Professional, makes them; <code>send: "me"</code> or <code>"client"</code> emails them.</td></tr>
+<tr><td><code>GET /v1/documents</code></td><td>What was made, to whom it was sent, and approvals.</td></tr>
+</table></div>
+<p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstub/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
+
+<h2 id="helper">The plugin's helper</h2>
+<p>What has to run on your computer is done by a small helper inside the plugin, which the recorder and your agent run for you. It isn't on your PATH and you don't need to type these; they're listed so you know what your agent can do here. On first use, the plugin downloads the helper for your system from the <a href="https://github.com/bureaucrat-ca/workstub/releases">GitHub releases</a> and checks it against the release's <code>SHA256SUMS</code>.</p>
+<div class="search" hidden><label for="cmd-q">Find a command</label><input id="cmd-q" type="search" placeholder="Try sign in, import or key" autocomplete="off" aria-describedby="cmd-n"><p class="hint" id="cmd-n" aria-live="polite"></p></div>
 <div class="scroll"><table class="stack" id="cmd-table">
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>setup --name "Name" [--email …] [--address …] [--phone …] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA] [--notes …]</code></td><td>Your business on invoices: contact details, currency, payment terms, taxes, notes and language. Alone, shows them. <code>""</code> clears a field.</td></tr>
-<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, <code>--send-to-client</code>, <code>--cc</code>, <code>--contact</code>, <code>--due-days</code>, <code>--address</code>, <code>--tax-id</code>, <code>--tax</code>, <code>--notes</code> and <code>--locale</code>.</td></tr>
-<tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules; <code>client remove &lt;name&gt;</code> removes one, its work stays.</td></tr>
-<tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for; a new name adds the client. <code>--none</code>: not client work. <code>--clear</code>: forget your choice.</td></tr>
-<tr><td><code>import [--since date] [--agent claude-code|codex] [--dry-run]</code></td><td>Adds your sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on your computer (Claude Code keeps about 30 days), with only what recording keeps and marked as imported. Then asks once per folder who the work is for. Sessions already recorded or still running are skipped, so it's safe to run again.</td></tr>
-<tr><td><code>app [--port 8080] [--no-open]</code></td><td>Opens <a href="#app">the app</a> in your browser.</td></tr>
-<tr><td><code>log [--client name|none] [--since 2026-12-01]</code></td><td>Recorded sessions with who they are for, active time and summaries. <code>--client none</code>: the unassigned ones.</td></tr>
-<tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
-<tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
-<tr><td><code>hours &lt;client&gt; &lt;session&gt; &lt;date&gt; &lt;hours|reset&gt;</code></td><td>Changes the billable hours of one entry.</td></tr>
-<tr><td><code>entries [--from date] [--to date] [--client name|none]</code></td><td>Every entry (a session's work on one day, or work added by hand), this month by default.</td></tr>
-<tr><td><code>edit &lt;session|latest|key&gt; [--date date] [--hours N|reset] [--description …|reset] [--not-billable] [--client name]</code></td><td>Changes one entry: billed hours, description, billable or not (<code>--billable</code>), or who it's for (<code>--none</code>, <code>--clear</code>; the whole session moves). <code>--date</code> when a session ran on more than one day.</td></tr>
-<tr><td><code>add --date date --hours N --description … [--client name] [--not-billable]</code></td><td>Adds work by hand, like a call. <code>remove &lt;key&gt;</code> deletes it; recorded work can only be made not billable.</td></tr>
-<tr><td><code>make &lt;client&gt; &lt;timesheet|report|invoice|all&gt; [--period …] [--send me|client]</code></td><td>Makes documents now. With Professional, <code>--send me</code> emails them to you and <code>--send client</code> to the client, copied to its cc list and you.</td></tr>
-<tr><td><code>documents</code></td><td>What was made in the app or through the API, and to whom it was emailed.</td></tr>
-<tr><td><code>verify [invoice.json|file.pdf|file.xlsx]</code></td><td>Checks your records, an invoice against them, or a Professional document's proof.</td></tr>
-<tr><td><code>login [email]</code>, <code>logout</code></td><td>Signs in with a code sent by email; there's no password.</td></tr>
-<tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstub Professional.</td></tr>
-<tr><td><code>status</code></td><td>Professional: what's been sent and when the next delivery is.</td></tr>
-<tr><td><code>sync</code></td><td>Professional: sends new work to your account. Runs by itself while you work.</td></tr>
-<tr><td><code>key [--use &lt;recovery code&gt;] [--save [file]] [--new]</code></td><td>Professional: shows your record key's recovery code, uses it on another computer, saves it to a file only you can read, or starts over with a new key.</td></tr>
+<tr><td><code>status [--json]</code></td><td>Whether it's recording, signed in and syncing, whether the records are intact, and how many sessions have no client yet.</td></tr>
+<tr><td><code>login</code>, <code>logout</code></td><td>Signs this computer in to your account in the browser, or out. Signed out, it keeps recording and sends nothing.</td></tr>
+<tr><td><code>sync</code></td><td>Sends new sessions to your account. Runs by itself after each session.</td></tr>
+<tr><td><code>import [--since date] [--agent claude-code|codex] [--dry-run]</code></td><td>Adds your sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on your computer (Claude Code keeps about 30 days), with only what recording keeps and marked as imported. Sessions already recorded or still running are skipped, so it's safe to run again.</td></tr>
+<tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for, when the session-start question is answered. <code>--none</code>: not client work. <code>--clear</code>: forget the choice.</td></tr>
+<tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Saves what a session was about, in your words (the summary skill).</td></tr>
+<tr><td><code>statusline [--install|--uninstall]</code></td><td>Today's hours and this cycle's unbilled amount in Claude Code's status line. See <a href="#statusline">Status line</a>.</td></tr>
+<tr><td><code>key [--use &lt;code&gt;] [--save [file]] [--new]</code></td><td>Shows your record key's recovery code, uses it on another computer, saves it to a file only you can read, or starts over with a new key.</td></tr>
 </table></div>
-<p>Periods: <code>current</code> (so far), <code>last</code>, or any date inside the period. Weeks start on Monday. Add <code>--json</code> to <code>log</code>, <code>hours</code>, <code>setup</code>, <code>client</code>, <code>entries</code>, <code>edit</code>, <code>add</code>, <code>remove</code>, <code>make</code> and <code>documents</code> for scripts and agents. Signed in to Professional, the commands that change your work or make documents work on your account, the same as the app.</p>
+
+<h2 id="statusline">Status line</h2>
+<p>Ask your agent to add your hours to the status line. Claude Code then shows, for example, <code>Today 3 h · $300.00 │ Dec 41.5 h · $4,150.00 unbilled</code>. If you already have a status line, yours comes first, with the same input, and Workstub's segment after it; your settings are backed up first, and removing it puts yours back exactly. The figures come from the last sync, kept in a file on your computer: the status line never uses the network. Turn on <em>Hide amounts</em> in settings, or set <code>WORKSTUB_HIDE_AMOUNTS=1</code>, to show money as ••••.</p>
+<p>Codex has no status line that runs a command: its footer shows only built-in items, or one an MCP tool provides. So this is for Claude Code; in Codex, ask your agent for your earnings.</p>
 
 <h2 id="documents">Documents</h2>
-<p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), made by <code>make</code>, the app or your agent, for a period or any range. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, cc list, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents and emails in English, French or Spanish.</p>
+<p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), for a period or any range, made on your account by your agent, the app or the schedule. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, cc list, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents and emails in English, French or Spanish.</p>
 
 <h2 id="hours">Hours</h2>
-<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstub hours</code> or the app and change any entry before you send.</p>
-<p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; Professional's scheduled documents follow the time zone of the computer that last changed your settings. Each piece of work keeps the day it had where it was recorded, so travelling doesn't move it. Daylight saving changes nothing: hours are the time that actually passed.</p>
-<p>Two sessions at the same time, for one client or two, are each billed as recorded. <code>workstub hours</code>, <code>workstub entries</code> and the app point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
+<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check them (ask your agent, or preview the documents) and change any entry before you send.</p>
+<p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; scheduled documents follow the time zone of the computer that last changed your settings. Each piece of work keeps the day it had where it was recorded, so travelling doesn't move it. Daylight saving changes nothing: hours are the time that actually passed.</p>
+<p>Two sessions at the same time, for one client or two, are each billed as recorded. Entries point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
 <p>Invoices round each line's amount to the cent; the subtotal is the sum of the lines, and each tax is rounded on the subtotal.</p>
 
 <h2 id="recorded">What's recorded</h2>
-<p>Everything stays in <code>~/.workstub</code> on your computer, as plain JSON lines you can read.</p>
+<p>The recorder writes to <code>~/.workstub</code> on your computer, as plain JSON lines you can read.</p>
 <div class="scroll"><table>
 <tr><th>Recorded</th><th>Never recorded</th></tr>
 <tr><td>When each event happened, with the computer's UTC offset</td><td>Prompts and replies</td></tr>
@@ -133,42 +165,16 @@ workstub make acme all</code></pre>
 </table></div>
 
 <h2 id="verify">Verification</h2>
-<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Invoices and reports list the sessions behind them with one root hash over all of them. <code>workstub verify invoice.json</code> confirms the records haven't been changed, removed or reordered since, and that the invoice lists exactly those sessions.</p>
-<p>Documents made by Workstub Professional also carry an invisible proof: Workstub's signature, and a timestamp from an independent authority (DigiCert, or Sectigo), so the time a document was made can be checked without trusting us. Anyone can drop the file on <a href="/verify">workstub.dev/verify</a>, which checks it in the browser without uploading it, or run <code>workstub verify file.pdf</code>. A document that was edited, or saved again by a program that drops the proof, no longer verifies.</p>
+<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Documents list the sessions behind them with one root hash over all of them, so the records can be shown unchanged, not removed and not reordered since.</p>
+<p>Documents made with Workstub Professional also carry an invisible proof: Workstub's signature, and a timestamp from an independent authority (DigiCert, or Sectigo), so the time a document was made can be checked without trusting us. Anyone can drop the file on <a href="/verify">workstub.dev/verify</a>, which checks it in the browser without uploading it. A document that was edited, or saved again by a program that drops the proof, no longer verifies. Previews and the site's samples carry no proof.</p>
 <p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded.</p>
 
-<h2 id="professional">Workstub Professional</h2>
-<p><span data-price="19" data-currency="USD">US$19</span> a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
-<p>Each computer syncs its work to your account: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied. Any time, the app, your agent or <code>make --send</code> can email documents to you or to the client (with its cc list and you).</p>
-<pre><code>workstub login you@example.com
-workstub plan --start
-workstub client acme --invoice month --send-to-client
-workstub sync
-workstub status</code></pre>
-<p><strong>Client sign-off.</strong> Every copy sent to your client has a Review and approve link. Your client approves the documents, or asks you a question that comes to you by email. Approvals are signed and independently timestamped, and show in the app and <code>workstub documents</code>. Links work for 120 days.</p>
-<p><strong>Keep chats</strong> (off by default): <code>workstub setup --keep-chats on</code>. Sync also keeps each session's chat, the transcript your coding agent writes, encrypted on your computer with your record key, so Workstub can't read it. Up to 20 MB per chat. <code>--keep-chats off</code> stops new uploads; add <code>--delete-chats</code> to delete the ones already kept.</p>
-<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. <code>workstub key</code> shows it again, <code>workstub key --save</code> writes it to <code>~/Workstub/workstub-recovery-code.txt</code> (only you can read it), and the app on your computer (<code>workstub app</code>) shows it under Settings. On another computer, sign in and run <code>workstub key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
-<p><strong>Lost the code?</strong> If one of your computers still syncs, run <code>workstub key</code> there. If none does, <code>workstub key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
-
-<h2 id="mcp">MCP server</h2>
-<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstub.dev/mcp</code>. You sign in in the browser, with Google or a code we email you; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
-<pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
-<p>Tools: <code>list_clients</code>, <code>update_client</code>, <code>get_settings</code>, <code>update_settings</code>, <code>list_entries</code>, <code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code>, <code>preview_documents</code> and <code>make_documents</code> (which can also email them).</p>
-
-<h2 id="api">API</h2>
-<p>The same things over HTTP, for your own scripts. With Professional, make a key on your <a href="/account">account page</a> and send it as <code>Authorization: Bearer wsk_…</code> to <code>https://workstub.dev/v1/…</code>. Errors are <code>{ "error": "…" }</code> with 400, 404 or 409.</p>
-<div class="scroll"><table class="stack">
-<tr><th>Endpoint</th><th>What it does</th></tr>
-<tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details; <code>null</code> clears a field.</td></tr>
-<tr><td><code>GET /v1/clients</code>, <code>GET</code>, <code>PUT</code>, <code>DELETE /v1/clients/&lt;name&gt;</code></td><td>Clients. <code>PUT</code> adds one or changes the fields given.</td></tr>
-<tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=]</code></td><td>Entries with your changes; <code>client=none</code> for the unassigned.</td></tr>
-<tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
-<tr><td><code>POST /v1/documents</code>, <code>GET /v1/documents</code></td><td>Preview, make (and with <code>send</code>, email) documents; list what was made.</td></tr>
-</table></div>
-<p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstub/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
+<h2 id="sync">Sync and your record key</h2>
+<p>Each signed-in computer syncs to your account, free or Professional: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. Your code and conversations aren't sent (except chats you choose to keep, with Professional).</p>
+<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. Your agent can show it again or save it to <code>~/Workstub/workstub-recovery-code.txt</code> (only you can read it). On another computer, sign in and give it the code (<code>key --use</code>). <strong>Lost the code?</strong> If one of your computers still syncs, ask for it there. If none does, <code>key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
 
 <h2 id="data">Your data</h2>
-<p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. We delete it 90 days after your plan ends. See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
+<p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. Your records stay while your account exists, with or without a plan, up to 1 GB; 90 days after a Professional plan ends we delete what only Professional made (the list of documents, deliveries and approvals). See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
 </article>
 </main>
 <footer class="site-f"><div class="wrap">

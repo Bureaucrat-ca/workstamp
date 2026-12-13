@@ -303,18 +303,18 @@ test("delivered periods keep their days: the client's copy 48 hours later, and t
   assert.deepEqual(mails.slice(2), [`${EMAIL}: Workstub: Alder, invoice for Dec 7, 2026 to Dec 13, 2026`], "the next week starts on Monday, Dec 7, not a day later");
 });
 
-test("workstub hours: its amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", () => {
+test("the hours' amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", async () => {
   const dir = fresh();
   for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
   recordSession({ id: "other", cwd: "/work/b", start: "2026-12-14T10:05:00-05:00", minutes: 8 });
   const ws = (...a) => workstub(a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_OUT: join(dir, "out") } });
-  ws("client", "add", "Alder", "--rate", "85.5");
   for (const id of ["a1", "a2", "a3"]) assert.equal(ws("assign", `claude-code-${id}`, "Alder").status, 0);
-  const r = ws("hours", "Alder", "--period", "2026-12-15", "--json");
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout).amount, 64.14, "3 × 21.38, as the invoice shows, not 0.75 × 85.5 = 64.13");
-  const text = ws("hours", "Alder", "--period", "2026-12-15").stdout;
-  assert.match(text, /0\.75 billable hours · 64\.14/);
-  assert.match(text, /^2026-12-14 .*\(at the same time as s_[0-9a-f]{6}\)$/m);
-  assert.match(ws("entries", "--from", "2026-12-14", "--to", "2026-12-14").stdout, /unassigned .*\(at the same time as s_[0-9a-f]{6}\)$/m);
+  const call = api(localBook(), { now: () => new Date("2026-12-16T15:00:00Z") });
+  assert.equal((await call("PUT", "/v1/clients/Alder", {}, { rate: 85.5 })).status, 200);
+  const r = await call("POST", "/v1/documents", {}, { client: "Alder", from: "2026-12-14", to: "2026-12-20", preview: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.subtotal, 64.14, "3 × 21.38, as the invoice shows, not 0.75 × 85.5 = 64.13");
+  const day = (await call("GET", "/v1/entries", { from: "2026-12-14", to: "2026-12-14" })).body.entries;
+  assert.ok(day.find((e) => e.client === "Alder").overlaps.length === 1);
+  assert.ok(day.find((e) => e.client === null).overlaps.length === 1);
 });

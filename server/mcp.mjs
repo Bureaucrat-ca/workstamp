@@ -1,5 +1,6 @@
-// The remote MCP server at workstub.dev/mcp: the v1 API (lib/api.mjs) on a Professional
-// account's book, as tools. Stateless Streamable HTTP (POST only, JSON answers); the caller signs
+// The remote MCP server at workstub.dev/mcp: the v1 API (lib/api.mjs) on the account's book, as
+// tools, for every account. Making documents needs Workstub Professional: without it the answer
+// is what the work comes to and the link to upgrade (server/offer.mjs); previews are free. Stateless Streamable HTTP (POST only, JSON answers); the caller signs
 // in through server/oauth.mjs and `run` is app.mjs's v1 call for that account.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -48,11 +49,21 @@ function tools(server, run) {
     (a) => run("POST", "/v1/entries", {}, a));
   tool("delete_entry", "Delete an entry added by hand. Recorded work can't be deleted; set billable false instead.", { ...WRITE, destructiveHint: true },
     { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
-  tool("preview_documents", "The lines and totals documents would have. Nothing is saved or numbered.", READ,
-    { ...range, exclude }, (a) => run("POST", "/v1/documents", {}, { ...a, preview: true }));
+  tool("earnings", "Today's and this billing cycle's work per client: recorded hours, billable hours, unbilled (billable work on no invoice yet: hours and amount at the client's rate) and invoiced amounts. Amounts are per currency, never added across currencies; null when the client has no rate or the user hides amounts.", READ,
+    { client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/earnings", a));
+  server.registerTool("preview_documents", {
+    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document as a PDF marked PREVIEW, with no proof: to look at, not to send. Free on every account.",
+    annotations: READ,
+    inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"), files: z.boolean().optional() },
+  }, async ({ files: withFiles, ...a }) => {
+    const body = await run("POST", "/v1/documents", {}, { ...a, preview: withFiles ? "files" : true });
+    if (!withFiles) return out(body);
+    const { files, ...summary } = body;
+    return { content: [{ type: "text", text: JSON.stringify(summary) }, ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://previews/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } }))] };
+  });
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first.",
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first. Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
       ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),

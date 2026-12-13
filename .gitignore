@@ -7,4 +7,3 @@ __pycache__/
 .vercel/
 docs/PLAN.md
 docs/site-brief.md
-lib/app-assets.gen.mjs

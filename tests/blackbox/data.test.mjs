@@ -1,11 +1,11 @@
-// Your data: downloading it, deleting the account, deletion 90 days after a plan ends, and the
+// Your data: downloading it, deleting the account, what goes 90 days after a plan ends, and the
 // owner's alert when the daily run fails for an account.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, page, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, planTokenOf, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -17,19 +17,19 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const kept = async () => (await server.fake("/fake/store")).json();
 const blobs = async () => (await server.fake("/fake/blobs")).json();
 const schedule = async () => (await server.fake("/fake/schedule")).json();
-const session = (u) => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
+const session = sessionOf;
 
 // A paying user with a client, a synced session and an API key. Returns what's kept for them.
 async function payingUser(email) {
   const u = user(server);
   u.record({ id: "d1", cwd: u.work("acme"), start: server.now().getTime() - 2 * HOUR, minutes: 50, files: ["a.ts"] });
-  u.ws("client", "add", "acme", "--rate", "90", "--email", "billing@acme.test", "--timesheet", "month");
   u.ws("assign", "latest", "acme");
-  u.ws("setup", "--from", "Dana Wu");
-  await signIn(server, u, email);
-  await startPlan(server, u);
-  const synced = u.ws("sync");
+  const synced = await signIn(server, u, email);
   assert.match(synced.out, /Sent 1 session/, synced.out);
+  const api = accountApi(server, u);
+  assert.equal((await api("PUT", "/v1/clients/acme", { rate: 90, email: "billing@acme.test", schedule: { timesheet: "month" } })).status, 200);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Dana Wu" })).status, 200);
+  await startPlan(server, u);
   const key = await server.api("POST", "/api/apikeys", { name: "MCP" }, session(u));
   assert.equal(key.status, 200, JSON.stringify(key.body));
   return { u, key: key.body.key, h: sha(email) };
@@ -52,7 +52,7 @@ test("the download has the readable data and no secrets", async () => {
   const email = "dana@example.com";
   const { u, key, h } = await payingUser(email);
   assert.equal((await server.api("GET", "/api/account/export")).status, 401);
-  const plan = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
+  const plan = await planTokenOf(server, u);
   assert.equal((await server.api("GET", "/api/account/export", null, plan)).status, 401, "signed in on the site, not a plan token");
   const r = await server.api("GET", "/api/account/export", null, session(u));
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -121,12 +121,11 @@ test("deleting the account on the site needs the exact email, ends the plan and 
 
   assert.deepEqual(await heldFor(email, h), nothing);
   assert.equal((await server.api("GET", "/api/plan", null, session(u))).body.plan, null, "the plan is cancelled now");
-  // The computer still holds a plan token from before; it no longer works, and nothing comes back.
+  // The computer still holds its sign-in from before; it no longer works, and nothing comes back.
   const r = u.ws("sync");
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /paid plan/);
+  assert.match(r.out, /account was deleted/);
   assert.deepEqual(await heldFor(email, h), nothing);
-  assert.match(u.ws("plan").out, /no plan/);
 });
 
 test("a daily run with a failing account emails the owner once, without customer addresses", async () => {
@@ -153,7 +152,7 @@ test("a plan that starts again before 90 days keeps everything", async () => {
   const email = "ines@example.com";
   const { u, h } = await payingUser(email);
   const cancel = async () => {
-    const manage = /https?:\/\/\S+/.exec(u.ws("plan", "--manage").out)[0];
+    const manage = (await server.api("POST", "/api/portal", null, session(u))).body.url;
     assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   };
   await cancel();
@@ -172,32 +171,32 @@ test("a plan that starts again before 90 days keeps everything", async () => {
   assert.ok(held.listed && held.records === 1 && held.apikeys.length === 1 && held.items.some((k) => k.startsWith("entries#")), JSON.stringify(held));
 });
 
-test("90 days after a plan ends everything is deleted, and signing up again starts fresh", async () => {
+test("90 days after a plan ends, what only Professional made goes; the records stay and sync goes on free", async () => {
   const email = "theo@example.com";
   const { u, h } = await payingUser(email);
+  const day = server.now().toLocaleDateString("en-CA");
+  assert.equal((await accountApi(server, u)("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"] })).status, 200);
   const before = await heldFor(email, h);
   assert.ok(before.listed && before.records === 1 && before.apikeys.length === 1, JSON.stringify(before));
   assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${server.now().toISOString().slice(0, 7)}`, `keys#${h}`].sort());
-  const manage = /https?:\/\/\S+/.exec(u.ws("plan", "--manage").out)[0];
-  await fetch(manage, { redirect: "manual" });
+  assert.equal((await kept())[`acct#${h}`].documents.length, 1);
+  await fetch((await server.api("POST", "/api/portal", null, session(u))).body.url, { redirect: "manual" });
 
   await schedule();
   await server.advance(89 * DAY);
   await schedule();
-  assert.deepEqual(await heldFor(email, h), before, "nothing deleted at 89 days");
+  assert.equal((await kept())[`acct#${h}`].documents.length, 1, "nothing deleted at 89 days");
   await server.advance(2 * DAY);
   assert.ok((await schedule()).deleted >= 1);
-  assert.deepEqual(await heldFor(email, h), nothing);
+  assert.deepEqual(await heldFor(email, h), before, "records, entries, settings and API keys stay");
+  assert.equal((await kept())[`acct#${h}`].documents, undefined, "the list of documents made is gone");
+  assert.equal((await schedule()).deleted, 0, "nothing more to delete the next day");
 
-  // Back again: a new plan, an empty account that takes this computer's key and new work.
+  // Still a free account: new work syncs.
   await signIn(server, u, email);
-  await startPlan(server, u);
   u.record({ id: "d2", cwd: u.work("acme"), start: server.now().getTime() - HOUR, minutes: 30 });
   const r = u.ws("sync");
   assert.equal(r.code, 0, r.out);
-  const acct = (await kept())[`acct#${h}`];
-  assert.equal(acct.lapsed, undefined);
-  assert.deepEqual(acct.ledger || {}, {});
-  assert.equal((await heldFor(email, h)).listed, true);
-  assert.match(u.ws("status").out, /acme/);
+  assert.match(r.out, /Sent 1 session/);
+  assert.equal((await heldFor(email, h)).records, 2);
 });

@@ -244,7 +244,7 @@ describe("sending documents by email", () => {
     await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
     const r = await call("POST", "/v1/documents", {}, { ...range, send: "me" });
     assert.equal(r.status, 400);
-    assert.match(r.body.error, /^Sending email needs Workstub's server \(sign in with workstub plan\)/);
+    assert.match(r.body.error, /^Sending email needs Workstub's server/);
     assert.equal((await call("GET", "/v1/documents")).body.documents.length, 0);
   });
 

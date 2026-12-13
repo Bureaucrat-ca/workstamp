@@ -26,7 +26,7 @@ code,pre,kbd{font-family:var(--mono)}
 .skip:focus{top:8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* Header: brand, main links, trial button; on phones the GitHub and trial links move to a menu */
+/* Header: brand, main links, Professional button; on phones the GitHub and Professional links move to a menu */
 .site-h{border-bottom:1px solid var(--border);background:#fff}
 .site-h .wrap{height:64px;display:flex;align-items:center;gap:16px}
 .brand{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-weight:700;font-size:19px;letter-spacing:-.01em;text-decoration:none;flex:none}

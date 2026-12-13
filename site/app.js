@@ -1,15 +1,11 @@
-// The Workstub app: your work, documents and settings, over the API (lib/api.mjs).
-// On this computer (workstub app) the token comes in the URL as #local=...; on workstub.dev it
-// is the Professional plan token, got with the account sign-in.
+// The Workstub app at workstub.dev/app (Professional): your work, documents and settings, over
+// the API (lib/api.mjs), with the plan token got with the account sign-in.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
 
-const hash = new URLSearchParams(location.hash.slice(1));
-if (hash.get("local")) { store(sessionStorage).set("ws-local", hash.get("local")); history.replaceState(null, "", location.pathname + location.search); }
-const local = store(sessionStorage).get("ws-local");
-let token = local;
-let accountEmail = null; // on workstub.dev: who "Email to me" goes to
+let token = null;
+let accountEmail = null; // who "Email to me" goes to
 
 async function call(method, path, body, bearer = token) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer }, body: body ? JSON.stringify(body) : undefined });
@@ -41,6 +37,27 @@ async function loadClients() {
   renderClients();
 }
 
+// --- Earnings, at the top: today and this billing cycle per client (GET /v1/earnings) -----------
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const cycleLabel = ({ kind, from, to }) => (kind === "month" ? MONTH[Number(from.slice(5, 7)) - 1] : kind === "week" ? `Week of ${from.slice(5)}` : `${from.slice(5)} to ${to.slice(5)}`);
+const amount = (n, cur, hidden) => (hidden ? "••••" : n == null ? null : money(n, cur));
+async function loadEarnings() {
+  try {
+    const e = await call("GET", "/v1/earnings");
+    $("earn").replaceChildren(...e.clients.map((c) => {
+      const today = amount(c.today.amount, c.currency, e.hidden), unbilled = amount(c.cycle.unbilled.amount, c.currency, e.hidden), invoiced = amount(c.cycle.invoiced.amount, c.currency, e.hidden);
+      const make = el("a", { href: "#make", textContent: "Make documents" });
+      make.addEventListener("click", () => { $("m-client").value = c.client; $("m-from").value = c.cycle.from; $("m-to").value = c.cycle.to; excluded.clear(); });
+      return el("div", { className: "c" },
+        el("b", { textContent: c.client }),
+        el("span", { textContent: `Today ${c.today.recorded.toFixed(2)} h recorded · ${c.today.billable.toFixed(2)} h billable${today ? ` · ${today}` : ""}` }),
+        el("span", { textContent: `${cycleLabel(c.cycle)} ${c.cycle.billable.toFixed(2)} h billable · ${c.cycle.unbilled.hours.toFixed(2)} h unbilled${unbilled ? ` (${unbilled})` : ""}${c.cycle.invoiced.count ? ` · ${c.cycle.invoiced.count} invoiced${invoiced ? ` (${invoiced})` : ""}` : ""}` }),
+        make);
+    }));
+    $("earn").hidden = !e.clients.length;
+  } catch (x) { $("earn").hidden = true; }
+}
+
 // --- Tabs ---------------------------------------------------------------------------------------
 const TABS = ["work", "make", "settings"];
 function showTab() {
@@ -60,6 +77,7 @@ $("w-filter").addEventListener("submit", (e) => e.preventDefault());
 
 async function loadWork() {
   showErr($("w-err"));
+  loadEarnings();
   const [from, to, client] = [$("w-from").value, $("w-to").value, $("w-client").value];
   if (!from || !to) return;
   try {
@@ -141,7 +159,7 @@ function askRow(list) {
 
 async function patch(entry, body) {
   showErr($("w-err"));
-  try { return await call("PATCH", `/v1/entries/${enc(entry.key)}`, body); }
+  try { const x = await call("PATCH", `/v1/entries/${enc(entry.key)}`, body); loadEarnings(); return x; }
   catch (e) { showErr($("w-err"), e); return null; }
 }
 
@@ -168,7 +186,7 @@ function workRow(e) {
     del = el("button", { type: "button", className: "del", textContent: "Delete" });
     del.setAttribute("aria-label", `Delete work added by hand, ${e.date}`);
     del.addEventListener("click", async () => {
-      try { await call("DELETE", `/v1/entries/${enc(e.key)}`); tr.remove(); } catch (x) { showErr($("w-err"), x); }
+      try { await call("DELETE", `/v1/entries/${enc(e.key)}`); tr.remove(); loadEarnings(); } catch (x) { showErr($("w-err"), x); }
     });
   }
   tr.append(
@@ -264,14 +282,14 @@ $("m-make").addEventListener("submit", async (ev) => {
     $("m-status").textContent = files.map((f) => f.name).join(", ");
     offerSend(made);
     loadDocuments();
+    loadEarnings();
   } catch (e) { showErr($("m-err"), e); }
   $("m-go").disabled = false;
 });
 
-// After making, on workstub.dev (this computer has no mail service): email the same documents to
-// you, or to the client if it has an email, once the recipients are confirmed.
+// After making: email the same documents to you, or to the client if it has an email, once the
+// recipients are confirmed.
 function offerSend(made) {
-  if (local) return;
   const c = clients.find((x) => x.name === made.client);
   const button = (text, send, [to, ...cc]) => {
     const b = el("button", { type: "button", textContent: text });
@@ -336,10 +354,10 @@ async function loadSettings() {
     for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
     defaultLocale = s.locale || "";
     f.elements.keepChats.checked = !!s.keepChats;
+    f.elements.hideAmounts.checked = !!s.hideAmounts;
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
-    await loadRecovery();
   } catch (e) { showErr(f.querySelector(".err"), e); }
 }
 
@@ -348,9 +366,9 @@ $("s-biz").addEventListener("submit", async (ev) => {
   const f = ev.target, out = f.querySelector(".err"), status = f.querySelector(".status");
   showErr(out); status.textContent = "";
   const v = (k) => blankNull(f.elements[k].value.trim());
-  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale"), keepChats: f.elements.keepChats.checked };
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale"), keepChats: f.elements.keepChats.checked, hideAmounts: f.elements.hideAmounts.checked };
   for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
-  try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; } catch (e) { showErr(out, e); }
+  try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; loadEarnings(); } catch (e) { showErr(out, e); }
 });
 
 const DOCS = [["timesheet", "Timesheet"], ["report", "Work report"], ["invoice", "Invoice"]];
@@ -422,20 +440,6 @@ $("s-add").addEventListener("submit", async (ev) => {
   try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; open.add(name); await loadClients(); } catch (e) { showErr($("c-err"), e); }
 });
 
-// The recovery code: only the app on this computer can show it (workstub.dev never has it).
-async function loadRecovery() {
-  const box = $("s-recovery");
-  if (!local) return;
-  const { code } = await call("GET", "/local/recovery-code");
-  box.querySelector("[data-hosted]").hidden = true;
-  box.querySelector(code ? "[data-local]" : "[data-none]").hidden = false;
-  if (!code) return;
-  const status = box.querySelector(".status");
-  $("s-code-show").onclick = () => { const shown = $("s-code").textContent === code; $("s-code").textContent = shown ? code.replace(/\w/g, "·") : code; $("s-code-show").textContent = shown ? "Show" : "Hide"; };
-  $("s-code-copy").onclick = async () => { try { await navigator.clipboard.writeText(code); status.textContent = "Copied."; } catch { status.textContent = "Couldn't copy: use Show."; } };
-  $("s-code-download").onclick = () => download({ name: "workstub-recovery-code.txt", type: "text/plain", data: btoa(`Workstub: the recovery code for your record key\n\n  ${code}\n\nOn another computer, sign in and run: workstub key --use <code>\nKeep it private.\n`) });
-}
-
 // --- Start --------------------------------------------------------------------------------------
 function gate(text, link) {
   $("gate-link").textContent = link;
@@ -443,23 +447,18 @@ function gate(text, link) {
 }
 
 async function start() {
-  if (local) {
-    // The page is served by workstub on this computer: the site's other pages are on workstub.dev.
-    for (const a of document.querySelectorAll(".site-h a[href^='/'], .site-f a[href^='/']")) a.href = "https://workstub.dev" + a.getAttribute("href");
-    document.querySelector("[data-consent]")?.remove();
-  } else {
-    document.head.append(el("script", { src: "/analytics.js", defer: true }));
-    const session = store(localStorage).get("ws-session");
-    if (!session) return gate("", "Sign in");
-    try {
-      const p = await call("GET", "/api/plan", null, session);
-      if (!p.token) return gate("", "Start Workstub Professional");
-      token = p.token;
-      accountEmail = p.email;
-    } catch { return gate("", "Sign in"); }
-  }
+  document.head.append(el("script", { src: "/analytics.js", defer: true }));
+  const session = store(localStorage).get("ws-session");
+  if (!session) return gate("", "Sign in");
+  try {
+    const p = await call("GET", "/api/plan", null, session);
+    if (!p.token) return gate("", "Start Workstub Professional");
+    token = p.token;
+    accountEmail = p.email;
+  } catch { return gate("", "Sign in"); }
   $("ui").hidden = false;
   try { await loadClients(); } catch (e) { showErr($("w-err"), e); }
+  loadEarnings();
   showTab();
 }
 start();

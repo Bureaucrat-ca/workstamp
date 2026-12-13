@@ -29,7 +29,7 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
       }
       return out;
     },
-    async checkout({ email, lookupKey, seats, success, cancel, trial = 0 }) {
+    async checkout({ email, lookupKey, seats, success, cancel }) {
       const price = (await call("/prices?active=true&lookup_keys[]=" + lookupKey)).data[0];
       if (!price) throw new Error("No Stripe price " + lookupKey + ": run scripts/stripe_setup.mjs");
       const [customer] = await customersFor(email);
@@ -40,8 +40,6 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
         "line_items[0][quantity]": String(seats),
         "subscription_data[metadata][account]": email,
         "subscription_data[metadata][app]": "workstub",
-        // A free month with the card taken up front, as BuildData's feeds do; once per customer.
-        ...(trial ? { "subscription_data[trial_period_days]": String(trial), payment_method_collection: "always" } : {}),
         ...managed(),
         success_url: success,
         cancel_url: cancel,

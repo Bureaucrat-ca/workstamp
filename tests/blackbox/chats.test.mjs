@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
-import { signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -32,16 +32,16 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   await startPlan(server, u);
   const chats = async () => (await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`));
 
-  // Off by default: only records go.
-  assert.match(u.ws("sync").out, /Sent 2 sessions/);
+  // Off by default: only records go (sent when signing in).
+  assert.match(u.ws("sync").out, /up to date/);
   assert.deepEqual(await chats(), []);
-  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
+  const plan = () => sessionOf(u);
   assert.equal((await server.api("GET", "/v1/settings", null, plan())).body.keepChats, undefined);
 
   // On: the next sync sends the chat of the session that has one, unreadable to the server.
-  const on = u.ws("setup", "--keep-chats", "on");
-  assert.equal(on.code, 0, on.out);
-  assert.match(on.out, /chats kept/);
+  // (The agent turns it on through the account's settings; the computer learns it on sync.)
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
   assert.equal((await server.api("GET", "/v1/settings", null, plan())).body.keepChats, true);
   u.ws("sync");
   let kept = await chats();
@@ -60,23 +60,23 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.match(u.ws("sync").out, /chat not kept: over 20 MB/);
 
   // Your data lists them like records.
-  const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
+  const session = sessionOf(u);
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.chats.items.map((c) => c.session), ["claude-code-c2"]);
   assert.deepEqual(exported.records.items.map((r) => r.session).sort(), ["claude-code-c1", "claude-code-c2"]);
 
-  // Off stops uploads; with --delete-chats the uploaded ones go too, records stay.
+  // Off stops uploads; deleting them removes the uploaded ones, records stay.
   writeFileSync(chat, "{}\n");
-  const off = u.ws("setup", "--keep-chats", "off", "--delete-chats");
-  assert.equal(off.code, 0, off.out);
-  assert.match(off.out, /Deleted 1 uploaded chat/);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: false })).status, 200);
+  const del = await server.api("DELETE", "/api/sync/chats", null, session);
+  assert.equal(del.status, 200, JSON.stringify(del.body));
   assert.deepEqual(await chats(), []);
   u.ws("sync");
   assert.deepEqual(await chats(), [], "nothing sent once off");
   assert.equal((await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)).length, 2);
 
   // Deleting the account removes chats with everything else under the account's records.
-  assert.equal(u.ws("setup", "--keep-chats", "on").code, 0);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
   writeFileSync(chat, "{\"a\":1}\n");
   u.ws("sync");
   assert.equal((await chats()).length, 1);
@@ -84,10 +84,14 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.deepEqual((await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)), []);
 });
 
-test("without Professional, keeping chats is a setting that sends nothing", () => {
+test("without Professional, keeping chats is a setting that sends nothing", async () => {
   const u = user(server);
-  const r = u.ws("setup", "--keep-chats", "on");
-  assert.equal(r.code, 0, r.out);
-  assert.equal(JSON.parse(u.ws("setup", "--json").out).keepChats, true);
-  assert.match(u.ws("setup", "--keep-chats", "maybe").out, /on or off/);
+  u.session("claude-code", "f1", u.work("acme"), ["a.ts"]);
+  await signIn(server, u, "free-chats@example.com");
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
+  assert.match((await api("PATCH", "/v1/settings", { keepChats: "maybe" })).body.error, /keepChats must be true or false/);
+  u.ws("sync");
+  const h = sha("free-chats@example.com");
+  assert.deepEqual((await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`)), []);
 });

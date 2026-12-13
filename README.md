@@ -3,8 +3,9 @@
 Timesheets and invoices from your coding sessions.
 
 Workstub records your Claude Code and Codex sessions on your computer: when you worked, which
-files you touched, which programs ran. It turns that record into an Excel timesheet, a work
-report and an invoice for each client, with no prompts or code ever stored.
+files you touched, which programs ran. Your coding agent then works with your Workstub account:
+your hours, clients and earnings, and an Excel timesheet, a work report and an invoice for each
+client. No prompts or code are ever stored.
 
 [workstub.dev](https://workstub.dev) · [Documentation](https://workstub.dev/docs) · [Releases](https://github.com/bureaucrat-ca/workstub/releases)
 
@@ -24,40 +25,37 @@ codex plugin marketplace add bureaucrat-ca/workstub
 codex plugin add workstub@workstub
 ```
 
-**The `workstub` command**, for your terminal:
+Recording starts with your next session. Then ask your agent to sign this computer in to
+Workstub: it opens the sign-in in your browser (Google or an emailed code; free, no card), and
+the computer's sessions sync to your account from then on. Connect the MCP server too (`/mcp`,
+then *workstub*, in Claude Code).
 
-```sh
-curl -fsSL https://workstub.dev/install.sh | sh
-```
-
-Nothing else to install: the recorder is a shell script, and the command is a single program
-downloaded from this repository's releases and checked against their SHA256 sums.
-
-Recording starts with your next session.
+Nothing else to install. The recorder is a shell script; what else has to run on your computer
+(sign-in, sync, import, the status line, your record key) is a small helper inside the plugin,
+downloaded from this repository's releases on first use and checked against their SHA256 sums.
+It isn't a command you install or type.
 
 ## Use
 
-```sh
-workstub setup --name "Your business"
-workstub client add northwind --rate 110
-workstub log --client northwind
-workstub hours northwind
-workstub make northwind all
-```
+Ask your agent, for example:
+
+- "How much have I made this month?"
+- "Who are this week's unassigned sessions for?"
+- "Add a 2-hour call with Northwind yesterday."
+- "Import my sessions from before I installed Workstub."
+- "Preview Northwind's November invoice." / "Make it and email it to them."
+- "Add my hours to the status line."
 
 When a session starts in a folder where Workstub can't tell who it is for, your agent asks
 (a client, a new client, or not client work). Sessions in a folder where you always chose the
-same client get it automatically; change any with `workstub assign`. `make` writes a timesheet (`.xlsx`), a work report (PDF)
-and an invoice (PDF) for the current period to `~/Workstub/<client>/`, in the client's language
-(English, French or Spanish), with your taxes and terms. Hours are active time, with gaps over ten
-minutes left out, rounded to the quarter hour; change any entry with `workstub edit`, or add work
-by hand with `workstub add`. Run `workstub help` for every command.
-
-`workstub app` opens the app in your browser on this computer's records: Work (see, change and
-add entries), Make (documents for any range) and Settings (your business and clients).
+same client get it automatically. Hours are active time, with gaps over ten minutes left out,
+rounded to the quarter hour; change any entry or add work by hand through your agent. Documents
+are in the client's language (English, French or Spanish), with your taxes and terms.
 
 In your agent, `/workstub:summary` describes the current session in plain words for the client,
-and `/workstub:report` shows sessions and makes documents.
+and `/workstub:report` does the rest. Your agent uses the account through the MCP server
+(`https://workstub.dev/mcp`); your scripts can use the [/v1 API](lib/api.mjs) with a key from
+the account page.
 
 ## What's recorded
 
@@ -71,43 +69,47 @@ Everything stays in `~/.workstub` as plain JSON lines you can read.
 | Program names, such as `npm test` | Full commands and arguments |
 | The session's folder | Anything that looks like a key, token or password |
 
-Each line holds the hash of the one before it. `workstub verify` shows whether any record was
-changed, removed or reordered, and whether an invoice matches the records behind it. It does
-not show that the work was correct or that all work was recorded.
+Each line holds the hash of the one before it, so a document can show the records behind it
+weren't changed, removed or reordered. That doesn't show the work was correct or that all work
+was recorded.
 
-## Workstub Professional
+## Free and Professional
 
-The command above is free and works offline. Professional (US$19 a month, first 30 days free,
-card required) delivers the paperwork for you:
+**Free:** recording, and a free account. Every computer you sign in on syncs to it; your agent
+uses it through the MCP server and your scripts through the API: hours, clients, earnings, and
+previews of your documents (PDFs marked PREVIEW, with no proof, not valid as the real thing).
+A free account stores your records on our servers: settings, clients and one readable entry per
+session and day (never the folder: a hash of it); full records encrypted with a key only you
+hold. Up to 1 GB, kept while the account exists.
 
-- weekly Excel timesheets, work reports and invoices, each on its own schedule per client,
-  emailed to you;
-- optionally sent to your client after you've had 48 hours to check them, or emailed any time;
-- the app at [workstub.dev/app](https://workstub.dev/app), an MCP server for your agent at
-  `https://workstub.dev/mcp` (browser sign-in; the plugins include it) and the
-  [/v1 API](lib/api.mjs) with keys from your account page, all on your work from every computer;
-- client sign-off: a Review and approve link in each client copy, with the approval stamped;
-- optionally, your agent chats kept encrypted (`workstub setup --keep-chats on`);
-- an invisible proof in each document, with an independent timestamp, that anyone can check at
-  [workstub.dev/verify](https://workstub.dev/verify).
+**Workstub Professional** (US$19 a month, charged when you start; cancel anytime, your records
+stay yours) does the paperwork:
 
-Each computer syncs your settings, clients and one entry per session and day; full records are
-backed up encrypted with a key only you hold, and folder names never leave the computer. Save the
-key's recovery code (`workstub key --save`); other computers need it (`workstub key --use <code>`).
-Lost it on every computer? `workstub key --new` starts over: the old encrypted backups are deleted
-and each computer sends its records again with the new key. Download
-or delete your data any time; it's deleted 90 days after your plan ends. Start at
-[workstub.dev/account](https://workstub.dev/account) or with `workstub plan --start`.
+- timesheets, work reports and invoices made on your account, each with an invisible proof and an
+  independent timestamp that anyone can check at [workstub.dev/verify](https://workstub.dev/verify);
+- delivery on each client's schedule by email, even with your computers off, and any time you ask;
+- client copies after you've had 48 hours to check them, with a Review and approve link and the
+  approval stamped;
+- the app at [workstub.dev/app](https://workstub.dev/app);
+- optionally, your agent chats kept encrypted with your key.
+
+Save your record key's recovery code (ask your agent for it); other computers need it. Lost it on
+every computer? Starting over deletes the old encrypted backups and each computer sends its
+records again with a new key. Download or delete your data any time. If you cancel, recording,
+sync, the MCP server and the API keep working; 90 days after the plan ends what only Professional
+made on our side (the documents list, deliveries, approvals) is deleted. Start at
+[workstub.dev/account](https://workstub.dev/account).
 
 ## Development
 
 ```sh
 npm ci
 npm test            # unit tests
-npm run blackbox    # the real CLI, hooks and site against a local server with fakes
+npm run blackbox    # the real helper, hooks, MCP, API and site against a local server with fakes
 ```
 
-`scripts/build.sh` builds the standalone programs; pushing a `v*` tag releases them.
+`scripts/build.sh` builds the plugin's helper as standalone programs; pushing a `v*` tag releases
+them for `bin/workstub` to download.
 See [AGENTS.md](AGENTS.md) for how the code is laid out.
 
 ## License
