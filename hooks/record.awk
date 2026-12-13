@@ -21,6 +21,9 @@ BEGIN {
   SUBCMDS = " git npm pnpm yarn bun cargo go uv pip make docker kubectl gh npx deno dotnet mvn gradle rails python node "
   NF_ = 0
 }
+# Anything before the payload's first brace (a byte-order mark) goes: awks that read UTF-8, like
+# macOS's, see a BOM as one character and others as three bytes, so it's removed by position.
+NR == 1 && mode != "ask" { sub(/^[^{]*/, "") }
 { src = src (NR > 1 ? "\n" : "") $0 }
 END { if (mode == "ask") ask(); else { parse(src); emit() } }
 
