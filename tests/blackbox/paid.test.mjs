@@ -125,7 +125,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   await server.fake("/fake/schedule");
   const toClient = await sent("billing@northwind.test");
   assert.equal(toClient.length, 1, "the client copy goes once");
-  assert.equal(toClient[0].cc, "lena@example.com");
+  assert.deepEqual(toClient[0].cc, ["lena@example.com"]);
   assert.equal(toClient[0].replyTo, "lena@example.com");
   assert.match(toClient[0].subject, /^Lena Ortiz: /);
   assert.deepEqual([...toClient[0].attachments].sort(), [...names].sort(), "same documents, same invoice number");
@@ -288,6 +288,44 @@ test("plans end: cancel in the portal, and once the plan lapses nothing is deliv
 
   await startPlan(server, u);
   assert.match(u.ws("plan").out, /Workstamp Professional, active until/);
+});
+
+test("a French-speaking client: their own contact, copies, terms and notes, and a client copy in French", async () => {
+  await moveTo(3, 15);
+  const u = user(server);
+  const dir = u.work("boreal");
+  u.record({ id: "f1", cwd: dir, start: server.now().getTime() - 3 * HOUR, minutes: 90, files: ["a.ts"] });
+  u.ws("setup", "--from", "Nora Lee", "--due-days", "15");
+  const bad = u.ws("client", "add", "boreal", "--email", "factures@boreal", "--locale", "fr-CA");
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /email must be an email address/);
+  assert.match(u.ws("client", "add", "boreal", "--cc", "a@b.test,nope").out, /each cc must be an email address/);
+  assert.match(u.ws("client", "add", "boreal", "--locale", "french").out, /locale must look like/);
+  const added = u.ws("client", "add", "boreal", "--rate", "100", "--email", "factures@boreal.test", "--cc", "compta@boreal.test, cfo@boreal.test", "--contact", "Élise Tremblay", "--due-days", "45", "--notes", "Bon de commande 4471", "--locale", "fr-CA");
+  assert.equal(added.code, 0, added.out);
+  assert.match(added.out, /attn Élise Tremblay · cc compta@boreal\.test, cfo@boreal\.test · due in 45 days · fr-CA/);
+  u.ws("assign", "latest", "boreal");
+  await signIn(server, u, "nora@example.com");
+  await startPlan(server, u);
+  const made = u.ws("make", "boreal", "invoice", "--to-client");
+  assert.equal(made.code, 0, made.out);
+  assert.match(made.out, /sent to factures@boreal\.test, with you copied/);
+
+  const [copy] = await sent("factures@boreal.test");
+  assert.deepEqual(copy.cc, ["compta@boreal.test", "cfo@boreal.test", "nora@example.com"]);
+  assert.equal(copy.replyTo, "nora@example.com");
+  assert.match(copy.subject, /^Nora Lee : facture, du \d+ \S+ 20\d\d au \d+ \S+ 20\d\d$/);
+  for (const to of ["compta@boreal.test", "cfo@boreal.test", "nora@example.com"]) assert.ok((await sent(to)).some((m) => m.copyOf === "factures@boreal.test"), to);
+  const letter = (await lastMail("factures@boreal.test")).text;
+  assert.match(letter, /^Bonjour Élise Tremblay,\n\nVeuillez trouver ci-joint la facture du /);
+  assert.match(letter, /Nora Lee/);
+
+  const json = files(u, "boreal", "invoice").find((f) => f.endsWith(".json"));
+  const inv = JSON.parse(readFileSync(json, "utf8"));
+  assert.equal(Date.parse(inv.due) - Date.parse(inv.issued), 45 * DAY, "the client's 45 days, not your 15");
+  const text = execFileSync("pdftotext", ["-layout", json.replace(".json", ".pdf"), "-"]).toString().replace(/\s+/g, " ");
+  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "Bon de commande 4471", "TOTAL À PAYER, CAD", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
+  assert.ok(!text.includes("?"), text);
 });
 
 test("sign-in: wrong codes are limited, sessions expire", async () => {

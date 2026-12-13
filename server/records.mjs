@@ -11,7 +11,7 @@
 // <h> is a hash of the account email.
 import { createHash } from "node:crypto";
 import { DOCS, localDate } from "../lib/deliver.mjs";
-import { REVIEW_MS, due, letter, listFor, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
+import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { mergeAssignments } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
@@ -116,6 +116,8 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
   }
 
   const contractorOf = (a) => ({ name: a.config.profile.from || a.email, email: a.config.profile.email || a.email });
+  // A client's copy goes to its billing address, copied to its cc list and you; replies come to you.
+  const sendCopy = (a, c, items, files) => mail(c.email, clientSubject({ c, me: a.config.profile, items }), letter({ name: "", c, me: a.config.profile, items, forClient: true }), attach(files), { cc: [...(c.cc || []), a.email], replyTo: a.email });
   const attach = (files) => files.filter(([n]) => !n.endsWith(".json")).map(([n, data]) => ({ name: n, data: data.toString("base64") }));
 
   async function build(a, name, doc, period, number) {
@@ -167,7 +169,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
         if (!ready.length) continue;
         const copies = [];
         for (const r of ready) { const out = await build(a, name, r.doc, r.period, r.period.number); copies.push(...out.files); }
-        if (copies.length) await mail(c.email, `${a.config.profile.from || "Your contractor"}: ${ready.map((r) => r.doc).join(", ")}, ${periodName(ready[0].period)}`, letter({ name, c, me: a.config.profile, items: ready, forClient: true }), attach(copies), { cc: email, replyTo: email });
+        if (copies.length) await sendCopy(a, c, ready, copies);
         for (const r of ready) r.period.clientSent = at.toISOString();
         await saveAccount(a);
         log(`${name}: copy to ${c.email}`);
@@ -192,7 +194,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
       if (out.empty) return { period, files: [] };
       const items = [{ doc, period }];
       if (send) await mail(email, `Workstamp: ${client}, ${doc} for ${periodName(period)}`, letter({ name: client, c, me: a.config.profile, items }), attach(out.files));
-      if (toClient) await mail(c.email, `${a.config.profile.from || "Your contractor"}: ${doc}, ${periodName(period)}`, letter({ name: client, c, me: a.config.profile, items, forClient: true }), attach(out.files), { cc: email, replyTo: email });
+      if (toClient) await sendCopy(a, c, items, out.files);
       return { period, files: out.files.map(([name, data]) => ({ name, data: data.toString("base64") })) };
     });
   }

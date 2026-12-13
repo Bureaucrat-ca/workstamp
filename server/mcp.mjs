@@ -16,11 +16,21 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with rate, currency, email and delivery schedule.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with rate, currency, email, cc, contact, payment terms, notes, locale and delivery schedule.", READ, null, () => run("GET", "/v1/clients"));
+  tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client.", WRITE, {
+    name: z.string().describe("Client name"),
+    email: text(200).describe("Billing address: client copies go here"), cc: z.array(z.string()).max(5).nullable().optional().describe("Up to 5 more addresses copied on client copies"),
+    contact: text(120).describe("Who to address (\"Attn\")"), address: text(400), taxId: text(60), notes: text(1000).describe("On this client's invoices instead of yours, e.g. a PO number"),
+    rate: z.number().min(0).nullable().optional(), currency: z.string().nullable().optional().describe("3-letter code like CAD"),
+    paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
+    locale: z.string().nullable().optional().describe("Like fr-CA, es-MX or en-US: the documents' language (en, fr, es) and date, number and money format"),
+    taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
+    sendToClient: z.boolean().optional(),
+  }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
   tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
     name: text(120), address: text(400), email: text(200), phone: text(60), notes: text(1000),
-    locale: z.string().nullable().optional().describe("Like en-CA or fr"),
+    locale: z.string().nullable().optional().describe("Like en-CA or fr: the default for clients without their own"),
     currency: z.string().nullable().optional().describe("3-letter code like CAD"),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),

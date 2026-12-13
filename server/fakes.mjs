@@ -77,8 +77,9 @@ export function installFakes() {
     store, stripe, now, key: privateKey, blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
-      sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(cc ? { cc, replyTo } : {}) });
-      if (cc) sent.push({ to: cc, copyOf: to, subject, attachments: attachments.map((a) => a.name) });
+      const copies = [cc ?? []].flat();
+      sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(copies.length ? { cc: copies, replyTo } : {}) });
+      for (const c of copies) sent.push({ to: c, copyOf: to, subject, attachments: attachments.map((a) => a.name) });
     },
   };
   function page(url, res) {

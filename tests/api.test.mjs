@@ -90,6 +90,17 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual((await call("GET", "/v1/clients")).body.clients.map((x) => x.name).sort(), ["Alderbrook", "Northwind"]);
       assert.equal((await call("PUT", "/v1/clients/a%2Fb", {}, {})).status, 400);
       assert.equal((await call("PUT", "/v1/clients/X", {}, { schedule: { invoice: "daily" } })).status, 400);
+      const more = await call("PUT", "/v1/clients/Northwind", {}, { contact: "Claire Dubé", cc: ["ops@northwind.example", "cfo@northwind.example"], paymentTermsDays: 45, notes: "PO 4471", locale: "fr-CA" });
+      assert.equal(more.status, 200, JSON.stringify(more.body));
+      assert.deepEqual([more.body.contact, more.body.cc, more.body.paymentTermsDays, more.body.notes, more.body.locale], ["Claire Dubé", ["ops@northwind.example", "cfo@northwind.example"], 45, "PO 4471", "fr-CA"]);
+      assert.equal((await call("GET", "/v1/clients/Northwind")).body.paymentTermsDays, 45);
+      for (const bad of [{ email: "not an email" }, { email: "ap@northwind" }, { cc: ["ok@x.example", "nope"] }, { cc: "a@x.example" }, { cc: ["a@x.ca", "b@x.ca", "c@x.ca", "d@x.ca", "e@x.ca", "f@x.ca"] }, { locale: "french" }, { locale: "xx-YY" }, { paymentTermsDays: 400 }, { contact: 5 }]) {
+        const r = await call("PUT", "/v1/clients/Northwind", {}, bad);
+        assert.equal(r.status, 400, JSON.stringify(bad));
+        assert.ok(r.body.error);
+      }
+      const cleared = await call("PUT", "/v1/clients/Northwind", {}, { cc: null, locale: null, paymentTermsDays: null });
+      assert.deepEqual([cleared.body.cc, cleared.body.locale, cleared.body.paymentTermsDays], [undefined, undefined, undefined]);
       assert.equal((await call("DELETE", "/v1/clients/Northwind")).status, 200);
       assert.equal((await call("GET", "/v1/clients/Northwind")).status, 404);
     });
@@ -136,7 +147,7 @@ for (const [where, open] of Object.entries(books)) {
     test("documents: choose a range, leave entries out, get totals with taxes, then the files", async () => {
       const call = await open();
       await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist", taxIds: [{ name: "GST/HST", number: "123456789 RT0001" }], taxes: [{ name: "GST", rate: 5 }, { name: "QST", rate: 9.975 }] });
-      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100, address: "1 Main St\nToronto ON", taxId: "987654321" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100, address: "1 Main St\nToronto ON", taxId: "987654321", paymentTermsDays: 45, locale: "fr-CA" });
       const [a, b] = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2026-12-31", client: "Alderbrook" })).body.entries;
       const extra = (await call("POST", "/v1/entries", {}, { client: "Alderbrook", date: "2026-12-10", hours: 0.5, description: "Call about the launch" })).body;
 
@@ -162,6 +173,9 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal(inv.subtotal, 200);
       assert.equal(inv.total, 229.95);
       assert.equal(inv.to.taxId, "987654321");
+      assert.equal(inv.due, "2027-01-28", "the client's own payment terms");
+      assert.equal(inv.locale, "fr-CA");
+      assert.match(inv.period, /^Travaux du 7 décembre 2026 au 13 décembre 2026$/);
       assert.equal(inv.from.taxIds[0].number, "123456789 RT0001");
       assert.equal(made.body.document.number, inv.number);
       assert.ok(made.body.files.find((f) => f.name.endsWith(".pdf")).data.length > 1000);

@@ -263,12 +263,24 @@ const readRows = (box, shape) => [...box.querySelectorAll(".row")].map((r) => Ob
   return [k, type === "number" ? Number(v) : v || undefined];
 }))).filter((x) => x.name);
 
+// Locales for documents: the language (English, French or Spanish) and how dates, numbers and
+// money are written. "" is the default: yours for a client, en-CA for your settings.
+const LOCALES = ["en-CA", "en-US", "en-GB", "fr-CA", "fr-FR", "es-ES", "es-MX"];
+const localeName = (l) => new Intl.DisplayNames(["en"], { type: "language" }).of(l);
+function localeOptions(sel, current, blank) {
+  const list = current && !LOCALES.includes(current) ? [...LOCALES, current] : LOCALES;
+  sel.replaceChildren(el("option", { value: "", textContent: blank }), ...list.map((l) => el("option", { value: l, textContent: localeName(l), selected: l === current })));
+  return sel;
+}
+
 async function loadSettings() {
   const f = $("s-biz");
   try {
     const s = await call("GET", "/v1/settings");
     defaultCurrency = s.currency || "CAD";
     for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
+    defaultLocale = s.locale || "";
+    localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
   } catch (e) { showErr(f.querySelector(".err"), e); }
@@ -279,7 +291,7 @@ $("s-biz").addEventListener("submit", async (ev) => {
   const f = ev.target, out = f.querySelector(".err"), status = f.querySelector(".status");
   showErr(out); status.textContent = "";
   const v = (k) => blankNull(f.elements[k].value.trim());
-  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes") };
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale") };
   for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
   try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; } catch (e) { showErr(out, e); }
 });
@@ -288,7 +300,7 @@ const DOCS = [["timesheet", "Timesheet"], ["report", "Work report"], ["invoice",
 const WHEN = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off"]];
 const DEFAULT_SCHEDULE = { timesheet: "week", report: "month", invoice: "month" };
 const open = new Set();
-let defaultCurrency = "CAD";
+let defaultCurrency = "CAD", defaultLocale = "";
 
 function renderClients() {
   $("s-clients").replaceChildren(...clients.map(clientForm));
@@ -311,8 +323,13 @@ function clientForm(c) {
       input("rate", "Rate per hour", { type: "number", min: 0, step: "any" }),
       input("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaultCurrency }),
       input("email", "Email", { type: "email" }),
+      input("cc", "Cc (up to 5, commas between)", { value: (c.cc || []).join(", ") }),
+      input("contact", "Contact (Attn)", { maxLength: 120 }),
+      input("paymentTermsDays", "Payment terms (days)", { type: "number", min: 0, max: 365, step: 1 }),
+      el("div", {}, el("label", { htmlFor: id("locale"), textContent: "Language" }), localeOptions(el("select", { id: id("locale"), name: "locale" }), c.locale, defaultLocale ? `Yours (${localeName(defaultLocale)})` : "Yours")),
       input("taxId", "Tax ID"),
       input("address", "Address", { rows: 3, maxLength: 400 }, true),
+      input("notes", "Invoice notes (instead of yours)", { rows: 2, maxLength: 1000 }, true),
       ...DOCS.map(([d, label]) => el("div", {}, el("label", { htmlFor: id(d), textContent: label }), el("select", { id: id(d), name: d }, ...WHEN.map(([v, t]) => el("option", { value: v, textContent: t, selected: schedule[d] === v }))))),
       el("div", { className: "wide" }, el("label", {}, el("input", { type: "checkbox", name: "sendToClient", checked: !!c.sendToClient }), " Send a copy to the client")),
     ),
@@ -325,6 +342,8 @@ function clientForm(c) {
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
     const body = {
       rate: v("rate") == null ? null : Number(v("rate")), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
+      cc: v("cc") == null ? null : v("cc").split(",").map((e) => e.trim()).filter(Boolean), contact: v("contact"), notes: v("notes"), locale: v("locale"),
+      paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       schedule: Object.fromEntries(DOCS.map(([d]) => [d, f[d].value])), sendToClient: f.sendToClient.checked,
       taxes: own.checked ? readRows(taxBox, "taxes") : null,
     };

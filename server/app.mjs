@@ -33,6 +33,7 @@ import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
 import { seal } from "../site/seal.js";
 import { api as bookApi } from "../lib/api.mjs";
+import { EMAIL } from "../lib/book.mjs";
 import { oauth } from "./oauth.mjs";
 import { mcpResponse } from "./mcp.mjs";
 
@@ -44,7 +45,6 @@ const LIVE = ["active", "trialing", "past_due"];
 // Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
 const PLANS = ["pro", "solo", "team"];
 const MAX_LINK = 200_000; // bytes of ciphertext
-const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }

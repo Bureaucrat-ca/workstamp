@@ -7,7 +7,7 @@ import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
 import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
 import { adjustments, assignFolders, assignments, clients, firstLine, profile, saveAdjustments, saveAssignments, saveClients, saveProfile, summaryOf, summaryPath } from "../lib/clients.mjs";
-import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
+import { Invalid, applyPatch, assign as choose, clientFor, clientName, learned, parseClient } from "../lib/book.mjs";
 import { DOCS, SCHEDULES, entries, entryKey, periodEnd, periodStart, workText } from "../lib/deliver.mjs";
 import { make, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
@@ -24,6 +24,8 @@ Set up once:
   workstamp setup --from "Your business" [--currency CAD] [--due-days 15]
   workstamp client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
                        [--timesheet week] [--report month] [--invoice month]   (week, 2weeks, month, off)
+                       [--cc a@client.com,b@client.com] [--contact "Jane Roy"] [--due-days 30]
+                       [--notes "PO 4471"] [--locale fr-CA]   documents in en, fr or es; "" clears
   workstamp client <name> [same options]      change a client
   workstamp client                            list clients and their schedules
 
@@ -104,8 +106,23 @@ function setup() {
   console.log(`${next.from || "(no business name: workstamp setup --from \"Your business\")"} · ${next.currency || "CAD"} · invoices due in ${next.dueDays ?? 15} days`);
 }
 
+// The client's details checked like the API does (lib/book.mjs: parseClient); "" clears one.
+function clientDetails() {
+  const body = {};
+  const set = (key, v) => { if (v !== undefined) body[key] = v === "" ? null : v; };
+  set("email", flag("email"));
+  set("contact", flag("contact"));
+  set("notes", flag("notes"));
+  set("locale", flag("locale"));
+  const cc = flag("cc"), days = flag("due-days");
+  set("cc", cc && cc.split(",").map((e) => e.trim()).filter(Boolean));
+  set("paymentTermsDays", days && Number(days));
+  try { const { paymentTermsDays, ...p } = parseClient(body); return { ...p, ...(paymentTermsDays !== undefined ? { dueDays: paymentTermsDays } : {}) }; } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
+}
+
 function clientOptions(c) {
-  const rate = flag("rate"), email = flag("email"), currency = flag("currency");
+  const rate = flag("rate"), currency = flag("currency");
+  const details = clientDetails();
   const schedule = { ...c.schedule };
   for (const doc of DOCS) {
     const v = flag(doc);
@@ -113,9 +130,8 @@ function clientOptions(c) {
     if (!SCHEDULES.includes(v)) fail(`--${doc} is one of ${SCHEDULES.join(", ")}`);
     schedule[doc] = v;
   }
-  const out = { ...c, schedule };
+  const out = applyPatch({ ...c, schedule }, details);
   if (rate !== undefined) out.rate = Number(rate) || undefined;
-  if (email !== undefined) out.email = email || undefined;
   if (currency) out.currency = currency.toUpperCase();
   if (has("send-to-client")) out.sendToClient = true;
   if (has("contractor-only")) out.sendToClient = false;
@@ -126,7 +142,8 @@ function clientOptions(c) {
 function describe(name, c) {
   const s = scheduleOf(c);
   const when = DOCS.map((d) => `${d} ${s[d] === "2weeks" ? "every 2 weeks" : s[d] === "off" ? "off" : "every " + s[d]}`).join(", ");
-  return `${name}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}`;
+  const more = [c.contact && `attn ${c.contact}`, c.cc?.length && `cc ${c.cc.join(", ")}`, c.dueDays != null && `due in ${c.dueDays} days`, c.locale].filter(Boolean).join(" · ");
+  return `${name}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}${more ? `\n  ${more}` : ""}`;
 }
 
 function client() {

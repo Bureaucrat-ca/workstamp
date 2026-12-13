@@ -124,7 +124,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "delete_entry", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_entry", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "delete_entry", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_client", "update_entry", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -133,6 +133,10 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const body = async (name, args) => JSON.parse((await call(name, args)).content[0].text);
 
   assert.equal((await body("list_clients")).clients[0].name, "northwind");
+  const updated = await body("update_client", { name: "northwind", locale: "fr-CA", contact: "Claire Dubé", cc: ["ap@northwind.test"], paymentTermsDays: 45 });
+  assert.deepEqual([updated.locale, updated.contact, updated.cc, updated.paymentTermsDays], ["fr-CA", "Claire Dubé", ["ap@northwind.test"], 45]);
+  assert.ok((await mcp.callTool({ name: "update_client", arguments: { name: "northwind", locale: "klingon" } })).isError);
+  await call("update_client", { name: "northwind", locale: null });
   await call("update_settings", { name: "Mia Chen", currency: "CAD" });
   assert.equal((await body("get_settings")).name, "Mia Chen");
   const day = server.now().toLocaleDateString("en-CA");

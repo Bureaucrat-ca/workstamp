@@ -56,14 +56,14 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
   };
 }
 
-// Plain text mail, or with attachments a MIME message ({ name, data: base64 }).
+// Plain text mail, or with attachments a MIME message ({ name, data: base64 }). cc: an address or a list.
 export function mime({ from, to, cc, replyTo, subject, text, attachments }) {
   const b = "ws-" + Math.random().toString(36).slice(2);
   const wrap = (s) => s.replace(/.{1,76}/g, "$&\r\n");
   const type = (n) => (n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : n.endsWith(".html") ? "text/html" : n.endsWith(".csv") ? "text/csv" : "text/markdown");
   const subj = /^[\x20-\x7e]*$/.test(subject) ? subject : `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`;
   return [
-    `From: ${from}`, `To: ${to}`, ...(cc ? [`Cc: ${cc}`] : []), ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subj}`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${b}"`, "",
+    `From: ${from}`, `To: ${to}`, ...(cc?.length ? [`Cc: ${[cc].flat().join(", ")}`] : []), ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subj}`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${b}"`, "",
     `--${b}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64")),
     ...attachments.flatMap((a) => [`--${b}`, `Content-Type: ${type(a.name)}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, "Content-Transfer-Encoding: base64", "", wrap(a.data)]),
     `--${b}--`, "",
@@ -76,7 +76,7 @@ export async function sesMail() {
   const from = process.env.MAIL_FROM || "Workstamp <hello@workstamp.dev>";
   return (to, subject, text, attachments = [], { cc, replyTo } = {}) =>
     ses.send(new SendEmailCommand(attachments.length
-      ? { Destination: { ToAddresses: [to], ...(cc ? { CcAddresses: [cc] } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
+      ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
       : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
 }
 
