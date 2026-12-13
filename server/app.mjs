@@ -21,28 +21,32 @@
 //   POST /api/approval        {token, action?: "approve"|"question", by?, message?}   the client's
 //                             link to approve documents (site/approve.html): what was sent and
 //                             whether it is approved; approve it, or email the contractor a question
-//   Workstub Professional records (server/records.mjs), all Bearer plan:
+//   The account's records (server/records.mjs), free and Professional alike, Bearer session or plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
 //   GET  /api/sync/config                                    -> {config, keyfp, oldKeys}
 //   POST /api/sync/key        {keyfp}                        starts over with a new record key:
 //                             deletes the records and chats made with the old one -> {keyfp, deleted}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
-//   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on)
+//   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on;
+//                             Bearer plan: Professional only)
 //   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
 //   GET  /api/status                                          -> {config, ledger}
 //   Your data, Bearer session (signed in on the site):
 //   GET  /api/account/export                     -> everything readable we hold, as JSON
 //   POST /api/account/delete  {confirm: email}   cancels the plan now, deletes everything -> {deleted}
+//   /v1/* (lib/api.mjs), Bearer session, plan or API key: the account's book, for every account;
+//                             making documents needs Professional (402 otherwise).
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
-// deletes the data of accounts whose plan ended 90 days ago.
+// deletes what only Professional makes (documents' list, approvals, deliveries) 90 days after a
+// plan ends. The records, entries and settings stay while the account exists.
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 import { t } from "../lib/i18n.mjs";
 import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
 import { seal } from "../site/seal.js";
-import { api as bookApi } from "../lib/api.mjs";
+import { ApiError, api as bookApi } from "../lib/api.mjs";
 import { EMAIL } from "../lib/book.mjs";
 import { oauth } from "./oauth.mjs";
 import { googleVerifier } from "./google.mjs";
@@ -56,7 +60,7 @@ const LIVE = ["active", "trialing", "past_due"];
 // Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
 const PLANS = ["pro", "solo", "team"];
 const MAX_LINK = 200_000; // bytes of ciphertext
-const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: "We delete all of it 90 days after you cancel."
+const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: Professional's documents, approvals and deliveries go 90 days after it ends
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -108,7 +112,7 @@ export function api(deps) {
       throw bad("That code isn't right.");
     }
     await store.del(k);
-    return { session: sign({ kind: "session", email, exp: now() + SESSION_DAYS * DAY }) };
+    return { session: sign({ kind: "session", email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
   }
 
   // Signed in by Google: the same session as an emailed code, for the email Google verified.
@@ -118,7 +122,7 @@ export function api(deps) {
     const email = await verifyGoogle(credential);
     if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
     await limit(`login#${sha(email)}`, 5, 3600e3);
-    return { email, session: sign({ kind: "session", email, exp: now() + SESSION_DAYS * DAY }) };
+    return { email, session: sign({ kind: "session", email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
   }
 
   async function subscriptionOf(email) {
@@ -195,7 +199,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, site });
+  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
 
   // A client's link to approve documents. Anyone holding it may use it (it went to the client's
   // address); each link is limited, questions more so. Refusals are in the client's language.
@@ -210,35 +214,40 @@ export function api(deps) {
     if (action === "question") await limit(`approval-q#${sha(token)}`, 5, DAY);
     return rec.approval(p, { action, by, message });
   }
-  const paid = async (headers) => {
+  // Any signed-in account, free or Professional: a session token, or a plan token.
+  const member = async (headers) => {
+    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
+    const p = m && (read(m[1], "session") || read(m[1], "plan"));
+    if (!p) throw new HttpError(401, "Sign in first. Run: workstub login");
+    await limit(`records#${sha(p.email)}`, 2000, DAY);
+    await notDeleted(p);
+    return p.email;
+  };
+  // Professional only (keeping chats): a plan token.
+  const pro = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
     await notDeleted(p);
     return p.email;
   };
   // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
+  const deletedSince = async (email, at) => { const gone = await store.get(`deleted#${sha(email)}`); return !!gone && !(at > gone.at); };
   async function notDeleted({ email, iat }) {
-    const gone = await store.get(`deleted#${sha(email)}`);
-    if (gone && !(iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstub plan");
+    if (await deletedSince(email, iat)) throw new HttpError(401, "This account was deleted. Sign in again: workstub login");
   }
 
   // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed
-  // in on the site; the secret is shown once and only its hash is kept. A key works while the
-  // account has Professional (checked at most hourly).
+  // in on the site; the secret is shown once and only its hash is kept. Any account may have them.
   const KEY = /^wsk_([0-9a-f]{12})_([\w-]{32,64})$/;
   async function keyOwner(token) {
     const m = KEY.exec(token);
     const k = m && (await store.get(`apikey#${m[1]}`));
     if (!k || !timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(k.hash))) throw new HttpError(401, "This API key isn't valid. Make one at workstub.dev/account");
-    if (!(k.checked > now() - 3600e3)) {
-      if (!(await subscriptionOf(k.email))) throw new HttpError(401, "A paid plan is needed for this. See workstub.dev/account");
-      await store.put(`apikey#${m[1]}`, { ...k, checked: now() });
-    }
     return k.email;
   }
   const apiUser = async (headers) => {
     const t = /^Bearer (wsk_.+)$/.exec(headers.authorization || "");
-    if (!t) return paid(headers);
+    if (!t) return member(headers);
     const email = await keyOwner(t[1]);
     await limit(`records#${sha(email)}`, 2000, DAY);
     return email;
@@ -252,12 +261,11 @@ export function api(deps) {
   }
   async function makeKey(headers, { name }) {
     const { email, a, list } = await keys(headers);
-    if (!(await subscriptionOf(email))) throw new HttpError(402, "API keys come with Workstub Professional.");
     if (list.length >= 10) throw bad("You have 10 keys already. Delete one first.");
     name = String(name || "API key").trim().slice(0, 60) || "API key";
     const id = randomBytes(6).toString("hex"), secret = randomBytes(32).toString("base64url");
     const created = new Date(now()).toISOString();
-    await store.put(`apikey#${id}`, { email, hash: sha(secret), name, created, checked: now() });
+    await store.put(`apikey#${id}`, { email, hash: sha(secret), name, created });
     await store.put(`keys#${sha(email)}`, { ids: [...list.map((k) => k.id), id] });
     return { id, name, created, key: `wsk_${id}_${secret}` };
   }
@@ -304,9 +312,10 @@ export function api(deps) {
     return { deleted: true };
   }
 
-  // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
-  // Documents made here carry the proof (Workstub's signature and an independent timestamp), and
-  // can be emailed (send: to the account, or the client's copy), at most 50 a day per account.
+  // The API (lib/api.mjs) on the account's book, for every account, in the account's time zone.
+  // Making documents needs Professional. They carry the proof (Workstub's signature and an
+  // independent timestamp), and can be emailed (send: to the account, or the client's copy), at
+  // most 50 a day per account.
   async function v1(method, path, query, headers, body) {
     return onBook(await apiUser(headers), method, path, query, body);
   }
@@ -314,7 +323,8 @@ export function api(deps) {
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
-    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send });
+    const gate = async () => { if (!(await subscriptionOf(email))) throw new ApiError(402, "Making documents needs Workstub Professional. Start it at workstub.dev/account"); };
+    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send, gate });
     const out = await rec.inZone(tz, () => call(method, path, query, body));
     if (out.status !== 200) throw new HttpError(out.status, out.body.error);
     return out.body;
@@ -322,7 +332,7 @@ export function api(deps) {
 
   // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
   // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
-  const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, subscriptionOf, limit });
+  const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, deletedSince, limit });
   async function web(req, ip = "?") {
     try {
       if (new URL(req.url).pathname !== "/mcp") return (await auth.handle(req, ip)) || new Response("Not found", { status: 404 });
@@ -346,13 +356,13 @@ export function api(deps) {
     if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
     if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
-    if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
-    if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
-    if (method === "POST" && path === "/api/sync/key") { const email = await paid(headers); await limit(`keyreset#${sha(email)}`, 5, DAY); return rec.resetKey(email, body); }
-    if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
-    if (method === "GET" && path === "/api/status") return rec.status(await paid(headers));
-    if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await paid(headers), body);
-    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats(await paid(headers));
+    if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await member(headers), body);
+    if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await member(headers));
+    if (method === "POST" && path === "/api/sync/key") { const email = await member(headers); await limit(`keyreset#${sha(email)}`, 5, DAY); return rec.resetKey(email, body); }
+    if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await member(headers), body);
+    if (method === "GET" && path === "/api/status") return rec.status(await member(headers));
+    if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await pro(headers), body);
+    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats(await member(headers));
     if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
@@ -370,7 +380,7 @@ export function api(deps) {
   }
 
   // Every account with settings and a live plan gets what's due; one whose plan ended 90 days
-  // ago is deleted. One failing account doesn't stop the others; it is tried again on the next
+  // ago loses what only Professional made (its records stay while the account exists). One failing account doesn't stop the others; it is tried again on the next
   // run, and the owner (alertTo) is emailed what failed, with no customer's address or data.
   handle.schedule = async (log = console.log) => {
     let done = 0, failed = 0, deleted = 0;
@@ -380,9 +390,8 @@ export function api(deps) {
       try {
         const live = !!(await subscriptionOf(email));
         if (await rec.lapse(email, live) >= KEEP_AFTER_PLAN) {
-          const n = await forget(email);
-          log(`${h} deleted 90 days after its plan ended: ${n.records} records, ${n.keys} keys`);
-          deleted++;
+          const n = await rec.dropProfessional(email);
+          if (n.documents || n.deliveries) { log(`${h} 90 days after its plan ended: deleted ${n.documents} documents' list entries and ${n.deliveries} deliveries`); deleted++; }
         }
         if (!live) continue;
         await rec.deliver(email, (m) => log(`${h} ${m}`));

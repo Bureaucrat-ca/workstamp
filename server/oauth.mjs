@@ -8,15 +8,15 @@
 //                            -> back to the client with a code
 //   POST /oauth/token        authorization_code (+ code_verifier), refresh_token (rotated on use)
 //
-// The person signs in in the browser with the same email code or Google as the site, and needs a live
-// Workstub Professional plan. Access tokens are Workstub-signed ("mcp", 1 hour); refresh
+// The person signs in in the browser with the same email code or Google as the site; any Workstub
+// account may connect (free or Professional). Access tokens are Workstub-signed ("mcp", 1 hour); refresh
 // tokens are random and only their hash is kept (90 days, single use).
 //
 // Kept in the store, each expiring on its own:
 //   oauth-client#<id>     { redirect_uris, auth_method, secret_hash?, client_name? }  365 days
 //   oauth-form#<nonce>    one sign-in page's request, bound to the browser by a cookie  15 minutes
 //   oauth-code#<code>     { client_id, redirect_uri, code_challenge, email, ... }       5 minutes
-//   oauth-refresh#<hash>  { client_id, email }                                          90 days
+//   oauth-refresh#<hash>  { client_id, email, at }                                        90 days
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 const CLIENT_S = 365 * 86400, FORM_S = 15 * 60, CODE_S = 5 * 60, REFRESH_S = 90 * 86400, ACCESS_MS = 3600e3;
@@ -62,7 +62,7 @@ async function fields(req) {
   return Object.fromEntries(new URLSearchParams(text));
 }
 
-export function oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, subscriptionOf, limit }) {
+export function oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, deletedSince, limit }) {
   const mcpUrl = `${site}/mcp`;
   const resources = [mcpUrl, `${mcpUrl}/`, site, `${site}/`];
   const secs = () => Math.floor(now() / 1000);
@@ -128,7 +128,7 @@ ${body}
   <button type="submit" class="btn-primary">Send code</button>
 </form>`;
     const body = `<h1>Connect ${client}</h1>
-<p class="muted">Sign in to let ${client} use your Workstub Professional account. You go back to ${esc(new URL(form.redirect_uri).host)} after.</p>
+<p class="muted">Sign in to let ${client} use your Workstub account. You go back to ${esc(new URL(form.redirect_uri).host)} after.</p>
 ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return page(`Connect ${form.client_name || "your assistant"}`, body, alert ? 400 : 200);
   }
@@ -196,12 +196,8 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return res;
   }
 
-  // Signed in as `email` by any method: needs Professional, then back to the client with a code.
+  // Signed in as `email` by any method: back to the client with a code.
   async function finish(nonce, email) {
-    if (!(await subscriptionOf(email))) {
-      return page("Workstub Professional needed", `<h1>Workstub Professional needed</h1>
-<p class="muted">${esc(email)} doesn't have Workstub Professional. Start it on your <a href="${esc(site)}/account">account page</a>, then connect again.</p>`, 403);
-    }
     const form = await take("oauth-form", nonce);
     if (!form) return errorPage(EXPIRED);
     const code = token(32);
@@ -252,7 +248,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
 
   async function issue(clientId, email) {
     const refresh = token(32);
-    await put("oauth-refresh", sha(refresh), { client_id: clientId, email }, REFRESH_S);
+    await put("oauth-refresh", sha(refresh), { client_id: clientId, email, at: now() }, REFRESH_S);
     return json({ access_token: sign({ kind: "mcp", email, client: clientId, iat: now(), exp: now() + ACCESS_MS }), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh });
   }
 
@@ -265,7 +261,8 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     if (f.grant_type === "refresh_token") {
       const r = f.refresh_token && (await take("oauth-refresh", sha(f.refresh_token)));
       if (!r || r.client_id !== id) return oauthError(400, "invalid_grant", "The refresh token is unknown, expired, already used or not this client's.");
-      if (!(await subscriptionOf(r.email))) return oauthError(400, "invalid_grant", `Workstub Professional has ended for this account. See ${site}/account`);
+      // The account was deleted after this token was given: it must not bring the account back.
+      if (await deletedSince(r.email, r.at ?? 0)) return oauthError(400, "invalid_grant", `This account was deleted. Sign in again at ${site}/account`);
       return issue(id, r.email);
     }
     const grant = await take("oauth-code", f.code);

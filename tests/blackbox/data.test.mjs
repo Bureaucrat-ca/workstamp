@@ -1,4 +1,4 @@
-// Your data: downloading it, deleting the account, deletion 90 days after a plan ends, and the
+// Your data: downloading it, deleting the account, what goes 90 days after a plan ends, and the
 // owner's alert when the daily run fails for an account.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -124,7 +124,7 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   // The computer still holds a plan token from before; it no longer works, and nothing comes back.
   const r = u.ws("sync");
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /paid plan/);
+  assert.match(r.out, /account was deleted/);
   assert.deepEqual(await heldFor(email, h), nothing);
   assert.match(u.ws("plan").out, /no plan/);
 });
@@ -172,32 +172,33 @@ test("a plan that starts again before 90 days keeps everything", async () => {
   assert.ok(held.listed && held.records === 1 && held.apikeys.length === 1 && held.items.some((k) => k.startsWith("entries#")), JSON.stringify(held));
 });
 
-test("90 days after a plan ends everything is deleted, and signing up again starts fresh", async () => {
+test("90 days after a plan ends, what only Professional made goes; the records stay and sync goes on free", async () => {
   const email = "theo@example.com";
   const { u, h } = await payingUser(email);
+  const day = server.now().toLocaleDateString("en-CA");
+  assert.equal(u.ws("make", "acme", "timesheet", "--period", day).code, 0);
   const before = await heldFor(email, h);
   assert.ok(before.listed && before.records === 1 && before.apikeys.length === 1, JSON.stringify(before));
   assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${server.now().toISOString().slice(0, 7)}`, `keys#${h}`].sort());
+  assert.equal((await kept())[`acct#${h}`].documents.length, 1);
   const manage = /https?:\/\/\S+/.exec(u.ws("plan", "--manage").out)[0];
   await fetch(manage, { redirect: "manual" });
 
   await schedule();
   await server.advance(89 * DAY);
   await schedule();
-  assert.deepEqual(await heldFor(email, h), before, "nothing deleted at 89 days");
+  assert.equal((await kept())[`acct#${h}`].documents.length, 1, "nothing deleted at 89 days");
   await server.advance(2 * DAY);
   assert.ok((await schedule()).deleted >= 1);
-  assert.deepEqual(await heldFor(email, h), nothing);
+  assert.deepEqual(await heldFor(email, h), before, "records, entries, settings and API keys stay");
+  assert.equal((await kept())[`acct#${h}`].documents, undefined, "the list of documents made is gone");
+  assert.equal((await schedule()).deleted, 0, "nothing more to delete the next day");
 
-  // Back again: a new plan, an empty account that takes this computer's key and new work.
+  // Still a free account: new work syncs.
   await signIn(server, u, email);
-  await startPlan(server, u);
   u.record({ id: "d2", cwd: u.work("acme"), start: server.now().getTime() - HOUR, minutes: 30 });
   const r = u.ws("sync");
   assert.equal(r.code, 0, r.out);
-  const acct = (await kept())[`acct#${h}`];
-  assert.equal(acct.lapsed, undefined);
-  assert.deepEqual(acct.ledger || {}, {});
-  assert.equal((await heldFor(email, h)).listed, true);
-  assert.match(u.ws("status").out, /acme/);
+  assert.match(r.out, /Sent 1 session/);
+  assert.equal((await heldFor(email, h)).records, 2);
 });

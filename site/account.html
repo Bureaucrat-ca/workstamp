@@ -49,7 +49,7 @@
     <p class="small muted" style="margin-top:8px"><span data-price="19" data-currency="USD">US$19</span> a month after the trial. Card required; cancel any time.</p>
   </div>
   <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
-  <div id="keys" hidden>
+  <div id="keys">
     <h2>API keys</h2>
     <ul id="key-list"></ul>
     <form id="key-new" class="row"><label>Name <input id="key-name" maxlength="60" placeholder="Script"></label><button>Make a key</button></form>
@@ -59,7 +59,7 @@
   <h2>Your data</h2>
   <p class="row"><button type="button" id="export">Download your data</button><button type="button" id="del">Delete account</button></p>
   <form class="form" id="del-form" hidden>
-    <p>This cancels Workstub Professional and deletes everything we hold for your account, now. It can't be undone.</p>
+    <p>This cancels Workstub Professional if you have it and deletes everything we hold for your account, now. It can't be undone.</p>
     <label for="del-email">Type your email to confirm</label>
     <input id="del-email" type="email" autocomplete="off" required>
     <button type="submit">Delete everything</button>
@@ -100,8 +100,8 @@
       $("title").textContent = "Your account";
       document.querySelector("main").classList.add("wide-plan");
       show("s-plan");
-      $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan; $("keys").hidden = !p.plan;
-      if (p.plan) listKeys();
+      $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
+      listKeys();
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
       $("plan-title").textContent = p.plan ? "Workstub Professional" : "Choose a plan";
       $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstub plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";

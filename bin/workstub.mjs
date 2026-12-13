@@ -13,7 +13,7 @@ import { book, make, outRoot, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
 import { forgetChats, newRecordKey, sync as syncNow, useCode } from "../lib/sync.mjs";
 import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
-import { AccountError, account, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
+import { AccountError, account, accountToken, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
 import { checkSeal } from "../site/seal.js";
@@ -159,7 +159,7 @@ async function setup() {
   const api = await book();
   const s = Object.keys(body).length ? await api("PATCH", "/v1/settings", {}, body) : await api("GET", "/v1/settings");
   if (drop) {
-    const { token } = await planToken();
+    const token = await accountToken();
     s.deletedChats = (await call("DELETE", "/api/sync/chats", null, token)).deleted;
     forgetChats();
   }
@@ -467,7 +467,7 @@ async function key() {
 
 // workstub key --new (Professional): starting over after losing the recovery code.
 async function newKey(yes) {
-  await planToken();
+  await accountToken();
   console.log(pendingReset() ? "Starting over with a new record key began on this computer and didn't finish. Running it again finishes it, with the same new key." : `Starting over with a new record key, for when the recovery code is lost:
   - Workstub deletes the encrypted records and chats your account holds now. They were
     made with the old key, and nobody can read them without its code.
@@ -593,6 +593,7 @@ async function plan() {
   const a = account();
   if (!a.session) fail("Sign in first: workstub login you@example.com");
   if (has("start")) {
+    saveAccount({ ...a, planAt: 0 }); // asked again after checkout
     const { url } = await call("POST", "/api/checkout", { plan: "pro", interval: "month" }, a.session);
     return console.log(`Open this to start Workstub Professional (30 days free, then your card is charged; cancel any time):\n${url}\nThen run: workstub plan`);
   }

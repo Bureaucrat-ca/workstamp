@@ -45,26 +45,24 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   const [id, other] = shortIds(u);
   u.ws("summary", id, "Fixed duplicate charges on retry");
 
-  // Before paying: syncing needs sign-in, then a plan.
+  // Before paying: syncing needs sign-in, and nothing more (a free account); delivery needs a plan.
   assert.match(u.ws("sync").out, /Sign in first/);
   assert.match((await signIn(server, u, "lena@example.com")).out, /Signed in as lena@example.com/);
   assert.match(u.ws("plan").out, /no plan/);
-  for (const args of [["sync"], ["status"]]) {
-    const r = u.ws(...args);
-    assert.equal(r.code, 1, args.join(" "));
-    assert.match(r.out, /needs a paid plan/);
-  }
-  assert.match(u.ws("make", "northwind", "invoice", "--email").out, /needs Workstub Professional/);
-
-  await startPlan(server, u);
-  assert.match(u.ws("plan").out, /Workstub Professional, free until \d{4}-\d\d-\d\d/);
-
   // The first sync makes the record key and sends every session, the unassigned one too; the next
   // has nothing new.
   const first = u.ws("sync");
   assert.equal(first.code, 0, first.out);
   assert.match(first.out, /Made your record key/);
   assert.match(first.out, /Sent 3 sessions/);
+  assert.match(u.ws("sync").out, /up to date/);
+  const status = u.ws("status");
+  assert.equal(status.code, 1, status.out);
+  assert.match(status.out, /needs a paid plan/);
+  assert.match(u.ws("make", "northwind", "invoice", "--email").out, /needs Workstub Professional/);
+
+  await startPlan(server, u);
+  assert.match(u.ws("plan").out, /Workstub Professional, free until \d{4}-\d\d-\d\d/);
   assert.match(u.ws("sync").out, /up to date/);
   const code = recoveryCode(u.ws("key").out);
   assert.ok(code, "workstub key shows the recovery code");
@@ -282,16 +280,17 @@ test("plans end: cancel in the portal, and once the plan lapses nothing is deliv
   const manage = /https?:\/\/\S+/.exec(u.ws("plan", "--manage").out)[0];
   assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   await server.advance(2 * DAY); // past the day a plan is trusted without asking the server
-  for (const args of [["sync"], ["status"]]) {
-    const r = u.ws(...args);
-    assert.equal(r.code, 1, args.join(" "));
-    assert.match(r.out, /needs a paid plan/);
-  }
+  assert.equal(u.ws("sync").code, 0, "syncing stays free");
+  const status = u.ws("status");
+  assert.equal(status.code, 1, status.out);
+  assert.match(status.out, /needs a paid plan/);
   assert.match(u.ws("make", "acme", "timesheet", "--email").out, /needs Workstub Professional/);
   assert.match(u.ws("plan").out, /no plan/);
+  const before = files(u, "acme", "timesheet");
   const byHand = u.ws("make", "acme", "timesheet");
-  assert.equal(byHand.code, 0, "making documents by hand stays free");
-  assert.ok(files(u, "acme", "timesheet").some((f) => f.endsWith(".xlsx")));
+  assert.equal(byHand.code, 1, "making documents needs Professional");
+  assert.match(byHand.out, /Professional/);
+  assert.deepEqual(files(u, "acme", "timesheet"), before, "documents already made are untouched");
 
   // The week ends with the plan gone: the schedule sends this account nothing.
   await server.advance(6 * DAY);
@@ -457,5 +456,12 @@ test("the API refuses what it should", async () => {
   const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
   assert.equal((await api("POST", "/api/stamp", { root: "a".repeat(64) }, session)).status, 401);
   assert.equal((await api("GET", "/v1/settings")).status, 401);
-  assert.equal((await api("GET", "/v1/settings", null, session)).status, 401, "the API is for Professional");
+  assert.equal((await api("GET", "/v1/settings", null, session)).status, 200, "the API is for every account");
+  assert.equal((await api("PUT", "/v1/clients/acme", {}, session)).status, 200);
+  const day = server.now().toLocaleDateString("en-CA");
+  assert.equal((await api("POST", "/v1/entries", { client: "acme", date: day, hours: 1, description: "Call" }, session)).status, 200);
+  assert.equal((await api("POST", "/v1/documents", { client: "acme", from: day, to: day, preview: true }, session)).status, 200, "a preview is free");
+  const made = await api("POST", "/v1/documents", { client: "acme", from: day, to: day }, session);
+  assert.equal(made.status, 402, "making documents needs Professional");
+  assert.match(made.body.error, /Professional/);
 });

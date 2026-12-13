@@ -1,10 +1,12 @@
-// Workstub Professional on the server: what computers upload, and the paperwork made from it.
+// The account on the server: what computers upload (every account, free or Professional), and
+// the paperwork Professional makes from it.
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
 //   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
 //                          updated }, devices: { id: { public, added } }, keyfp, ledger,
 //                          oldKeys: record keys replaced (workstub key --new), keyReset: { at, pending },
-//                          months: months with entries, lapsed: when the plan was first seen ended }
+//                          months: months with entries, lapsed: when the plan was first seen ended,
+//                          bytes: the encrypted records' total size (at most STORAGE_CAP) }
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
@@ -26,6 +28,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
 const SESSION = /^[\w.-]{1,200}$/;
 const DATE = /^\d{4}-\d\d-\d\d$/;
+export const STORAGE_CAP = 1024 ** 3; // an account's encrypted records, together (abuse protection)
 const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
@@ -44,7 +47,7 @@ const months = (from, until) => {
   return out;
 };
 
-export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, site = "https://workstub.dev" }) {
+export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the record key the account had when read, so a write that started before
   // workstub key --new can't put the old key back. expect: the key it may replace (resetKey only).
@@ -134,20 +137,26 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!verifyEntry(entry, String(sig || ""), pub)) throw bad("An entry's signature doesn't match this computer's key.");
     }
     const data = Buffer.from(blob, "base64");
-    await blobs.put(`records/${sha(email)}/${session.id}`, data);
-    const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
-    // The session's entries replace the ones it was sent with before: synced again from another
-    // time zone, its work can fall on other days, and the old days' entries must not stay billed.
-    // A day moves at most one, so the months next to the new ones are enough to look in.
     const byMonth = new Map();
     const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
     const keys = new Set(entries.map(({ entry }) => entry.key));
     const near = new Set(entries.flatMap(({ entry }) => [-1, 0, 1].map((k) => { const d = new Date(entry.date.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); })));
+    // The size it had when last sent, kept with its entries: the account's total counts each record once.
+    let before = 0;
+    for (const m of [...near].filter((m) => (a.months || []).includes(m))) for (const e of Object.values(await load(m))) if (e?.session === session.id) before = Math.max(before, e.bytes || 0);
+    const bytes = (a.bytes || 0) - before + data.length;
+    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
+    await blobs.put(`records/${sha(email)}/${session.id}`, data);
+    a.bytes = bytes;
+    const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
+    // The session's entries replace the ones it was sent with before: synced again from another
+    // time zone, its work can fall on other days, and the old days' entries must not stay billed.
+    // A day moves at most one, so the months next to the new ones are enough to look in.
     for (const m of [...near].filter((m) => (a.months || []).includes(m))) {
       const items = await load(m);
       for (const [k, e] of Object.entries(items)) if (e?.session === session.id && !keys.has(k)) delete items[k];
     }
-    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt };
+    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt, bytes: data.length };
     for (const [m, items] of byMonth) { const { expires, ...rest } = items; await store.put(`entries#${sha(email)}#${m}`, rest); }
     a.months = [...new Set([...(a.months || []), ...byMonth.keys()])].sort();
     await saveAccount(a);
@@ -412,6 +421,20 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     };
   }
 
+  // 90 days after a plan ends: what only Professional made goes (the list of documents made, the
+  // clients' approvals, the delivery ledger). Records, entries, settings and invoice numbers stay
+  // while the account exists. Safe to run every day: nothing left, nothing written.
+  async function dropProfessional(email) {
+    const a = await store.get(acctKey(email));
+    if (!a || (!a.documents?.length && !Object.keys(a.ledger || {}).length)) return { documents: 0, deliveries: 0 };
+    for (const d of a.documents || []) if (d.approved) await store.del(`approval#${sha(email)}#${d.id}`);
+    const n = { documents: (a.documents || []).length, deliveries: Object.keys(a.ledger || {}).length };
+    delete a.documents;
+    a.ledger = {};
+    await saveAccount(a);
+    return n;
+  }
+
   // Deletes everything kept for one account: entries, encrypted records (every version), the
   // account itself, and its place in the daily run, in that order so a failed run is finished
   // by the next one.
@@ -426,5 +449,5 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     return { records };
   }
 
-  return { saveConfig, getConfig, resetKey, saveSession, saveChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
 }
