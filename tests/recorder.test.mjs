@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
-import { programs, toEvent } from "../lib/event.mjs";
+import { programs, redirects, toEvent } from "../lib/event.mjs";
 import { redact } from "../lib/redact.mjs";
 import { activeMs, rootOf, sessions, verifyChain } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
@@ -98,6 +98,15 @@ test("only program names are kept from commands", () => {
   assert.deepEqual(programs("cd app && FOO=1 npm test | tee out.txt"), ["cd", "npm test", "tee"]);
   assert.deepEqual(programs("/usr/bin/python3 manage.py migrate"), ["python3"]);
   assert.deepEqual(programs("python3 -c 'import calc; print(calc.add(2,3))' && echo \"a; b\""), ["python3", "echo"]);
+});
+
+test("files written by shell redirection are recorded, heredoc bodies are not commands", () => {
+  const codex = "cat > m.py << 'PY'\ndef mul(a,b): return a*b\nPY\n\necho '--- m.py updated ---'\n\nsed -n '1,200p' m.py";
+  assert.deepEqual(programs(codex), ["cat", "echo", "sed"]);
+  assert.deepEqual(redirects(codex), ["m.py"]);
+  assert.deepEqual(redirects("npm test 2>&1 > /dev/null; echo ok >> logs/run.txt"), ["logs/run.txt"]);
+  hook("codex", { session_id: "c", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: codex } });
+  assert.deepEqual(sessions()[0].files, ["m.py"]);
 });
 
 test("events the recorder ignores produce nothing", () => {
