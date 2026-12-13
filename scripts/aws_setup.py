@@ -10,7 +10,8 @@
 - Lambda "workstamp-api" (server/lambda.mjs): Node 22, arm64, function URL. workstamp.dev/api/*
   is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as
   workstamp.dev and write its own logs (kept 14 days). At most 20 run at once.
-- Settings from .env: STRIPE_SECRET_KEY (a restricted live key once live), WORKSTAMP_SIGNING_KEY.
+- Settings from .env: WORKSTAMP_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
+  live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
 - Budget: $10 a month for everything tagged project=workstamp, alerts to ALERT_EMAIL.
 Writes aws/names.json (no secrets).
 """
@@ -93,7 +94,9 @@ def function(role_arn: str, code: bytes):
     missing = [k for k in ("STRIPE_SECRET_KEY", "WORKSTAMP_SIGNING_KEY") if not e.get(k)]
     if missing:
         sys.exit(".env is missing " + ", ".join(missing))
-    variables = {"STRIPE_SECRET_KEY": e["STRIPE_SECRET_KEY"], "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
+    stripe_key = e.get("STRIPE_LIVE_SECRET_KEY") or e["STRIPE_SECRET_KEY"]
+    print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
+    variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
                  "WORKSTAMP_TABLE": TABLE, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on")}
     group = f"/aws/lambda/{NAME}"
     try:
