@@ -155,7 +155,8 @@ function workRow(e) {
   tr.append(
     el("td", { textContent: e.date, className: "nw" }),
     el("td", {}, clientPicker(e, `Client, ${e.date}`, (client) => choose(e, client))),
-    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null),
+    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null,
+      e.overlaps?.length ? el("span", { className: "tag", textContent: `at the same time as ${e.overlaps.join(", ")}` }) : null),
     el("td", { className: "n", textContent: hm(e.recorded) }),
     el("td", { className: "n hours" }, hours),
     el("td", {}, billable),

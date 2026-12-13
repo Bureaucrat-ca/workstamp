@@ -7,7 +7,7 @@ import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
 import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignFolders, assignments, clients, firstLine, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
-import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
+import { Invalid, assign as choose, clientFor, clientName, learned, totals } from "../lib/book.mjs";
 import { DOCS, SCHEDULES, dayEntries, entryKey, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
 import { book, make, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
@@ -107,6 +107,8 @@ function whoFor() {
   const chosen = assignments(), known = learned(chosen);
   return (s) => clientFor(s.id, placeOf(s.cwd), chosen, known);
 }
+// Sessions that ran at the same time (lib/book.mjs: overlaps): both are billed as recorded.
+const alongside = (e) => (e.overlaps?.length ? `  (at the same time as ${e.overlaps.join(", ")})` : "");
 const label = ({ client, clientHow }) => (client ? client : client === false ? "not client" : "unassigned") + (clientHow === "auto" ? " (auto)" : "");
 
 function pick({ client, since, until }) {
@@ -320,12 +322,13 @@ async function hours() {
   const billed = (e) => (e.billable ? e.hours : 0);
   const billable = Math.round(list.reduce((a, e) => a + billed(e), 0) * 100) / 100;
   const rate = all[name].rate;
-  out({ client: name, from, to, partial: !!period.partial, entries: list, billable, amount: rate ? Math.round(billable * rate * 100) / 100 : null }, () => {
+  const amount = rate ? totals(list.filter((e) => e.billable && e.hours > 0), rate).subtotal : null; // as the invoice adds it up
+  out({ client: name, from, to, partial: !!period.partial, entries: list, billable, amount }, () => {
     const lines = [`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`];
     if (!list.length) return [...lines, "No work recorded in this period."].join("\n");
     lines.push("DATE        SESSION   RECORDED  BILLABLE  WORK");
-    for (const e of list) lines.push(`${e.date}  ${(e.short || "by hand").padEnd(8)}  ${(e.recorded == null ? "" : fmtDur(e.recorded * 36e5)).padStart(8)}  ${billed(e).toFixed(2).padStart(8)}${e.edited.length ? "*" : " "} ${firstLine(e.description)}`);
-    lines.push(`${list.length} entries · ${billable.toFixed(2)} billable hours${rate ? ` · ${(billable * rate).toFixed(2)}` : ""}${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`);
+    for (const e of list) lines.push(`${e.date}  ${(e.short || "by hand").padEnd(8)}  ${(e.recorded == null ? "" : fmtDur(e.recorded * 36e5)).padStart(8)}  ${billed(e).toFixed(2).padStart(8)}${e.edited.length ? "*" : " "} ${firstLine(e.description)}${alongside(e)}`);
+    lines.push(`${list.length} entries · ${billable.toFixed(2)} billable hours${rate ? ` · ${amount.toFixed(2)}` : ""}${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`);
     lines.push("Change one: workstamp edit <session> --hours <hours>");
     return lines.join("\n");
   });
@@ -345,7 +348,7 @@ async function makeCmd() {
 
 // --- Entries: the API's (lib/api.mjs), on the book the commands work on (lib/run.mjs: book) ---
 const ref = (e) => (e.kind === "manual" ? e.key : e.short || e.key);
-const entryLine = (e) => `${ref(e).padEnd(10)}  ${e.date}  ${label(e).padEnd(17)}  ${e.hours.toFixed(2).padStart(5)}${e.edited.length ? "*" : " "} ${e.billable ? "" : "(not billable) "}${firstLine(e.description)}`;
+const entryLine = (e) => `${ref(e).padEnd(10)}  ${e.date}  ${label(e).padEnd(17)}  ${e.hours.toFixed(2).padStart(5)}${e.edited.length ? "*" : " "} ${e.billable ? "" : "(not billable) "}${firstLine(e.description)}${alongside(e)}`;
 
 // An entry's key from what the user has at hand: a key (m_..., <session>|<date>), or a session on
 // this computer (short id, id or latest) with --date when it ran on more than one day.

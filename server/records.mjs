@@ -103,12 +103,18 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const data = Buffer.from(blob, "base64");
     await blobs.put(`records/${sha(email)}/${session.id}`, data);
     const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
+    // The session's entries replace the ones it was sent with before: synced again from another
+    // time zone, its work can fall on other days, and the old days' entries must not stay billed.
+    // A day moves at most one, so the months next to the new ones are enough to look in.
     const byMonth = new Map();
-    for (const { entry, sig } of entries) {
-      const m = entry.date.slice(0, 7);
-      if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {});
-      byMonth.get(m)[entry.key] = { ...entry, device: device.id, sig, receipt };
+    const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
+    const keys = new Set(entries.map(({ entry }) => entry.key));
+    const near = new Set(entries.flatMap(({ entry }) => [-1, 0, 1].map((k) => { const d = new Date(entry.date.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); })));
+    for (const m of [...near].filter((m) => (a.months || []).includes(m))) {
+      const items = await load(m);
+      for (const [k, e] of Object.entries(items)) if (e?.session === session.id && !keys.has(k)) delete items[k];
     }
+    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt };
     for (const [m, items] of byMonth) { const { expires, ...rest } = items; await store.put(`entries#${sha(email)}#${m}`, rest); }
     a.months = [...new Set([...(a.months || []), ...byMonth.keys()])].sort();
     await saveAccount(a);

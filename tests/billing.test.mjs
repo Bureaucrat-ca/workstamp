@@ -1,0 +1,244 @@
+// Billing accuracy, the way a user meets it: work recorded through the real hook, then entries and
+// documents through the API, on this computer's book and on the account's. Concurrent sessions,
+// idle time, work added by hand, midnight and period boundaries, time zones and rounding.
+process.env.TZ = "America/Toronto";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, describe, test } from "node:test";
+import { recordSession } from "./sample.mjs";
+import { api } from "../lib/api.mjs";
+import { localBook } from "../lib/book-local.mjs";
+import { dayEntries } from "../lib/deliver.mjs";
+import { device, fingerprint, recordKey, signEntry } from "../lib/keys.mjs";
+import { sessions } from "../lib/sessions.mjs";
+import { records } from "../server/records.mjs";
+import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
+
+const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
+const BIN = new URL("../bin/workstamp", import.meta.url).pathname;
+const dirs = [];
+after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+const fresh = () => { const d = mkdtempSync(join(tmpdir(), "ws-bill-")); dirs.push(d); process.env.WORKSTAMP_HOME = d; return d; };
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+const EMAIL = "maya@example.com";
+const NOW = () => new Date("2027-04-01T15:00:00Z");
+
+// A session with events at exactly these times (ISO), through the real hook.
+function recordAt(id, cwd, times) {
+  times.forEach((t, i) => spawnSync("sh", [HOOK, "claude-code"], {
+    input: JSON.stringify(i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
+    env: { ...process.env, WORKSTAMP_NOW: new Date(t).toISOString() },
+  }));
+}
+const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
+
+const xlsxSheet = (b64) => { const f = join(dirs[0] || tmpdir(), `${Math.random()}.xlsx`); writeFileSync(f, Buffer.from(b64, "base64")); return execFileSync("unzip", ["-p", f, "xl/worksheets/sheet1.xml"], { encoding: "utf8" }); };
+const column = (sheet, col) => [...sheet.matchAll(new RegExp(`<c r="${col}\\d+"[^>]*><v>([-\\d.]+)</v>`, "g"))].map((m) => Number(m[1]));
+
+// The two books, like tests/api.test.mjs: entries made on this computer, or the same entries
+// synced to the account and read there in the account's time zone (as server/app.mjs does).
+function accountOf(raw, tz = process.env.TZ) {
+  const store = memoryStore();
+  const rec = records({ store, blobs: memoryBlobs(), mail: async () => {}, now: () => NOW().getTime(), sign: () => "x", signBytes: () => "x", stamp: async () => null, bad: (m) => new Error(m) });
+  const byMonth = Object.groupBy(raw, (e) => e.date.slice(0, 7));
+  return { store, rec, ready: Promise.all(Object.entries(byMonth).map(([m, list]) => store.put(`entries#${sha(EMAIL)}#${m}`, Object.fromEntries(list.map((e) => [e.key, e]))))), tz };
+}
+const books = {
+  local: async () => api(localBook(), { now: NOW }),
+  account: async () => {
+    const { rec, ready, tz } = accountOf(await localBook().recorded("2026-01-01", "2027-12-31"));
+    await ready;
+    const call = api(rec.book(EMAIL), { now: NOW });
+    return (...a) => rec.inZone(tz, () => call(...a));
+  },
+};
+const key = (e) => encodeURIComponent(e.key);
+const entries = async (call, from, to, client) => (await call("GET", "/v1/entries", { from, to, ...(client ? { client } : {}) })).body.entries;
+async function forClient(call, client, ids, from = "2026-01-01", to = "2027-12-31") {
+  await call("PUT", `/v1/clients/${client}`, {}, { rate: 100 });
+  for (const e of await entries(call, from, to)) if (ids.some((id) => e.session?.endsWith(`-${id}`))) {
+    const r = await call("PATCH", `/v1/entries/${key(e)}`, {}, { client });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  }
+}
+const preview = async (call, client, from, to) => (await call("POST", "/v1/documents", {}, { client, from, to, preview: true })).body;
+
+for (const [where, open] of Object.entries(books)) {
+  describe(`billing on ${where === "local" ? "this computer" : "the account"}`, () => {
+    test("1. concurrent sessions: each is billed as recorded, and each shows what it ran alongside", async () => {
+      fresh();
+      recordSession({ id: "alpha", cwd: "/work/a", start: "2026-12-08T10:00:00-05:00", minutes: 60 });
+      recordSession({ id: "beta", cwd: "/work/a2", start: "2026-12-08T10:30:00-05:00", minutes: 60 });
+      recordSession({ id: "gamma", cwd: "/work/b", start: "2026-12-08T10:15:00-05:00", minutes: 30 });
+      recordSession({ id: "later", cwd: "/work/a", start: "2026-12-08T14:00:00-05:00", minutes: 30 });
+      const call = await open();
+      await forClient(call, "Alder", ["alpha", "beta", "later"]);
+      await forClient(call, "Birch", ["gamma"]);
+      const list = await entries(call, "2026-12-08", "2026-12-08");
+      const by = Object.fromEntries(list.map((e) => [e.session.split("-").pop(), e]));
+      assert.deepEqual(by.alpha.overlaps.sort(), [by.beta.short, by.gamma.short].sort(), "alpha ran alongside beta (same client) and gamma (another client)");
+      assert.deepEqual(by.beta.overlaps.sort(), [by.alpha.short, by.gamma.short].sort());
+      assert.deepEqual(by.gamma.overlaps.sort(), [by.alpha.short, by.beta.short].sort());
+      assert.deepEqual(by.later.overlaps, []);
+      // Overlapping time is billed per session, as recorded: totals are the sum of the lines.
+      const alder = await preview(call, "Alder", "2026-12-08", "2026-12-08");
+      assert.equal(alder.hours, 2.5);
+      assert.equal(alder.hours, alder.lines.reduce((a, e) => a + e.hours, 0));
+      assert.ok(alder.lines.find((e) => e.session.endsWith("alpha")).overlaps.length === 2, "the preview's lines carry it too");
+    });
+
+    test("2. idle time: a gap of more than ten minutes is left out entirely, however long the session stays open", async () => {
+      fresh();
+      // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.
+      recordAt("idle", "/work/a", [...every("2026-12-09T09:00:00-05:00", 30), ...every("2026-12-09T13:00:00-05:00", 20), ...every("2026-12-09T13:31:00-05:00", 8)]);
+      const call = await open();
+      await forClient(call, "Alder", ["idle"]);
+      const [e] = await entries(call, "2026-12-09", "2026-12-09", "Alder");
+      assert.equal(e.recorded, Math.round((56 / 60) * 100) / 100, "28 + 20 + 8 minutes; the 3.5-hour and 11-minute gaps are not counted");
+      assert.equal(e.hours, 1);
+      assert.equal((await preview(call, "Alder", "2026-12-09", "2026-12-09")).hours, 1);
+    });
+
+    test("3. work added by hand on a day with recorded work: both lines are shown, the total is their sum", async () => {
+      fresh();
+      recordSession({ id: "alpha", cwd: "/work/a", start: "2026-12-10T10:00:00-05:00", minutes: 60 });
+      const call = await open();
+      await forClient(call, "Alder", ["alpha"]);
+      const m = await call("POST", "/v1/entries", {}, { client: "Alder", date: "2026-12-10", hours: 1, description: "Call about the launch" });
+      assert.equal(m.status, 200);
+      const p = await preview(call, "Alder", "2026-12-10", "2026-12-10");
+      assert.deepEqual(p.lines.map((e) => [e.kind, e.hours]).sort(), [["manual", 1], ["recorded", 1]]);
+      assert.equal(p.hours, 2);
+    });
+
+    test("4. a session crossing midnight at a month's end: split at midnight, one hour in each month's invoice, nothing lost", async () => {
+      fresh();
+      recordSession({ id: "late", cwd: "/work/a", start: "2026-11-30T23:00:00-05:00", minutes: 120 });
+      const call = await open();
+      await forClient(call, "Alder", ["late"]);
+      const list = await entries(call, "2026-11-01", "2026-12-31", "Alder");
+      assert.deepEqual(list.map((e) => [e.date, e.recorded, e.hours]), [["2026-11-30", 1, 1], ["2026-12-01", 1, 1]]);
+      const [s] = sessions();
+      assert.equal(list.reduce((a, e) => a + e.recorded, 0), s.active / 36e5, "the days add up to the session");
+      assert.equal((await preview(call, "Alder", "2026-11-01", "2026-11-30")).hours, 1);
+      assert.equal((await preview(call, "Alder", "2026-12-01", "2026-12-31")).hours, 1);
+      const nov = await call("POST", "/v1/documents", {}, { client: "Alder", from: "2026-11-01", to: "2026-11-30", make: ["timesheet"] });
+      assert.equal(nov.status, 200, JSON.stringify(nov.body));
+      assert.deepEqual(nov.body.document.entries, [list[0].key]);
+    });
+
+    test("5. daylight saving: hours are real elapsed time across fall-back and spring-forward, on the local day", async () => {
+      fresh();
+      recordSession({ id: "fall", cwd: "/work/a", start: "2026-11-01T00:30:00-04:00", minutes: 180 }); // 00:30 EDT to 02:30 EST
+      recordSession({ id: "spring", cwd: "/work/a", start: "2027-03-14T01:30:00-05:00", minutes: 60 }); // 01:30 EST to 03:30 EDT
+      const call = await open();
+      await forClient(call, "Alder", ["fall", "spring"]);
+      const list = await entries(call, "2026-10-01", "2027-03-31", "Alder");
+      assert.deepEqual(list.map((e) => [e.date, e.recorded]), [["2026-11-01", 3], ["2027-03-14", 1]]);
+      assert.equal((await preview(call, "Alder", "2026-11-01", "2026-11-30")).hours, 3);
+      assert.equal((await preview(call, "Alder", "2026-10-01", "2026-10-31")).hours, 0);
+      assert.equal((await preview(call, "Alder", "2027-03-01", "2027-03-31")).hours, 1);
+    });
+
+    test("6. rounding: each line's amount is rounded, and the subtotal, taxes and total are what the lines show", async () => {
+      fresh();
+      for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
+      recordSession({ id: "odd", cwd: "/work/a", start: "2026-12-17T10:00:00-05:00", minutes: 15 });
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist", taxes: [{ name: "GST", rate: 5 }, { name: "QST", rate: 9.975 }] });
+      await forClient(call, "Alder", ["a1", "a2", "a3"]);
+      await call("PUT", "/v1/clients/Alder", {}, { rate: 85.5 });
+      await forClient(call, "Odd", ["odd"]);
+      await call("PUT", "/v1/clients/Odd", {}, { rate: 4.02 }); // 0.25 h × 4.02 = 1.005 in floating point
+      for (const [client, lines] of [["Alder", 3], ["Odd", 1]]) {
+        const made = await call("POST", "/v1/documents", {}, { client, from: "2026-12-14", to: "2026-12-17", make: ["timesheet", "invoice"] });
+        assert.equal(made.status, 200, JSON.stringify(made.body));
+        const inv = JSON.parse(Buffer.from(made.body.files.find((f) => f.name.endsWith(".json")).data, "base64"));
+        const cents = (n) => Math.round(n * 100);
+        assert.equal(inv.lines.length, lines);
+        assert.equal(cents(inv.subtotal), inv.lines.reduce((a, l) => a + cents(l.amount), 0), `${client}: subtotal is the sum of the lines shown`);
+        assert.equal(cents(inv.total), cents(inv.subtotal) + inv.taxes.reduce((a, t) => a + cents(t.amount), 0), `${client}: total is subtotal plus taxes shown`);
+        const sheet = xlsxSheet(made.body.files.find((f) => f.name.endsWith(".xlsx")).data);
+        const amounts = column(sheet, "J");
+        assert.deepEqual(amounts.slice(0, -1).map(cents), inv.lines.map((l) => cents(l.amount)), `${client}: the timesheet's lines are the invoice's`);
+        assert.equal(cents(amounts.at(-1)), cents(inv.subtotal), `${client}: the timesheet's total is the invoice's subtotal`);
+        assert.equal(made.body.document.subtotal, inv.subtotal);
+      }
+    });
+  });
+}
+
+describe("time zones between this computer and the account", () => {
+  test("the account in another time zone puts each entry in the same day and period as this computer", async () => {
+    fresh();
+    recordSession({ id: "late", cwd: "/work/a", start: "2026-11-30T23:00:00-05:00", minutes: 120 });
+    const raw = await localBook().recorded("2026-11-01", "2026-12-31");
+    const { rec, ready } = accountOf(raw);
+    await ready;
+    const call = api(rec.book(EMAIL), { now: NOW });
+    const inVancouver = (...a) => rec.inZone("America/Vancouver", () => call(...a));
+    await forClient(inVancouver, "Alder", ["late"]);
+    assert.equal((await preview(inVancouver, "Alder", "2026-11-01", "2026-11-30")).hours, 1);
+    assert.equal((await preview(inVancouver, "Alder", "2026-12-01", "2026-12-31")).hours, 1);
+  });
+
+  test("travelling: a session synced again from another time zone replaces its entries, it isn't billed twice", async () => {
+    fresh();
+    recordSession({ id: "late", cwd: "/work/a", start: "2026-11-30T21:30:00-05:00", minutes: 120 }); // 21:30 to 23:30 in Toronto
+    recordKey({ make: true });
+    const d = device(), me = { id: d.id, public: d.publicKey }, keyfp = fingerprint(recordKey().key);
+    const { rec } = accountOf([]);
+    const send = (s) => rec.saveSession(EMAIL, { device: me, keyfp, session: { id: s.id, head: s.chain.head }, blob: Buffer.from("x").toString("base64"), entries: dayEntries(s).map((entry) => ({ entry, sig: signEntry(entry, d) })) });
+    await send(sessions()[0]);
+    const before = await rec.book(EMAIL).recorded("2026-11-01", "2026-12-31");
+    assert.deepEqual(before.map((e) => e.date), ["2026-11-30"]);
+    process.env.TZ = "Europe/Paris"; // the same session is 03:30 to 05:30 on Dec 1 here
+    try { await send(sessions()[0]); } finally { process.env.TZ = "America/Toronto"; }
+    const after = await rec.book(EMAIL).recorded("2026-11-01", "2026-12-31");
+    assert.deepEqual(after.map((e) => e.date), ["2026-12-01"], "the earlier day's entry is gone");
+    assert.equal(after.reduce((a, e) => a + e.recorded, 0), sessions()[0].active);
+  });
+
+  test("the account's time zone changing between deliveries doesn't make a sliver period that bills a day twice", async () => {
+    fresh();
+    recordSession({ id: "a", cwd: "/work/a", start: "2026-12-06T10:00:00-05:00", minutes: 60 }); // a Sunday
+    recordSession({ id: "b", cwd: "/work/a", start: "2026-12-09T10:00:00-05:00", minutes: 60 });
+    const raw = await localBook().recorded("2026-11-01", "2026-12-31");
+    const store = memoryStore(), mails = [];
+    let now = Date.parse("2026-12-08T15:00:00Z");
+    const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(subject); }, now: () => now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
+    for (const m of ["2026-11", "2026-12"]) await store.put(`entries#${sha(EMAIL)}#${m}`, Object.fromEntries(raw.filter((e) => e.date.startsWith(m)).map((e) => [e.key, e])));
+    const assignments = Object.fromEntries(raw.map((e) => [e.session, { client: "Alder", place: e.place, at: "2026-11-01T00:00:00Z" }]));
+    const profile = { from: "Maya", tz: "America/Toronto" };
+    await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, opened: "2026-11-30T15:00:00Z", schedule: { timesheet: "off", report: "off", invoice: "week" } } }, profile, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
+    await rec.deliver(EMAIL);
+    const a = await store.get(`acct#${sha(EMAIL)}`);
+    a.config.profile.tz = "America/Vancouver"; // a setting changed on a computer out west
+    await store.put(`acct#${sha(EMAIL)}`, a);
+    now = Date.parse("2026-12-15T15:00:00Z");
+    await rec.deliver(EMAIL);
+    const periods = (await store.get(`acct#${sha(EMAIL)}`)).ledger.Alder.invoice.periods;
+    assert.deepEqual(mails, ["Workstamp: Alder, invoice for Nov 30, 2026 to Dec 6, 2026", "Workstamp: Alder, invoice for Dec 7, 2026 to Dec 13, 2026"], mails.join("\n"));
+    assert.equal(periods.length, 2, JSON.stringify(periods));
+  });
+});
+
+test("workstamp hours: its amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", () => {
+  const dir = fresh();
+  for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
+  recordSession({ id: "other", cwd: "/work/b", start: "2026-12-14T10:05:00-05:00", minutes: 8 });
+  const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: { ...process.env, WORKSTAMP_API: "http://127.0.0.1:9", WORKSTAMP_OUT: join(dir, "out") }, encoding: "utf8" });
+  ws("client", "add", "Alder", "--rate", "85.5");
+  for (const id of ["a1", "a2", "a3"]) assert.equal(ws("assign", `claude-code-${id}`, "Alder").status, 0);
+  const r = ws("hours", "Alder", "--period", "2026-12-15", "--json");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).amount, 64.14, "3 × 21.38, as the invoice shows, not 0.75 × 85.5 = 64.13");
+  const text = ws("hours", "Alder", "--period", "2026-12-15").stdout;
+  assert.match(text, /0\.75 billable hours · 64\.14/);
+  assert.match(text, /^2026-12-14 .*\(at the same time as s_[0-9a-f]{6}\)$/m);
+  assert.match(ws("entries", "--from", "2026-12-14", "--to", "2026-12-14").stdout, /unassigned .*\(at the same time as s_[0-9a-f]{6}\)$/m);
+});
