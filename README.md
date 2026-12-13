@@ -1,0 +1,98 @@
+# Workstamp
+
+Timesheets and invoices from your coding sessions.
+
+Workstamp records your Claude Code and Codex sessions on your computer: when you worked, which
+files you touched, which programs ran. It turns that record into an Excel timesheet, a work
+report and an invoice for each client, with no prompts or code ever stored.
+
+[workstamp.dev](https://workstamp.dev) · [Documentation](https://workstamp.dev/docs) · [Releases](https://github.com/bureaucrat-ca/workstamp/releases)
+
+## Install
+
+**Claude Code**, as two separate prompts:
+
+```
+/plugin marketplace add bureaucrat-ca/workstamp
+/plugin install workstamp@workstamp
+```
+
+**Codex**, then type `/hooks` in Codex and trust Workstamp's hooks:
+
+```sh
+codex plugin marketplace add bureaucrat-ca/workstamp
+codex plugin add workstamp@workstamp
+```
+
+**The `workstamp` command**, for your terminal:
+
+```sh
+curl -fsSL https://workstamp.dev/install.sh | sh
+```
+
+Nothing else to install: the recorder is a shell script, and the command is a single program
+downloaded from this repository's releases and checked against their SHA256 sums.
+
+Recording starts with your next session.
+
+## Use
+
+```sh
+workstamp setup --from "Your business"
+workstamp client add northwind ~/clients/northwind --rate 110
+workstamp log --client northwind
+workstamp hours northwind
+workstamp make northwind all
+```
+
+Sessions belong to a client by folder. `make` writes a timesheet (`.xlsx`), a work report (PDF)
+and an invoice (PDF) for the current period to `~/Workstamp/<client>/`. Hours are active time,
+with gaps over ten minutes left out, rounded to the quarter hour; change any entry's billable
+hours with `workstamp hours`. Run `workstamp help` for every command.
+
+In your agent, `/workstamp:summary` describes the current session in plain words for the client,
+and `/workstamp:report` shows sessions and makes documents.
+
+## What's recorded
+
+Everything stays in `~/.workstamp` as plain JSON lines you can read.
+
+| Recorded | Never recorded |
+| --- | --- |
+| When each event happened | Prompts and replies |
+| Which tool ran | Code and file contents |
+| Paths of files touched | Command output |
+| Program names, such as `npm test` | Full commands and arguments |
+| The session's folder | Anything that looks like a key, token or password |
+
+Each line holds the hash of the one before it. `workstamp verify` shows whether any record was
+changed, removed or reordered, and whether an invoice matches the records behind it. It does
+not show that the work was correct or that all work was recorded.
+
+## Workstamp Professional
+
+The command above is free and works offline. Professional (US$29 a month, first 30 days free,
+card required) delivers the paperwork for you:
+
+- weekly Excel timesheets, work reports and invoices, each on its own schedule per client,
+  emailed to you;
+- optionally sent to your client after you've had 48 hours to check them;
+- invoices stamped by Workstamp, with an encrypted link your client can check them with.
+
+Documents are still made on your computer. Start at [workstamp.dev/account](https://workstamp.dev/account)
+or with `workstamp plan --start`.
+
+## Development
+
+```sh
+npm ci
+npm test            # unit tests
+npm run blackbox    # the real CLI, hooks and site against a local server with fakes
+```
+
+`scripts/build.sh` builds the standalone programs; pushing a `v*` tag releases them.
+See [AGENTS.md](AGENTS.md) for how the code is laid out.
+
+## License
+
+[MIT](LICENSE). Report security issues as described in [SECURITY.md](SECURITY.md).

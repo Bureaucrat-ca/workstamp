@@ -5,3 +5,5 @@ dist/
 node_modules/
 __pycache__/
 .vercel/
+docs/PLAN.md
+docs/site-brief.md
