@@ -89,13 +89,22 @@ def mail():
 
 
 def build() -> bytes:
+    """server/lambda.mjs and everything it imports (the MCP SDK too) in one file, by esbuild (a
+    devDependency: npm install). @aws-sdk/* is left out: the Lambda runtime has it."""
+    esbuild = ROOT / "node_modules" / ".bin" / "esbuild"
+    if not esbuild.exists():
+        sys.exit("esbuild is missing: run npm install")
+    r = subprocess.run([str(esbuild), "server/lambda.mjs", "--bundle", "--platform=node", "--target=node22", "--format=esm",
+                        "--external:@aws-sdk/*", "--minify", "--legal-comments=none",
+                        # bundled CommonJS packages call require() for Node's own modules
+                        "--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"],
+                       cwd=ROOT, capture_output=True)
+    if r.returncode:
+        sys.exit("bundling failed:\n" + r.stderr.decode()[-2000:])
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", '{"type":"module"}')
-        z.writestr("index.mjs", 'export { handler } from "./server/lambda.mjs";\n')
-        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), *sorted((ROOT / "site").glob("*.js"))]:
-            if f.name not in ("dev.mjs", "fakes.mjs"):
-                z.write(f, f.relative_to(ROOT))
+        z.writestr("index.mjs", r.stdout)
     check(buf.getvalue())
     return buf.getvalue()
 

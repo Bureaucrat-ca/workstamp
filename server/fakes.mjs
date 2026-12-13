@@ -24,6 +24,7 @@ export function memoryStore(now = () => Date.now()) {
     async get(pk) { const r = live(pk); return r ? { ...r.value, expires: r.expires } : null; },
     async put(pk, value, expires) { const { expires: _, ...v } = value; m.set(pk, { value: v, expires }); },
     async del(pk) { m.delete(pk); },
+    async take(pk) { const r = live(pk); m.delete(pk); return r ? { ...r.value, expires: r.expires } : null; },
     async incr(pk, expires) { const r = live(pk); const n = (r?.value.n ?? 0) + 1; m.set(pk, { value: { n }, expires }); return n; },
     async addToSet(pk, item) { const r = live(pk); const set = new Set(r?.value.set || []); set.add(item); m.set(pk, { value: { set: [...set] } }); },
     async members(pk) { return live(pk)?.value.set || []; },

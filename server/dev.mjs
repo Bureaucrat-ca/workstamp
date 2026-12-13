@@ -5,7 +5,7 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
-import { api, respond } from "./app.mjs";
+import { api, isWeb, respond } from "./app.mjs";
 import { privateKeyObject, rawPublicKey } from "../lib/tokens.mjs";
 
 const fake = process.argv.includes("--fake");
@@ -44,6 +44,12 @@ const server = createServer((req, res) => {
   req.on("end", async () => {
     if (fake && req.url === "/fake/schedule") { const out = await handle.schedule(() => {}); res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(out)); }
     if (fake && req.url.startsWith("/fake/") && page(req.url, res) !== false) return;
+    if (isWeb(new URL(req.url, "http://x").pathname)) {
+      const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(chunks);
+      const out = await handle.web(new Request(site + req.url, { method: req.method, headers: req.headers, body }), req.socket.remoteAddress);
+      res.writeHead(out.status, Object.fromEntries(out.headers));
+      return res.end(Buffer.from(await out.arrayBuffer()));
+    }
     if (req.url.startsWith("/api/") || req.url.startsWith("/v1/")) {
       const out = await respond(handle, { method: req.method, url: req.url, headers: req.headers, rawBody: Buffer.concat(chunks).toString(), ip: req.socket.remoteAddress }, site);
       res.writeHead(out.status, out.headers);

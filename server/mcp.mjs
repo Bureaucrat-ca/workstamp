@@ -1,0 +1,68 @@
+// The remote MCP server at workstamp.dev/mcp: the v1 API (lib/api.mjs) on a Professional
+// account's book, as tools. Stateless Streamable HTTP (POST only, JSON answers); the caller signs
+// in through server/oauth.mjs and `run` is app.mjs's v1 call for that account.
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import * as z from "zod";
+
+const date = z.string().regex(/^\d{4}-\d\d-\d\d$/).describe("YYYY-MM-DD");
+const range = { client: z.string().describe("Client name"), from: date, to: date };
+const exclude = z.array(z.string()).optional().describe("Entry keys to leave out");
+const text = (n) => z.string().max(n).nullable().optional();
+const READ = { readOnlyHint: true, openWorldHint: false };
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+
+function tools(server, run) {
+  const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
+  const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
+
+  tool("list_clients", "Your clients, with rate, currency, email and delivery schedule.", READ, null, () => run("GET", "/v1/clients"));
+  tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
+  tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
+    name: text(120), address: text(400), email: text(200), phone: text(60), notes: text(1000),
+    locale: z.string().nullable().optional().describe("Like en-CA or fr"),
+    currency: z.string().nullable().optional().describe("3-letter code like CAD"),
+    paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
+    taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
+    taxIds: z.array(z.object({ name: z.string(), number: z.string() })).max(5).nullable().optional(),
+  }, (a) => run("PATCH", "/v1/settings", {}, a));
+  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry.", READ,
+    { from: date, to: date, client: z.string().optional().describe("Only this client") },
+    (a) => run("GET", "/v1/entries", a));
+  tool("update_entry", "Change an entry's billed hours, description or billable flag. For recorded work, null goes back to what was recorded.", WRITE, {
+    key: z.string(), hours: z.number().min(0).max(24).nullable().optional(), description: text(2000), billable: z.boolean().nullable().optional(),
+  }, ({ key, ...edit }) => run("PATCH", `/v1/entries/${encodeURIComponent(key)}`, {}, edit));
+  tool("add_entry", "Add work by hand for a client.", WRITE,
+    { client: z.string(), date, hours: z.number().min(0).max(24), description: z.string().max(2000) },
+    (a) => run("POST", "/v1/entries", {}, a));
+  tool("delete_entry", "Delete an entry added by hand. Recorded work can't be deleted; set billable false instead.", { ...WRITE, destructiveHint: true },
+    { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
+  tool("preview_documents", "The lines and totals documents would have. Nothing is saved or numbered.", READ,
+    { ...range, exclude }, (a) => run("POST", "/v1/documents", {}, { ...a, preview: true }));
+
+  server.registerTool("make_documents", {
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstamp's proof. Invoices get the next number. Returns the summary and the files.",
+    annotations: WRITE,
+    inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three") },
+  }, async (a) => {
+    const { document, files } = await run("POST", "/v1/documents", {}, a);
+    return {
+      content: [
+        { type: "text", text: JSON.stringify(document) },
+        ...files.map((f) => ({ type: "resource", resource: { uri: `workstamp://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
+      ],
+    };
+  });
+}
+
+// One request, one server: nothing is kept between calls.
+export async function mcpResponse(req, run) {
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "This server is stateless: send JSON-RPC requests with POST." } }), { status: 405, headers: { Allow: "POST", "Content-Type": "application/json" } });
+  }
+  const server = new McpServer({ name: "workstamp", version: "1.0.0", websiteUrl: "https://workstamp.dev" }, { instructions: "Workstamp: your recorded coding work, ready to invoice. Dates are YYYY-MM-DD in the account's time zone." });
+  tools(server, run);
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  try { return await transport.handleRequest(req); } finally { await server.close(); }
+}

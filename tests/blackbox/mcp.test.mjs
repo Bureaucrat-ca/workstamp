@@ -1,0 +1,172 @@
+// The remote MCP server (workstamp.dev/mcp) the way an MCP client uses it: register, send the
+// person to the sign-in page, sign in with the emailed code, swap the code for tokens, refresh,
+// then call tools over Streamable HTTP with the official SDK client.
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import { after, before, test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { checkSeal } from "../../site/seal.js";
+import { startServer } from "./harness.mjs";
+
+let server;
+before(async () => { server = await startServer(); });
+after(() => server.stop());
+
+const REDIRECT = "http://127.0.0.1:7777/callback";
+const form = (o) => new URLSearchParams(o).toString();
+const post = (path, body, type = "application/x-www-form-urlencoded", headers = {}) =>
+  fetch(server.url + path, { method: "POST", redirect: "manual", headers: { "Content-Type": type, ...headers }, body: typeof body === "string" ? body : form(body) });
+const code = async (email) => (await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json()).code;
+const pkce = () => { const verifier = randomBytes(32).toString("base64url"); return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") }; };
+
+async function register(redirect_uris = [REDIRECT]) {
+  return post("/oauth/register", JSON.stringify({ redirect_uris, client_name: "Test Agent" }), "application/json");
+}
+
+// The browser side: open the authorize URL, sign in with the email code. Returns the last response.
+async function signInPage(clientId, challenge, email, state = "s1") {
+  const q = form({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state, resource: server.url + "/mcp" });
+  const page = await fetch(`${server.url}/oauth/authorize?${q}`, { redirect: "manual" });
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Connect Test Agent/);
+  assert.match(html, /href="\/site\.css"/);
+  const nonce = /name="nonce" value="([^"]+)"/.exec(html)[1];
+  const cookie = page.headers.get("set-cookie").split(";")[0];
+  const sent = await post("/oauth/authorize", { nonce, email }, undefined, { Cookie: cookie });
+  assert.match(await sent.text(), /Code sent to/);
+  return post("/oauth/authorize", { nonce, email, code: await code(email) }, undefined, { Cookie: cookie });
+}
+
+async function authorize(clientId, email) {
+  const { verifier, challenge } = pkce();
+  const res = await signInPage(clientId, challenge, email);
+  assert.equal(res.status, 302, await res.text());
+  const back = new URL(res.headers.get("location"));
+  assert.equal(back.origin + back.pathname, REDIRECT);
+  assert.equal(back.searchParams.get("state"), "s1");
+  assert.equal(back.searchParams.get("iss"), server.url);
+  return { code: back.searchParams.get("code"), verifier };
+}
+
+const token = async (fields) => { const r = await post("/oauth/token", fields); return { status: r.status, body: await r.json() }; };
+
+// A Workstamp Professional account with one client, through the site's API.
+async function professional(email) {
+  await server.api("POST", "/api/login", { email });
+  const { session } = (await server.api("POST", "/api/login/verify", { email, code: await code(email) })).body;
+  const { url } = (await server.api("POST", "/api/checkout", { plan: "pro" }, session)).body;
+  assert.equal((await fetch(url, { redirect: "manual" })).status, 303);
+  const plan = (await server.api("GET", "/api/plan", null, session)).body.token;
+  assert.equal((await server.api("PUT", "/v1/clients/northwind", { rate: 110 }, plan)).status, 200);
+}
+
+test("an MCP client signs in through the browser, refreshes its token, and uses the tools on a Professional account", async () => {
+  const email = "mia@example.com";
+  await professional(email);
+
+  // Discovery: /mcp without a token points to the metadata, which points to the endpoints.
+  const anon = await post("/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), "application/json");
+  assert.equal(anon.status, 401);
+  assert.equal(anon.headers.get("www-authenticate"), `Bearer resource_metadata="${server.url}/.well-known/oauth-protected-resource"`);
+  for (const p of ["", "/mcp"]) {
+    const meta = await (await fetch(`${server.url}/.well-known/oauth-protected-resource${p}`)).json();
+    assert.deepEqual(meta.authorization_servers, [server.url]);
+    assert.equal(meta.resource, server.url + "/mcp");
+    const as = await (await fetch(`${server.url}/.well-known/oauth-authorization-server${p}`)).json();
+    assert.equal(as.token_endpoint, server.url + "/oauth/token");
+    assert.deepEqual(as.code_challenge_methods_supported, ["S256"]);
+  }
+
+  // Registration refuses redirects that could leak the code.
+  for (const bad of [["http://example.com/cb"], ["https://example.com/cb#x"], ["javascript:alert(1)"], []]) {
+    const r = await register(bad);
+    assert.equal(r.status, 400, JSON.stringify(bad));
+    assert.equal((await r.json()).error, "invalid_redirect_uri");
+  }
+  const client = await (await register()).json();
+  assert.ok(client.client_id);
+  const authUrl = (o) => `${server.url}/oauth/authorize?${form({ response_type: "code", client_id: client.client_id, code_challenge: pkce().challenge, code_challenge_method: "S256", ...o })}`;
+  const unregistered = await fetch(authUrl({ redirect_uri: "https://evil.example/cb" }), { redirect: "manual" });
+  assert.equal(unregistered.status, 400);
+  assert.match(await unregistered.text(), /never registered/);
+  const noPkce = await fetch(authUrl({ redirect_uri: REDIRECT, code_challenge_method: "plain" }), { redirect: "manual" });
+  assert.equal(noPkce.status, 302);
+  assert.equal(new URL(noPkce.headers.get("location")).searchParams.get("error"), "invalid_request");
+
+  // A wrong verifier fails, and the code is spent.
+  const first = await authorize(client.client_id, email);
+  const wrong = await token({ grant_type: "authorization_code", client_id: client.client_id, code: first.code, redirect_uri: REDIRECT, code_verifier: pkce().verifier });
+  assert.equal(wrong.status, 400);
+  assert.equal(wrong.body.error, "invalid_grant");
+  assert.equal((await token({ grant_type: "authorization_code", client_id: client.client_id, code: first.code, redirect_uri: REDIRECT, code_verifier: first.verifier })).status, 400);
+
+  const { code: c, verifier } = await authorize(client.client_id, email);
+  const issued = await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier });
+  assert.equal(issued.status, 200, JSON.stringify(issued.body));
+  assert.equal(issued.body.token_type, "Bearer");
+  assert.equal(issued.body.expires_in, 3600);
+  assert.equal((await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier })).status, 400, "a code works once");
+
+  // Refresh rotates: the new refresh token works, the old one doesn't.
+  const refreshed = await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token: issued.body.refresh_token });
+  assert.equal(refreshed.status, 200, JSON.stringify(refreshed.body));
+  assert.notEqual(refreshed.body.refresh_token, issued.body.refresh_token);
+  const reused = await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token: issued.body.refresh_token });
+  assert.equal(reused.status, 400);
+  assert.equal(reused.body.error, "invalid_grant");
+  const bogus = await post("/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), "application/json", { Authorization: "Bearer nope" });
+  assert.equal(bogus.status, 401);
+  assert.match(bogus.headers.get("www-authenticate"), /error="invalid_token"/);
+
+  // The tools, through the SDK's client.
+  const mcp = new Client({ name: "test", version: "1.0.0" });
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
+  const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
+  assert.deepEqual(names, ["add_entry", "delete_entry", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_entry", "update_settings"]);
+  const call = async (name, args = {}) => {
+    const r = await mcp.callTool({ name, arguments: args });
+    assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
+    return r;
+  };
+  const body = async (name, args) => JSON.parse((await call(name, args)).content[0].text);
+
+  assert.equal((await body("list_clients")).clients[0].name, "northwind");
+  await call("update_settings", { name: "Mia Chen", currency: "CAD" });
+  assert.equal((await body("get_settings")).name, "Mia Chen");
+  const day = server.now().toLocaleDateString("en-CA");
+  const added = await body("add_entry", { client: "northwind", date: day, hours: 2, description: "Migrated billing" });
+  assert.match(added.key, /^m_/);
+  const other = await body("add_entry", { client: "northwind", date: day, hours: 1, description: "Left out" });
+  await call("update_entry", { key: added.key, hours: 2.5, description: "Migrated billing to v2" });
+  const listed = (await body("list_entries", { from: day, to: day, client: "northwind" })).entries;
+  assert.equal(listed.find((e) => e.key === added.key).hours, 2.5);
+  assert.equal(listed.find((e) => e.key === added.key).description, "Migrated billing to v2");
+  assert.equal((await body("preview_documents", { client: "northwind", from: day, to: day, exclude: [other.key] })).entries.length, 1);
+  await call("delete_entry", { key: other.key });
+  const failed = await mcp.callTool({ name: "delete_entry", arguments: { key: other.key } });
+  assert.ok(failed.isError);
+  assert.match(failed.content[0].text, /no such entry/);
+
+  const made = await call("make_documents", { client: "northwind", from: day, to: day, make: ["invoice", "timesheet"] });
+  const doc = JSON.parse(made.content[0].text);
+  assert.ok(doc.number, "the invoice is numbered");
+  const files = made.content.filter((c) => c.type === "resource").map((c) => c.resource);
+  assert.deepEqual(files.map((f) => f.mimeType).sort(), ["application/json", "application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]);
+  const pdf = Buffer.from(files.find((f) => f.mimeType === "application/pdf").blob, "base64");
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  const proof = await checkSeal(pdf, server.pub);
+  assert.equal(proof.status, "valid");
+  assert.ok(!(await checkSeal(pdf, "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0")).status.startsWith("valid"), "checked against this server's key");
+  await mcp.close();
+});
+
+test("an account without Workstamp Professional is told so and gets no code", async () => {
+  const client = await (await register()).json();
+  const res = await signInPage(client.client_id, pkce().challenge, "nopay@example.com");
+  assert.equal(res.status, 403);
+  const html = await res.text();
+  assert.match(html, /Workstamp Professional needed/);
+  assert.match(html, /href="[^"]*\/account"/);
+});

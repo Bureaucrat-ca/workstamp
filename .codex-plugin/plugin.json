@@ -18,6 +18,12 @@
   ],
   "skills": "./skills/",
   "hooks": "./hooks/codex-hooks.json",
+  "mcpServers": {
+    "workstamp": {
+      "type": "http",
+      "url": "https://workstamp.dev/mcp"
+    }
+  },
   "interface": {
     "displayName": "Workstamp",
     "shortDescription": "Your coding sessions, ready to invoice",

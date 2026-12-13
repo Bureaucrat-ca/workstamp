@@ -98,6 +98,13 @@ export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
     async del(pk) {
       await db.send(new DeleteItemCommand({ TableName: table, Key: { pk: { S: pk } } }));
     },
+    // Deletes and returns what was there, in one step: a single-use item can't be used twice.
+    async take(pk) {
+      const r = await db.send(new DeleteItemCommand({ TableName: table, Key: { pk: { S: pk } }, ReturnValues: "ALL_OLD" }));
+      const expires = Number(r.Attributes?.expires?.N ?? 0);
+      if (!r.Attributes || (expires && expires * 1000 < Date.now())) return null;
+      return { ...JSON.parse(r.Attributes.v.S), expires };
+    },
     async incr(pk, expires) {
       const r = await db.send(new UpdateItemCommand({
         TableName: table, Key: { pk: { S: pk } },

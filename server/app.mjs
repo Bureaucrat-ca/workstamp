@@ -25,6 +25,7 @@
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
 //   POST /api/make            {client, doc, period, email?, toClient?} -> {period, files}
 //   GET  /api/status                                          -> {config, ledger}
+// handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge).
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
@@ -32,6 +33,8 @@ import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
 import { seal } from "../site/seal.js";
 import { api as bookApi } from "../lib/api.mjs";
+import { oauth } from "./oauth.mjs";
+import { mcpResponse } from "./mcp.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -250,13 +253,34 @@ export function api(deps) {
   // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
   // Documents made here carry the proof (Workstamp's signature and an independent timestamp).
   async function v1(method, path, query, headers, body) {
-    const email = await apiUser(headers);
+    return onBook(await apiUser(headers), method, path, query, body);
+  }
+  async function onBook(email, method, path, query = {}, body = {}) {
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
     const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf) });
     const out = await rec.inZone(tz, () => call(method, path, query, body));
     if (out.status !== 200) throw new HttpError(out.status, out.body.error);
     return out.body;
+  }
+
+  // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
+  // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
+  const auth = oauth({ store, now, site, sign, read, login, verifyCode, subscriptionOf, limit });
+  async function web(req, ip = "?") {
+    try {
+      if (new URL(req.url).pathname !== "/mcp") return (await auth.handle(req, ip)) || new Response("Not found", { status: 404 });
+      const { email, deny } = auth.user(req);
+      if (deny) return deny;
+      return await mcpResponse(req, async (method, path, query, body) => {
+        await limit(`records#${sha(email)}`, 2000, DAY);
+        return onBook(email, method, path, query, body);
+      });
+    } catch (e) {
+      if (!(e instanceof HttpError)) console.error(e);
+      const status = e instanceof HttpError ? e.status : 500;
+      return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e.message }), { status, headers: { "Content-Type": "application/json" } });
+    }
   }
 
   async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?" }) {
@@ -298,8 +322,11 @@ export function api(deps) {
     }
     return { done, failed };
   };
+  handle.web = web;
   return handle;
 }
+
+export const isWeb = (path) => path === "/mcp" || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
 
 // The node:http glue used by dev.mjs and lambda.mjs: parse, call, answer JSON with CORS for the site.
 export async function respond(handle, { method, url, headers, rawBody, ip }, site) {
