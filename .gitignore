@@ -1,0 +1,6 @@
+.env
+.mcp.json
+node_modules/
+dist/
+.vercel/
+__pycache__/

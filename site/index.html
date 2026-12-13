@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workstamp</title>
+<meta name="claude:search" content="Homepage draft for Workstamp, an open-source plugin for coding agents that records sessions locally, writes client-ready work summaries and creates invoices backed by verifiable activity records. Visitors copy an install command, see a session log turned into an invoice, read what verification does and does not guarantee, and compare the open-source and paid features. Clean white and charcoal developer-tool look with a cobalt accent, like an open-source project homepage.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d0f12);--sub:light-dark(#f6f7f9,#14171b);--card:light-dark(#ffffff,#171a1f);
+--ink:light-dark(#16181d,#e8eaee);--mute:light-dark(#5b616b,#9aa1ab);--line:light-dark(#e3e6ea,#262a31);
+--acc:light-dark(#2449e8,#5b7cff);--accbg:light-dark(#eef2ff,#1a2140);--ok:light-dark(#1a7f45,#4cc38a);--code:light-dark(#f6f7f9,#111418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.w{max-width:1120px;margin:0 auto;padding:0 max(24px,env(safe-area-inset-left,0px))}
+code,pre,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);z-index:5}
+nav .w{display:flex;align-items:center;gap:20px;height:56px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:16px;color:var(--ink)}
+.brand:hover{text-decoration:none}
+nav .links{display:flex;gap:18px;margin-left:auto;align-items:center}
+nav .links a{color:var(--mute);font-size:14px}
+.gh{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;padding:6px 11px;color:var(--ink)!important;font-size:14px;min-height:36px}
+.gh:hover{text-decoration:none;background:var(--sub)}
+.pre{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 4px;margin-bottom:18px}
+.pre b{white-space:nowrap;background:var(--accbg);color:var(--acc);border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px}
+.hero{padding:56px 0 40px}
+.hero .w{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:48px;align-items:start}
+h1{font-size:clamp(32px,4.2vw,42px);line-height:1.1;letter-spacing:-.025em;margin:0 0 14px;font-weight:700}
+h2{font-size:24px;letter-spacing:-.015em;margin:0 0 8px;line-height:1.25}
+h3{font-size:15px;margin:0 0 4px}
+.lede{font-size:17px;color:var(--mute);margin:0 0 24px;max-width:32em}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font:500 13px Inter,sans-serif;color:var(--mute);cursor:pointer;min-height:40px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.install{border:1px solid var(--line);border-radius:8px;background:var(--code);overflow:hidden}
+.cmd{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 14px 16px}
+.cmd pre{margin:0;flex:1;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;color:var(--ink)}
+.cmd pre i{color:var(--mute);font-style:normal;user-select:none}
+.copy{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;font:500 13px Inter,sans-serif;padding:0 12px;min-height:34px;cursor:pointer}
+.copy:hover{border-color:var(--acc)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.after{display:flex;gap:16px;align-items:center;margin-top:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+/* product shot */
+.shot{border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -16px rgba(0,0,0,.18);overflow:hidden}
+.bar{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--sub);font-size:12px;color:var(--mute)}
+.bar i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+.bar span{margin-left:8px}
+.term{padding:14px 16px;line-height:1.75;overflow-x:auto;white-space:pre;margin:0;background:var(--code)}
+.term .p{color:var(--acc)}.term .m{color:var(--mute)}.term .g{color:var(--ok)}
+.arrow{display:flex;align-items:center;gap:8px;padding:8px 16px;border-block:1px solid var(--line);font-size:12px;color:var(--mute)}
+.arrow code{color:var(--ink)}
+.inv{padding:18px 20px}
+.inv .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.inv .top b{font-size:16px}
+.inv .top div{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td,th{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:12.5px}
+td.n,th.n{text-align:right;white-space:nowrap;padding-left:12px}
+td small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
+.total{display:flex;justify-content:space-between;padding-top:10px;font-weight:600}
+.stampline{margin-top:12px;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex-wrap:wrap}
+.stampline code{font-size:12px;color:var(--ink)}
+.sample{font-size:12px;color:var(--mute);margin:8px 2px 0}
+section{padding:48px 0;border-top:1px solid var(--line)}
+.sub{background:var(--sub)}
+.intro{color:var(--mute);max-width:44em;margin:0 0 24px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.box{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.box h3{padding:12px 14px 0}
+.box p{margin:0;padding:2px 14px 12px;color:var(--mute);font-size:14px}
+.box pre{margin:0;padding:12px 14px;border-top:1px solid var(--line);background:var(--code);overflow-x:auto;line-height:1.65;font-size:12.5px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.list{margin:0;padding:0;list-style:none}
+.list li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px}
+.list li span{color:var(--mute)}
+.yes{color:var(--ok);font-weight:700}.no{color:var(--mute);font-weight:700}
+.cmp td,.cmp th{padding:10px 12px}
+.cmp th:first-child,.cmp td:first-child{padding-left:0}
+.cmp td.c{text-align:center;width:120px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plan{border:1px solid var(--line);border-radius:8px;padding:18px;background:var(--card)}
+.plan.hl{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.price{font-size:28px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
+.price small{font-size:14px;font-weight:400;color:var(--mute)}
+.plan p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.plan ul{margin:0;padding-left:18px;font-size:14px}
+.plan li{margin:4px 0}
+.agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.agents span{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;background:var(--card)}
+.agents span.soon{color:var(--mute);border-style:dashed}
+footer{border-top:1px solid var(--line);padding:24px 0;font-size:13px;color:var(--mute)}
+footer .w{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:900px){.hero .w,.two{grid-template-columns:minmax(0,1fr)}.grid3,.plans{grid-template-columns:minmax(0,1fr)}nav .links a.hide{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="logo" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="var(--acc)"/><rect x="5.5" y="6" width="13" height="2.4" rx="1.2" fill="#fff"/><rect x="5.5" y="10.8" width="9" height="2.4" rx="1.2" fill="#fff"/><rect x="5.5" y="15.6" width="5" height="2.4" rx="1.2" fill="#fff"/><circle cx="16.4" cy="16.8" r="2.4" fill="#fff"/></symbol>
+<symbol id="ghi" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+</defs></svg>
+
+<nav><div class="w">
+  <a class="brand" href="#"><svg width="22" height="22"><use href="#logo"/></svg>workstamp</a>
+  <div class="links">
+    <a class="hide" href="#how">How it works</a>
+    <a class="hide" href="#verify">Verification</a>
+    <a href="#pricing">Pricing</a>
+    <a class="gh" href="https://github.com/bureaucrat-ca/workstamp"><svg width="16" height="16"><use href="#ghi"/></svg>GitHub</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="w">
+  <div>
+    <div class="pre"><b>Pre-release</b>Watch the repo to hear when 0.1 ships</div>
+    <h1>Your coding sessions, ready to invoice.</h1>
+    <p class="lede">Automatically record coding-agent activity, generate client-ready work summaries and create invoices backed by verifiable activity records.</p>
+    <div class="install">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="cmd"><pre id="cmd"></pre><button class="copy" id="copy" type="button">Copy</button></div>
+    </div>
+    <div class="after">
+      <a class="gh" href="https://github.com/bureaucrat-ca/workstamp"><svg width="16" height="16"><use href="#ghi"/></svg>View on GitHub</a>
+      <span>Open source · Records locally · No account needed</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="shot" aria-label="Session records turned into an invoice">
+      <div class="bar"><i></i><i></i><i></i><span>~/clients/northwind</span></div>
+<pre class="term"><span class="p">$</span> workstamp log --since dec-01
+<span class="m">DATE    SESSION   AGENT        ACTIVE  SUMMARY</span>
+Dec 02  s_8f2c1a  claude-code  2h 10m  Fix duplicate charge on retry
+Dec 03  s_91be07  claude-code  1h 20m  Regression test for retries
+Dec 05  s_a4d390  codex        2h 00m  Monthly CSV export
+Dec 09  s_c07e5b  claude-code  1h 30m  Resize menu images
+<span class="m">4 sessions · 7h 00m active · chain head</span> <span class="g">a91f3c…7c2e</span></pre>
+      <div class="arrow"><code>workstamp invoice --client northwind --rate 110</code></div>
+      <div class="inv">
+        <div class="top"><div><b style="color:var(--ink)">Invoice 2026-0142</b><br>Northwind Bakery · Dec 1–14</div><div style="text-align:right">Issued Dec 14<br>Due Dec 29</div></div>
+        <table>
+          <tr><th>Work</th><th class="n">Hours</th><th class="n">Amount</th></tr>
+          <tr><td>Checkout: duplicate charges<small>Retries no longer charge twice. Covered by a regression test.</small></td><td class="n">3.5</td><td class="n">$385.00</td></tr>
+          <tr><td>Order export<small>Monthly CSV for the accountant.</small></td><td class="n">2.0</td><td class="n">$220.00</td></tr>
+          <tr><td>Menu page performance<small>Images resized and lazy-loaded.</small></td><td class="n">1.5</td><td class="n">$165.00</td></tr>
+        </table>
+        <div class="total"><span>Total (CAD)</span><span>$770.00</span></div>
+        <div class="stampline">Activity record <code>a91f3c…7c2e</code> · stamped Dec 14 18:02 UTC · <a href="#verify">verify</a></div>
+      </div>
+    </div>
+    <p class="sample">Sample client and figures.</p>
+  </div>
+</div></header>
+
+<section class="sub" id="how"><div class="w">
+  <h2>How it works</h2>
+  <p class="intro">A plugin in your coding agent writes a local record of each session. You turn records into summaries and invoices when it's time to bill.</p>
+  <div class="grid3">
+    <div class="box"><h3>Record</h3><p>Session hooks capture start, end, active time, files changed and commands run. Secrets are stripped before anything is written.</p>
+<pre>~/.workstamp/
+  records/2026-12/s_8f2c1a.jsonl
+  chain.log</pre></div>
+    <div class="box"><h3>Summarize</h3><p>Your agent writes a plain-language summary of each session on your machine. Edit it before it goes anywhere.</p>
+<pre><span style="color:var(--mute)">/workstamp:summary s_8f2c1a</span>
+Fixed duplicate charges when a
+payment is retried after a timeout.</pre></div>
+    <div class="box"><h3>Bill</h3><p>Group sessions by client and period, adjust hours, and export a report or invoice that references the records behind it.</p>
+<pre><span style="color:var(--mute)">workstamp report --client northwind</span>
+wrote northwind-2026-12.md
+wrote northwind-2026-12.csv</pre></div>
+  </div>
+</div></section>
+
+<section id="verify"><div class="w two">
+  <div>
+    <h2>What verification guarantees</h2>
+    <p class="intro" style="margin-bottom:16px">Each record is hashed and chained to the one before it. The chain head is timestamped and signed when you sync, and every invoice carries it. Your client can check an invoice against the records you share with them.</p>
+<div class="install"><div class="cmd"><pre><i>$ </i>workstamp verify northwind-2026-12.pdf
+<span style="color:var(--ok)">✓</span> 4 records match chain head a91f3c…7c2e
+<span style="color:var(--ok)">✓</span> head stamped 2026-12-14 18:02 UTC
+<span style="color:var(--ok)">✓</span> no records changed or removed since</pre></div></div>
+  </div>
+  <div>
+    <ul class="list">
+      <li><span class="yes">✓</span><div><b>Records weren't changed afterwards.</b> <span>Editing, removing or reordering a record breaks the chain.</span></div></li>
+      <li><span class="yes">✓</span><div><b>They existed by the stamped time.</b> <span>The signed timestamp shows the records weren't written after the invoice.</span></div></li>
+      <li><span class="yes">✓</span><div><b>The invoice matches them.</b> <span>Line items reference specific sessions in the chain.</span></div></li>
+      <li><span class="no">–</span><div><b>Not that the work was correct or the hours justified.</b> <span>It shows what was recorded, not whether it was worth billing.</span></div></li>
+      <li><span class="no">–</span><div><b>Not that everything was recorded.</b> <span>Work done outside a recorded session isn't in the chain.</span></div></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="sub"><div class="w two">
+  <div>
+    <h2>Your records stay yours</h2>
+    <p class="intro">Recording and summaries run on your machine. Sync is optional and end-to-end encrypted.</p>
+    <ul class="list">
+      <li><span class="yes">✓</span><div>Records live in <code>~/.workstamp</code> as plain JSONL you can read, grep and delete.</div></li>
+      <li><span class="yes">✓</span><div>Synced records are encrypted on your device to keys held by you and the clients you add. We store ciphertext and chain heads.</div></li>
+      <li><span class="yes">✓</span><div>No code, prompts or file contents are sent to us. The recorder is open source, so you can check.</div></li>
+    </ul>
+  </div>
+  <div>
+    <h2>Open source and paid</h2>
+    <p class="intro">The recorder is complete on its own. The paid plans add the client-facing side of running a business.</p>
+    <table class="cmp">
+      <tr><th></th><th class="c">Open source</th><th class="c">Paid</th></tr>
+      <tr><td>Recording, secret stripping, local chain</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>Session summaries on your machine</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>Markdown and CSV reports, local verify</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>Encrypted sync and signed timestamps</td><td class="c no">–</td><td class="c yes">✓</td></tr>
+      <tr><td>Client-ready invoices and reports, payment links</td><td class="c no">–</td><td class="c yes">✓</td></tr>
+      <tr><td>Clients and projects, client verify links</td><td class="c no">–</td><td class="c yes">✓</td></tr>
+      <tr><td>Team seats, Stripe and accounting integrations</td><td class="c no">–</td><td class="c yes">Team</td></tr>
+    </table>
+  </div>
+</div></section>
+
+<section id="pricing"><div class="w">
+  <h2>Pricing</h2>
+  <p class="intro">Yearly plans include two months free.</p>
+  <div class="plans">
+    <div class="plan"><h3>Open source</h3><div class="price">$0</div><p>MIT licensed.</p><ul><li>Recorder and local chain</li><li>Local summaries</li><li>Markdown and CSV reports</li></ul></div>
+    <div class="plan hl"><h3>Solo</h3><div class="price"><span data-p="solo"></span><small> / month</small></div><p>For independent developers and consultants.</p><ul><li>Client-ready invoices and reports</li><li>Encrypted sync, signed timestamps</li><li>Client verify links, payment links</li></ul></div>
+    <div class="plan"><h3>Team</h3><div class="price"><span data-p="team"></span><small> / seat / month</small></div><p>For studios and small agencies.</p><ul><li>Everything in Solo</li><li>Shared clients and projects</li><li>Stripe and accounting integrations</li></ul></div>
+  </div>
+  <div class="agents"><span>Claude Code</span><span>Codex</span><span>Copilot CLI</span><span>Gemini CLI</span><span class="soon">Cursor, planned</span></div>
+</div></section>
+
+<footer><div class="w"><span>Workstamp · Bureaucrat Inc.</span><span><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></span></div></footer>
+
+<script>
+{
+  const agents = [
+    ['Claude Code', ['/plugin marketplace add bureaucrat-ca/workstamp', '/plugin install workstamp@workstamp']],
+    ['Codex', ['codex plugin marketplace add bureaucrat-ca/workstamp', 'codex plugin add workstamp@workstamp']],
+    ['Copilot CLI', ['copilot plugin marketplace add bureaucrat-ca/workstamp', 'copilot plugin install workstamp@workstamp']],
+    ['Gemini CLI', ['gemini extensions install https://github.com/bureaucrat-ca/workstamp']]
+  ];
+  const tabs = document.getElementById('tabs');
+  const cmd = document.getElementById('cmd');
+  const copy = document.getElementById('copy');
+  let cur = 0;
+  try { const s = +localStorage.getItem('ws-agent'); if (agents[s]) cur = s; } catch (e) {}
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const show = (i) => {
+    cur = i;
+    tabs.innerHTML = agents.map((a, j) => `<button role="tab" type="button" aria-selected="${j === i}" data-i="${j}">${a[0]}</button>`).join('');
+    const lines = agents[i][1];
+    const p = lines[0].startsWith('/') ? '' : '<i>$ </i>';
+    cmd.innerHTML = lines.map((l) => p + esc(l)).join('\n');
+    try { localStorage.setItem('ws-agent', i); } catch (e) {}
+  };
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(+b.dataset.i); });
+  copy.addEventListener('click', () => {
+    navigator.clipboard.writeText(agents[cur][1].join('\n')).then(() => { copy.textContent = 'Copied'; setTimeout(() => (copy.textContent = 'Copy'), 1500); }).catch(() => { copy.textContent = 'Select and copy'; });
+  });
+  show(cur);
+
+  const variants = { a: { solo: 19, team: 49 }, b: { solo: 29, team: 59 } };
+  let v;
+  try { v = localStorage.getItem('ws-variant'); } catch (e) {}
+  if (!variants[v]) { v = Math.random() < 0.5 ? 'a' : 'b'; try { localStorage.setItem('ws-variant', v); } catch (e) {} }
+  for (const el of document.querySelectorAll('[data-p]')) el.textContent = '$' + variants[v][el.dataset.p];
+  document.documentElement.dataset.variant = v;
+}
+</script>
+</body>
+</html>
