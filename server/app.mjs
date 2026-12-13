@@ -11,7 +11,9 @@
 //   POST /api/login/google    {credential}       -> {session}   (a Google ID token, server/google.mjs)
 //   GET  /api/config                             -> {googleClientId}   for the site's Google button
 //   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
-//   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (30 days free, card upfront)
+//   POST /api/login/oauth     Bearer mcp           -> {session}   the plugin's helper signs a computer in
+//                             through the MCP sign-in (browser), then keeps a session like an emailed code's
+//   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (charged from day one; no trial)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
 //   POST /api/deliver         Bearer plan, {subject, text, attachments:[{name, data}], to?}
@@ -51,11 +53,11 @@ import { EMAIL } from "../lib/book.mjs";
 import { oauth } from "./oauth.mjs";
 import { googleVerifier } from "./google.mjs";
 import { mcpResponse } from "./mcp.mjs";
+import { offer } from "./offer.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
 const PLAN_GRACE = 3 * DAY;
-export const TRIAL_DAYS = 30;
 const LIVE = ["active", "trialing", "past_due"];
 // Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
 const PLANS = ["pro", "solo", "team"];
@@ -81,10 +83,11 @@ export function api(deps) {
     if (n > max) throw new HttpError(429, "Too many attempts. Try again later.");
   }
 
+  // kind "session" also takes the helper's and MCP clients' access tokens ("mcp"): the same person.
   function bearer(headers, kind) {
     const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    const t = m && read(m[1], kind);
-    if (!t) throw new HttpError(401, kind === "plan" ? "A paid plan is needed for this. Run: workstub plan" : "Sign in first. Run: workstub login");
+    const t = m && (read(m[1], kind) || (kind === "session" ? read(m[1], "mcp") : null));
+    if (!t) throw new HttpError(401, kind === "plan" ? "This needs Workstub Professional." : "Sign in first. Run: workstub login");
     return t;
   }
 
@@ -141,11 +144,19 @@ export function api(deps) {
   async function checkout(headers, { plan: p = "pro" }) {
     const { email } = bearer(headers, "session");
     if (p !== "pro") throw bad("Unknown plan.");
-    if (await subscriptionOf(email)) throw bad("You already have a plan. Manage it with: workstub plan --manage");
-    // The free month is for first-time customers: anyone who has had a subscription pays from day one.
-    const trial = (await stripe.subscriptionsFor(email)).length ? 0 : TRIAL_DAYS;
-    const url = await stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account`, trial });
-    return { url };
+    if (await subscriptionOf(email)) throw bad("You already have Workstub Professional. Manage it on your account page.");
+    return { url: await checkoutUrl(email) };
+  }
+  // Workstub Professional, US$19 a month from the first day (no trial).
+  const checkoutUrl = (email) => stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account` });
+
+  // The helper's sign-in: an access token from the MCP sign-in, swapped once for a session.
+  async function oauthLogin(headers) {
+    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
+    const t = m && read(m[1], "mcp");
+    if (!t) throw new HttpError(401, "Sign in again.");
+    await notDeleted(t);
+    return { email: t.email, session: sign({ kind: "session", email: t.email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
   }
 
   async function portal(headers) {
@@ -214,21 +225,22 @@ export function api(deps) {
     if (action === "question") await limit(`approval-q#${sha(token)}`, 5, DAY);
     return rec.approval(p, { action, by, message });
   }
-  // Any signed-in account, free or Professional: a session token, or a plan token.
+  // Any signed-in account, free or Professional: a session, plan or MCP access token.
   const member = async (headers) => {
     const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    const p = m && (read(m[1], "session") || read(m[1], "plan"));
+    const p = m && (read(m[1], "session") || read(m[1], "plan") || read(m[1], "mcp"));
     if (!p) throw new HttpError(401, "Sign in first. Run: workstub login");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
     await notDeleted(p);
     return p.email;
   };
-  // Professional only (keeping chats): a plan token.
+  // Professional only (keeping chats): a plan token, or any account token with a live plan.
   const pro = async (headers) => {
-    const p = bearer(headers, "plan");
-    await limit(`records#${sha(p.email)}`, 2000, DAY);
-    await notDeleted(p);
-    return p.email;
+    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
+    if (m && read(m[1], "plan")) { const p = read(m[1], "plan"); await limit(`records#${sha(p.email)}`, 2000, DAY); await notDeleted(p); return p.email; }
+    const email = await member(headers);
+    if (!(await subscriptionOf(email))) throw new HttpError(402, "Keeping chats comes with Workstub Professional.");
+    return email;
   };
   // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
   const deletedSince = async (email, at) => { const gone = await store.get(`deleted#${sha(email)}`); return !!gone && !(at > gone.at); };
@@ -323,7 +335,8 @@ export function api(deps) {
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
-    const gate = async () => { if (!(await subscriptionOf(email))) throw new ApiError(402, "Making documents needs Workstub Professional. Start it at workstub.dev/account"); };
+    // Without Professional: what this work comes to, and the link to upgrade (server/offer.mjs).
+    const gate = async (summary) => { if (!(await subscriptionOf(email))) throw new ApiError(402, offer(summary, await checkoutUrl(email))); };
     const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send, gate });
     const out = await rec.inZone(tz, () => call(method, path, query, body));
     if (out.status !== 200) throw new HttpError(out.status, out.body.error);
@@ -366,6 +379,7 @@ export function api(deps) {
     if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
+    if (method === "POST" && path === "/api/login/oauth") return oauthLogin(headers);
     if (method === "POST" && path === "/api/login/google") return { session: (await googleLogin(body, ip)).session };
     if (method === "GET" && path === "/api/config") return { googleClientId: googleClientId || null };
     if (method === "GET" && path === "/api/plan") return plan(headers);

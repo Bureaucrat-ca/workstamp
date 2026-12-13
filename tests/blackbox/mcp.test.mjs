@@ -190,11 +190,21 @@ test("a free account connects and uses the tools; making documents is refused, p
   const day = server.now().toLocaleDateString("en-CA");
   await body("add_entry", { client: "acme", date: day, hours: 1.5, description: "Planning call" });
   assert.equal((await body("preview_documents", { client: "acme", from: day, to: day })).hours, 1.5);
+  // Previews as files: PDFs marked PREVIEW, with no proof, to look at.
+  const shown = await mcp.callTool({ name: "preview_documents", arguments: { client: "acme", from: day, to: day, make: ["invoice"], files: true } });
+  assert.ok(!shown.isError, shown.content[0]?.text);
+  assert.equal(JSON.parse(shown.content[0].text).hours, 1.5);
+  const pdf = Buffer.from(shown.content[1].resource.blob, "base64");
+  assert.equal(shown.content[1].resource.mimeType, "application/pdf");
+  assert.match(shown.content[1].resource.uri, /^workstub:\/\/previews\/invoice-preview/);
+  assert.equal((await checkSeal(pdf, server.pub)).status, "none");
   const earned = (await body("earnings", { client: "acme" })).clients[0];
   assert.deepEqual([earned.today.billable, earned.today.amount, earned.cycle.unbilled.amount], [1.5, 150, 150]);
   const made = await mcp.callTool({ name: "make_documents", arguments: { client: "acme", from: day, to: day } });
   assert.ok(made.isError);
-  assert.match(made.content[0].text, /Professional/);
+  // Not a bare refusal: what the work comes to, and where to upgrade, in words to show the user.
+  assert.match(made.content[0].text, /acme · \w{3} \d+, 20\d\d — 1\.5 billable hours · \$150\.00 ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice, timesheet and work report\. Your records stay yours\. → http\S+\/fake\/checkout\?id=\S+/);
+  assert.doesNotMatch(made.content[0].text, /trial/i);
   // A refresh keeps working without a plan.
   assert.equal((await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token: issued.body.refresh_token })).status, 200);
   await mcp.close();
