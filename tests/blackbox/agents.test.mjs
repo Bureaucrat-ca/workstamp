@@ -31,7 +31,11 @@ function expectRecorded(u, agent, file) {
 test("Claude Code records a real session through the plugin", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, () => {
   const u = user();
   const cwd = u.work("claude");
-  const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--permission-mode", "acceptEdits", "--model", "haiku", "Create a file named hello.txt containing the word hi. Do nothing else."], { cwd, env: u.env, encoding: "utf8", timeout: 180_000 });
+  // Claude Code signed in as this computer's user (the harness gives each user their own CLAUDE_CONFIG_DIR).
+  const { CLAUDE_CONFIG_DIR, ...env } = u.env;
+  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+  void CLAUDE_CONFIG_DIR;
+  const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--permission-mode", "acceptEdits", "--model", "haiku", "Create a file named hello.txt containing the word hi. Do nothing else."], { cwd, env, encoding: "utf8", timeout: 180_000 });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(cwd, "hello.txt")));
   expectRecorded(u, "claude-code", "hello.txt");
