@@ -4,15 +4,21 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
-import { programs, redirects, toEvent } from "../lib/event.mjs";
-import { redact } from "../lib/redact.mjs";
 import { activeMs, rootOf, sessions, verifyChain } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
 
-const HOOK = new URL("../hooks/record.mjs", import.meta.url).pathname;
+const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
 beforeEach(() => { process.env.WORKSTAMP_HOME = mkdtempSync(join(tmpdir(), "ws-")); });
 
-const hook = (agent, payload) => spawnSync("node", [HOOK, agent], { input: JSON.stringify(payload), env: process.env, encoding: "utf8" });
+const hook = (agent, payload) => spawnSync("sh", [HOOK, agent], { input: JSON.stringify(payload), env: process.env, encoding: "utf8" });
+// What the recorder keeps from one shell command: { cmd, files } of the stored event.
+let n = 0;
+function bash(command) {
+  const session = `b${n++}`;
+  hook("claude-code", { session_id: session, cwd: "/w", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command } });
+  const s = sessions().find((x) => x.session === session || x.id.endsWith(session));
+  return { cmd: s.cmds, files: s.files, raw: readFileSync(s.path, "utf8") };
+}
 
 test("a Claude Code session is recorded as a chained file without prompts or contents", () => {
   const base = { session_id: "abc-123", cwd: "/home/dev/clients/northwind", transcript_path: "/x.jsonl" };
@@ -41,7 +47,7 @@ test("a Codex apply_patch records the patched files", () => {
 
 test("the hook never fails the agent, whatever it is sent", () => {
   for (const input of ["", "not json", "{}", JSON.stringify({ hook_event_name: "PostToolUse" })]) {
-    const r = spawnSync("node", [HOOK, "claude-code"], { input, env: process.env, encoding: "utf8" });
+    const r = spawnSync("sh", [HOOK, "claude-code"], { input, env: process.env, encoding: "utf8" });
     assert.equal(r.status, 0);
     assert.equal(r.stdout, "");
   }
@@ -75,41 +81,61 @@ test("the root changes when any session head changes", () => {
 test("secrets are stripped", () => {
   const cases = [
     "export OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwx",
-    "curl -H 'Authorization: Bearer abcdefghijklmnop1234' https://api",
-    "git clone https://user:hunter2pass@github.com/x/y",
-    "aws configure set aws_secret_access_key wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-    "psql --password=supersecret",
-    "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    "curl -H 'Authorization: Bearer abcdefghijklmnop1234' https://api > out/Bearer abcdefghijklmnop1234",
+    "git clone https://user:hunter2pass@github.com/x/y > clone.log",
+    "aws configure set aws_secret_access_key wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY > aws_secret_access_key wJalrXUtnFEMI",
+    "psql --password=supersecret > out/password=supersecret",
+    "echo hi > ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    "echo > token 9f8e7d6c5b4a39281706f5e4d3c2b1a0ffeeddcc",
+    "echo > keys/9f8e7d6c5b4a39281706f5e4d3c2b1a0ffeeddccAB12",
   ];
   for (const c of cases) {
-    const out = redact(c);
-    assert.match(out, /\[redacted\]/, c);
-    for (const s of ["sk-proj-abc", "abcdefghijklmnop1234", "hunter2pass", "wJalrXUtnFEMI", "supersecret", "ghp_abc"]) assert.ok(!out.includes(s), `${c} -> ${out}`);
+    const { raw } = bash(c);
+    for (const s of ["sk-proj-abc", "abcdefghijklmnop1234", "hunter2pass", "wJalrXUtnFEMI", "supersecret", "ghp_abc", "9f8e7d6c"]) assert.ok(!raw.includes(s), `${c} -> ${raw}`);
   }
-  assert.equal(redact("npm run build"), "npm run build");
-  assert.equal(redact("src/components/InvoiceTable.tsx"), "src/components/InvoiceTable.tsx");
-  const dir = "/tmp/claude-1000/s/340954943585/scratchpad/e2e/proj";
-  assert.equal(redact(dir), dir);
-  assert.equal(redact("/home/dev/projects/2026-client-site-redesign-phase-two"), "/home/dev/projects/2026-client-site-redesign-phase-two");
-  assert.match(redact("token 9f8e7d6c5b4a39281706f5e4d3c2b1a0ffeeddcc"), /\[redacted\]/);
+  const keep = ["src/components/InvoiceTable.tsx", "/tmp/claude-1000/s/340954943585/scratchpad/e2e/proj", "/home/dev/projects/2026-client-site-redesign-phase-two"];
+  for (const f of keep) assert.deepEqual(bash(`echo x > ${f}`).files, [f]);
+  assert.deepEqual(bash("npm run build").cmd, ["npm run"]);
 });
 
 test("only program names are kept from commands", () => {
-  assert.deepEqual(programs("cd app && FOO=1 npm test | tee out.txt"), ["cd", "npm test", "tee"]);
-  assert.deepEqual(programs("/usr/bin/python3 manage.py migrate"), ["python3"]);
-  assert.deepEqual(programs("python3 -c 'import calc; print(calc.add(2,3))' && echo \"a; b\""), ["python3", "echo"]);
+  assert.deepEqual(bash("cd app && FOO=1 npm test | tee out.txt").cmd, ["cd", "npm test", "tee"]);
+  assert.deepEqual(bash("/usr/bin/python3 manage.py migrate").cmd, ["python3"]);
+  assert.deepEqual(bash("python3 -c 'import calc; print(calc.add(2,3))' && echo \"a; b\"").cmd, ["python3", "echo"]);
 });
 
 test("files written by shell redirection are recorded, heredoc bodies are not commands", () => {
   const codex = "cat > m.py << 'PY'\ndef mul(a,b): return a*b\nPY\n\necho '--- m.py updated ---'\n\nsed -n '1,200p' m.py";
-  assert.deepEqual(programs(codex), ["cat", "echo", "sed"]);
-  assert.deepEqual(redirects(codex), ["m.py"]);
-  assert.deepEqual(redirects("npm test 2>&1 > /dev/null; echo ok >> logs/run.txt"), ["logs/run.txt"]);
-  hook("codex", { session_id: "c", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: codex } });
-  assert.deepEqual(sessions()[0].files, ["m.py"]);
+  const { cmd, files } = bash(codex);
+  assert.deepEqual(cmd, ["cat", "echo", "sed"]);
+  assert.deepEqual(files, ["m.py"]);
+  assert.deepEqual(bash("npm test 2>&1 > /dev/null; echo ok >> logs/run.txt").files, ["logs/run.txt"]);
+});
+
+test("text in any script, with escapes and emoji, is stored so the chain checks out", () => {
+  hook("claude-code", { session_id: "u", cwd: "/w/café 😀 \"q\" \\ tab\t", hook_event_name: "SessionStart", source: "startup" });
+  hook("claude-code", { session_id: "u", cwd: "/w", hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: "docs/日本語/ünïcödé.md", content: "x" } });
+  const s = sessions()[0];
+  assert.ok(s.chain.ok, s.chain.why);
+  assert.equal(s.cwd, "/w/café 😀 \"q\" \\ tab\t");
+  assert.deepEqual(s.files, ["docs/日本語/ünïcödé.md"]);
+});
+
+test("tool calls finishing together still make one unbroken chain", async () => {
+  const { spawn } = await import("node:child_process");
+  const run = (i) => new Promise((done) => {
+    const p = spawn("sh", [HOOK, "claude-code"], { env: process.env });
+    p.on("close", done);
+    p.stdin.end(JSON.stringify({ session_id: "par", hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `f${i}.ts` } }));
+  });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => run(i)));
+  const s = sessions()[0];
+  assert.equal(s.chain.count, 12);
+  assert.ok(s.chain.ok, s.chain.why);
 });
 
 test("events the recorder ignores produce nothing", () => {
-  assert.equal(toEvent("x", { hook_event_name: "PreToolUse", session_id: "s" }), null);
-  assert.equal(toEvent("x", { hook_event_name: "Stop" }), null);
+  hook("x", { hook_event_name: "PreToolUse", session_id: "s" });
+  hook("x", { hook_event_name: "Stop" });
+  assert.equal(sessions().length, 0);
 });

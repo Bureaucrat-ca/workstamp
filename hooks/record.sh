@@ -1,0 +1,63 @@
+#!/bin/sh
+# Hook entry point for every agent: reads the hook payload on stdin and appends one event to the
+# session's record, ~/.workstamp/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
+# hash of the one before it, so a changed, removed or reordered line shows.
+# Needs only sh, awk and a sha256 tool (sha256sum, shasum or openssl): nothing to install.
+# Never blocks or fails the agent: any problem and it exits 0 without output.
+#   sh record.sh <agent>
+agent=${1:-unknown}
+dir=$(dirname "$0")
+home=${WORKSTAMP_HOME:-$HOME/.workstamp}
+
+now=$WORKSTAMP_NOW
+if [ -z "$now" ]; then
+  now=$(date -u +%Y-%m-%dT%H:%M:%S.%N 2>/dev/null)
+  case $now in *.[0-9][0-9][0-9]*) now=$(printf '%s' "$now" | cut -c1-23)Z ;; *) now=$(date -u +%Y-%m-%dT%H:%M:%S).000Z ;; esac
+fi
+
+out=$(LC_ALL=C awk -v agent="$agent" -v now="$now" -f "$dir/record.awk" 2>/dev/null) || exit 0
+[ -n "$out" ] || exit 0
+name=$(printf '%s\n' "$out" | sed -n 1p)
+event=$(printf '%s\n' "$out" | sed -n 2p)
+
+sha() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256
+  else openssl dgst -sha256 -r
+  fi | cut -c1-64
+}
+
+# A session that spans a month boundary stays in the file where it started.
+file=
+for f in "$home"/records/*/"$name"; do [ -f "$f" ] && file=$f; done
+if [ -z "$file" ]; then
+  month=$(printf '%s' "$now" | cut -c1-7)
+  mkdir -p "$home/records/$month" 2>/dev/null || exit 0
+  file=$home/records/$month/$name
+fi
+
+# One writer per session at a time: tool calls can finish together, and two lines with the same
+# predecessor would fork the chain. The lock is a file the shell itself creates only if it doesn't
+# exist (set -C), which is atomic; mkdir isn't with every coreutils. A lock still there after a
+# few seconds is from a crashed hook.
+lock=$file.lock
+tries=0
+until (set -C; : > "$lock") 2>/dev/null; do
+  tries=$((tries + 1))
+  [ $tries -gt 40 ] && { rm -f "$lock"; tries=0; continue; }
+  sleep 0.1 2>/dev/null || sleep 1
+done
+prev=$(tail -n 1 "$file" 2>/dev/null | sed -n 's/.*"h":"\([0-9a-f]\{64\}\)".*/\1/p')
+[ -n "$prev" ] || prev=0000000000000000000000000000000000000000000000000000000000000000
+h=$(printf '%s%s' "$prev" "$event" | sha)
+case $h in [0-9a-f]*) printf '%s,"prev":"%s","h":"%s"}\n' "${event%\}}" "$prev" "$h" >> "$file" ;; esac
+rm -f "$lock"
+
+# At the start of a session, documents that are due are made and emailed in the background, for
+# Workstamp Professional accounts with clients set up. The agent never waits for it.
+case $event in *'"ev":"start"'*)
+  if [ -f "$home/clients.json" ] && grep -q '"plan"' "$home/account.json" 2>/dev/null; then
+    (nohup sh "$dir/../bin/workstamp" deliver --quiet >> "$home/deliveries.log" 2>&1 &) 2>/dev/null
+  fi ;;
+esac
+exit 0
