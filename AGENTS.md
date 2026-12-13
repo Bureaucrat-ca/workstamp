@@ -22,7 +22,7 @@ and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make`
 report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
 `workstub app` (the app on 127.0.0.1).
 
-Workstub Professional, US$29/month, 30 days free with card upfront (Stripe lookup key
+Workstub Professional, US$19/month, 30 days free with card upfront (Stripe lookup key
 `pro_month`): every session syncs to the account; scheduled delivery by email to the
 contractor, optional client copy after a 48-hour review, documents emailed on demand (to me or
 the client, 50 a day); the app at workstub.dev/app; the MCP server at workstub.dev/mcp (OAuth

@@ -7,34 +7,40 @@
 <path d="M4 314H370L356 338Q353 343 347 343H27Q21 343 18 338Z" fill="#c7dfd0" stroke="#12382c" stroke-width="5"/>
 <path d="M160 314v6q0 4 4 4h46q4 0 4-4v-6" fill="none" stroke="#12382c" stroke-width="4"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="15">
-<text x="58" y="148" fill="#f4c542">&#8250;</text><text x="74" y="148" fill="#fff">workstub log</text>
+<text x="58" y="148" fill="#f5c542">&#8250;</text><text x="74" y="148" fill="#fff">workstub log</text>
 </g>
 <g font-size="13.5" fill="#e5f2ea">
-<circle cx="66" cy="183" r="8" fill="#146b49"/><path d="m62 183 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="66" cy="183" r="8" fill="#20583d"/><path d="m62 183 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
 <text x="82" y="188">Cart rounding fix</text><text x="316" y="188" text-anchor="end" fill="#a7cbb7">1h 32m</text>
-<circle cx="66" cy="219" r="8" fill="#146b49"/><path d="m62 219 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="66" cy="219" r="8" fill="#20583d"/><path d="m62 219 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
 <text x="82" y="224">CSV export of orders</text><text x="316" y="224" text-anchor="end" fill="#a7cbb7">1h 14m</text>
-<circle cx="66" cy="255" r="8" fill="#146b49"/><path d="m62 255 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="66" cy="255" r="8" fill="#20583d"/><path d="m62 255 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
 <text x="82" y="260">Call with Acme</text><text x="316" y="260" text-anchor="end" fill="#a7cbb7">1h 00m</text>
 </g>
-<!-- Arrows: from the laptop to each document -->
-<g fill="none" stroke="#f4c542" stroke-width="7" stroke-linecap="round">
-<path d="M362 220H424"/>
-<path d="M390 220V96Q390 80 406 80H424M390 220V344Q390 360 406 360H424"/>
-<path d="m414 68 14 12-14 12M414 208l14 12-14 12M414 348l14 12-14 12"/>
+<!-- Arrows: curve from the laptop to each document -->
+<g fill="none" stroke="#f5c542" stroke-width="7" stroke-linecap="round">
+<path d="M360 220C400 220 388 80 424 80"/>
+<path d="M360 220H424"/>
+<path d="M360 220C400 220 388 360 424 360"/>
 </g>
-<!-- Documents -->
+<g fill="#f5c542" stroke="#f5c542" stroke-width="3" stroke-linejoin="round">
+<path d="M420 67 438 80 420 93Z"/><path d="M420 207 438 220 420 233Z"/><path d="M420 347 438 360 420 373Z"/>
+</g>
+<!-- Documents with folded corners -->
 <g stroke="#12382c" stroke-width="4">
-<rect x="444" y="18" width="184" height="124" rx="8" fill="#fff"/>
-<rect x="444" y="158" width="184" height="124" rx="8" fill="#fff"/>
-<rect x="444" y="298" width="184" height="124" rx="8" fill="#fff"/>
+<path d="M452 18H606L628 40V134Q628 142 620 142H452Q444 142 444 134V26Q444 18 452 18Z" fill="#fff"/>
+<path d="M452 158H606L628 180V274Q628 282 620 282H452Q444 282 444 274V166Q444 158 452 158Z" fill="#fff"/>
+<path d="M452 298H606L628 320V414Q628 422 620 422H452Q444 422 444 414V306Q444 298 452 298Z" fill="#fff"/>
+</g>
+<g fill="#e5f2ea" stroke="#12382c" stroke-width="4">
+<path d="M606 18V34Q606 40 612 40H628Z"/><path d="M606 158V174Q606 180 612 180H628Z"/><path d="M606 298V314Q606 320 612 320H628Z"/>
 </g>
 <g font-size="11" font-weight="700" fill="#fff" text-anchor="middle">
-<rect x="458" y="32" width="40" height="22" rx="4" fill="#146b49"/><text x="478" y="47.5">XLSX</text>
+<rect x="458" y="32" width="40" height="22" rx="4" fill="#20583d"/><text x="478" y="47.5">XLSX</text>
 <rect x="458" y="172" width="40" height="22" rx="4" fill="#12382c"/><text x="478" y="187.5">PDF</text>
 <rect x="458" y="312" width="40" height="22" rx="4" fill="#12382c"/><text x="478" y="327.5">PDF</text>
 </g>
-<g font-size="17" font-weight="700" fill="#12382c">
+<g font-size="16" font-weight="700" fill="#12382c">
 <text x="508" y="49">Timesheet</text>
 <text x="508" y="189">Work report</text>
 <text x="508" y="329">Invoice</text>
@@ -53,10 +59,10 @@
 <g stroke="#c7dfd0" stroke-width="7" stroke-linecap="round">
 <path d="M462 356h90M580 356h16M462 374h90M580 374h16"/>
 </g>
-<rect x="458" y="388" width="156" height="20" rx="4" fill="#fbe7a6"/>
-<path d="M466 398h40M572 398h32" stroke="#12382c" stroke-width="5" stroke-linecap="round"/>
-<!-- Check -->
-<circle cx="616" cy="410" r="20" fill="#f4c542" stroke="#12382c" stroke-width="4"/>
-<path d="m606 410 7 7 13-15" fill="none" stroke="#12382c" stroke-width="4" stroke-linecap="round"/>
+<rect x="458" y="388" width="124" height="20" rx="4" fill="#fbe7a6"/>
+<path d="M466 398h40M542 398h32" stroke="#12382c" stroke-width="5" stroke-linecap="round"/>
+<!-- Shield with check: the hidden proof -->
+<path d="M612 382 634 390V404Q634 422 612 432Q590 422 590 404V390Z" fill="#20583d" stroke="#f5c542" stroke-width="5"/>
+<path d="m602 406 7 7 13-14" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
 </g>
 </svg>

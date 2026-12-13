@@ -77,7 +77,7 @@ not show that the work was correct or that all work was recorded.
 
 ## Workstub Professional
 
-The command above is free and works offline. Professional (US$29 a month, first 30 days free,
+The command above is free and works offline. Professional (US$19 a month, first 30 days free,
 card required) delivers the paperwork for you:
 
 - weekly Excel timesheets, work reports and invoices, each on its own schedule per client,
