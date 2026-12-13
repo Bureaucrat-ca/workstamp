@@ -168,6 +168,16 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   const caught = u.ws("verify", pdfFile.replace(".pdf", "-edited.pdf"));
   assert.equal(caught.code, 1);
   assert.match(caught.out, /changed after Workstub made it/);
+  // The verify page, in the browser, says the same of both files.
+  const vp = await page({ width: 390 });
+  await vp.goto(server.url + "/verify");
+  await vp.setInputFiles("#file", pdfFile);
+  await vp.waitForSelector(".verdict.valid:has-text('unchanged since')");
+  assert.match(await vp.textContent("#lines"), new RegExp(id));
+  await vp.setInputFiles("#file", pdfFile.replace(".pdf", "-edited.pdf"));
+  await vp.waitForSelector(".verdict.bad:has-text('Changed after Workstub made it')");
+  assert.deepEqual(vp.errors, []);
+  await vp.close();
 
   // The same work through the API (what the app, MCP server and plugin use), on the account.
   const plan = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;

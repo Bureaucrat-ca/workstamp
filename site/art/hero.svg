@@ -11,11 +11,11 @@
 </g>
 <g font-size="13.5" fill="#e5f2ea">
 <circle cx="66" cy="183" r="8" fill="#20583d"/><path d="m62 183 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
-<text x="82" y="188">Cart rounding fix</text><text x="316" y="188" text-anchor="end" fill="#a7cbb7">1h 32m</text>
+<text x="82" y="188">Cart rounding fix</text><text x="316" y="188" text-anchor="end" fill="#a7cbb7">1h 44m</text>
 <circle cx="66" cy="219" r="8" fill="#20583d"/><path d="m62 219 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
-<text x="82" y="224">CSV export of orders</text><text x="316" y="224" text-anchor="end" fill="#a7cbb7">1h 14m</text>
+<text x="82" y="224">CSV export of orders</text><text x="316" y="224" text-anchor="end" fill="#a7cbb7">1h 16m</text>
 <circle cx="66" cy="255" r="8" fill="#20583d"/><path d="m62 255 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>
-<text x="82" y="260">Call with Acme</text><text x="316" y="260" text-anchor="end" fill="#a7cbb7">1h 00m</text>
+<text x="82" y="260">Faster product pages</text><text x="316" y="260" text-anchor="end" fill="#a7cbb7">1h 32m</text>
 </g>
 <!-- Arrows: curve from the laptop to each document -->
 <g fill="none" stroke="#f5c542" stroke-width="7" stroke-linecap="round">

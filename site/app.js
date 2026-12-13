@@ -72,7 +72,23 @@ async function loadWork() {
     $("w-ask").hidden = !sessions.length;
     $("w-rows").replaceChildren(...rest.map(workRow));
     $("w-none").hidden = entries.length > 0;
+    workSummary(entries);
   } catch (e) { showErr($("w-err"), e); }
+}
+
+// The dates' totals: recorded time beside what will be billed, and the way to documents.
+function workSummary(entries) {
+  if (!entries.length) return $("w-sum").replaceChildren();
+  const recorded = entries.reduce((a, e) => a + (e.recorded || 0), 0);
+  const billed = entries.filter((e) => e.billable && e.client).reduce((a, e) => a + e.hours, 0);
+  const ask = entries.filter((e) => e.client === null).length;
+  $("w-sum").replaceChildren(...[
+    el("span", {}, el("b", { textContent: String(entries.length) }), entries.length === 1 ? " entry" : " entries"),
+    el("span", {}, el("b", { textContent: hm(recorded) }), " recorded"),
+    el("span", {}, el("b", { textContent: billed.toFixed(2) }), " hours billable"),
+    ask ? el("span", {}, el("b", { textContent: String(ask) }), " to assign") : null,
+    el("a", { href: "#make", textContent: "Make documents" }),
+  ].filter(Boolean));
 }
 
 // Who a session is for: a client, a new client named here, or not client work (recorded work).
@@ -404,7 +420,7 @@ $("s-add").addEventListener("submit", async (ev) => {
 
 // --- Start --------------------------------------------------------------------------------------
 function gate(text, link) {
-  $("gate").replaceChildren(el("a", { href: "/account", textContent: link }), text ? " " + text : "");
+  $("gate-link").textContent = link;
   $("gate").hidden = false;
 }
 

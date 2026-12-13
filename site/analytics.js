@@ -4,8 +4,9 @@
 //
 // Where a visit came from (UTM tags, the linking site) is kept for this tab only, so a visitor
 // who says yes on a later page is still credited to the ad that brought them.
-// Events: install_click (copy buttons), github_click, sign_in, checkout_start, plan_active; a stored
-// variant goes along as price_variant.
+// Events: install_click (copy buttons), trial_click (a "Start free trial" link), github_click,
+// sign_in, checkout_start, plan_active (back from a paid checkout, /account?paid=1); a stored
+// variant goes along as price_variant. None carries anything the visitor typed.
 (() => {
   const ID = "G-WR1DBD96KG";
   const KEY = "ws-consent";
@@ -65,7 +66,8 @@
       return;
     }
     const href = t.getAttribute("href") || "";
-    if (href.includes("#install")) wsTrack("install_click");
+    if (t.dataset.track) wsTrack(t.dataset.track, { page: location.pathname });
+    else if (href.includes("#install")) wsTrack("install_click");
     else if (href.includes("github.com")) wsTrack("github_click");
   });
 

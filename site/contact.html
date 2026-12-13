@@ -7,48 +7,79 @@
 <meta name="description" content="Write to Workstub.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
+<style>
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:8px 0 24px}
+.ways div{border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 20px}
+.ways b{color:var(--ink)}
+.ways p{margin:4px 0 0;font-size:15px}
+.contact .err{margin:4px 0 0}
+.status:empty{display:none}
+.status.sent{background:var(--mint);color:var(--accent);font-weight:600;border-radius:var(--r);padding:10px 14px;margin-top:12px}
+@media (max-width:720px){.ways{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
 </div></header>
-<main class="wrap doc">
+<main id="main" class="wrap doc">
 <h1>Contact</h1>
-<p class="muted">Questions, billing, or anything else. We usually answer within a few days. Bugs and feature requests are best as <a href="https://github.com/bureaucrat-ca/workstub/issues">GitHub issues</a>.</p>
-<form class="contact form" action="https://formspree.io/f/xreyoaaw" method="POST">
+<div class="ways">
+  <div><b>Questions and billing</b><p class="muted">Write below or email <a href="mailto:support@workstub.dev">support@workstub.dev</a>. We usually answer within a few days.</p></div>
+  <div><b>Bugs and feature requests</b><p class="muted">Best as <a href="https://github.com/bureaucrat-ca/workstub/issues">GitHub issues</a>, where others can follow them.</p></div>
+</div>
+<form class="contact form" action="https://formspree.io/f/xreyoaaw" method="POST" novalidate>
   <input type="hidden" name="_subject" value="Workstub: contact">
   <input type="text" name="_gotcha" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label for="email">Your email</label>
-  <input id="email" name="_replyto" type="email" autocomplete="email" required>
+  <input id="email" name="_replyto" type="email" autocomplete="email" required aria-describedby="email-err">
+  <p class="err small" id="email-err"></p>
   <label for="message">Message</label>
-  <textarea id="message" name="message" rows="7" required></textarea>
+  <textarea id="message" name="message" rows="7" required aria-describedby="message-err"></textarea>
+  <p class="err small" id="message-err"></p>
   <button type="submit" class="btn-primary">Send</button>
-  <p class="status muted" role="status" aria-live="polite"></p>
+  <p class="status" role="status" aria-live="polite"></p>
 </form>
-<p class="muted">Or email <a href="mailto:support@workstub.dev">support@workstub.dev</a>.</p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
-  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
+  <nav aria-label="Site">
+    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
+    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
+    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+  </nav>
 </div></footer>
 <script>
-document.querySelector("form.contact").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const form = e.target, status = form.querySelector(".status"), button = form.querySelector("button");
-  button.disabled = true;
-  status.textContent = "Sending";
-  try {
-    const res = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(String(res.status));
-    form.reset();
-    status.textContent = "Sent. We'll reply by email.";
-  } catch {
-    status.textContent = "Couldn't send. Please email support@workstub.dev instead.";
-  } finally {
-    button.disabled = false;
-  }
-});
+{
+  const form = document.querySelector("form.contact"), status = form.querySelector(".status"), button = form.querySelector("button");
+  const checks = [["email", "Enter your email address, like you@example.com, so we can reply."], ["message", "Write a message."]];
+  const check = (id, text) => { const f = document.getElementById(id), ok = f.checkValidity(); f.setAttribute("aria-invalid", !ok); document.getElementById(id + "-err").textContent = ok ? "" : text; return ok; };
+  for (const [id, text] of checks) document.getElementById(id).addEventListener("blur", (e) => { if (e.target.value) check(id, text); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const bad = checks.filter(([id, text]) => !check(id, text));
+    if (bad.length) return document.getElementById(bad[0][0]).focus();
+    button.disabled = true;
+    status.className = "status muted";
+    status.textContent = "Sending…";
+    try {
+      const res = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(String(res.status));
+      form.reset();
+      status.className = "status sent";
+      status.textContent = "Sent. We'll reply by email.";
+    } catch {
+      status.className = "status err";
+      status.textContent = "Couldn't send. Please email support@workstub.dev instead.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 </script>
 <script src="/analytics.js" defer></script>
 </body>

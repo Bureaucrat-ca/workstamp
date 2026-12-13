@@ -51,6 +51,13 @@ test("a yes on a later page still credits the ad, and events go through", async 
   assert.ok(!(l.find((a) => a[0] === "config")[2].page_location || "").includes("utm"), "only the first page carries the landing");
   assert.ok(l.some((a) => a[0] === "event" && a[1] === "install_click"), "copying an install command counts");
 
+  // A "Start free trial" link counts, with the page it was on and nothing else. (The link is
+  // kept from leaving the page so its dataLayer can be read.)
+  await p.evaluate(() => document.addEventListener("click", (e) => e.preventDefault()));
+  await p.click("#pricing [data-track=trial_click]");
+  const trial = (await layer(p)).find((a) => a[0] === "event" && a[1] === "trial_click");
+  assert.deepEqual(trial?.[2], { page: "/" });
+
   await p.goto(server.url + "/");
   // The footer link takes the yes back.
   await p.click("[data-consent]");

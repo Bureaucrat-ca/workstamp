@@ -8,38 +8,45 @@
 <meta name="description" content="Sign in to Workstub and manage Workstub Professional.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
-<style>.step[hidden]{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#buy{margin:16px 0}</style>
+<style>.step[hidden]{display:none}.row{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}#buy{margin:16px 0}#buy .btn-lg{white-space:normal;text-align:left}#s-plan h2{font-size:20px;margin-top:28px}#s-plan h2:first-child{margin-top:8px}#key-list{padding-left:20px}#key-list li{margin:4px 0}.aside{text-align:center;margin-top:20px}.narrow.wide-plan{max-width:680px}#err{margin:12px 0 0}</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
 </div></header>
-<main class="wrap doc">
-<h1>Account</h1>
+<main id="main" class="wrap narrow">
+<div class="panel">
+<h1 id="title">Sign in to Workstub</h1>
 <p class="muted" id="who">Sign in with Google, or with a code we email you. There's no password.</p>
 
 <div class="step" id="s-email">
   <div id="google-in" hidden><div class="google" id="google"></div><p class="or">or</p></div>
-  <form class="form" id="email-form">
+  <form class="form" id="email-form" novalidate>
     <label for="email">Email</label>
-    <input id="email" type="email" autocomplete="email" required>
+    <input id="email" type="email" autocomplete="email" required aria-describedby="err">
     <button type="submit" class="btn-primary">Send code</button>
   </form>
+  <p class="hint">New here? Signing in makes your account. Professional starts with 30 days free.</p>
 </div>
 
-<form class="step form" id="s-code" hidden>
+<form class="step form" id="s-code" hidden novalidate>
+  <p class="muted" id="sent-to" role="status"></p>
   <label for="code">Code from your email</label>
-  <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="err">
   <button type="submit" class="btn-primary">Sign in</button>
+  <p class="row small"><button type="button" class="btn-link" id="resend">Send a new code</button><button type="button" class="btn-link" id="change">Use another email</button></p>
 </form>
 
 <section class="step" id="s-plan" hidden>
   <h2 id="plan-title">Choose a plan</h2>
   <p class="muted" id="plan-text">The first 30 days are free. Your card is charged after, unless you cancel.</p>
   <div id="buy">
-    <button type="button" class="btn-primary" data-plan="pro">Start 30 free days of Workstub Professional</button>
-    <p class="small muted" style="margin-top:8px">US$19 a month after the trial. Card required; cancel any time.</p>
+    <button type="button" class="btn-primary btn-lg" data-plan="pro">Start 30 free days of Workstub Professional</button>
+    <p class="small muted" style="margin-top:8px"><span data-price="19" data-currency="USD">US$19</span> a month after the trial. Card required; cancel any time.</p>
   </div>
   <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
   <div id="keys" hidden>
@@ -59,15 +66,24 @@
   </form>
 </section>
 <p class="err" id="err" role="alert"></p>
+</div>
+<p class="small muted aside">Workstub works without an account: recording and documents are free on your computer. <a href="/docs#install">Install it</a>.</p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
-  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
+  <nav aria-label="Site">
+    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
+    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
+    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+  </nav>
 </div></footer>
 <script>
 {
   const $ = (id) => document.getElementById(id);
-  const show = (id) => { for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== id; if (id === "s-email") googleButton(); };
+  const show = (id) => {
+    for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== id;
+    if (id === "s-email") { googleButton(); $("title").textContent = "Sign in to Workstub"; document.querySelector("main").classList.remove("wide-plan"); }
+  };
   const err = (t) => ($("err").textContent = t || "");
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
   async function api(method, path, body) {
@@ -81,6 +97,8 @@
     try {
       const p = await api("GET", "/api/plan");
       $("who").textContent = "Signed in as " + p.email + ".";
+      $("title").textContent = "Your account";
+      document.querySelector("main").classList.add("wide-plan");
       show("s-plan");
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan; $("keys").hidden = !p.plan;
       if (p.plan) listKeys();
@@ -106,12 +124,22 @@
       document.head.append(s);
     })).catch(() => {});
   }
+  // Checks a field before sending: marks it and says what's wrong, next to it.
+  const valid = (input, message) => { const ok = input.checkValidity(); input.setAttribute("aria-invalid", !ok); if (!ok) { err(message); input.focus(); } return ok; };
+  async function sendCode() {
+    await api("POST", "/api/login", { email: $("email").value.trim() });
+    $("sent-to").textContent = `We sent a 6-digit code to ${$("email").value.trim()}. It works for 15 minutes.`;
+  }
   $("email-form").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
-    try { await api("POST", "/api/login", { email: $("email").value }); show("s-code"); $("code").focus(); } catch (x) { err(x.message); }
+    if (!valid($("email"), "Enter your email address, like you@example.com.")) return;
+    try { await sendCode(); show("s-code"); $("code").value = ""; $("code").focus(); } catch (x) { err(x.message); }
   });
+  $("resend").addEventListener("click", async () => { err(); try { await sendCode(); $("code").value = ""; $("code").focus(); } catch (x) { err(x.message); } });
+  $("change").addEventListener("click", () => { err(); show("s-email"); $("email").focus(); });
   $("s-code").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
+    if (!valid($("code"), "Enter the 6-digit code from the email.")) return;
     try { signedIn((await api("POST", "/api/login/verify", { email: $("email").value, code: $("code").value })).session); } catch (x) { err(x.message); }
   });
   for (const b of document.querySelectorAll("[data-plan]")) b.addEventListener("click", async () => {

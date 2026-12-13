@@ -66,3 +66,46 @@ test("the homepage offers the install commands before the demo, the install scri
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("one price: every page that names the price says what the pricing section says", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const dir = new URL("../../site/", import.meta.url);
+  const home = readFileSync(new URL("index.html", dir), "utf8");
+  const [, amount, currency] = /data-price="(\d+)" data-currency="([A-Z]{3})">US\$\1</.exec(home);
+  assert.equal(currency, "USD");
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".html"))) {
+    const html = readFileSync(new URL(f, dir), "utf8");
+    for (const [m] of html.matchAll(/US\$[\d.]+/g)) assert.equal(m, `US$${amount}`, f);
+    for (const [, a] of html.matchAll(/data-price="(\d+)"/g)) assert.equal(a, amount, f);
+  }
+});
+
+test("the demo's tabs work with the keyboard, and a phone reaches GitHub and the trial from the menu", async () => {
+  const p = await page({ width: 390 });
+  await p.goto(server.url + "/");
+  const tab = (name) => p.getByRole("tab", { name });
+  await tab("Assign a client").focus();
+  await p.keyboard.press("ArrowRight");
+  assert.equal(await tab("Add a meeting").getAttribute("aria-selected"), "true");
+  assert.ok(await p.isVisible("#demo-add") && !(await p.isVisible("#demo-assign")));
+  await p.keyboard.press("End");
+  assert.equal(await tab("Make documents").getAttribute("aria-selected"), "true");
+  assert.match(await p.textContent("#demo-make"), /invoice-2026-0001\.pdf/);
+  await p.getByLabel("More links").click();
+  assert.ok(await p.getByRole("link", { name: "Start free trial" }).first().isVisible());
+  await p.keyboard.press("Escape");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("verify says what it found: no proof in a free sample, and nothing for other files", async () => {
+  const p = await page({ width: 390 });
+  await p.goto(server.url + "/verify");
+  const sample = Buffer.from(await (await fetch(server.url + "/samples/invoice.pdf")).arrayBuffer());
+  await p.setInputFiles("#file", { name: "invoice.pdf", mimeType: "application/pdf", buffer: sample });
+  await p.waitForSelector(".verdict:has-text('no Workstub proof')");
+  await p.setInputFiles("#file", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await p.waitForSelector(".verdict:has-text('not a PDF or XLSX')");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

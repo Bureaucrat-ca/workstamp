@@ -7,56 +7,76 @@
 <meta name="description" content="The terms for using Workstub and its paid plans.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
+<style>
+.legal{max-width:70ch}
+.legal-toc{border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 20px;margin:24px 0}
+.legal-toc b{color:var(--ink);font-size:15px}
+.legal-toc ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:32px;font-size:15px}
+.legal-toc li{margin:4px 0;break-inside:avoid}
+.summary{background:var(--mint);border-radius:var(--r-lg);padding:18px 22px;margin:24px 0}
+.summary b{color:var(--ink)}
+.summary ul{margin:8px 0 0;padding-left:20px}
+.summary li{margin:6px 0}
+@media (max-width:720px){.legal-toc ol{columns:1}}
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
 </div></header>
-<main class="wrap doc">
+<main id="main" class="wrap doc legal">
 <h1>Terms</h1>
 <p class="muted">Last updated December 13, 2026.</p>
+<nav class="legal-toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#the-service">The service</a></li><li><a href="#what-verification-shows">What verification shows</a></li><li><a href="#client-approvals">Client approvals</a></li><li><a href="#invoices-and-taxes">Invoices and taxes</a></li><li><a href="#acceptable-use">Acceptable use</a></li><li><a href="#paid-plans">Paid plans</a></li><li><a href="#your-data">Your data</a></li><li><a href="#availability">Availability</a></li><li><a href="#liability">Liability</a></li><li><a href="#changes-to-these-terms">Changes to these terms</a></li><li><a href="#governing-law">Governing law</a></li><li><a href="#contact">Contact</a></li></ol></nav>
 <p>These terms apply to the Workstub service and website (workstub.dev). Workstub is operated by Bureaucrat Inc., a Canadian corporation, which is the party to these terms. The open-source plugin is licensed separately under the MIT License, found in its repository.</p>
 
-<h2>The service</h2>
+<h2 id="the-service">The service</h2>
 <p>Workstub records coding sessions on your computer and helps you turn them into timesheets, work reports and invoices. Workstub Professional, the paid plan, makes and emails those documents on each client's schedule. We may add, change or remove features over time.</p>
 
-<h2>What verification shows</h2>
+<h2 id="what-verification-shows">What verification shows</h2>
 <p>A verified report shows that the records it lists have not changed since they were stamped, that they existed by the stamped time, and that the report refers to exactly those records. It does not show that the work was correct, that the hours billed were reasonable, or that all work was recorded. You are responsible for what you bill and what you tell your clients.</p>
 
-<h2>Client approvals</h2>
+<h2 id="client-approvals">Client approvals</h2>
 <p>A client's approval records that they accepted the documents at that time. It doesn't show the work was correct or complete.</p>
 
-<h2>Invoices and taxes</h2>
+<h2 id="invoices-and-taxes">Invoices and taxes</h2>
 <p>Workstub helps you prepare invoices; it isn't accounting or tax advice. Check amounts, taxes and legal requirements for your own business.</p>
 
-<h2>Acceptable use</h2>
+<h2 id="acceptable-use">Acceptable use</h2>
 <p>Don't use Workstub to break the law, to misrepresent work to clients, or to abuse, overload or get around the limits of our services. We may suspend accounts that do.</p>
 
-<h2>Paid plans</h2>
+<h2 id="paid-plans">Paid plans</h2>
 <p>Workstub Professional starts with a 30-day free trial; a card is required to start it, and it's charged when the trial ends unless you cancel before. After that it's billed monthly in advance through Stripe until you cancel. Prices, taxes and what each plan includes are shown before you pay. You can cancel any time from your account; your plan stays active until the end of the period you paid for. If we change a price, we'll tell you before it applies to you. For billing problems, contact us and we'll make it right.</p>
 
-<h2>Your data</h2>
+<h2 id="your-data">Your data</h2>
 <p>Your records, summaries, reports and invoices are yours. Our <a href="/privacy">privacy page</a> describes what we hold and how to delete it.</p>
 
-<h2>Availability</h2>
+<h2 id="availability">Availability</h2>
 <p>We work to keep the service running, but we don't promise it will always be available or error-free. Your local records keep working without it.</p>
 
-<h2>Liability</h2>
+<h2 id="liability">Liability</h2>
 <p>Workstub is provided as is. To the extent the law allows, we aren't liable for indirect or consequential losses, and our total liability is limited to what you paid us in the twelve months before the claim. Nothing in these terms limits rights you have under consumer protection law.</p>
 
-<h2>Changes to these terms</h2>
+<h2 id="changes-to-these-terms">Changes to these terms</h2>
 <p>We may update these terms. If a change is significant, we'll email paying customers before it takes effect.</p>
 
-<h2>Governing law</h2>
+<h2 id="governing-law">Governing law</h2>
 <p>These terms are governed by the laws of Ontario and the federal laws of Canada that apply there.</p>
 
-<h2>Contact</h2>
+<h2 id="contact">Contact</h2>
 <p>Bureaucrat Inc. · <a href="mailto:support@workstub.dev">support@workstub.dev</a></p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
-  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
+  <nav aria-label="Site">
+    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
+    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
+    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+  </nav>
 </div></footer>
 <script src="/analytics.js" defer></script>
 </body>

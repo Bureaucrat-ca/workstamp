@@ -7,15 +7,52 @@
 <meta name="description" content="Install Workstub, record sessions, and make timesheets, work reports and invoices from them.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
+<style>
+.docs-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px;align-items:start}
+.docs-layout .doc{padding-top:48px}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:48px 0 24px;font-size:14.5px}
+.side-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:20px 0 6px}
+.side-h:first-child{margin-top:0}
+.side ul,.contents ul{list-style:none;margin:0;padding:0}
+.side a{display:block;padding:5px 10px;margin-left:-10px;border-left:2px solid transparent;color:var(--fg);text-decoration:none;border-radius:0 6px 6px 0}
+.side a:hover{background:var(--hover)}
+.side a[aria-current=true]{border-left-color:var(--accent);color:var(--accent);font-weight:600;background:var(--subtle)}
+.contents{display:none;border:1px solid var(--border);border-radius:var(--r);margin:0 0 8px}
+.contents summary{cursor:pointer;padding:12px 16px;font-weight:600;min-height:44px}
+.contents nav{padding:0 16px 12px}
+.contents ul{columns:2;column-gap:16px}
+.contents a{display:block;padding:6px 0}
+.doc h2,.doc h3{position:relative;scroll-margin-top:16px}
+.anchor{margin-left:8px;color:var(--muted);text-decoration:none;opacity:0;font-weight:400}
+.doc h2:hover .anchor,.doc h3:hover .anchor,.anchor:focus{opacity:1}
+.pre{position:relative}
+.pre pre{padding-right:56px}
+.pre .copy{position:absolute;top:4px;right:4px;border:0;background:var(--subtle);border-radius:var(--r);height:36px;min-width:36px;padding:0 8px}
+.search{max-width:440px;margin:8px 0 16px}
+.search label{margin-top:0}
+tr.miss{display:none}
+@media (max-width:900px){
+  .docs-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{display:none}
+  .contents{display:block}
+  .doc pre{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs" aria-current="page">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
 </div></header>
-<main class="wrap doc">
+<main id="main" class="wrap docs-layout">
+<aside class="side" aria-label="Documentation"><nav aria-label="On this page"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#start">Getting started</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#app">The app</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#commands">Commands</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li></ul><p class="side-h">Professional</p><ul><li><a href="#professional">Workstub Professional</a></li><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#data">Your data</a></li></ul></nav></aside>
+<article class="doc">
 <h1>Documentation</h1>
-<p class="toc"><a href="#install">Install</a><a href="#start">Getting started</a><a href="#clients">Clients</a><a href="#app">The app</a><a href="#commands">Commands</a><a href="#documents">Documents</a><a href="#hours">Hours</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#professional">Professional</a><a href="#mcp">MCP</a><a href="#api">API</a><a href="#data">Your data</a></p>
+<p class="lead">Install Workstub, record your sessions, and make timesheets, work reports and invoices from them.</p>
+<details class="contents"><summary>Contents</summary><nav aria-label="Contents"><p class="side-h">Get started</p><ul><li><a href="#install">Install</a></li><li><a href="#start">Getting started</a></li><li><a href="#clients">Clients and sessions</a></li><li><a href="#app">The app</a></li></ul><p class="side-h">Reference</p><ul><li><a href="#commands">Commands</a></li><li><a href="#documents">Documents</a></li><li><a href="#hours">Hours</a></li><li><a href="#recorded">What's recorded</a></li><li><a href="#verify">Verification</a></li></ul><p class="side-h">Professional</p><ul><li><a href="#professional">Workstub Professional</a></li><li><a href="#mcp">MCP server</a></li><li><a href="#api">API</a></li><li><a href="#data">Your data</a></li></ul></nav></details>
 
 <h2 id="install">Install</h2>
 <p>Workstub has two parts: a plugin for your coding agent, which records sessions, and the <code>workstub</code> command, which makes documents from them. Neither needs Node.js.</p>
@@ -48,7 +85,8 @@ workstub make acme all</code></pre>
 <p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstub.dev/app</a>, on all your computers' work.</p>
 
 <h2 id="commands">Commands</h2>
-<div class="scroll"><table class="stack">
+<div class="search" hidden><label for="cmd-q">Find a command</label><input id="cmd-q" type="search" placeholder="Try invoice, client or hours" autocomplete="off" aria-describedby="cmd-n"><p class="hint" id="cmd-n" aria-live="polite"></p></div>
+<div class="scroll"><table class="stack" id="cmd-table">
 <tr><th>Command</th><th>What it does</th></tr>
 <tr><td><code>setup --name "Name" [--email …] [--address …] [--phone …] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA] [--notes …]</code></td><td>Your business on invoices: contact details, currency, payment terms, taxes, notes and language. Alone, shows them. <code>""</code> clears a field.</td></tr>
 <tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, <code>--send-to-client</code>, <code>--cc</code>, <code>--contact</code>, <code>--due-days</code>, <code>--address</code>, <code>--tax-id</code>, <code>--tax</code>, <code>--notes</code> and <code>--locale</code>.</td></tr>
@@ -99,7 +137,7 @@ workstub make acme all</code></pre>
 <p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded.</p>
 
 <h2 id="professional">Workstub Professional</h2>
-<p>US$19 a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
+<p><span data-price="19" data-currency="USD">US$19</span> a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
 <p>Each computer syncs its work to your account: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied. Any time, the app, your agent or <code>make --send</code> can email documents to you or to the client (with its cc list and you).</p>
 <pre><code>workstub login you@example.com
 workstub plan --start
@@ -111,7 +149,7 @@ workstub status</code></pre>
 <p>The first sync makes your record key. Save its recovery code (<code>workstub key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstub key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
 
 <h2 id="mcp">MCP server</h2>
-<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstub.dev/mcp</code>. You sign in in the browser with the same email code; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
+<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstub.dev/mcp</code>. You sign in in the browser, with Google or a code we email you; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
 <pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
 <p>Tools: <code>list_clients</code>, <code>update_client</code>, <code>get_settings</code>, <code>update_settings</code>, <code>list_entries</code>, <code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code>, <code>preview_documents</code> and <code>make_documents</code> (which can also email them).</p>
 
@@ -129,11 +167,50 @@ workstub status</code></pre>
 
 <h2 id="data">Your data</h2>
 <p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. We delete it 90 days after your plan ends. See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
+</article>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
-  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
+  <nav aria-label="Site">
+    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
+    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
+    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+  </nav>
 </div></footer>
+<script src="/site.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // Copy buttons on code blocks, and a link on each heading.
+  for (const pre of document.querySelectorAll(".doc pre")) {
+    const box = Object.assign(document.createElement("div"), { className: "pre" });
+    pre.replaceWith(box); box.append(pre);
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "copy", innerHTML: '<svg class="i cp" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' });
+    b.setAttribute("aria-label", "Copy");
+    if (/install|plugin/.test(pre.textContent)) b.dataset.copy = "install";
+    box.append(b);
+  }
+  for (const h of document.querySelectorAll(".doc h2[id]")) h.append(Object.assign(document.createElement("a"), { className: "anchor", href: "#" + h.id, textContent: "#", ariaLabel: "Link to " + h.textContent }));
+  // Find a command: filters the table as you type.
+  const q = document.getElementById("cmd-q"), rows = [...document.querySelectorAll("#cmd-table tr")].slice(1), n = document.getElementById("cmd-n");
+  q.parentElement.hidden = false;
+  q.addEventListener("input", () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const r of rows) { const hit = words.every((w) => r.textContent.toLowerCase().includes(w)); r.classList.toggle("miss", !hit); shown += hit; }
+    n.textContent = words.length ? (shown ? `${shown} of ${rows.length} commands` : "No command matches. Try another word.") : "";
+  });
+  // The contents link for the section being read.
+  const links = new Map([...document.querySelectorAll(".side a")].map((a) => [a.getAttribute("href").slice(1), a]));
+  const seen = new Set();
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id);
+    const first = [...links.keys()].find((id) => seen.has(id));
+    if (first) for (const [id, a] of links) id === first ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  }, { rootMargin: "0px 0px -70% 0px" });
+  for (const id of links.keys()) { const h = document.getElementById(id); if (h) io.observe(h); }
+  for (const a of document.querySelectorAll(".contents a")) a.addEventListener("click", () => a.closest("details").open = false);
+});
+</script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>

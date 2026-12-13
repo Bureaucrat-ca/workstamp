@@ -8,58 +8,103 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
-.drop{display:block;border:1px dashed var(--border);border-radius:6px;padding:36px 16px;text-align:center;background:var(--subtle);cursor:pointer;margin:20px 0}
-.drop.over{border-color:var(--accent)}
-.drop input{display:block;margin:12px auto 0}
-.verdict{border:1px solid var(--border);border-radius:6px;padding:14px 16px;margin:20px 0 12px;font-weight:600}
-.verdict.valid{border-color:var(--accent);color:var(--accent)}
-.verdict.bad{border-color:#b42318;color:#b42318}
-.verdict small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+.drop{display:grid;justify-items:center;gap:8px;border:2px dashed #b9cfc1;border-radius:var(--r-lg);padding:40px 16px;text-align:center;background:var(--subtle);cursor:pointer;margin:24px 0 8px;font-weight:400;font-size:16px}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--mint)}
+.drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.drop b{font-size:18px;color:var(--ink)}
+.drop .big{width:36px;height:36px;color:var(--accent)}
+.drop .pick{pointer-events:none}
+.local{display:flex;gap:6px;align-items:center}
+.verdict{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 12px;border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 18px;margin:24px 0 12px;font-weight:600;font-size:17px;color:var(--ink)}
+.verdict .i{width:24px;height:24px;grid-row:span 2}
+.verdict small{font-weight:400;font-size:15px;color:var(--muted)}
+.verdict.valid{border-color:var(--accent);background:#f0f8f3;color:var(--accent)}
+.verdict.bad{border-color:var(--danger);background:#fff5f4;color:var(--danger)}
+.verdict.none{background:var(--subtle)}
+.verdict.busy{color:var(--muted);font-weight:500}
+.stamp{margin:0 0 12px}
 #lines{width:100%;border-collapse:collapse;font-size:14px}
 #lines th,#lines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
 #lines td.n{text-align:right;font-variant-numeric:tabular-nums}
+.again{margin:12px 0 0}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
 </div></header>
-<main class="wrap doc">
+<main id="main" class="wrap doc">
 <h1>Verify a document</h1>
-<p>A timesheet, work report or invoice from Workstub Professional. The file is checked in your browser and never uploaded.</p>
-<label class="drop" id="drop">Drop the file here, or choose it<input type="file" id="file" accept=".pdf,.xlsx"></label>
+<p class="lead">Check that a timesheet, work report or invoice from Workstub Professional is unchanged since Workstub made it.</p>
+<label class="drop" id="drop" for="file">
+  <svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
+  <b>Drop the file here</b>
+  <span class="muted">or</span>
+  <span class="btn btn-primary pick">Choose a file</span>
+  <span class="small muted">PDF or XLSX, as it was emailed</span>
+  <input type="file" id="file" accept=".pdf,.xlsx" class="vh">
+</label>
+<p class="small muted local"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Checked in your browser. The file is never uploaded.</p>
 <div id="result" aria-live="polite"></div>
+<h2 id="what">What a check shows</h2>
+<ul>
+  <li>That Workstub made the file, and that not one byte changed since.</li>
+  <li>When it was made, timestamped by an independent authority.</li>
+  <li>The work it lists, and when Workstub received each record.</li>
+</ul>
+<p>It doesn't show that the work was correct, that the hours billed were reasonable, or that all work was recorded. Documents made with the free tool carry no proof. <a href="/docs#verify">How verification works</a></p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
-  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
+  <nav aria-label="Site">
+    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
+    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
+    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+  </nav>
 </div></footer>
 <script type="module">
 import { checkSeal } from "/seal.js";
+// Workstub's public key (as in seal.js), here in the page so a local server (server/dev.mjs) can
+// put in its own and its documents check out too.
+const KEY = "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0";
+// States: idle, reading, valid, changed, no proof, not a PDF or XLSX, and this browser can't check.
 const result = document.getElementById("result"), drop = document.getElementById("drop");
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const day = (d) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const when = (iso) => new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const ICONS = { valid: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>', bad: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', none: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>', busy: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>' };
+function verdict(kind, title, detail) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("class", "i"); icon.setAttribute("viewBox", "0 0 24 24"); icon.setAttribute("aria-hidden", "true"); icon.innerHTML = ICONS[kind === "bad" ? "bad" : kind];
+  return el("div", { className: `verdict ${kind}` }, icon, el("span", { textContent: title }), ...(detail ? [el("small", { textContent: detail })] : []));
+}
+const again = () => el("p", { className: "again" }, el("button", { type: "button", className: "btn-link", textContent: "Check another file", onclick: () => { result.replaceChildren(); document.getElementById("file").value = ""; document.getElementById("file").click(); } }));
 
 function show(name, r) {
   result.replaceChildren();
   const p = r.proof;
-  if (r.status === "none") return result.append(el("div", { className: "verdict bad" }, `${name}: no Workstub proof`, el("small", { textContent: "It was made with the free tool, or saved again by a program that removed the proof. Ask for the file as it was emailed." })));
+  if (r.status === "none") return result.append(verdict("none", `${name}: no Workstub proof`, "It was made with the free tool, or saved again by a program that removed the proof. Ask for the file as it was emailed."), again());
   const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} for ${p.client}, ${day(p.period.first)} to ${day(p.period.last)}`;
   result.append(r.status === "valid"
-    ? el("div", { className: "verdict valid" }, `Made by Workstub on ${day(p.made)}, unchanged since`, el("small", { textContent: what }))
-    : el("div", { className: "verdict bad" }, "Changed after Workstub made it", el("small", { textContent: `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:` })));
+    ? verdict("valid", `Made by Workstub on ${day(p.made)}, unchanged since`, what)
+    : verdict("bad", "Changed after Workstub made it", `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:`));
   const t = r.timestamp;
   if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
   const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
-  result.append(el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows)));
+  result.append(el("div", { className: "scroll" }, el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
 }
 
 async function open(f) {
   if (!f) return;
-  try { show(f.name, await checkSeal(new Uint8Array(await f.arrayBuffer()))); }
-  catch { result.replaceChildren(el("div", { className: "verdict bad", textContent: "This browser can't check signatures. Try a current Chrome, Firefox or Safari." })); }
+  if (!/\.(pdf|xlsx)$/i.test(f.name)) return result.replaceChildren(verdict("none", `${f.name}: not a PDF or XLSX`, "Workstub documents are timesheets (.xlsx), work reports and invoices (.pdf)."), again());
+  result.replaceChildren(verdict("busy", `Checking ${f.name}…`));
+  try { show(f.name, await checkSeal(new Uint8Array(await f.arrayBuffer()), KEY)); }
+  catch { result.replaceChildren(verdict("bad", "This browser can't check signatures.", "Try a current Chrome, Firefox or Safari."), again()); }
+  result.querySelector(".verdict")?.scrollIntoView({ block: "nearest" });
 }
 document.getElementById("file").addEventListener("change", (e) => open(e.target.files[0]));
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
