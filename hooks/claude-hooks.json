@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code",
-            "timeout": 5
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code\n#> > $null; & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) claude-code",
+            "timeout": 10
           }
         ]
       }
@@ -16,8 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code",
-            "timeout": 5
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code\n#> > $null; & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) claude-code",
+            "timeout": 10
           }
         ]
       }
@@ -28,8 +28,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code",
-            "timeout": 5
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code\n#> > $null; & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) claude-code",
+            "timeout": 10
           }
         ]
       }
@@ -39,8 +39,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code",
-            "timeout": 5
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code\n#> > $null; & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) claude-code",
+            "timeout": 10
           }
         ]
       }
@@ -50,8 +50,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code",
-            "timeout": 5
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" claude-code\n#> > $null; & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) claude-code",
+            "timeout": 10
           }
         ]
       }

@@ -3,11 +3,17 @@
 # session's record, ~/.workstub/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
 # hash of the one before it, so a changed, removed or reordered line shows.
 # Needs only sh, awk and a sha256 tool (sha256sum, shasum or openssl): nothing to install.
+# hooks/record.ps1 is the same recorder for Windows without sh; both write the same bytes.
 # Never blocks or fails the agent: any problem and it exits 0 without output.
 #   sh record.sh <agent>
 agent=${1:-unknown}
 dir=$(dirname "$0")
 home=${WORKSTUB_HOME:-$HOME/.workstub}
+# Windows with Git Bash: the CLI keeps records in %USERPROFILE%\.workstub, which $HOME may not be.
+# (Without Git Bash, hooks/record.ps1 records instead.)
+if [ -z "$WORKSTUB_HOME" ] && [ -n "${USERPROFILE:-}" ]; then
+  case $(uname -s 2>/dev/null) in MINGW* | MSYS* | CYGWIN*) home=$(cygpath -u "$USERPROFILE" 2>/dev/null || printf '%s' "$USERPROFILE")/.workstub ;; esac
+fi
 
 now=$WORKSTUB_NOW
 if [ -z "$now" ]; then

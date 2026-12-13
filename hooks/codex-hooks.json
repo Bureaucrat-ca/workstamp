@@ -6,7 +6,8 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" codex",
-            "timeout": 5
+            "commandWindows": "& ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) codex",
+            "timeout": 10
           }
         ]
       }
@@ -17,7 +18,8 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" codex",
-            "timeout": 5
+            "commandWindows": "& ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) codex",
+            "timeout": 10
           }
         ]
       }
@@ -29,7 +31,8 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" codex",
-            "timeout": 5
+            "commandWindows": "& ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) codex",
+            "timeout": 10
           }
         ]
       }
@@ -40,7 +43,8 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" codex",
-            "timeout": 5
+            "commandWindows": "& ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) codex",
+            "timeout": 10
           }
         ]
       }
@@ -51,7 +55,8 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/record.sh\" codex",
-            "timeout": 5
+            "commandWindows": "& ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\\hooks\\record.ps1'))) codex",
+            "timeout": 10
           }
         ]
       }
