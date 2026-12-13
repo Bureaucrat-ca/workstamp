@@ -26,6 +26,8 @@ Set up once:
                   [--currency CAD] [--due-days 15] [--locale fr-CA] [--notes "Thank you"]
                   [--tax GST:5[:number]]... [--tax-id "GST/HST:123456789 RT0001"]...
                   your business on invoices; alone: shows it. "" clears a field.
+                  [--hide-amounts on|off]   show money as •••• in earnings, the status line and the
+                  app (also WORKSTUB_HIDE_AMOUNTS=1)
                   [--keep-chats on|off] [--delete-chats]   Professional: also keep each session's
                   chat (the agent's transcript), encrypted with your record key; off by default.
                   off stops new uploads and keeps past ones; --delete-chats deletes those.
@@ -52,6 +54,8 @@ Every day:
   workstub log [--client name|none] [--since 2026-12-01]   none: unassigned
   workstub summary <session|latest> [text]   what a session was about, in your words
   workstub hours <client> [--period current|last|2026-12-01]
+  workstub earnings [--client name] [--json]   today and this billing cycle, per client: recorded,
+                                              billable, unbilled and invoiced (offline, instant)
   workstub hours <client> <session> <date> <hours|reset>    change billable hours
 
 Your work, entry by entry (an entry is a session's work on one day, or work added by hand):
@@ -71,7 +75,7 @@ Documents (by hand, any time):
   workstub verify [invoice.json|file.pdf|file.xlsx]   check records, an invoice against them, or a
                                               Professional document's proof
 
-Add --json to log, hours, setup, client, entries, edit, add, remove, make and documents for
+Add --json to log, hours, earnings, setup, client, entries, edit, add, remove, make and documents for
 scripts and agents. Signed in to Professional, the commands that change your book or make documents
 work on your account, the same as the app.
 
@@ -153,7 +157,9 @@ async function setup() {
   if (taxes !== undefined) body.taxes = taxes;
   const ids = flags("tax-id");
   if (ids.length) body.taxIds = ids.length === 1 && ids[0] === "" ? null : ids.map((t) => { const i = t.indexOf(":"); return { name: i < 0 ? t : t.slice(0, i), number: i < 0 ? "" : t.slice(i + 1) }; });
-  const keep = flag("keep-chats"), drop = has("delete-chats");
+  const keep = flag("keep-chats"), drop = has("delete-chats"), hide = flag("hide-amounts");
+  if (hide !== undefined && !["on", "off"].includes(hide)) fail("--hide-amounts is on or off");
+  if (hide) body.hideAmounts = hide === "on";
   if (keep !== undefined && !["on", "off"].includes(keep)) fail("--keep-chats is on or off");
   if (keep) body.keepChats = keep === "on";
   const api = await book();
@@ -163,7 +169,7 @@ async function setup() {
     s.deletedChats = (await call("DELETE", "/api/sync/chats", null, token)).deleted;
     forgetChats();
   }
-  out(s, (s) => `${s.name || '(no business name: workstub setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}` +
+  out(s, (s) => `${s.name || '(no business name: workstub setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}${s.hideAmounts ? " · amounts hidden" : ""}` +
     (s.deletedChats != null ? `\nDeleted ${s.deletedChats} uploaded chat${s.deletedChats === 1 ? "" : "s"}.` : ""));
   if (!asJson) { const hint = importHint(); if (hint) console.log(hint); }
 }
@@ -336,6 +342,37 @@ async function hours() {
     for (const e of list) lines.push(`${e.date}  ${(e.short || "by hand").padEnd(8)}  ${(e.recorded == null ? "" : fmtDur(e.recorded * 36e5)).padStart(8)}  ${billed(e).toFixed(2).padStart(8)}${e.edited.length ? "*" : " "} ${firstLine(e.description)}${alongside(e)}`);
     lines.push(`${list.length} entries · ${billable.toFixed(2)} billable hours${rate ? ` · ${amount.toFixed(2)}` : ""}${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`);
     lines.push("Change one: workstub edit <session> --hours <hours>");
+    return lines.join("\n");
+  });
+}
+
+// Today's and this billing cycle's work, from this computer's book: never the network, so it is
+// quick enough for a status line.
+async function earningsCmd() {
+  const { api } = await import("../lib/api.mjs");
+  const { localBook } = await import("../lib/book-local.mjs");
+  const { HIDDEN, cycleName, moneyText } = await import("../lib/earnings.mjs");
+  const client = flag("client");
+  const hide = process.env.WORKSTUB_HIDE_AMOUNTS === "1";
+  const r = await api(localBook())("GET", "/v1/earnings", { ...(client ? { client } : {}), ...(hide ? { hide: "1" } : {}) });
+  if (r.status !== 200) fail(r.body.error);
+  const e = r.body;
+  out(e, () => {
+    if (!e.clients.length) return "No clients yet: workstub client add <name> [--rate 110]";
+    const h = (n) => `${n.toFixed(2)} h`;
+    const m = (n, c) => moneyText(n, c);
+    const lines = [];
+    for (const c of e.clients) {
+      const priced = c.rate != null || e.hidden;
+      lines.push(`${c.client}${c.rate != null ? ` · ${m(c.rate, c.currency)}/h` : e.hidden ? ` · ${HIDDEN}/h` : " · no rate: hours only"}`);
+      lines.push(`  ${"Today".padEnd(16)}${h(c.today.recorded)} recorded · ${h(c.today.billable)} billable${priced ? ` · ${m(c.today.amount, c.currency)}` : ""}`);
+      const cy = c.cycle;
+      lines.push(`  ${cycleName(cy).padEnd(16)}${h(cy.recorded)} recorded · ${h(cy.billable)} billable · ${h(cy.unbilled.hours)} unbilled${priced ? ` (${m(cy.unbilled.amount, c.currency)})` : ""}${cy.invoiced.count ? ` · ${cy.invoiced.count} invoice${cy.invoiced.count === 1 ? "" : "s"}${priced ? ` (${m(cy.invoiced.amount, c.currency)})` : ""}` : ""}`);
+    }
+    const priced = e.totals.filter((t) => t.today.amount || t.cycle.unbilled || e.hidden);
+    if (e.clients.length > 1 && priced.length) lines.push(`All clients: today ${priced.map((t) => m(t.today.amount, t.currency)).join(" + ")} · unbilled ${priced.map((t) => m(t.cycle.unbilled, t.currency)).join(" + ")}`);
+    if (e.unassigned.today) lines.push(`Unassigned today: ${h(e.unassigned.today)} recorded (workstub assign)`);
+    if (e.clients.some((c) => c.cycle.unbilled.hours > 0)) lines.push("Next: workstub make <client> all");
     return lines.join("\n");
   });
 }
@@ -676,7 +713,7 @@ async function askFolders() {
   } finally { rl.close(); }
 }
 
-const commands = { import: importCmd, log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan };
+const commands = { import: importCmd, earnings: earningsCmd, log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

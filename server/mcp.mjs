@@ -48,6 +48,8 @@ function tools(server, run) {
     (a) => run("POST", "/v1/entries", {}, a));
   tool("delete_entry", "Delete an entry added by hand. Recorded work can't be deleted; set billable false instead.", { ...WRITE, destructiveHint: true },
     { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
+  tool("earnings", "Today's and this billing cycle's work per client: recorded hours, billable hours, unbilled (billable work on no invoice yet: hours and amount at the client's rate) and invoiced amounts. Amounts are per currency, never added across currencies; null when the client has no rate or the user hides amounts.", READ,
+    { client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/earnings", a));
   tool("preview_documents", "The lines and totals documents would have. Nothing is saved or numbered.", READ,
     { ...range, exclude }, (a) => run("POST", "/v1/documents", {}, { ...a, preview: true }));
 

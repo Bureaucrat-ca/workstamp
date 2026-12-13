@@ -53,6 +53,11 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
 .sum:empty{display:none}
 .sum b{color:var(--ink);font-variant-numeric:tabular-nums}
 .sum a{margin-left:auto}
+.earn{display:grid;gap:8px;margin:0 0 16px}
+.earn .c{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;border:1px solid var(--border);border-radius:var(--r);padding:10px 14px}
+.earn .c b{color:var(--ink)}
+.earn .c span{color:var(--muted);font-variant-numeric:tabular-nums}
+.earn .c a{margin-left:auto}
 .empty{border:1px dashed var(--border);border-radius:var(--r-lg);padding:20px;margin:12px 0;max-width:720px}
 .empty p{margin:4px 0 0}
 .gate{max-width:820px;padding:32px 0}
@@ -81,6 +86,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
   <p class="muted">Not installed yet? <a href="/#install">Install Workstub</a>, or <a href="/#demo">see what it does with sample data</a>.</p>
 </div>
 <div id="ui" hidden>
+  <section id="earn" class="earn" aria-label="Earnings" hidden></section>
   <div class="tabs" role="tablist" aria-label="Workstub">
     <button type="button" role="tab" id="tab-work" aria-controls="work" aria-selected="true">Work</button>
     <button type="button" role="tab" id="tab-make" aria-controls="make" aria-selected="false">Make</button>
@@ -171,6 +177,10 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
       <fieldset><legend>Tax registrations</legend><div class="rows" data-rows="taxIds"></div></fieldset>
       <fieldset><legend>Taxes</legend><div class="rows" data-rows="taxes"></div></fieldset>
       <div class="grid"><div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div></div>
+      <fieldset><legend>Amounts</legend>
+        <label><input type="checkbox" id="s-hide" name="hideAmounts"> Hide amounts</label>
+        <p class="small muted">Money shows as •••• at the top of the app, in <code>workstub earnings</code> and in the status line, for when others can see your screen.</p>
+      </fieldset>
       <fieldset><legend>Chats</legend>
         <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
         <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them with <code>workstub setup --keep-chats off --delete-chats</code>.</p>

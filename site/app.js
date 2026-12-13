@@ -37,6 +37,27 @@ async function loadClients() {
   renderClients();
 }
 
+// --- Earnings, at the top: today and this billing cycle per client (GET /v1/earnings) -----------
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const cycleLabel = ({ kind, from, to }) => (kind === "month" ? MONTH[Number(from.slice(5, 7)) - 1] : kind === "week" ? `Week of ${from.slice(5)}` : `${from.slice(5)} to ${to.slice(5)}`);
+const amount = (n, cur, hidden) => (hidden ? "••••" : n == null ? null : money(n, cur));
+async function loadEarnings() {
+  try {
+    const e = await call("GET", "/v1/earnings");
+    $("earn").replaceChildren(...e.clients.map((c) => {
+      const today = amount(c.today.amount, c.currency, e.hidden), unbilled = amount(c.cycle.unbilled.amount, c.currency, e.hidden), invoiced = amount(c.cycle.invoiced.amount, c.currency, e.hidden);
+      const make = el("a", { href: "#make", textContent: "Make documents" });
+      make.addEventListener("click", () => { $("m-client").value = c.client; $("m-from").value = c.cycle.from; $("m-to").value = c.cycle.to; excluded.clear(); });
+      return el("div", { className: "c" },
+        el("b", { textContent: c.client }),
+        el("span", { textContent: `Today ${c.today.recorded.toFixed(2)} h recorded · ${c.today.billable.toFixed(2)} h billable${today ? ` · ${today}` : ""}` }),
+        el("span", { textContent: `${cycleLabel(c.cycle)} ${c.cycle.billable.toFixed(2)} h billable · ${c.cycle.unbilled.hours.toFixed(2)} h unbilled${unbilled ? ` (${unbilled})` : ""}${c.cycle.invoiced.count ? ` · ${c.cycle.invoiced.count} invoiced${invoiced ? ` (${invoiced})` : ""}` : ""}` }),
+        make);
+    }));
+    $("earn").hidden = !e.clients.length;
+  } catch (x) { $("earn").hidden = true; }
+}
+
 // --- Tabs ---------------------------------------------------------------------------------------
 const TABS = ["work", "make", "settings"];
 function showTab() {
@@ -56,6 +77,7 @@ $("w-filter").addEventListener("submit", (e) => e.preventDefault());
 
 async function loadWork() {
   showErr($("w-err"));
+  loadEarnings();
   const [from, to, client] = [$("w-from").value, $("w-to").value, $("w-client").value];
   if (!from || !to) return;
   try {
@@ -137,7 +159,7 @@ function askRow(list) {
 
 async function patch(entry, body) {
   showErr($("w-err"));
-  try { return await call("PATCH", `/v1/entries/${enc(entry.key)}`, body); }
+  try { const x = await call("PATCH", `/v1/entries/${enc(entry.key)}`, body); loadEarnings(); return x; }
   catch (e) { showErr($("w-err"), e); return null; }
 }
 
@@ -164,7 +186,7 @@ function workRow(e) {
     del = el("button", { type: "button", className: "del", textContent: "Delete" });
     del.setAttribute("aria-label", `Delete work added by hand, ${e.date}`);
     del.addEventListener("click", async () => {
-      try { await call("DELETE", `/v1/entries/${enc(e.key)}`); tr.remove(); } catch (x) { showErr($("w-err"), x); }
+      try { await call("DELETE", `/v1/entries/${enc(e.key)}`); tr.remove(); loadEarnings(); } catch (x) { showErr($("w-err"), x); }
     });
   }
   tr.append(
@@ -260,6 +282,7 @@ $("m-make").addEventListener("submit", async (ev) => {
     $("m-status").textContent = files.map((f) => f.name).join(", ");
     offerSend(made);
     loadDocuments();
+    loadEarnings();
   } catch (e) { showErr($("m-err"), e); }
   $("m-go").disabled = false;
 });
@@ -331,6 +354,7 @@ async function loadSettings() {
     for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
     defaultLocale = s.locale || "";
     f.elements.keepChats.checked = !!s.keepChats;
+    f.elements.hideAmounts.checked = !!s.hideAmounts;
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
@@ -342,9 +366,9 @@ $("s-biz").addEventListener("submit", async (ev) => {
   const f = ev.target, out = f.querySelector(".err"), status = f.querySelector(".status");
   showErr(out); status.textContent = "";
   const v = (k) => blankNull(f.elements[k].value.trim());
-  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale"), keepChats: f.elements.keepChats.checked };
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale"), keepChats: f.elements.keepChats.checked, hideAmounts: f.elements.hideAmounts.checked };
   for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
-  try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; } catch (e) { showErr(out, e); }
+  try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; loadEarnings(); } catch (e) { showErr(out, e); }
 });
 
 const DOCS = [["timesheet", "Timesheet"], ["report", "Work report"], ["invoice", "Invoice"]];
@@ -434,6 +458,7 @@ async function start() {
   } catch { return gate("", "Sign in"); }
   $("ui").hidden = false;
   try { await loadClients(); } catch (e) { showErr($("w-err"), e); }
+  loadEarnings();
   showTab();
 }
 start();

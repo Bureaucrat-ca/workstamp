@@ -118,7 +118,10 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   async function getConfig(email) {
     const a = await account(email);
-    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [] };
+    // The documents made on the account, without who they went to: workstub earnings counts the
+    // invoices on each computer, offline.
+    const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }));
+    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [], documents };
   }
 
   // One session: its encrypted record and its readable entries, each signed by the computer.

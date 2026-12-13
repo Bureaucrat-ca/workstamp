@@ -78,6 +78,26 @@ test("work: change a description and billed hours, they stay after reload; add w
   await p.close();
 });
 
+test("the top shows today and this cycle per client, follows changes, and leads to making documents", async () => {
+  const p = await page();
+  await p.goto(url);
+  const strip = p.locator("#earn .c", { hasText: "Alderbrook" });
+  await strip.waitFor();
+  assert.match(await strip.textContent(), /billable/);
+  assert.match(await strip.textContent(), /unbilled \(.*\d/);
+  const before = await strip.textContent();
+  await p.locator("#w-rows tr").first().waitFor();
+  const r = saved(p, "PATCH");
+  await p.locator("#w-rows tr").first().getByLabel(/^Billable/).uncheck();
+  await r;
+  await p.waitForFunction((b) => document.querySelector("#earn .c")?.textContent !== b, before);
+  await p.locator("#w-rows tr").first().getByLabel(/^Billable/).check();
+  await strip.getByRole("link", { name: "Make documents" }).click();
+  await p.waitForFunction(() => !document.querySelector("#make").hidden && document.querySelector("#m-client").value === "Alderbrook");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 test("make: leave an entry out, totals follow; the invoice downloads", async () => {
   const p = await page({ width: 390 });
   await p.goto(url);
