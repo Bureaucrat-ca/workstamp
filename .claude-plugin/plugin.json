@@ -1,6 +1,6 @@
 {
   "name": "workstamp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Record coding sessions locally, write client-ready work summaries and invoices backed by verifiable activity records.",
   "author": {
     "name": "Bureaucrat Inc.",
