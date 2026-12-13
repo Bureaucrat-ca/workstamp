@@ -38,7 +38,7 @@ Recording starts with your next session.
 ## Use
 
 ```sh
-workstamp setup --from "Your business"
+workstamp setup --name "Your business"
 workstamp client add northwind --rate 110
 workstamp log --client northwind
 workstamp hours northwind
@@ -48,9 +48,13 @@ workstamp make northwind all
 When a session starts in a folder where Workstamp can't tell who it is for, your agent asks
 (a client, a new client, or not client work). Sessions in a folder where you always chose the
 same client get it automatically; change any with `workstamp assign`. `make` writes a timesheet (`.xlsx`), a work report (PDF)
-and an invoice (PDF) for the current period to `~/Workstamp/<client>/`. Hours are active time,
-with gaps over ten minutes left out, rounded to the quarter hour; change any entry's billable
-hours with `workstamp hours`. Run `workstamp help` for every command.
+and an invoice (PDF) for the current period to `~/Workstamp/<client>/`, in the client's language
+(English, French or Spanish), with your taxes and terms. Hours are active time, with gaps over ten
+minutes left out, rounded to the quarter hour; change any entry with `workstamp edit`, or add work
+by hand with `workstamp add`. Run `workstamp help` for every command.
+
+`workstamp app` opens the app in your browser on this computer's records: Work (see, change and
+add entries), Make (documents for any range) and Settings (your business and clients).
 
 In your agent, `/workstamp:summary` describes the current session in plain words for the client,
 and `/workstamp:report` shows sessions and makes documents.
@@ -78,11 +82,17 @@ card required) delivers the paperwork for you:
 
 - weekly Excel timesheets, work reports and invoices, each on its own schedule per client,
   emailed to you;
-- optionally sent to your client after you've had 48 hours to check them;
-- invoices stamped by Workstamp, with an encrypted link your client can check them with.
+- optionally sent to your client after you've had 48 hours to check them, or emailed any time;
+- the app at [workstamp.dev/app](https://workstamp.dev/app), an MCP server for your agent at
+  `https://workstamp.dev/mcp` (browser sign-in; the plugins include it) and the
+  [/v1 API](lib/api.mjs) with keys from your account page, all on your work from every computer;
+- an invisible proof in each document, with an independent timestamp, that anyone can check at
+  [workstamp.dev/verify](https://workstamp.dev/verify).
 
-Documents are still made on your computer. Start at [workstamp.dev/account](https://workstamp.dev/account)
-or with `workstamp plan --start`.
+Each computer syncs your settings, clients and one entry per session and day; full records are
+backed up encrypted with a key only you hold, and folder names never leave the computer. Download
+or delete your data any time; it's deleted 90 days after your plan ends. Start at
+[workstamp.dev/account](https://workstamp.dev/account) or with `workstamp plan --start`.
 
 ## Development
 

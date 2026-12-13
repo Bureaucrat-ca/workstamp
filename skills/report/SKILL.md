@@ -15,7 +15,8 @@ Run Workstamp's CLI as `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstamp" <command>`. On 
 - `add --date YYYY-MM-DD --hours N --description "..." --client <name>`: work added by hand, like a call. `remove <m_key>` deletes it; recorded work can't be removed, only made not billable.
 - `make <client> <timesheet|report|invoice|all> [--period current|last|YYYY-MM-DD] [--send me|client]`: writes the documents to ~/Workstamp/<client>/ and prints their paths. `--period` takes any date in the period (for an invoice, the client's invoice schedule: monthly unless set). `--send` emails them (Professional): `me` to the user, `client` to the client's email, copied to its cc list and the user.
 - `documents`: what was made in the app or through the API, and to whom it was emailed.
-- `verify [invoice.json]`: checks that records are intact, or that an invoice matches them.
+- `verify [invoice.json|file.pdf|file.xlsx]`: checks that records are intact, that an invoice matches them, or a Professional document's proof (also at workstamp.dev/verify).
+- `app`: opens the app in the browser, to see and change work and make documents.
 
 Examples:
 - "Mark that as not billable": `edit latest --not-billable` (or the session or key from `entries`).

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workstamp: timesheets and invoices from your coding sessions</title>
-<meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions on your computer, and a command line tool that turns them into timesheets, work reports and invoices.">
+<meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions on your computer, and a command line tool and app that turn them into timesheets, work reports and invoices.">
 <meta property="og:title" content="Workstamp">
 <meta property="og:description" content="Timesheets and invoices from your coding sessions.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -107,7 +107,7 @@
 <div class="wrap hero">
   <div>
     <h1>Timesheets and invoices from your coding sessions.</h1>
-    <p class="lead">Workstamp is an open-source plugin for Claude Code and Codex that records when you work and on what, on your own computer. Its command line tool turns those records into Excel timesheets, PDF work reports and invoices.</p>
+    <p class="lead">Workstamp is an open-source plugin for Claude Code and Codex that records when you work and on what, on your own computer. Its command line tool and app turn those records into Excel timesheets, PDF work reports and invoices.</p>
 
     <div class="install" id="install">
       <div class="part">
@@ -150,7 +150,7 @@ Installed ~/.local/bin/workstamp
 Run: workstamp help</span>
 
 <span class="tstep" id="demo-2" data-step="Set up"><span class="dim"># Your name for invoices, and a client</span>
-<span class="ps">$</span> <span class="cm">workstamp setup --from "Maya Lindqvist"</span>
+<span class="ps">$</span> <span class="cm">workstamp setup --name "Maya Lindqvist"</span>
 Maya Lindqvist · CAD · invoices due in 15 days
 
 <span class="ps">$</span> <span class="cm">workstamp client add Alderbrook --rate 120 --email ap@alderbrook.example</span>
@@ -183,7 +183,7 @@ DATE        SESSION   RECORDED  BILLABLE  WORK
 2026-12-10  s_c1bf78    1h 01m      1.00  Customers can choose a pickup time at checkout
 2026-12-11  s_96421a    1h 23m      1.50  Partial refunds no longer refund the shipping twice
 6 entries · 9.25 billable hours · 1110.00
-Change one: workstamp hours Alderbrook &lt;session&gt; &lt;date&gt; &lt;hours&gt;</span>
+Change one: workstamp edit &lt;session&gt; --hours &lt;hours&gt;</span>
 
 <span class="tstep" id="demo-4" data-step="Documents"><span class="dim"># This month's timesheet, work report and invoice, made on this computer</span>
 <span class="ps">$</span> <span class="cm">workstamp make Alderbrook all</span>
@@ -211,7 +211,7 @@ Then run: workstamp plan
 maya@lindqvist.example: Workstamp Professional, free until 2027-01-12.
 
 <span class="ps">$</span> <span class="cm">workstamp client Alderbrook --send-to-client</span>
-Alderbrook  ~/work/alderbrook  120/h
+Alderbrook  120/h
   timesheet every week, report every month, invoice every month
   to you and to ap@alderbrook.example after 48 hours
 
@@ -249,8 +249,9 @@ Alderbrook (copies to ap@alderbrook.example)
       <tr><td><div class="cmd"><code>workstamp log</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Lists recorded sessions with active time and summaries.</td></tr>
       <tr><td><div class="cmd"><code>workstamp summary latest "&lt;text&gt;"</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Describes a session in your words. In your agent, <code>/workstamp:summary</code> writes it for you.</td></tr>
       <tr><td><div class="cmd"><code>workstamp hours &lt;client&gt;</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows billable hours for the period. Change any entry before you bill.</td></tr>
+      <tr><td><div class="cmd"><code>workstamp app</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Opens the app in your browser: see and change your work, add work by hand, make documents.</td></tr>
       <tr><td><div class="cmd"><code>workstamp make &lt;client&gt; all</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Writes the timesheet, work report and invoice to <code>~/Workstamp</code>.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp verify</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Checks that no record was changed or removed, or an invoice against its records.</td></tr>
+      <tr><td><div class="cmd"><code>workstamp verify</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Checks that no record was changed or removed, an invoice against its records, or a document's proof.</td></tr>
       <tr><td><div class="cmd"><code>workstamp status</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows what's been sent and when the next delivery is. Professional.</td></tr>
       <tr><td><div class="cmd"><code>workstamp sync</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Sends new work to your account. Runs by itself while you work. Professional.</td></tr>
       <tr><td><div class="cmd"><code>workstamp key</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows your record key's recovery code. On another computer, <code>workstamp key --use &lt;code&gt;</code>. Professional.</td></tr>
@@ -265,7 +266,8 @@ Alderbrook (copies to ap@alderbrook.example)
     <div>
       <p>With Workstamp Professional, each of your computers syncs its work to your account. When a period ends (weekly, every two weeks or monthly, set per client), Workstamp makes the timesheet, work report and invoice from all your computers' work and emails them to you, even if your computers are off.</p>
       <p>If you choose, the client gets their copy 48 hours later, with you copied, so you have time to check the hours first.</p>
-      <p>What syncs: your settings and one entry per session and day (times, hours, summary). The full session records are backed up encrypted with a key only you hold. Folder names never leave your computer.</p>
+      <p>The app at <a href="/app">workstamp.dev/app</a>, your agent (through the <a href="/docs#mcp">MCP server</a>) and the <a href="/docs#api">API</a> work on the same account, and can email documents to you or your client any time. Each document carries an invisible proof, with an independent timestamp, that anyone can check at <a href="/verify">workstamp.dev/verify</a>.</p>
+      <p>What syncs: your settings and clients, and one entry per session and day (times, hours, summary, who it is for). The full session records are backed up encrypted with a key only you hold. Folder names never leave your computer.</p>
       <p>The first 30 days are free. A card is required to start; it's charged US$29 a month after the trial unless you cancel. Cancel any time.</p>
     </div>
     <figure class="mail" style="margin:0" aria-label="Example delivery email">
@@ -303,8 +305,8 @@ Workstamp · workstamp.dev</div>
       <p class="price"><b>$0</b>, open source (MIT), no account</p>
       <ul>
         <li>Records sessions in Claude Code and Codex</li>
-        <li>Timesheets, work reports and invoices with <code>workstamp make</code></li>
-                <li>Nothing leaves your computer</li>
+        <li>Timesheets, work reports and invoices with <code>workstamp make</code> or <code>workstamp app</code>, in English, French or Spanish</li>
+        <li>Nothing leaves your computer</li>
       </ul>
     </div>
     <div>
@@ -314,6 +316,9 @@ Workstamp · workstamp.dev</div>
         <li>Everything in Free</li>
         <li>Timesheets, work reports and invoices made and emailed to you on each client's schedule</li>
         <li>Optionally sent to the client after a 48-hour review, with you copied</li>
+        <li>Email documents to you or the client any time</li>
+        <li>The app at workstamp.dev/app, the MCP server and the API</li>
+        <li>A proof in each document anyone can check, with an independent timestamp</li>
         <li>Work from all your computers in one timesheet</li>
         <li>Session records backed up, encrypted with your key</li>
       </ul>

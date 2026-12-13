@@ -1,8 +1,9 @@
 # Workstamp
 
-A command-line utility that records coding-agent sessions locally and turns them into
-timesheets, work reports and invoices, with an optional paid service that delivers them by
-email. Bureaucrat Inc. Repo `bureaucrat-ca/workstamp`, site https://workstamp.dev.
+A command-line utility and app that record coding-agent sessions locally and turn them into
+timesheets, work reports and invoices, with an optional paid service that makes and delivers them
+by email, plus the app, an MCP server and an API on the account. Bureaucrat Inc. Repo
+`bureaucrat-ca/workstamp`, site https://workstamp.dev.
 
 ## Positioning
 
@@ -16,12 +17,17 @@ was recorded. It shows records unchanged since a time, and that an invoice refer
 
 ## Free and paid
 
-Free (MIT), no account, offline: recording, secret stripping, hash chains, summaries, `log`,
-`hours`, `make` (timesheet .xlsx, report and invoice PDFs), `verify`.
+Free (MIT), no account, offline: recording, secret stripping, hash chains, summaries, clients
+and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make` (timesheet .xlsx,
+report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
+`workstamp app` (the app on 127.0.0.1).
 
 Workstamp Professional, US$29/month, 30 days free with card upfront (Stripe lookup key
-`pro_month`): scheduled delivery by email to the contractor, optional client copy after a
-48-hour review, stamped invoices.
+`pro_month`): every session syncs to the account; scheduled delivery by email to the
+contractor, optional client copy after a 48-hour review, documents emailed on demand (to me or
+the client, 50 a day); the app at workstamp.dev/app; the MCP server at workstamp.dev/mcp (OAuth
+browser sign-in); the /v1 API (`lib/api.mjs`) with API keys from the account page; a hidden
+proof in every document (Workstamp signature + RFC 3161 timestamp), checked at /verify.
 
 ## Layout
 
@@ -31,19 +37,26 @@ Workstamp Professional, US$29/month, 30 days free with card upfront (Stripe look
 - `bin/workstamp`: sh launcher that downloads the release binary; `bin/workstamp.mjs`: the CLI.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
   `xlsx.mjs`, no dependencies), delivery (`run.mjs`), account and tokens.
-- `server/`: the paid API (`app.mjs`, one handler with injected deps; AWS Lambda + DynamoDB + SES
-  in ca-central-1, Stripe). `server/dev.mjs --fake` runs it locally with fakes.
-- `site/`: workstamp.dev (static, Vercel). `skills/`: agent slash commands.
+- `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/app-server.mjs`) and the
+  account (`server/book-cloud.mjs`); the app, CLI, MCP server and plugin all go through it.
+- `server/`: the paid service (`app.mjs`, one handler with injected deps; AWS Lambda + DynamoDB + SES
+  in ca-central-1, Stripe). `mcp.mjs` + `oauth.mjs`: the MCP server and its sign-in.
+  `server/dev.mjs --fake` runs it locally with fakes.
+- `site/`: workstamp.dev (static, Vercel); `site/app.html` is the app. `skills/`: agent slash commands.
 - `tests/`: unit tests (`npm test`); `tests/blackbox/` drives the real CLI, hooks and site
   (`npm run blackbox`).
 
 ## Promises
 
 - Records live in `~/.workstamp` as plain JSONL. No code, prompts or file contents leave the
-  machine. What Professional sends is the documents themselves, by email, and invoices the user
-  shares, encrypted on the device.
-- We keep no customer data we would have to secure: account email (Stripe),
-  rate counters. Delivery emails are sent and not kept.
+  machine. Professional syncs settings, clients and one entry per session and day (times, hours,
+  summary, client, a hash of the folder, never the folder); full records go encrypted with a key
+  only the user holds.
+- What the account keeps, and nothing more: email (and Stripe's billing), business details,
+  clients, assignments, entries, edits and manual entries, invoice numbers, the list of documents
+  made and to whom they were sent, devices' public keys, hashes of API keys and MCP tokens,
+  encrypted records, rate counters. Delivery emails are sent and not kept. Users can
+  download or delete it any time; it's deleted 90 days after a plan ends.
 - No tracking without consent (GA4 after Accept only).
 - The free utility is never crippled to sell the paid service.
 

@@ -102,4 +102,5 @@ th{font-size:14px;font-weight:600;color:var(--muted)}
   table.stack th{display:none}
   table.stack td{display:block;border:0;padding:2px 0}
   table.stack td:first-child code{white-space:normal;word-break:break-word}
+  table.stack td+td code{white-space:nowrap}
 }

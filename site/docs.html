@@ -15,7 +15,7 @@
 </div></header>
 <main class="wrap doc">
 <h1>Documentation</h1>
-<p class="toc"><a href="#install">Install</a><a href="#start">Getting started</a><a href="#commands">Commands</a><a href="#hours">Hours</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#professional">Professional</a></p>
+<p class="toc"><a href="#install">Install</a><a href="#start">Getting started</a><a href="#clients">Clients</a><a href="#app">The app</a><a href="#commands">Commands</a><a href="#documents">Documents</a><a href="#hours">Hours</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#professional">Professional</a><a href="#mcp">MCP</a><a href="#api">API</a><a href="#data">Your data</a></p>
 
 <h2 id="install">Install</h2>
 <p>Workstamp has two parts: a plugin for your coding agent, which records sessions, and the <code>workstamp</code> command, which makes documents from them. Neither needs Node.js.</p>
@@ -37,35 +37,47 @@ codex plugin add workstamp@workstamp</code></pre>
 workstamp client add acme --rate 110 --email billing@acme.example
 workstamp log
 workstamp make acme all</code></pre>
-<p>When a session starts in a folder where Workstamp can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>); change any session's client with <code>assign</code> or in the app. In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
+<p>In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours, changes them and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
+
+<h2 id="clients">Clients and sessions</h2>
+<p>A client is a name you add, with a rate and, if you like, an email. Workstamp doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). Change any session's client with <code>assign</code>, <code>edit</code> or in the app.</p>
+
+<h2 id="app">The app</h2>
+<p>See and change your work in a browser: <strong>Work</strong> lists entries for any range, asks who unassigned sessions are for, and lets you change hours, descriptions, billable or client, or add work by hand. <strong>Make</strong> previews and makes documents for any client and range. <strong>Settings</strong> holds your business details, taxes and clients.</p>
+<pre><code>workstamp app</code></pre>
+<p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstamp.dev/app</a>, on all your computers' work.</p>
 
 <h2 id="commands">Commands</h2>
 <div class="scroll"><table class="stack">
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>setup --name "Name" [--email …] [--address …] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA]</code></td><td>Your business on invoices: contact details, currency, payment terms, taxes, notes and language. Alone, shows them.</td></tr>
-<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, <code>--send-to-client</code>, <code>--cc</code>, <code>--contact</code>, <code>--address</code>, <code>--tax</code> and <code>--locale</code>.</td></tr>
+<tr><td><code>setup --name "Name" [--email …] [--address …] [--phone …] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA] [--notes …]</code></td><td>Your business on invoices: contact details, currency, payment terms, taxes, notes and language. Alone, shows them. <code>""</code> clears a field.</td></tr>
+<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, <code>--send-to-client</code>, <code>--cc</code>, <code>--contact</code>, <code>--due-days</code>, <code>--address</code>, <code>--tax-id</code>, <code>--tax</code>, <code>--notes</code> and <code>--locale</code>.</td></tr>
 <tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules; <code>client remove &lt;name&gt;</code> removes one, its work stays.</td></tr>
 <tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for; a new name adds the client. <code>--none</code>: not client work. <code>--clear</code>: forget your choice.</td></tr>
+<tr><td><code>app [--port 8080] [--no-open]</code></td><td>Opens <a href="#app">the app</a> in your browser.</td></tr>
 <tr><td><code>log [--client name|none] [--since 2026-12-01]</code></td><td>Recorded sessions with who they are for, active time and summaries. <code>--client none</code>: the unassigned ones.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
 <tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
 <tr><td><code>hours &lt;client&gt; &lt;session&gt; &lt;date&gt; &lt;hours|reset&gt;</code></td><td>Changes the billable hours of one entry.</td></tr>
 <tr><td><code>entries [--from date] [--to date] [--client name|none]</code></td><td>Every entry (a session's work on one day, or work added by hand), this month by default.</td></tr>
-<tr><td><code>edit &lt;session|latest|key&gt; [--hours N|reset] [--description …] [--not-billable] [--client name]</code></td><td>Changes one entry: billed hours, description, billable or not (<code>--billable</code>), or who it's for (<code>--none</code>, <code>--clear</code>; the whole session moves).</td></tr>
-<tr><td><code>add --date date --hours N --description … [--client name]</code></td><td>Adds work by hand, like a call. <code>remove &lt;key&gt;</code> deletes it.</td></tr>
+<tr><td><code>edit &lt;session|latest|key&gt; [--date date] [--hours N|reset] [--description …|reset] [--not-billable] [--client name]</code></td><td>Changes one entry: billed hours, description, billable or not (<code>--billable</code>), or who it's for (<code>--none</code>, <code>--clear</code>; the whole session moves). <code>--date</code> when a session ran on more than one day.</td></tr>
+<tr><td><code>add --date date --hours N --description … [--client name] [--not-billable]</code></td><td>Adds work by hand, like a call. <code>remove &lt;key&gt;</code> deletes it; recorded work can only be made not billable.</td></tr>
 <tr><td><code>make &lt;client&gt; &lt;timesheet|report|invoice|all&gt; [--period …] [--send me|client]</code></td><td>Makes documents now. With Professional, <code>--send me</code> emails them to you and <code>--send client</code> to the client, copied to its cc list and you.</td></tr>
 <tr><td><code>documents</code></td><td>What was made in the app or through the API, and to whom it was emailed.</td></tr>
-<tr><td><code>verify [invoice.json]</code></td><td>Checks your records, or an invoice against them.</td></tr>
+<tr><td><code>verify [invoice.json|file.pdf|file.xlsx]</code></td><td>Checks your records, an invoice against them, or a Professional document's proof.</td></tr>
 <tr><td><code>login [email]</code>, <code>logout</code></td><td>Signs in with a code sent by email; there's no password.</td></tr>
 <tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstamp Professional.</td></tr>
 <tr><td><code>status</code></td><td>Professional: what's been sent and when the next delivery is.</td></tr>
 <tr><td><code>sync</code></td><td>Professional: sends new work to your account. Runs by itself while you work.</td></tr>
 <tr><td><code>key [--use &lt;recovery code&gt;]</code></td><td>Professional: shows your record key's recovery code, or uses it on another computer.</td></tr>
 </table></div>
-<p>Periods: <code>current</code> (so far), <code>last</code>, or any date inside the period. Weeks start on Monday.</p>
+<p>Periods: <code>current</code> (so far), <code>last</code>, or any date inside the period. Weeks start on Monday. Add <code>--json</code> to <code>log</code>, <code>hours</code>, <code>setup</code>, <code>client</code>, <code>entries</code>, <code>edit</code>, <code>add</code>, <code>remove</code>, <code>make</code> and <code>documents</code> for scripts and agents. Signed in to Professional, the commands that change your work or make documents work on your account, the same as the app.</p>
+
+<h2 id="documents">Documents</h2>
+<p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), made by <code>make</code>, the app or your agent, for a period or any range. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, cc list, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents and emails in English, French or Spanish.</p>
 
 <h2 id="hours">Hours</h2>
-<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> and change any entry before you send.</p>
+<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> or the app and change any entry before you send.</p>
 
 <h2 id="recorded">What's recorded</h2>
 <p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
@@ -80,18 +92,38 @@ workstamp make acme all</code></pre>
 
 <h2 id="verify">Verification</h2>
 <p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Invoices and reports list the sessions behind them with one root hash over all of them. <code>workstamp verify invoice.json</code> confirms the records haven't been changed, removed or reordered since, and that the invoice lists exactly those sessions.</p>
+<p>Documents made by Workstamp Professional also carry an invisible proof: Workstamp's signature, and a timestamp from an independent authority (DigiCert, or Sectigo), so the time a document was made can be checked without trusting us. Anyone can drop the file on <a href="/verify">workstamp.dev/verify</a>, which checks it in the browser without uploading it, or run <code>workstamp verify file.pdf</code>. A document that was edited, or saved again by a program that drops the proof, no longer verifies.</p>
 <p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded.</p>
 
 <h2 id="professional">Workstamp Professional</h2>
 <p>US$29 a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
-<p>Each computer syncs its work to your account: your settings, and one readable entry per session and day (times, hours, summary, and who it is for). The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied.</p>
+<p>Each computer syncs its work to your account: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied. Any time, the app, your agent or <code>make --send</code> can email documents to you or to the client (with its cc list and you).</p>
 <pre><code>workstamp login you@example.com
 workstamp plan --start
 workstamp client acme --invoice month --send-to-client
 workstamp sync
 workstamp status</code></pre>
 <p>The first sync makes your record key. Save its recovery code (<code>workstamp key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstamp key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
-<p>See <a href="/privacy">Privacy</a> for what the server keeps. You can also start the plan from your <a href="/account">account</a>.</p>
+
+<h2 id="mcp">MCP server</h2>
+<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstamp.dev/mcp</code>. You sign in in the browser with the same email code; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstamp</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
+<pre><code>claude mcp add --transport http workstamp https://workstamp.dev/mcp</code></pre>
+<p>Tools: <code>list_clients</code>, <code>update_client</code>, <code>get_settings</code>, <code>update_settings</code>, <code>list_entries</code>, <code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code>, <code>preview_documents</code> and <code>make_documents</code> (which can also email them).</p>
+
+<h2 id="api">API</h2>
+<p>The same things over HTTP, for your own scripts. With Professional, make a key on your <a href="/account">account page</a> and send it as <code>Authorization: Bearer wsk_…</code> to <code>https://workstamp.dev/v1/…</code>. Errors are <code>{ "error": "…" }</code> with 400, 404 or 409.</p>
+<div class="scroll"><table class="stack">
+<tr><th>Endpoint</th><th>What it does</th></tr>
+<tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details; <code>null</code> clears a field.</td></tr>
+<tr><td><code>GET /v1/clients</code>, <code>GET</code>, <code>PUT</code>, <code>DELETE /v1/clients/&lt;name&gt;</code></td><td>Clients. <code>PUT</code> adds one or changes the fields given.</td></tr>
+<tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=]</code></td><td>Entries with your changes; <code>client=none</code> for the unassigned.</td></tr>
+<tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
+<tr><td><code>POST /v1/documents</code>, <code>GET /v1/documents</code></td><td>Preview, make (and with <code>send</code>, email) documents; list what was made.</td></tr>
+</table></div>
+<p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstamp/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
+
+<h2 id="data">Your data</h2>
+<p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. We delete it 90 days after your plan ends. See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
 </main>
 <footer class="site-f"><div class="wrap">
   <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
