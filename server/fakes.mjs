@@ -11,6 +11,7 @@
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
 //   /fake/clock?add=ms      moves the server's clock forward
+//   /fake/fail?email=[&off=1]  makes Stripe fail for that account (or not any more)
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 
 export function memoryStore(now = () => Date.now()) {
@@ -28,21 +29,31 @@ export function memoryStore(now = () => Date.now()) {
     async take(pk) { const r = live(pk); m.delete(pk); return r ? { ...r.value, expires: r.expires } : null; },
     async incr(pk, expires) { const r = live(pk); const n = (r?.value.n ?? 0) + 1; m.set(pk, { value: { n }, expires }); return n; },
     async addToSet(pk, item) { const r = live(pk); const set = new Set(r?.value.set || []); set.add(item); m.set(pk, { value: { set: [...set] } }); },
+    async removeFromSet(pk, item) { const r = live(pk); if (r) r.value.set = r.value.set.filter((x) => x !== item); },
     async members(pk) { return live(pk)?.value.set || []; },
   };
 }
 
 export function memoryBlobs() {
   const m = new Map();
-  return { m, async put(k, data) { m.set(k, Buffer.from(data)); }, async get(k) { return m.get(k) || null; } };
+  return {
+    m, async put(k, data) { m.set(k, Buffer.from(data)); }, async get(k) { return m.get(k) || null; },
+    async list(prefix) { return [...m].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, bytes: v.length })); },
+    async removeAll(prefix) { let n = 0; for (const k of [...m.keys()]) if (k.startsWith(prefix)) { m.delete(k); n++; } return n; },
+  };
 }
 
 export function fakeStripe(base, now) {
   const sessions = new Map();
   const subs = [];
+  const failing = new Set();
   return {
-    subs,
-    async subscriptionsFor(email) { return subs.filter((s) => s.email === email); },
+    subs, failing,
+    async subscriptionsFor(email) {
+      if (failing.has(email)) throw new Error(`Stripe refused the request for ${email}`);
+      return subs.filter((s) => s.email === email);
+    },
+    async cancelSubscription(id) { for (const s of subs) if (s.id === id) s.status = "canceled"; },
     async checkout({ email, lookupKey, seats, success, trial = 0 }) {
       const id = "cs_test_" + randomBytes(6).toString("hex");
       const [plan] = lookupKey.split("_");
@@ -74,7 +85,7 @@ export function installFakes() {
   const store = memoryStore(now);
   const stripe = fakeStripe(() => base, now);
   const deps = {
-    store, stripe, now, key: privateKey, blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
+    store, stripe, now, key: privateKey, alertTo: "owner@workstamp.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       const copies = [cc ?? []].flat();
@@ -106,6 +117,7 @@ export function installFakes() {
     }
     if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
+    if (u.pathname === "/fake/fail") { const e = u.searchParams.get("email"); u.searchParams.get("off") ? stripe.failing.delete(e) : stripe.failing.add(e); return json({ failing: [...stripe.failing].length }); }
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
     return false;
   }

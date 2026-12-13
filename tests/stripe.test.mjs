@@ -40,3 +40,9 @@ test("a missing price says how to fix it", async () => {
   stub({ "/prices?": { data: [] } });
   await assert.rejects(realStripe("sk_test_x").checkout({ email: "a@b.co", lookupKey: "solo_a_month", seats: 1 }), /stripe_setup/);
 });
+
+test("deleting an account cancels its subscription now, not at the period's end", async () => {
+  const calls = stub({ "/subscriptions/": { id: "sub_1", status: "canceled" } });
+  await realStripe("sk_test_x").cancelSubscription("sub_1");
+  assert.deepEqual(calls.map((c) => [c.method, c.url, c.body]), [["DELETE", "https://api.stripe.com/v1/subscriptions/sub_1", undefined]]);
+});

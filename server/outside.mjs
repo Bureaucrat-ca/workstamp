@@ -48,6 +48,8 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
       });
       return session.url;
     },
+    // Ends a subscription now, not at the period's end (DELETE /v1/subscriptions/:id).
+    async cancelSubscription(id) { await call(`/subscriptions/${encodeURIComponent(id)}`, undefined, "DELETE"); },
     async portal(email, back) {
       const [customer] = await customersFor(email);
       if (!customer) return null;
@@ -115,6 +117,9 @@ export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
     async addToSet(pk, item) {
       await db.send(new UpdateItemCommand({ TableName: table, Key: { pk: { S: pk } }, UpdateExpression: "ADD members :m", ExpressionAttributeValues: { ":m": { SS: [item] } } }));
     },
+    async removeFromSet(pk, item) {
+      await db.send(new UpdateItemCommand({ TableName: table, Key: { pk: { S: pk } }, UpdateExpression: "DELETE members :m", ExpressionAttributeValues: { ":m": { SS: [item] } } }));
+    },
     async members(pk) {
       const r = await db.send(new GetItemCommand({ TableName: table, Key: { pk: { S: pk } }, ConsistentRead: true }));
       return r.Item?.members?.SS || [];
@@ -122,15 +127,38 @@ export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
   };
 }
 
-// S3: the encrypted session records (bucket from WORKSTAMP_BUCKET, encrypted at rest).
+// S3: the encrypted session records (bucket from WORKSTAMP_BUCKET, encrypted at rest, versioned).
 export async function s3Blobs(bucket = process.env.WORKSTAMP_BUCKET) {
-  const { S3Client, PutObjectCommand, GetObjectCommand } = await import("@aws-sdk/client-s3");
+  const { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, DeleteObjectsCommand } = await import("@aws-sdk/client-s3");
   const s3 = new S3Client({ region: process.env.AWS_REGION || "ca-central-1" });
   return {
     async put(key, data) { await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: data, ServerSideEncryption: "AES256" })); },
     async get(key) {
       try { return Buffer.from(await (await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body.transformToByteArray()); }
       catch (e) { if (e.name === "NoSuchKey") return null; throw e; }
+    },
+    async list(prefix) {
+      const out = [];
+      let token;
+      do {
+        const r = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
+        for (const o of r.Contents || []) out.push({ key: o.Key, bytes: o.Size });
+        token = r.NextContinuationToken;
+      } while (token);
+      return out;
+    },
+    // Every version and delete marker under the prefix, so nothing can be recovered; returns how
+    // many objects (current or past) there were.
+    async removeAll(prefix) {
+      const keys = new Set();
+      for (;;) {
+        const r = await s3.send(new ListObjectVersionsCommand({ Bucket: bucket, Prefix: prefix, MaxKeys: 1000 }));
+        const all = [...(r.Versions || []), ...(r.DeleteMarkers || [])];
+        if (!all.length) return keys.size;
+        for (const v of r.Versions || []) keys.add(v.Key);
+        const d = await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: all.map((v) => ({ Key: v.Key, VersionId: v.VersionId })), Quiet: true } }));
+        if (d.Errors?.length) throw new Error(`S3 delete failed: ${d.Errors[0].Code}`);
+      }
     },
   };
 }

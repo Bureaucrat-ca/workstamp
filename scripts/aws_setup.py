@@ -16,6 +16,9 @@
   upload (encrypted again at rest, private, versioned so an overwritten record can be recovered).
 - Schedule "workstamp-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
 - Budget: $10 a month for everything tagged project=workstamp, alerts to ALERT_EMAIL.
+- Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
+  "workstamp-alerts", which emails ALERT_EMAIL (confirm the subscription email once). The daily
+  run itself emails ALERT_EMAIL when an account fails.
 Writes aws/names.json (no secrets).
 """
 
@@ -34,7 +37,7 @@ REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstamp-api", "workstamp", "wor
 TAGS = {"project": "workstamp"}
 session = boto3.Session(region_name=REGION)
 ACCOUNT = session.client("sts").get_caller_identity()["Account"]
-db, iam, lam, logs, ses, budgets, s3, events = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events"))
+db, iam, lam, logs, ses, budgets, s3, events, sns, cw = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events", "sns", "cloudwatch"))
 BUCKET = f"workstamp-records-{ACCOUNT}"
 
 
@@ -68,8 +71,11 @@ def bucket():
     s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
 
 
+RULE = "workstamp-daily"
+
+
 def schedule():
-    rule = "workstamp-daily"
+    rule = RULE
     arn = events.put_rule(Name=rule, ScheduleExpression="cron(0 13 * * ? *)", State="ENABLED", Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])["RuleArn"]
     fn = lam.get_function(FunctionName=NAME)["Configuration"]["FunctionArn"]
     events.put_targets(Rule=rule, Targets=[{"Id": "api", "Arn": fn, "Input": json.dumps({"workstamp": "schedule"})}])
@@ -129,7 +135,9 @@ def role() -> str:
     policy = {"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Resource": f"arn:aws:dynamodb:{REGION}:{ACCOUNT}:table/{TABLE}",
          "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]},
-        {"Effect": "Allow", "Resource": f"arn:aws:s3:::{BUCKET}/*", "Action": ["s3:GetObject", "s3:PutObject"]},
+        {"Effect": "Allow", "Resource": f"arn:aws:s3:::{BUCKET}/*", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]},
+        # listing an account's records, every version, to export or delete them
+        {"Effect": "Allow", "Resource": f"arn:aws:s3:::{BUCKET}", "Action": ["s3:ListBucket", "s3:ListBucketVersions"]},
         {"Effect": "Allow", "Resource": f"arn:aws:ses:{REGION}:{ACCOUNT}:identity/{DOMAIN}", "Action": ["ses:SendEmail"]},
         {"Effect": "Allow", "Resource": f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/aws/lambda/{NAME}:*", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"]},
     ]}
@@ -145,7 +153,8 @@ def function(role_arn: str, code: bytes):
     stripe_key = e.get("STRIPE_LIVE_SECRET_KEY") or e["STRIPE_SECRET_KEY"]
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
     variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
-                 "WORKSTAMP_TABLE": TABLE, "WORKSTAMP_BUCKET": BUCKET, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on")}
+                 "WORKSTAMP_TABLE": TABLE, "WORKSTAMP_BUCKET": BUCKET, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
+                 "ALERT_EMAIL": e.get("ALERT_EMAIL", "")}
     group = f"/aws/lambda/{NAME}"
     try:
         logs.create_log_group(logGroupName=group, tags=TAGS)
@@ -211,6 +220,22 @@ def budget():
             {"Notification": {"NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100}, "Subscribers": to}])
 
 
+def alarms():
+    """The API's errors and the schedule's failed invocations, emailed to ALERT_EMAIL through SNS."""
+    tags = [{"Key": k, "Value": v} for k, v in TAGS.items()]
+    topic = sns.create_topic(Name="workstamp-alerts", Tags=tags)["TopicArn"]  # returns the existing one
+    to = env()["ALERT_EMAIL"]
+    subs = sns.get_paginator("list_subscriptions_by_topic").paginate(TopicArn=topic)
+    if not any(s["Protocol"] == "email" and s["Endpoint"] == to for page in subs for s in page["Subscriptions"]):
+        sns.subscribe(TopicArn=topic, Protocol="email", Endpoint=to)
+        print("alerts: confirm the subscription in the email AWS just sent to ALERT_EMAIL")
+    for name, namespace, metric, dimension in (("workstamp-api-errors", "AWS/Lambda", "Errors", {"Name": "FunctionName", "Value": NAME}),
+                                               ("workstamp-daily-failed", "AWS/Events", "FailedInvocations", {"Name": "RuleName", "Value": RULE})):
+        cw.put_metric_alarm(AlarmName=name, Namespace=namespace, MetricName=metric, Dimensions=[dimension], Statistic="Sum", Period=300,
+                            EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanOrEqualToThreshold", TreatMissingData="notBreaching",
+                            AlarmActions=[topic], Tags=tags)
+
+
 if __name__ == "__main__":
     if "--code" in sys.argv:
         update_code(build())
@@ -222,5 +247,6 @@ if __name__ == "__main__":
     schedule()
     api = url()
     budget()
+    alarms()
     (ROOT / "aws" / "names.json").write_text(json.dumps({"region": REGION, "account": ACCOUNT, "table": TABLE, "api": api}, indent=2) + "\n")
     print("api", api)

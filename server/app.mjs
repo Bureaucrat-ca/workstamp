@@ -25,8 +25,12 @@
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
 //   POST /api/make            {client, doc, period, email?, toClient?} -> {period, files}
 //   GET  /api/status                                          -> {config, ledger}
+//   Your data, Bearer session (signed in on the site):
+//   GET  /api/account/export                     -> everything readable we hold, as JSON
+//   POST /api/account/delete  {confirm: email}   cancels the plan now, deletes everything -> {deleted}
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
-// handle.schedule() delivers what's due for every paying account (daily, from EventBridge).
+// handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
+// deletes the data of accounts whose plan ended 90 days ago.
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 import { records } from "./records.mjs";
@@ -45,6 +49,7 @@ const LIVE = ["active", "trialing", "past_due"];
 // Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
 const PLANS = ["pro", "solo", "team"];
 const MAX_LINK = 200_000; // bytes of ciphertext
+const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: "We delete all of it 90 days after you cancel."
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -53,7 +58,7 @@ const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, site = "https://workstamp.dev", timestampOf = (hash) => timestamp(hash) } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstamp.dev", timestampOf = (hash) => timestamp(hash) } = deps;
   const pub = createPublicKey(key); // tokens are checked against the key this server signs with
   const sign = (p) => signToken(p, key);
   const read = (t, kind) => readToken(t, kind, now(), pub);
@@ -109,7 +114,7 @@ export function api(deps) {
     const sub = await subscriptionOf(email);
     if (!sub) return { email, plan: null };
     const until = sub.periodEnd + PLAN_GRACE;
-    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, exp: until }) };
+    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, iat: now(), exp: until }) };
   }
 
   async function checkout(headers, { plan: p = "pro" }) {
@@ -200,6 +205,9 @@ export function api(deps) {
   const paid = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
+    // A deleted account's computers may still hold a plan token; it must not bring the data back.
+    const gone = await store.get(`deleted#${sha(p.email)}`);
+    if (gone && !(p.iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstamp plan");
     return p.email;
   };
 
@@ -248,6 +256,40 @@ export function api(deps) {
     await store.del(`apikey#${id}`);
     await store.put(`keys#${sha(email)}`, { ids: list.map((k) => k.id).filter((x) => x !== id) });
     return { deleted: id };
+  }
+
+  // Everything Workstamp holds for an account, deleted: what records.mjs keeps and the API keys.
+  // Not here: the account's Stripe customer and subscriptions (Stripe's records of billing),
+  // encrypted client links (found by id only; they expire in 400 days or when deleted), and OAuth
+  // refresh tokens (kept by hash only; they stop working without a plan and expire in 90 days).
+  async function forget(email) {
+    const a = (await store.get(`keys#${sha(email)}`)) || { ids: [] };
+    for (const id of a.ids) await store.del(`apikey#${id}`);
+    await store.del(`keys#${sha(email)}`);
+    return { ...(await rec.forget(email)), keys: a.ids.length };
+  }
+
+  async function exportAccount(headers) {
+    const { email } = bearer(headers, "session");
+    await limit(`account#${sha(email)}`, 20, DAY);
+    const { list } = await keys(headers);
+    return { exported: new Date(now()).toISOString(), email, ...(await rec.exportAll(email)), apiKeys: list.map(({ name, created }) => ({ name, created })) };
+  }
+
+  // Deleting an account, by its owner: the plan ends now (no refund is made here), then
+  // everything goes, as it would 90 days after a plan ends.
+  async function deleteAccount(headers, { confirm }) {
+    const { email } = bearer(headers, "session");
+    await limit(`account#${sha(email)}`, 20, DAY);
+    if (String(confirm || "").trim().toLowerCase() !== email) throw bad("Type your email address to confirm.");
+    const subs = (await stripe.subscriptionsFor(email)).filter((s) => PLANS.includes(s.plan));
+    for (const s of subs) if (LIVE.includes(s.status)) await stripe.cancelSubscription(s.id);
+    // Plan tokens already given out stay valid until their period's end; until then, refuse them.
+    const until = Math.max(0, ...subs.map((s) => s.periodEnd + PLAN_GRACE));
+    if (until > now()) await store.put(`deleted#${sha(email)}`, { at: now() }, Math.ceil(until / 1000));
+    const n = await forget(email);
+    console.log(`${sha(email).slice(0, 8)} deleted by its owner: ${n.records} records, ${n.keys} keys`);
+    return { deleted: true };
   }
 
   // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
@@ -300,6 +342,8 @@ export function api(deps) {
     if (method === "GET" && path === "/api/plan") return plan(headers);
     if (method === "POST" && path === "/api/checkout") return checkout(headers, body);
     if (method === "POST" && path === "/api/portal") return portal(headers);
+    if (method === "GET" && path === "/api/account/export") return exportAccount(headers);
+    if (method === "POST" && path === "/api/account/delete") return deleteAccount(headers, body);
     if (method === "POST" && path === "/api/stamp") return stamp(headers, body);
     if (method === "POST" && path === "/api/links") return createLink(headers, body);
     if (method === "GET" && link) return getLink(link[1]);
@@ -309,18 +353,33 @@ export function api(deps) {
     throw new HttpError(404, "Not found.");
   }
 
-  // Every account with settings and a live plan gets what's due. One failing account doesn't
-  // stop the others; it is tried again on the next run.
+  // Every account with settings and a live plan gets what's due; one whose plan ended 90 days
+  // ago is deleted. One failing account doesn't stop the others; it is tried again on the next
+  // run, and the owner (alertTo) is emailed what failed, with no customer's address or data.
   handle.schedule = async (log = console.log) => {
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, deleted = 0;
+    const failures = [];
     for (const email of await rec.accounts()) {
+      const h = sha(email).slice(0, 8);
       try {
-        if (!(await subscriptionOf(email))) continue;
-        await rec.deliver(email, (m) => log(`${sha(email).slice(0, 8)} ${m}`));
+        const live = !!(await subscriptionOf(email));
+        if (await rec.lapse(email, live) >= KEEP_AFTER_PLAN) {
+          const n = await forget(email);
+          log(`${h} deleted 90 days after its plan ended: ${n.records} records, ${n.keys} keys`);
+          deleted++;
+        }
+        if (!live) continue;
+        await rec.deliver(email, (m) => log(`${h} ${m}`));
         done++;
-      } catch (e) { failed++; console.error(`delivery failed for ${sha(email).slice(0, 8)}:`, e); }
+      } catch (e) {
+        failed++;
+        failures.push(`${h}: ${String(e?.message || e).replace(/[^\s@<>"']+@[^\s@<>"']+/g, "<address>").slice(0, 300)}`);
+        console.error(`daily run failed for ${h}:`, e);
+      }
     }
-    return { done, failed };
+    // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
+    if (failures.length && alertTo) await mail(alertTo, `Workstamp daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstamp-api logs.\n`);
+    return { done, failed, deleted };
   };
   handle.web = web;
   return handle;

@@ -2,7 +2,8 @@
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
 //   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
-//                          updated }, devices: { id: { public, added } }, keyfp, ledger }
+//                          updated }, devices: { id: { public, added } }, keyfp, ledger,
+//                          months: months with entries, lapsed: when the plan was first seen ended }
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
@@ -20,6 +21,9 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
 const SESSION = /^[\w.-]{1,200}$/;
 const DATE = /^\d{4}-\d\d-\d\d$/;
+// Accounts that synced before `months` was kept have no list of their entry months: for those,
+// every month from before the first sync to next month is looked at.
+const FIRST_MONTH = "2025-01";
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
 async function inZone(tz, fn) {
@@ -101,6 +105,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
       byMonth.get(m)[entry.key] = { ...entry, device: device.id, sig, receipt };
     }
     for (const [m, items] of byMonth) { const { expires, ...rest } = items; await store.put(`entries#${sha(email)}#${m}`, rest); }
+    a.months = [...new Set([...(a.months || []), ...byMonth.keys()])].sort();
     await saveAccount(a);
     return { receipt };
   }
@@ -238,5 +243,53 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     };
   }
 
-  return { saveConfig, getConfig, saveSession, deliver, make, status, book, inZone, accounts: () => store.members("accounts") };
+  // Every month that may hold this account's entries.
+  const entryMonths = (a) => [...new Set([...(a?.months || []), ...months(FIRST_MONTH, new Date(now() + 31 * 864e5).toISOString())])];
+
+  // The plan's end, as first seen by the daily run: how long ago it was (0 with a plan; a plan
+  // again forgets it). An account with nothing kept any more counts as long gone.
+  async function lapse(email, live) {
+    const a = await store.get(acctKey(email));
+    if (!a) return live ? 0 : Infinity;
+    if (live) { if (a.lapsed) { delete a.lapsed; await saveAccount(a); } return 0; }
+    if (!a.lapsed) { a.lapsed = new Date(now()).toISOString(); await saveAccount(a); }
+    return now() - Date.parse(a.lapsed);
+  }
+
+  // Everything readable kept for one account, and the list of its encrypted records (not their
+  // contents: those are the user's computer's, encrypted with a key we never see).
+  async function exportAll(email) {
+    const a = (await store.get(acctKey(email))) || {};
+    const cfg = a.config || {};
+    const entries = [];
+    for (const m of entryMonths(a).sort()) {
+      const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
+      for (const [k, e] of Object.entries(items)) if (k !== "expires") entries.push(e);
+    }
+    const prefix = `records/${sha(email)}/`;
+    return {
+      settings: { ...(cfg.profile || {}), ...(a.numbers || {}) }, clients: cfg.clients || {}, assignments: cfg.assignments || {},
+      edits: cfg.adjustments || {}, manual: cfg.manual || {}, entries, documents: a.documents || [], ledger: a.ledger || {},
+      devices: a.devices || {},
+      records: {
+        note: "Each session's full record, encrypted with your record key, which we never see. The originals are on your computer: workstamp keeps them in ~/.workstamp.",
+        items: (await blobs.list(prefix)).map((b) => ({ session: b.key.slice(prefix.length), bytes: b.bytes })),
+      },
+    };
+  }
+
+  // Deletes everything kept for one account: entries, encrypted records (every version), the
+  // account itself, and its place in the daily run, in that order so a failed run is finished
+  // by the next one.
+  async function forget(email) {
+    const a = await store.get(acctKey(email));
+    const ms = entryMonths(a);
+    for (const m of ms) await store.del(`entries#${sha(email)}#${m}`);
+    const records = await blobs.removeAll(`records/${sha(email)}/`);
+    await store.del(acctKey(email));
+    await store.removeFromSet("accounts", email);
+    return { records };
+  }
+
+  return { saveConfig, getConfig, saveSession, deliver, make, status, book, inZone, lapse, exportAll, forget, accounts: () => store.members("accounts") };
 }

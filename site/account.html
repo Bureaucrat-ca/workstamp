@@ -46,6 +46,14 @@
     <p id="key-made" hidden><code id="key-value"></code> Copy it now; it won't be shown again.</p>
   </div>
   <p class="muted">In your terminal, sign in the same way with <code>workstamp login</code>.</p>
+  <h2>Your data</h2>
+  <p class="row"><button type="button" id="export">Download your data</button><button type="button" id="del">Delete account</button></p>
+  <form class="form" id="del-form" hidden>
+    <p>This cancels Workstamp Professional and deletes everything we hold for your account, now. It can't be undone.</p>
+    <label for="del-email">Type your email to confirm</label>
+    <input id="del-email" type="email" autocomplete="off" required>
+    <button type="submit">Delete everything</button>
+  </form>
 </section>
 <p class="err" id="err" role="alert"></p>
 </main>
@@ -104,6 +112,18 @@
   $("key-new").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
     try { const k = await api("POST", "/api/apikeys", { name: $("key-name").value }); $("key-value").textContent = k.key; $("key-made").hidden = false; $("key-name").value = ""; listKeys(); } catch (x) { err(x.message); }
+  });
+  $("export").addEventListener("click", async () => {
+    err();
+    try {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(await api("GET", "/api/account/export"), null, 2)], { type: "application/json" })), download: "workstamp-data.json" });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (x) { err(x.message); }
+  });
+  $("del").addEventListener("click", () => { $("del-form").hidden = false; $("del-email").focus(); });
+  $("del-form").addEventListener("submit", async (e) => {
+    e.preventDefault(); err();
+    try { await api("POST", "/api/account/delete", { confirm: $("del-email").value }); store.set("ws-session", null); $("del-form").hidden = true; show("s-email"); $("who").textContent = "Your account and everything we held for it are deleted."; } catch (x) { err(x.message); }
   });
   $("out").addEventListener("click", () => { store.set("ws-session", null); $("who").textContent = "Signed out."; show("s-email"); });
   refresh();

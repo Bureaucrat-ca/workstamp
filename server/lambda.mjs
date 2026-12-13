@@ -15,7 +15,7 @@ export function clientIp(event) {
 }
 
 export async function handler(event) {
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY), site: SITE });
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY), site: SITE });
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
   if (event.source === "aws.events" || event.workstamp === "schedule") return handle.schedule();
   const headers = {};
