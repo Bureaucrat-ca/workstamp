@@ -48,9 +48,6 @@ Work from before Workstub was installed, from the transcripts Claude Code and Co
   workstub import [--since 2026-11-01] [--agent claude-code|codex] [--dry-run]
                   marked as imported; then asks once per folder who the work is for
 
-See and change your work in the browser:
-  workstub app [--port 8080] [--no-open]
-
 Every day:
   workstub log [--client name|none] [--since 2026-12-01]   none: unassigned
   workstub summary <session|latest> [text]   what a session was about, in your words
@@ -614,19 +611,6 @@ async function plan() {
   }
 }
 
-// The app in your browser, on this computer's records (Professional: workstub.dev/app).
-async function app() {
-  const { startApp } = await import("../lib/app-server.mjs");
-  const { url } = await startApp({ port: Number(flag("port", "0")) });
-  console.log(`Workstub is open at ${url}\nKeep this running while you use it; Ctrl+C to stop.`);
-  if (!has("no-open")) {
-    const { spawn } = await import("node:child_process");
-    const [cmd, ...pre] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["cmd", "/c", "start", ""] : ["xdg-open"];
-    try { spawn(cmd, [...pre, url], { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch {}
-  }
-  await new Promise(() => {});
-}
-
 // --- Import ------------------------------------------------------------------------------------
 const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
 // Questions are asked in a terminal (or with WORKSTUB_TTY=1, answers piped one per line).
@@ -666,7 +650,7 @@ async function askFolders() {
   for (const s of open) folders.set(s.cwd, [...(folders.get(s.cwd) || []), s]);
   if (!interactive()) {
     const n = open.length;
-    return console.log(`${plural(n, "imported session")} in ${plural(folders.size, "folder")} ${n === 1 ? "isn't" : "aren't"} assigned to a client yet. To choose once per folder, run workstub import in a terminal, or use workstub app.`);
+    return console.log(`${plural(n, "imported session")} in ${plural(folders.size, "folder")} ${n === 1 ? "isn't" : "aren't"} assigned to a client yet. To choose once per folder, run workstub import in a terminal, or workstub assign <session> <client>.`);
   }
   const rl = createInterface({ input: process.stdin, terminal: false });
   const lines = rl[Symbol.asyncIterator]();
@@ -691,7 +675,7 @@ async function askFolders() {
   } finally { rl.close(); }
 }
 
-const commands = { import: importCmd, log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
+const commands = { import: importCmd, log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

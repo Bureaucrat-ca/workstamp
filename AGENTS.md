@@ -20,8 +20,7 @@ was recorded. It shows records unchanged since a time, and that an invoice refer
 Free (MIT), no account, offline: recording, `import` (past sessions rebuilt from the agents'
 transcripts, marked as imported), secret stripping, hash chains, summaries, clients
 and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make` (timesheet .xlsx,
-report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
-`workstub app` (the app on 127.0.0.1).
+report and invoice PDFs, in en/fr/es, with taxes and per-client terms), and `verify`.
 
 Workstub Professional, US$19/month, 30 days free with card upfront (Stripe lookup key
 `pro_month`): every session syncs to the account; scheduled delivery by email to the
@@ -38,7 +37,7 @@ proof in every document (Workstub signature + RFC 3161 timestamp), checked at /v
 - `bin/workstub`: sh launcher that downloads the release binary; `bin/workstub.mjs`: the CLI.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
   `xlsx.mjs`, no dependencies), delivery (`run.mjs`), account and tokens.
-- `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/app-server.mjs`) and the
+- `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/book-local.mjs`, for the CLI) and the
   account (`server/book-cloud.mjs`); the app, CLI, MCP server and plugin all go through it.
 - `server/`: the paid service (`app.mjs`, one handler with injected deps; AWS Lambda + DynamoDB + SES
   in ca-central-1, Stripe). `mcp.mjs` + `oauth.mjs`: the MCP server and its sign-in.

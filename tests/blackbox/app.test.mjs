@@ -1,21 +1,19 @@
-// The app on this computer (workstub app), driven in a real browser: change recorded work, add
-// work by hand, choose what goes on an invoice and download it, change your business details.
+// The app at workstub.dev/app (Professional), driven in a real browser on a signed-in account
+// with this computer's work synced: change recorded work, add work by hand, choose what goes on
+// an invoice and download it, change your business details.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { request } from "node:http";
-import { createServer } from "node:net";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, page, user } from "./harness.mjs";
+import { closeBrowser, page as newPage, signIn, startPlan, startServer, user } from "./harness.mjs";
 
-const ROOT = new URL("../../", import.meta.url).pathname;
-let u, proc, url, base;
+let u, server, url;
 
-const freePort = () => new Promise((resolve) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const day = (d) => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), d, 10); };
 
 before(async () => {
-  u = user();
+  server = await startServer();
+  u = user(server);
   const folder = u.work("alder");
   u.record({ id: "alpha", cwd: folder, start: day(1), minutes: 50, files: ["src/cart.ts"] });
   u.record({ id: "beta", cwd: folder, start: day(2), minutes: 95, files: ["src/api.ts"] });
@@ -23,32 +21,26 @@ before(async () => {
   assert.equal(u.ws("client", "add", "Alderbrook", "--rate", "100").code, 0);
   assert.equal(u.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
   u.record({ id: "gamma", cwd: u.work("elsewhere"), start: day(3), minutes: 30, files: ["notes.md"] });
-  const port = await freePort();
-  proc = spawn("node", [join(ROOT, "bin/workstub.mjs"), "app", "--no-open", "--port", String(port)], { env: u.env, stdio: ["ignore", "pipe", "pipe"] });
-  let log = "";
-  url = await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("app didn't start:\n" + log)), 10_000);
-    const read = (d) => { log += d; const m = /http:\/\/\S+/.exec(log); if (m) { clearTimeout(t); resolve(m[0]); } };
-    proc.stdout.on("data", read);
-    proc.stderr.on("data", read);
-  });
-  base = new URL(url).origin;
+  await signIn(server, u, "maya@example.com");
+  await startPlan(server, u);
+  assert.equal(u.ws("sync").code, 0);
+  url = server.url + "/app";
 });
-after(async () => { proc?.kill(); await closeBrowser(); });
+after(async () => { server.stop(); await closeBrowser(); });
+
+// A page signed in to the account, as the account page leaves it.
+async function page(opts) {
+  const p = await newPage(opts);
+  await p.goto(server.url + "/account");
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session);
+  return p;
+}
 
 const saved = (p, method) => p.waitForResponse((r) => r.url().includes("/v1/") && r.request().method() === method);
-
-test("the API needs the app's token and refuses other host names", async () => {
-  assert.equal((await fetch(base + "/v1/settings")).status, 401);
-  assert.equal((await fetch(base + "/v1/settings", { headers: { Authorization: "Bearer wrong" } })).status, 401);
-  const status = await new Promise((resolve, reject) => request(base + "/v1/settings", { headers: { Host: "evil.example" } }, (res) => { res.resume(); resolve(res.statusCode); }).on("error", reject).end());
-  assert.equal(status, 403);
-});
 
 test("work: change a description and billed hours, they stay after reload; add work by hand", async () => {
   const p = await page();
   await p.goto(url);
-  assert.ok(!p.url().includes("local="), "the token leaves the address bar");
   const first = p.locator("#w-rows tr").first();
   await first.waitFor();
   assert.equal(await p.locator("#w-rows tr").count(), 2);
@@ -105,7 +97,6 @@ test("make: leave an entry out, totals follow; the invoice downloads", async () 
   await p.getByRole("button", { name: "Make" }).click();
   const file = await download;
   assert.match(file.suggestedFilename(), /\.pdf$/);
-  assert.equal(await p.getByRole("button", { name: /^Email to/ }).count(), 0, "this computer has no mail service");
   await p.waitForSelector("#d-rows tr:has-text('Alderbrook')");
   assert.match(await p.textContent("#d-rows tr"), /invoice-.*\.pdf/, "what was made is listed");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
@@ -155,35 +146,8 @@ test("who is this for: unassigned work comes first; a new client is named there;
   await row.getByLabel(/^Client,/).selectOption({ label: "Not client work" });
   await r;
   await p.waitForFunction(() => [...document.querySelectorAll("#w-rows select")].some((s) => s.selectedOptions[0]?.textContent === "Not client work"));
+  assert.equal(u.ws("sync").code, 0);
   assert.match(u.ws("log").out, /not client/);
-  assert.deepEqual(p.errors, []);
-  await p.close();
-});
-
-test("settings: the recovery code is hidden until shown, and can be copied and downloaded", async () => {
-  const p = await page();
-  await p.goto(url);
-  await p.click("#tab-settings");
-  await p.getByText("No record key on this computer yet").waitFor();
-  const code = "0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ-0123-4567-89AB-CDEF-GHJ0";
-  assert.match(u.ws("key", "--use", code).out, /Record key saved/);
-  await p.reload();
-  await p.click("#tab-settings");
-  await p.getByRole("button", { name: "Show" }).waitFor();
-  assert.ok(!(await p.content()).includes(code), "not on the page until shown");
-  await p.getByRole("button", { name: "Show" }).click();
-  assert.equal(await p.textContent("#s-code"), code);
-  await p.getByRole("button", { name: "Hide" }).click();
-  assert.ok(!(await p.textContent("#s-code")).includes("0123"));
-  await p.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
-  await p.getByRole("button", { name: "Copy" }).click();
-  await p.getByText("Copied.").waitFor();
-  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), code);
-  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Download" }).click()]);
-  assert.equal(file.suggestedFilename(), "workstub-recovery-code.txt");
-  const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync(await file.path(), "utf8"), new RegExp(code));
-  assert.equal((await fetch(base + "/local/recovery-code")).status, 401, "only with the app's token");
   assert.deepEqual(p.errors, []);
   await p.close();
 });

@@ -81,8 +81,7 @@ workstub make acme all</code></pre>
 
 <h2 id="app">The app</h2>
 <p>See and change your work in a browser: <strong>Work</strong> lists entries for any range, asks who unassigned sessions are for, and lets you change hours, descriptions, billable or client, or add work by hand. <strong>Make</strong> previews and makes documents for any client and range. <strong>Settings</strong> holds your business details, taxes and clients.</p>
-<pre><code>workstub app</code></pre>
-<p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstub.dev/app</a>, on all your computers' work.</p>
+<p>With Professional, at <a href="/app">workstub.dev/app</a>, on all your computers' work, from anywhere.</p>
 
 <h2 id="commands">Commands</h2>
 <div class="search" hidden><label for="cmd-q">Find a command</label><input id="cmd-q" type="search" placeholder="Try invoice, client or hours" autocomplete="off" aria-describedby="cmd-n"><p class="hint" id="cmd-n" aria-live="polite"></p></div>
@@ -93,7 +92,6 @@ workstub make acme all</code></pre>
 <tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules; <code>client remove &lt;name&gt;</code> removes one, its work stays.</td></tr>
 <tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for; a new name adds the client. <code>--none</code>: not client work. <code>--clear</code>: forget your choice.</td></tr>
 <tr><td><code>import [--since date] [--agent claude-code|codex] [--dry-run]</code></td><td>Adds your sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on your computer (Claude Code keeps about 30 days), with only what recording keeps and marked as imported. Then asks once per folder who the work is for. Sessions already recorded or still running are skipped, so it's safe to run again.</td></tr>
-<tr><td><code>app [--port 8080] [--no-open]</code></td><td>Opens <a href="#app">the app</a> in your browser.</td></tr>
 <tr><td><code>log [--client name|none] [--since 2026-12-01]</code></td><td>Recorded sessions with who they are for, active time and summaries. <code>--client none</code>: the unassigned ones.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
 <tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
@@ -147,7 +145,7 @@ workstub sync
 workstub status</code></pre>
 <p><strong>Client sign-off.</strong> Every copy sent to your client has a Review and approve link. Your client approves the documents, or asks you a question that comes to you by email. Approvals are signed and independently timestamped, and show in the app and <code>workstub documents</code>. Links work for 120 days.</p>
 <p><strong>Keep chats</strong> (off by default): <code>workstub setup --keep-chats on</code>. Sync also keeps each session's chat, the transcript your coding agent writes, encrypted on your computer with your record key, so Workstub can't read it. Up to 20 MB per chat. <code>--keep-chats off</code> stops new uploads; add <code>--delete-chats</code> to delete the ones already kept.</p>
-<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. <code>workstub key</code> shows it again, <code>workstub key --save</code> writes it to <code>~/Workstub/workstub-recovery-code.txt</code> (only you can read it), and the app on your computer (<code>workstub app</code>) shows it under Settings. On another computer, sign in and run <code>workstub key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
+<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. <code>workstub key</code> shows it again, <code>workstub key --save</code> writes it to <code>~/Workstub/workstub-recovery-code.txt</code> (only you can read it). On another computer, sign in and run <code>workstub key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
 <p><strong>Lost the code?</strong> If one of your computers still syncs, run <code>workstub key</code> there. If none does, <code>workstub key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
 
 <h2 id="mcp">MCP server</h2>

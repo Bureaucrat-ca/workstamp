@@ -53,9 +53,6 @@ and an invoice (PDF) for the current period to `~/Workstub/<client>/`, in the cl
 minutes left out, rounded to the quarter hour; change any entry with `workstub edit`, or add work
 by hand with `workstub add`. Run `workstub help` for every command.
 
-`workstub app` opens the app in your browser on this computer's records: Work (see, change and
-add entries), Make (documents for any range) and Settings (your business and clients).
-
 In your agent, `/workstub:summary` describes the current session in plain words for the client,
 and `/workstub:report` shows sessions and makes documents.
 

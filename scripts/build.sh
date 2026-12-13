@@ -6,8 +6,6 @@ cd "$(dirname "$0")/.."
 BUN=${BUN:-bun}
 targets=${*:-"linux-x64 linux-arm64 darwin-x64 darwin-arm64 windows-x64"}
 rm -rf dist && mkdir -p dist
-# The app's page goes inside the binary (lib/app-server.mjs reads it from here when site/ isn't there).
-"$BUN" -e 'const fs=require("fs");const o={};for(const f of ["app.html","app.js","site.css","favicon.svg"])o[f]=fs.readFileSync("site/"+f,"utf8");fs.writeFileSync("lib/app-assets.gen.mjs","export default "+JSON.stringify(o)+";\n")'
 for t in $targets; do
   ext=""; [ "${t%%-*}" = windows ] && ext=".exe"
   "$BUN" build bin/workstub.mjs --compile --minify --target="bun-$t" --outfile "dist/workstub-$t$ext"

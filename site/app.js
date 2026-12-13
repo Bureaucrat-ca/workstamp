@@ -1,15 +1,11 @@
-// The Workstub app: your work, documents and settings, over the API (lib/api.mjs).
-// On this computer (workstub app) the token comes in the URL as #local=...; on workstub.dev it
-// is the Professional plan token, got with the account sign-in.
+// The Workstub app at workstub.dev/app (Professional): your work, documents and settings, over
+// the API (lib/api.mjs), with the plan token got with the account sign-in.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
 
-const hash = new URLSearchParams(location.hash.slice(1));
-if (hash.get("local")) { store(sessionStorage).set("ws-local", hash.get("local")); history.replaceState(null, "", location.pathname + location.search); }
-const local = store(sessionStorage).get("ws-local");
-let token = local;
-let accountEmail = null; // on workstub.dev: who "Email to me" goes to
+let token = null;
+let accountEmail = null; // who "Email to me" goes to
 
 async function call(method, path, body, bearer = token) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer }, body: body ? JSON.stringify(body) : undefined });
@@ -268,10 +264,9 @@ $("m-make").addEventListener("submit", async (ev) => {
   $("m-go").disabled = false;
 });
 
-// After making, on workstub.dev (this computer has no mail service): email the same documents to
-// you, or to the client if it has an email, once the recipients are confirmed.
+// After making: email the same documents to you, or to the client if it has an email, once the
+// recipients are confirmed.
 function offerSend(made) {
-  if (local) return;
   const c = clients.find((x) => x.name === made.client);
   const button = (text, send, [to, ...cc]) => {
     const b = el("button", { type: "button", textContent: text });
@@ -339,7 +334,6 @@ async function loadSettings() {
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
-    await loadRecovery();
   } catch (e) { showErr(f.querySelector(".err"), e); }
 }
 
@@ -422,20 +416,6 @@ $("s-add").addEventListener("submit", async (ev) => {
   try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; open.add(name); await loadClients(); } catch (e) { showErr($("c-err"), e); }
 });
 
-// The recovery code: only the app on this computer can show it (workstub.dev never has it).
-async function loadRecovery() {
-  const box = $("s-recovery");
-  if (!local) return;
-  const { code } = await call("GET", "/local/recovery-code");
-  box.querySelector("[data-hosted]").hidden = true;
-  box.querySelector(code ? "[data-local]" : "[data-none]").hidden = false;
-  if (!code) return;
-  const status = box.querySelector(".status");
-  $("s-code-show").onclick = () => { const shown = $("s-code").textContent === code; $("s-code").textContent = shown ? code.replace(/\w/g, "·") : code; $("s-code-show").textContent = shown ? "Show" : "Hide"; };
-  $("s-code-copy").onclick = async () => { try { await navigator.clipboard.writeText(code); status.textContent = "Copied."; } catch { status.textContent = "Couldn't copy: use Show."; } };
-  $("s-code-download").onclick = () => download({ name: "workstub-recovery-code.txt", type: "text/plain", data: btoa(`Workstub: the recovery code for your record key\n\n  ${code}\n\nOn another computer, sign in and run: workstub key --use <code>\nKeep it private.\n`) });
-}
-
 // --- Start --------------------------------------------------------------------------------------
 function gate(text, link) {
   $("gate-link").textContent = link;
@@ -443,21 +423,15 @@ function gate(text, link) {
 }
 
 async function start() {
-  if (local) {
-    // The page is served by workstub on this computer: the site's other pages are on workstub.dev.
-    for (const a of document.querySelectorAll(".site-h a[href^='/'], .site-f a[href^='/']")) a.href = "https://workstub.dev" + a.getAttribute("href");
-    document.querySelector("[data-consent]")?.remove();
-  } else {
-    document.head.append(el("script", { src: "/analytics.js", defer: true }));
-    const session = store(localStorage).get("ws-session");
-    if (!session) return gate("", "Sign in");
-    try {
-      const p = await call("GET", "/api/plan", null, session);
-      if (!p.token) return gate("", "Start Workstub Professional");
-      token = p.token;
-      accountEmail = p.email;
-    } catch { return gate("", "Sign in"); }
-  }
+  document.head.append(el("script", { src: "/analytics.js", defer: true }));
+  const session = store(localStorage).get("ws-session");
+  if (!session) return gate("", "Sign in");
+  try {
+    const p = await call("GET", "/api/plan", null, session);
+    if (!p.token) return gate("", "Start Workstub Professional");
+    token = p.token;
+    accountEmail = p.email;
+  } catch { return gate("", "Sign in"); }
   $("ui").hidden = false;
   try { await loadClients(); } catch (e) { showErr($("w-err"), e); }
   showTab();
