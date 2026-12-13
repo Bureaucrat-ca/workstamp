@@ -8,6 +8,8 @@
 // Routes (JSON in, JSON out):
 //   POST /api/login           {email}            emails a 6-digit code
 //   POST /api/login/verify    {email, code}      -> {session}
+//   POST /api/login/google    {credential}       -> {session}   (a Google ID token, server/google.mjs)
+//   GET  /api/config                             -> {googleClientId}   for the site's Google button
 //   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (30 days free, card upfront)
 //   POST /api/portal          Bearer session     -> {url}
@@ -41,6 +43,7 @@ import { seal } from "../site/seal.js";
 import { api as bookApi } from "../lib/api.mjs";
 import { EMAIL } from "../lib/book.mjs";
 import { oauth } from "./oauth.mjs";
+import { googleVerifier } from "./google.mjs";
 import { mcpResponse } from "./mcp.mjs";
 
 const DAY = 864e5;
@@ -60,7 +63,7 @@ const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash) } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
   const pub = createPublicKey(key); // tokens are checked against the key this server signs with
   const sign = (p) => signToken(p, key);
   const read = (t, kind) => readToken(t, kind, now(), pub);
@@ -104,6 +107,16 @@ export function api(deps) {
     }
     await store.del(k);
     return { session: sign({ kind: "session", email, exp: now() + SESSION_DAYS * DAY }) };
+  }
+
+  // Signed in by Google: the same session as an emailed code, for the email Google verified.
+  const verifyGoogle = googleVerifier({ clientId: googleClientId, jwks: googleJwks, now });
+  async function googleLogin({ credential }, ip) {
+    await limit(`login-ip#${ip}`, 20, 3600e3);
+    const email = await verifyGoogle(credential);
+    if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
+    await limit(`login#${sha(email)}`, 5, 3600e3);
+    return { email, session: sign({ kind: "session", email, exp: now() + SESSION_DAYS * DAY }) };
   }
 
   async function subscriptionOf(email) {
@@ -307,7 +320,7 @@ export function api(deps) {
 
   // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
   // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
-  const auth = oauth({ store, now, site, sign, read, login, verifyCode, subscriptionOf, limit });
+  const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, subscriptionOf, limit });
   async function web(req, ip = "?") {
     try {
       if (new URL(req.url).pathname !== "/mcp") return (await auth.handle(req, ip)) || new Response("Not found", { status: 404 });
@@ -340,6 +353,8 @@ export function api(deps) {
     if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
+    if (method === "POST" && path === "/api/login/google") return { session: (await googleLogin(body, ip)).session };
+    if (method === "GET" && path === "/api/config") return { googleClientId: googleClientId || null };
     if (method === "GET" && path === "/api/plan") return plan(headers);
     if (method === "POST" && path === "/api/checkout") return checkout(headers, body);
     if (method === "POST" && path === "/api/portal") return portal(headers);

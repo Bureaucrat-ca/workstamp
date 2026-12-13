@@ -92,6 +92,9 @@ th{font-size:14px;font-weight:600;color:var(--muted)}
 .form{display:grid;gap:4px;max-width:440px;margin:16px 0}
 .form button{justify-self:start;margin-top:12px}
 .err{color:var(--danger)}
+.google{min-height:44px;margin:16px 0 0}
+.or{display:flex;align-items:center;gap:12px;max-width:440px;margin:16px 0 0;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--border)}
 .trap{position:absolute;left:-9999px}
 
 @media (max-width:640px){

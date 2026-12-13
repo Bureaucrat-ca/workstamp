@@ -7,7 +7,7 @@
 // Events: install_click (copy buttons), github_click, sign_in, checkout_start, plan_active; a stored
 // variant goes along as price_variant.
 (() => {
-  const ID = "G-LLE8S1J4MG";
+  const ID = "G-WR1DBD96KG";
   const KEY = "ws-consent";
   const get = (s, k) => { try { return s.getItem(k); } catch { return null; } };
   const set = (s, k, v) => { try { s.setItem(k, v); } catch {} };

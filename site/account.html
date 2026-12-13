@@ -17,13 +17,16 @@
 </div></header>
 <main class="wrap doc">
 <h1>Account</h1>
-<p class="muted" id="who">Sign in with your email. We'll send a code; there's no password.</p>
+<p class="muted" id="who">Sign in with Google, or with a code we email you. There's no password.</p>
 
-<form class="step form" id="s-email">
-  <label for="email">Email</label>
-  <input id="email" type="email" autocomplete="email" required>
-  <button type="submit" class="btn-primary">Send code</button>
-</form>
+<div class="step" id="s-email">
+  <div id="google-in" hidden><div class="google" id="google"></div><p class="or">or</p></div>
+  <form class="form" id="email-form">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <button type="submit" class="btn-primary">Send code</button>
+  </form>
+</div>
 
 <form class="step form" id="s-code" hidden>
   <label for="code">Code from your email</label>
@@ -64,7 +67,7 @@
 <script>
 {
   const $ = (id) => document.getElementById(id);
-  const show = (id) => { for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== id; };
+  const show = (id) => { for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== id; if (id === "s-email") googleButton(); };
   const err = (t) => ($("err").textContent = t || "");
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
   async function api(method, path, body) {
@@ -86,13 +89,30 @@
       $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstub plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";
     } catch (e) { store.set("ws-session", null); show("s-email"); err(e.message); }
   }
-  $("s-email").addEventListener("submit", async (e) => {
+  const signedIn = (session) => { store.set("ws-session", session); window.wsTrack?.("sign_in"); refresh(); };
+  // Sign in with Google: Google's script and button, loaded only when signed out.
+  let google;
+  function googleButton() {
+    google ||= api("GET", "/api/config").then(({ googleClientId }) => googleClientId && new Promise((ok, fail) => {
+      const s = Object.assign(document.createElement("script"), { src: "https://accounts.google.com/gsi/client", async: true, onerror: fail, onload: () => {
+        window.google.accounts.id.initialize({ client_id: googleClientId, callback: async (r) => {
+          err();
+          try { signedIn((await api("POST", "/api/login/google", { credential: r.credential })).session); } catch (x) { err(x.message); }
+        } });
+        window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", text: "signin_with" });
+        $("google-in").hidden = false;
+        ok();
+      } });
+      document.head.append(s);
+    })).catch(() => {});
+  }
+  $("email-form").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
     try { await api("POST", "/api/login", { email: $("email").value }); show("s-code"); $("code").focus(); } catch (x) { err(x.message); }
   });
   $("s-code").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
-    try { const { session } = await api("POST", "/api/login/verify", { email: $("email").value, code: $("code").value }); store.set("ws-session", session); window.wsTrack?.("sign_in"); refresh(); } catch (x) { err(x.message); }
+    try { signedIn((await api("POST", "/api/login/verify", { email: $("email").value, code: $("code").value })).session); } catch (x) { err(x.message); }
   });
   for (const b of document.querySelectorAll("[data-plan]")) b.addEventListener("click", async () => {
     err();

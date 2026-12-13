@@ -4,10 +4,11 @@
 //   GET  /.well-known/oauth-authorization-server[/mcp] the endpoints below
 //   POST /oauth/register     dynamic client registration (RFC 7591)
 //   GET  /oauth/authorize    PKCE (S256) required; shows the sign-in page
-//   POST /oauth/authorize    the page's forms: email -> code -> back to the client with a code
+//   POST /oauth/authorize    the page's forms: email -> code, or a Google ID token (credential),
+//                            -> back to the client with a code
 //   POST /oauth/token        authorization_code (+ code_verifier), refresh_token (rotated on use)
 //
-// The person signs in in the browser with the same email code as the site, and needs a live
+// The person signs in in the browser with the same email code or Google as the site, and needs a live
 // Workstub Professional plan. Access tokens are Workstub-signed ("mcp", 1 hour); refresh
 // tokens are random and only their hash is kept (90 days, single use).
 //
@@ -27,7 +28,7 @@ const METHODS = ["none", "client_secret_post", "client_secret_basic"];
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 const COOKIE = "ws_oauth";
 const NO_STORE = { "Cache-Control": "no-store", Pragma: "no-cache" };
-const PAGE_HEADERS = { ...NO_STORE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" };
+const PAGE_HEADERS = { ...NO_STORE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin" }; // Google's button needs our origin; never the path or query
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const s256 = (v) => createHash("sha256").update(v).digest("base64url");
@@ -61,7 +62,7 @@ async function fields(req) {
   return Object.fromEntries(new URLSearchParams(text));
 }
 
-export function oauth({ store, now, site, sign, read, login, verifyCode, subscriptionOf, limit }) {
+export function oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, subscriptionOf, limit }) {
   const mcpUrl = `${site}/mcp`;
   const resources = [mcpUrl, `${mcpUrl}/`, site, `${site}/`];
   const secs = () => Math.floor(now() / 1000);
@@ -111,7 +112,7 @@ ${body}
   const EXPIRED = "This sign-in page has expired. Go back to your assistant and connect again.";
 
   // The sign-in page. Each way to sign in is one section posting to /oauth/authorize with the
-  // nonce, and ends in finish(); only the email code exists today.
+  // nonce, and ends in finish(): Google's button (its token posted by a hidden form) and the email code.
   function signInPage(form, nonce, { email, sent, alert } = {}) {
     const client = esc(form.client_name || "your assistant");
     const hidden = `<input type="hidden" name="nonce" value="${esc(nonce)}">`;
@@ -121,7 +122,7 @@ ${body}
   <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
   <button type="submit" class="btn-primary">Sign in</button>
 </form>`
-      : `<form class="form" method="post" action="/oauth/authorize">${hidden}
+      : `${googleClientId ? googleButton(hidden) : ""}<form class="form" method="post" action="/oauth/authorize">${hidden}
   <label for="email">Email</label>
   <input id="email" name="email" type="email" autocomplete="email" value="${esc(email || "")}" required autofocus>
   <button type="submit" class="btn-primary">Send code</button>
@@ -131,6 +132,17 @@ ${body}
 ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return page(`Connect ${form.client_name || "your assistant"}`, body, alert ? 400 : 200);
   }
+
+  // Google's own button (Google Identity Services); its token goes to /oauth/authorize like a code.
+  const googleButton = (hidden) => `<div class="google" id="google"></div>
+<form id="google-form" method="post" action="/oauth/authorize" hidden>${hidden}<input type="hidden" name="credential"></form>
+<script>function wsGoogle() {
+  google.accounts.id.initialize({ client_id: ${JSON.stringify(googleClientId).replace(/</g, "\\u003c")}, callback: (r) => { const f = document.getElementById("google-form"); f.credential.value = r.credential; f.submit(); } });
+  google.accounts.id.renderButton(document.getElementById("google"), { theme: "outline", size: "large", text: "signin_with" });
+}</script>
+<script src="https://accounts.google.com/gsi/client" async onload="wsGoogle()"></script>
+<p class="or">or</p>
+`;
 
   // --- endpoints -----------------------------------------------------------------------------
 
@@ -203,6 +215,14 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     const cookie = /(?:^|;\s*)ws_oauth=([^;]+)/.exec(req.headers.get("cookie") || "")?.[1];
     const form = await get("oauth-form", nonce);
     if (!form || !same(cookie, nonce)) return errorPage(EXPIRED);
+    if (f.credential) {
+      let signedIn;
+      try { signedIn = await googleLogin({ credential: f.credential }, ip); } catch (e) {
+        if (!e.status || e.status >= 500) throw e;
+        return signInPage(form, nonce, { alert: e.message });
+      }
+      return finish(nonce, signedIn.email);
+    }
     const email = (f.email || "").trim().toLowerCase();
     try {
       if (!f.code) {

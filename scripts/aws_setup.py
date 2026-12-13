@@ -154,7 +154,7 @@ def function(role_arn: str, code: bytes):
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
     variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTUB_SIGNING_KEY": e["WORKSTUB_SIGNING_KEY"],
                  "WORKSTUB_TABLE": TABLE, "WORKSTUB_BUCKET": BUCKET, "MAIL_FROM": f"Workstub <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
-                 "ALERT_EMAIL": e.get("ALERT_EMAIL", "")}
+                 "ALERT_EMAIL": e.get("ALERT_EMAIL", ""), "GOOGLE_CLIENT_ID": e.get("GOOGLE_CLIENT_ID", "")}
     group = f"/aws/lambda/{NAME}"
     try:
         logs.create_log_group(logGroupName=group, tags=TAGS)

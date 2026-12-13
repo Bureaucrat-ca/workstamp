@@ -10,6 +10,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FAKE_GSI } from "../../server/fakes.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const CLOCK = join(ROOT, "tests/blackbox/clock.mjs");
@@ -97,6 +98,8 @@ export async function page({ width = 1280, height = 900 } = {}) {
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && p.errors.push(m.text()));
+  // Google's sign-in script, faked: its button signs in through the fake Google (server/fakes.mjs).
+  await p.route("https://accounts.google.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_GSI }));
   return p;
 }
 export const closeBrowser = async () => { await browser?.close(); browser = null; };

@@ -12,7 +12,45 @@
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
 //   /fake/clock?add=ms      moves the server's clock forward
 //   /fake/fail?email=[&off=1]  makes Stripe fail for that account (or not any more)
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+//   /fake/google-token?email=[&aud=&iss=&expired=1&unverified=1&kid=&key=other]
+//                           a Google ID token for that email, signed by the fake Google key
+//                           (or, with key=other, by a key Google never published)
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+
+// Google, faked: the OAuth client ID, the published keys (JWKS) and ID tokens signed with them.
+export const GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
+export const GOOGLE_KID = "fake-google-1";
+export function fakeGoogle(now = () => Date.now()) {
+  const google = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const other = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const jwk = { ...google.export({ format: "jwk" }), kid: GOOGLE_KID, alg: "RS256", use: "sig" };
+  const publicJwk = { kty: jwk.kty, n: jwk.n, e: jwk.e, kid: jwk.kid, alg: jwk.alg, use: jwk.use };
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  function token({ email, aud = GOOGLE_CLIENT_ID, iss = "https://accounts.google.com", expired, unverified, kid = GOOGLE_KID, key }) {
+    const t = Math.floor(now() / 1000) - (expired ? 7200 : 0);
+    const head = b64({ alg: "RS256", kid, typ: "JWT" });
+    const body = b64({ iss, aud, azp: aud, sub: "1" + Buffer.from(email).toString("hex").slice(0, 20), email, email_verified: !unverified, name: "Test Person", picture: "https://lh3.googleusercontent.com/a/test", iat: t, exp: t + 3600 });
+    const sig = sign("RSA-SHA256", Buffer.from(`${head}.${body}`), key === "other" ? other : google);
+    return `${head}.${body}.${sig.toString("base64url")}`;
+  }
+  return { clientId: GOOGLE_CLIENT_ID, jwks: async () => ({ keys: [publicJwk], maxAge: 3600 }), token };
+}
+
+// Google's Identity Services script (accounts.google.com/gsi/client), faked for the browser
+// tests: its button signs in as window.fakeGoogleEmail (or google@example.com) at once.
+export const FAKE_GSI = `window.google = { accounts: { id: {
+  initialize(o) { this.o = o; },
+  renderButton(el) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "Sign in with Google";
+    b.onclick = async () => {
+      const r = await fetch("/fake/google-token?email=" + encodeURIComponent(window.fakeGoogleEmail || "google@example.com"));
+      window.google.accounts.id.o.callback({ credential: (await r.json()).credential });
+    };
+    el.append(b);
+  },
+  prompt() {},
+} } };`;
 
 export function memoryStore(now = () => Date.now()) {
   const m = new Map();
@@ -84,8 +122,9 @@ export function installFakes() {
   let base = "http://127.0.0.1";
   const store = memoryStore(now);
   const stripe = fakeStripe(() => base, now);
+  const google = fakeGoogle(now);
   const deps = {
-    store, stripe, now, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
+    store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       const copies = [cc ?? []].flat();
@@ -118,6 +157,7 @@ export function installFakes() {
     if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/fail") { const e = u.searchParams.get("email"); u.searchParams.get("off") ? stripe.failing.delete(e) : stripe.failing.add(e); return json({ failing: [...stripe.failing].length }); }
+    if (u.pathname === "/fake/google-token") return json({ credential: google.token(Object.fromEntries(u.searchParams)) });
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
     return false;
   }

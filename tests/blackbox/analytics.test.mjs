@@ -41,7 +41,7 @@ test("a yes on a later page still credits the ad, and events go through", async 
   await p.waitForTimeout(200);
   assert.equal(p.google.length, 1);
   const config = (await layer(p)).find((a) => a[0] === "config");
-  assert.equal(config[1], "G-LLE8S1J4MG");
+  assert.equal(config[1], "G-WR1DBD96KG");
   assert.match(config[2].page_location, /utm_source=reddit&utm_medium=paid&utm_campaign=launch/);
 
   await p.goto(server.url + "/");

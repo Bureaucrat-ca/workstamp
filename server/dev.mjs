@@ -19,7 +19,7 @@ if (fake) {
 } else {
   const { realStripe, sesMail } = await import("./outside.mjs");
   const { memoryStore, memoryBlobs } = await import("./fakes.mjs");
-  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY) };
+  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), googleClientId: process.env.GOOGLE_CLIENT_ID };
 }
 const pub = rawPublicKey(deps.key);
 let handle, site; // set once the port is known (port 0 picks a free one)
