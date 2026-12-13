@@ -1,0 +1,7 @@
+{
+  "name": "workstamp",
+  "owner": { "name": "Bureaucrat Inc.", "url": "https://workstamp.dev" },
+  "plugins": [
+    { "name": "workstamp", "source": "./", "description": "Your coding sessions, ready to invoice." }
+  ]
+}

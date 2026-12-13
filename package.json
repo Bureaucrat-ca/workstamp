@@ -1,0 +1,10 @@
+{
+  "name": "workstamp",
+  "version": "0.1.0",
+  "description": "Your coding sessions, ready to invoice.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "workstamp": "bin/workstamp.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/*.test.mjs" }
+}

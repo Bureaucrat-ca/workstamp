@@ -1,0 +1,21 @@
+{
+  "name": "workstamp",
+  "interface": {
+    "displayName": "Workstamp"
+  },
+  "plugins": [
+    {
+      "name": "workstamp",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/bureaucrat-ca/workstamp.git",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

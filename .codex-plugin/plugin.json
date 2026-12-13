@@ -1,0 +1,34 @@
+{
+  "name": "workstamp",
+  "version": "0.1.0",
+  "description": "Record coding sessions locally, write client-ready work summaries and invoices backed by verifiable activity records.",
+  "author": {
+    "name": "Bureaucrat Inc.",
+    "url": "https://workstamp.dev"
+  },
+  "homepage": "https://workstamp.dev",
+  "repository": "https://github.com/bureaucrat-ca/workstamp",
+  "license": "MIT",
+  "keywords": [
+    "billing",
+    "invoices",
+    "timesheet",
+    "freelance",
+    "audit"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Workstamp",
+    "shortDescription": "Your coding sessions, ready to invoice",
+    "longDescription": "Records coding sessions locally, writes client-ready summaries and builds reports backed by verifiable activity records.",
+    "developerName": "Bureaucrat Inc.",
+    "category": "Productivity",
+    "capabilities": [
+      "Lifecycle hooks",
+      "Skills"
+    ],
+    "websiteURL": "https://workstamp.dev",
+    "brandColor": "#2449e8"
+  }
+}
