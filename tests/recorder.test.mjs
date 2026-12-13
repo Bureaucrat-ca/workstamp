@@ -56,6 +56,16 @@ test("a Codex apply_patch records the patched files", () => {
   assert.deepEqual(sessions()[0].files, ["api/export.py", "api/csv.py"]);
 });
 
+test("a Codex apply_patch sent as a command records the patched files, never the patch's lines", () => {
+  // What Codex 0.177 sends: the patch as tool_input.command.
+  const patch = "*** Begin Patch\n*** Update File: api/pay.py\n@@\n-old_secret_code()\n+new_secret_code()\n*** End Patch";
+  hook("codex", { session_id: "cx2", cwd: "/w", hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: patch } });
+  const [s] = sessions();
+  assert.deepEqual(s.files, ["api/pay.py"]);
+  assert.deepEqual(s.cmds, []);
+  assert.ok(!readFileSync(s.path, "utf8").includes("secret_code"));
+});
+
 test("the hook never fails the agent, whatever it is sent", () => {
   for (const input of ["", "not json", "{}", JSON.stringify({ hook_event_name: "PostToolUse" })]) {
     const r = spawnSync("sh", [HOOK, "claude-code"], { input, env: process.env, encoding: "utf8" });

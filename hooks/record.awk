@@ -330,6 +330,8 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
       k = (in_ ".command") in ISARR ? in_ ".command" : in_ ".cmd"
       for (i = 0; (k "." i) in VAL; i++) cmd = cmd (i ? " " : "") str(k "." i)
     } else cmd = first(in_ ".command", in_ ".cmd", "")
+    # Codex also sends apply_patch with the patch as the command: its files, never its lines.
+    if (cmd ~ /^[ \t\n]*\*\*\* Begin Patch/) { patchfiles(cmd); cmd = "" }
     if (cmd != "") redirects(cmd)
     if (cmd != "" && (t = programs(cmd)) != "") json = json "," Q "cmd" Q ":" t
   }
