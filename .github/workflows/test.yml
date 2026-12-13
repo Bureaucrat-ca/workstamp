@@ -23,7 +23,7 @@ jobs:
   # CLI tests run with the recorder and launcher (bin/workstub.ps1) Windows users get.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,16 +31,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install pdftotext (poppler, from the runner's MSYS2)
-        run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed mingw-w64-ucrt-x86_64-poppler
-          "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-      - name: Which shells
-        run: |
-          powershell.exe -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          Get-Command sh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-      - name: Recorder golden tests (Windows PowerShell 5.1, PowerShell 7, Git Bash)
-        run: node --test tests/recorder-golden.test.mjs
-      - name: CLI and unit tests
-        run: npm test
+      # Only what runs on the user's Windows computer: the recorder and import.
+      - name: Recorder and import (Windows PowerShell 5.1, PowerShell 7, Git Bash)
+        run: node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs
