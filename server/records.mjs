@@ -9,7 +9,7 @@
 // <h> is a hash of the account email.
 import { createHash } from "node:crypto";
 import { DOCS, localDate } from "../lib/deliver.mjs";
-import { REVIEW_MS, due, letter, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
+import { REVIEW_MS, due, letter, listFor, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { seal } from "../site/seal.js";
 
@@ -57,7 +57,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(config.updated))) {
       const clients = {};
       for (const [name, c] of Object.entries(config.clients || {})) { const { paths, ...rest } = c; clients[name] = rest; }
-      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, updated: config.updated || new Date(now()).toISOString() };
+      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, manual: config.manual || {}, updated: config.updated || new Date(now()).toISOString() };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }
@@ -108,14 +108,15 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     return out;
   }
 
-  const contractorOf = (a) => ({ name: a.config.profile.from || a.email, email: a.email });
+  const contractorOf = (a) => ({ name: a.config.profile.from || a.email, email: a.config.profile.email || a.email });
   const attach = (files) => files.filter(([n]) => !n.endsWith(".json")).map(([n, data]) => ({ name: n, data: data.toString("base64") }));
 
   async function build(a, name, doc, period, number) {
     const c = a.config.clients[name];
     const me = a.config.profile;
     const all = await entriesFor(a.email, name, period.from, period.until);
-    const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, all, adjustments: a.config.adjustments, number, now: new Date(now()), proof: true });
+    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, name, period });
+    const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
     a.numbers = { seq: me.seq, numbers: me.numbers };
     // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
     // workstamp.dev/verify.
@@ -194,5 +195,38 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     return { config: a.config || null, ledger: a.ledger || {}, devices: Object.keys(a.devices).length };
   }
 
-  return { saveConfig, getConfig, saveSession, deliver, make, status, accounts: () => store.members("accounts") };
+  // The book of one account, for the API (lib/api.mjs). Changes made here count as the newest
+  // settings, so each computer takes them on its next sync.
+  function book(email) {
+    return {
+      async read() {
+        const a = await account(email);
+        const cfg = a.config || {};
+        return { settings: { ...cfg.profile, ...(a.numbers || {}) }, clients: cfg.clients || {}, edits: cfg.adjustments || {}, manual: cfg.manual || {}, documents: a.documents || [] };
+      },
+      async write(changes) {
+        const a = await account(email);
+        a.config ??= { clients: {}, profile: {}, adjustments: {}, manual: {} };
+        if (changes.settings) { const { seq, numbers, ...profile } = changes.settings; a.config.profile = profile; if (seq != null) a.numbers = { seq, numbers }; }
+        if (changes.clients) a.config.clients = Object.fromEntries(Object.entries(changes.clients).map(([n, c]) => { const { paths, ...rest } = c; return [n, rest]; }));
+        if (changes.edits) a.config.adjustments = changes.edits;
+        if (changes.manual) a.config.manual = changes.manual;
+        if (changes.documents) a.documents = changes.documents;
+        if (changes.settings || changes.clients || changes.edits || changes.manual) a.config.updated = new Date(now()).toISOString();
+        if (JSON.stringify(a).length > 350_000) throw bad("This account's settings are too large.");
+        await saveAccount(a);
+        await store.addToSet("accounts", email);
+      },
+      async recorded(from, to) {
+        const out = [];
+        for (const m of months(from, to)) {
+          const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
+          for (const [k, e] of Object.entries(items)) if (k !== "expires" && e.date >= from && e.date <= to) out.push(e);
+        }
+        return out;
+      },
+    };
+  }
+
+  return { saveConfig, getConfig, saveSession, deliver, make, status, book, inZone, accounts: () => store.members("accounts") };
 }

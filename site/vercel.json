@@ -7,6 +7,10 @@
       "destination": "https://y3sz67a7ohsphihcsxr7ihseqy0fmhfg.lambda-url.ca-central-1.on.aws/api/:path*"
     },
     {
+      "source": "/v1/:path*",
+      "destination": "https://y3sz67a7ohsphihcsxr7ihseqy0fmhfg.lambda-url.ca-central-1.on.aws/v1/:path*"
+    },
+    {
       "source": "/v/:id",
       "destination": "/v"
     }

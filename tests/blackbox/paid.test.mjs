@@ -157,6 +157,26 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.equal(caught.code, 1);
   assert.match(caught.out, /changed after Workstamp made it/);
 
+  // The same work through the API (what the app, MCP server and plugin use), on the account.
+  const plan = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).plan;
+  const { api } = server;
+  const day = firstWeek.slice(0, 10);
+  const week = await api("GET", `/v1/entries?from=${day}&to=${new Date(Date.parse(day) + 6 * 864e5).toISOString().slice(0, 10)}&client=northwind`, null, plan);
+  assert.equal(week.status, 200, JSON.stringify(week.body));
+  const mineThere = week.body.entries.find((e) => e.short === id);
+  assert.equal(mineThere.hours, 3, "the change made on the computer is on the account");
+  assert.equal((await api("PATCH", `/v1/entries/${encodeURIComponent(mineThere.key)}`, { description: "Fixed duplicate charges, with tests" }, plan)).status, 200);
+  assert.equal((await api("POST", "/v1/entries", { client: "northwind", date: mineThere.date, hours: 0.5, description: "Call with Northwind" }, plan)).status, 200);
+  const doc = await api("POST", "/v1/documents", { client: "northwind", from: day, to: mineThere.date, make: ["invoice"] }, plan);
+  assert.equal(doc.status, 200, JSON.stringify(doc.body));
+  const pdf = doc.body.files.find((f) => f.name.endsWith(".pdf"));
+  const apiPdf = join(u.dir, "api-invoice.pdf");
+  writeFileSync(apiPdf, Buffer.from(pdf.data, "base64"));
+  const apiProof = u.ws("verify", apiPdf);
+  assert.equal(apiProof.code, 0, apiProof.out);
+  assert.match(apiProof.out, /by hand|0\.50 h/);
+  assert.match(execFileSync("pdftotext", [apiPdf, "-"]).toString(), /Call with Northwind[\s\S]*Fixed duplicate charges, with tests|Fixed duplicate charges, with tests[\s\S]*Call with Northwind/);
+
   // A second computer on the same account, with work of its own in that week.
   const laptop = user(server);
   laptop.record({ id: "l1", cwd: laptop.work("northwind"), start: t - 6 * HOUR, minutes: 30, files: ["src/laptop.ts"] });
@@ -187,7 +207,8 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.equal(sheet.code, 0, sheet.out);
   const xml = xlsxText(files(laptop, "northwind", "timesheet").find((f) => f.endsWith(".xlsx")));
   for (const s of [id, other, mine]) assert.match(xml, new RegExp(s));
-  assert.match(xml, /Fixed duplicate charges on retry/);
+  assert.match(xml, /Fixed duplicate charges, with tests/, "the description changed through the API");
+  assert.match(xml, /Call with Northwind/, "work added by hand through the API");
   assert.match(xml, /<v>3<\/v>/);
   const sheetProof = laptop.ws("verify", files(laptop, "northwind", "timesheet").find((f) => f.endsWith(".xlsx")));
   assert.equal(sheetProof.code, 0, sheetProof.out);
@@ -274,4 +295,6 @@ test("the API refuses what it should", async () => {
   const session = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
   assert.equal((await api("POST", "/api/stamp", { root: "a".repeat(64) }, session)).status, 401);
   assert.equal((await api("POST", "/api/links", { data: "abc" }, session)).status, 401);
+  assert.equal((await api("GET", "/v1/settings")).status, 401);
+  assert.equal((await api("GET", "/v1/settings", null, session)).status, 401, "the API is for Professional");
 });

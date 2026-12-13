@@ -30,6 +30,8 @@ import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, ti
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
+import { seal } from "../site/seal.js";
+import { api as bookApi } from "../lib/api.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -198,7 +200,20 @@ export function api(deps) {
     return p.email;
   };
 
-  async function handle({ method, path, headers = {}, body = {}, ip = "?" }) {
+  // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
+  // Documents made here carry the proof (Workstamp's signature and an independent timestamp).
+  async function v1(method, path, query, headers, body) {
+    const email = await paid(headers);
+    const book = rec.book(email);
+    const tz = (await book.read()).settings.tz;
+    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf) });
+    const out = await rec.inZone(tz, () => call(method, path, query, body));
+    if (out.status !== 200) throw new HttpError(out.status, out.body.error);
+    return out.body;
+  }
+
+  async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?" }) {
+    if (path.startsWith("/v1/")) return v1(method, path, query, headers, body);
     const link = /^\/api\/links\/([^/]+)$/.exec(path);
     if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
@@ -237,14 +252,14 @@ export function api(deps) {
 
 // The node:http glue used by dev.mjs and lambda.mjs: parse, call, answer JSON with CORS for the site.
 export async function respond(handle, { method, url, headers, rawBody, ip }, site) {
-  const cors = { "Access-Control-Allow-Origin": site, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", Vary: "Origin" };
+  const cors = { "Access-Control-Allow-Origin": site, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", Vary: "Origin" };
   if (method === "OPTIONS") return { status: 204, headers: cors, body: "" };
   let body = {};
   try {
     if (rawBody && rawBody.length) body = JSON.parse(rawBody);
     if (rawBody && rawBody.length > 5_000_000) throw new HttpError(413, "Too large.");
-    const path = new URL(url, "http://x").pathname;
-    const out = await handle({ method, path, headers, body, ip });
+    const u = new URL(url, "http://x");
+    const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
     const status = e instanceof HttpError ? e.status : e instanceof SyntaxError ? 400 : 500;

@@ -44,7 +44,7 @@ const server = createServer((req, res) => {
   req.on("end", async () => {
     if (fake && req.url === "/fake/schedule") { const out = await handle.schedule(() => {}); res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(out)); }
     if (fake && req.url.startsWith("/fake/") && page(req.url, res) !== false) return;
-    if (req.url.startsWith("/api/")) {
+    if (req.url.startsWith("/api/") || req.url.startsWith("/v1/")) {
       const out = await respond(handle, { method: req.method, url: req.url, headers: req.headers, rawBody: Buffer.concat(chunks).toString(), ip: req.socket.remoteAddress }, site);
       res.writeHead(out.status, out.headers);
       return res.end(out.body);
