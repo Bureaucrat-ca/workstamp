@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDoc, letter, clientSubject } from "../lib/paperwork.mjs";
 import { localeOf, t } from "../lib/i18n.mjs";
+import { unzipText } from "./unzip.mjs";
 
 const period = { from: new Date("2026-12-01T00:00:00").toISOString(), until: new Date("2027-01-01T00:00:00").toISOString() };
 const now = new Date("2027-01-04T12:00:00");
@@ -22,7 +23,7 @@ const client = (locale) => ({ rate: 112.5, address: "1 Main St\nOttawa ON", cont
 
 const dir = mkdtempSync(join(tmpdir(), "ws-i18n-"));
 const text = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }); };
-const xlsxText = (buf) => { const f = join(dir, `${Math.random()}.xlsx`); writeFileSync(f, buf); return execFileSync("unzip", ["-p", f], { encoding: "utf8" }); };
+const xlsxText = (buf) => unzipText(Buffer.from(buf));
 const make = (doc, locale) => makeDoc({ name: "Northwind", c: client(locale), me: { ...me }, contractor: { name: "Lena Ortiz" }, doc, period, list, number: "2027-0001", now });
 const shots = process.env.WORKSTUB_SHOTS; // a folder: write one invoice per language as PNG
 

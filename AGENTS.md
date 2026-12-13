@@ -32,9 +32,11 @@ proof in every document (Workstub signature + RFC 3161 timestamp), checked at /v
 ## Layout
 
 - `hooks/record.sh` + `hooks/record.awk`: the recorder, POSIX sh and awk only. The only place
-  that decides what is kept. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
+  that decides what is kept. `hooks/record.ps1` is the same recorder for native Windows (Windows
+  PowerShell 5.1+, no Git Bash or WSL), held to the same bytes by `tests/recorder-golden.test.mjs`
+  (cases in `tests/fixtures/recorder/`): change both together. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
   `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`.
-- `bin/workstub`: sh launcher that downloads the release binary; `bin/workstub.mjs`: the CLI.
+- `bin/workstub`: sh launcher that downloads the release binary (`bin/workstub.ps1` on Windows); `bin/workstub.mjs`: the CLI.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
   `xlsx.mjs`, no dependencies), delivery (`run.mjs`), account and tokens.
 - `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/app-server.mjs`) and the

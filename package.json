@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "WORKSTUB_DEV=1 node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "blackbox": "WORKSTUB_DEV=1 node --test --test-concurrency=1 tests/blackbox/*.test.mjs"
   },
   "devDependencies": {

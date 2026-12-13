@@ -47,7 +47,7 @@ function pdftotext(buf, ...args) {
   try {
     const file = join(dir, "out.pdf");
     writeFileSync(file, buf);
-    return execFileSync("/usr/bin/pdftotext", [...args, file, "-"], { encoding: "utf8" });
+    return execFileSync("pdftotext", [...args, file, "-"], { encoding: "utf8" });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

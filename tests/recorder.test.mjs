@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { activeMs, rootOf, sessions, verifyChain } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
+import { hook, hookAsync } from "./recorders.mjs";
 
-const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
 beforeEach(() => { process.env.WORKSTUB_HOME = mkdtempSync(join(tmpdir(), "ws-")); });
 
-const hook = (agent, payload) => spawnSync("sh", [HOOK, agent], { input: JSON.stringify(payload), env: process.env, encoding: "utf8" });
 // What the recorder keeps from one shell command: { cmd, files } of the stored event.
 let n = 0;
 function bash(command) {
@@ -56,9 +54,19 @@ test("a Codex apply_patch records the patched files", () => {
   assert.deepEqual(sessions()[0].files, ["api/export.py", "api/csv.py"]);
 });
 
+test("a Codex apply_patch sent as a command records the patched files, never the patch's lines", () => {
+  // What Codex 0.177 sends: the patch as tool_input.command.
+  const patch = "*** Begin Patch\n*** Update File: api/pay.py\n@@\n-old_secret_code()\n+new_secret_code()\n*** End Patch";
+  hook("codex", { session_id: "cx2", cwd: "/w", hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: patch } });
+  const [s] = sessions();
+  assert.deepEqual(s.files, ["api/pay.py"]);
+  assert.deepEqual(s.cmds, []);
+  assert.ok(!readFileSync(s.path, "utf8").includes("secret_code"));
+});
+
 test("the hook never fails the agent, whatever it is sent", () => {
   for (const input of ["", "not json", "{}", JSON.stringify({ hook_event_name: "PostToolUse" })]) {
-    const r = spawnSync("sh", [HOOK, "claude-code"], { input, env: process.env, encoding: "utf8" });
+    const r = hook("claude-code", input);
     assert.equal(r.status, 0);
     assert.equal(r.stdout, "");
   }
@@ -133,12 +141,7 @@ test("text in any script, with escapes and emoji, is stored so the chain checks 
 });
 
 test("tool calls finishing together still make one unbroken chain", async () => {
-  const { spawn } = await import("node:child_process");
-  const run = (i) => new Promise((done) => {
-    const p = spawn("sh", [HOOK, "claude-code"], { env: process.env });
-    p.on("close", done);
-    p.stdin.end(JSON.stringify({ session_id: "par", hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `f${i}.ts` } }));
-  });
+  const run = (i) => hookAsync("claude-code", { session_id: "par", hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `f${i}.ts` } });
   await Promise.all(Array.from({ length: 12 }, (_, i) => run(i)));
   const s = sessions()[0];
   assert.equal(s.chain.count, 12);
