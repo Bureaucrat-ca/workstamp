@@ -187,6 +187,17 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
       <p class="err" role="alert"></p>
     </form>
 
+    <h2>Recovery code</h2>
+    <div id="s-recovery">
+      <p class="small muted" data-hosted>Your record key's recovery code is kept only on your computers; Workstub never has it. See it with <code>workstub key</code>, or here in the app on your computer (<code>workstub app</code>). Lost it, with no computer still syncing? <code>workstub key --new</code> starts over with a new key; backups made with the old one are deleted.</p>
+      <div data-local hidden>
+        <p class="small muted">Your synced records and chats are encrypted with your record key. Your other computers need this code: <code>workstub key --use &lt;code&gt;</code>. Keep it private.</p>
+        <p><code id="s-code">····-····-····-····-····-····-····-····-····-····-····-····-····</code></p>
+        <div class="actions"><button type="button" id="s-code-show">Show</button><button type="button" id="s-code-copy">Copy</button><button type="button" id="s-code-download">Download</button><span class="status" role="status"></span></div>
+      </div>
+      <p class="small muted" data-none hidden>No record key on this computer yet. With Workstub Professional, it is made the first time this computer syncs.</p>
+    </div>
+
     <h2>Clients</h2>
     <div id="s-clients"></div>
     <form class="bar" id="s-add">

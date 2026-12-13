@@ -336,6 +336,7 @@ async function loadSettings() {
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
+    await loadRecovery();
   } catch (e) { showErr(f.querySelector(".err"), e); }
 }
 
@@ -417,6 +418,20 @@ $("s-add").addEventListener("submit", async (ev) => {
   const name = $("c-new").value.trim();
   try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; open.add(name); await loadClients(); } catch (e) { showErr($("c-err"), e); }
 });
+
+// The recovery code: only the app on this computer can show it (workstub.dev never has it).
+async function loadRecovery() {
+  const box = $("s-recovery");
+  if (!local) return;
+  const { code } = await call("GET", "/local/recovery-code");
+  box.querySelector("[data-hosted]").hidden = true;
+  box.querySelector(code ? "[data-local]" : "[data-none]").hidden = false;
+  if (!code) return;
+  const status = box.querySelector(".status");
+  $("s-code-show").onclick = () => { const shown = $("s-code").textContent === code; $("s-code").textContent = shown ? code.replace(/\w/g, "·") : code; $("s-code-show").textContent = shown ? "Show" : "Hide"; };
+  $("s-code-copy").onclick = async () => { try { await navigator.clipboard.writeText(code); status.textContent = "Copied."; } catch { status.textContent = "Couldn't copy: use Show."; } };
+  $("s-code-download").onclick = () => download({ name: "workstub-recovery-code.txt", type: "text/plain", data: btoa(`Workstub: the recovery code for your record key\n\n  ${code}\n\nOn another computer, sign in and run: workstub key --use <code>\nKeep it private.\n`) });
+}
 
 // --- Start --------------------------------------------------------------------------------------
 function gate(text, link) {
