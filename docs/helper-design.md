@@ -1,0 +1,75 @@
+# The plugin's helper
+
+Decided 2026-12-13. There is no standalone CLI. The plugin carries the recorder (hooks), a
+small helper and a skill; the agent works on the account through the hosted MCP server, scripts
+through the /v1 API, and Professional users through the dashboard at workstub.dev/app.
+
+## What runs on the computer, and why
+
+Only what can't run anywhere else:
+
+| Helper command | Why it is local |
+| --- | --- |
+| `login` / `logout` | signs this computer in to the account (browser), so it can sync |
+| `sync` | sends the recorded sessions (run in the background by the recorder) |
+| `import` | reads the agents' transcripts, which only exist on this computer |
+| `statusline [--install\|--uninstall]` | prints a cached line; edits `~/.claude/settings.json` |
+| `key [--use\|--save\|--new]` | the record key never leaves the computer |
+| `status` | is it recording, signed in, syncing, are the records intact |
+| `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
+| `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
+
+`assign` and `summary` stay because the recorder's SessionStart prompt (hooks/record.awk, owned
+by the Windows branch too) and the summary skill call them, and because the session they name
+isn't on the account yet. Everything else (clients, settings, hours, manual entries, earnings,
+documents, previews, delivery, export, deletion) is done on the account through MCP, API or the
+dashboard.
+
+## Runtime: a per-platform binary, fetched and checked on first use
+
+Options considered:
+
+1. **sh + awk + curl + openssl on Unix, PowerShell on Windows.** The recorder already works this
+   way. The helper can't: sync encrypts each record with AES-256-GCM and signs each entry with
+   the computer's Ed25519 key. `openssl enc` has no GCM mode; macOS ships LibreSSL, whose
+   `pkeyutl` has no Ed25519; Windows PowerShell 5.1 (.NET Framework) has neither AesGcm nor
+   Ed25519. Import (rebuilding sessions from JSONL transcripts) would also be written twice.
+   Two hand-written crypto implementations is the riskiest choice.
+2. **Node.** Not available: Claude Code's native installer and Codex don't ship Node to plugins.
+3. **A per-platform standalone binary (chosen).** The helper's JavaScript (lib/sync, keys,
+   import, statusline) compiled with `bun build --compile` for linux-x64/arm64, darwin-x64/arm64
+   and windows-x64, attached to the GitHub release matching the plugin's version. The plugin's
+   launchers (`bin/workstub` for sh, `bin/workstub.ps1` from the Windows branch) download the
+   binary on first use, check it against the release's `SHA256SUMS` and keep it in
+   `~/.workstub/bin`. This is what the CLI already did, and what the Windows branch reuses, so
+   the encryption design stays as it is (no change needed to what leaves the computer).
+
+The binary is the plugin's, not a product: no installer, no PATH entry, no docs telling users to
+run it. Users talk to their agent; the skill runs the helper when it must.
+
+The helper's entry (`bin/workstub.mjs`) imports no document code (paperwork, pdf, xlsx): documents
+and watermarked previews are made only on the server, so there is no local gate to patch.
+
+## Sign-in
+
+`login` reuses the MCP server's OAuth (server/oauth.mjs): the helper registers as a client with
+a loopback redirect (`http://127.0.0.1:<port>/callback`), opens the browser on the sign-in page
+(emailed code or Google), receives the code, swaps it with PKCE for an access token, and trades
+that once for a 90-day session token (`POST /api/login/oauth`), the same token an emailed-code
+sign-in gives. A session token isn't single-use, so the background sync and the user's own
+commands can't sign each other out the way a rotating refresh token would.
+
+## Status line without the network
+
+`sync` (background, after sessions) asks the account for `/v1/earnings` and writes
+`~/.workstub/statusline.json`. `statusline` only reads that file and prints one line (amounts
+replaced by •••• when hidden), so a status line refresh never waits on the network.
+`--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
+(original run with the same stdin, Workstub's segment appended), after backing up settings;
+`--uninstall` restores the original exactly.
+
+## Offline
+
+Recording never needs the network. Without a connection, `sync` fails quietly and runs again
+after the next session; the status line shows the last cached figures. The 7-day offline
+entitlement is dropped: no documents are made on the computer.
