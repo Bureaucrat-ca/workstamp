@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { activeMs, rootOf, sessions, verifyChain } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
 import { hook, hookAsync } from "./recorders.mjs";
+import { recordSession, samplePayloads } from "./sample.mjs";
 
 beforeEach(() => { process.env.WORKSTUB_HOME = mkdtempSync(join(tmpdir(), "ws-")); });
 
@@ -152,4 +153,25 @@ test("events the recorder ignores produce nothing", () => {
   hook("x", { hook_event_name: "PreToolUse", session_id: "s" });
   hook("x", { hook_event_name: "Stop" });
   assert.equal(sessions().length, 0);
+});
+
+// tests/sample.mjs records the billing and API tests' sessions fast (one sh + awk per event,
+// chained in node); it must write exactly what record.sh writes, one event at a time.
+test("sample sessions are recorded byte for byte as record.sh records them", () => {
+  const sessions = [
+    { agent: "claude-code", id: "s1", cwd: "/w/café \"q\"", start: "2026-11-30T23:30:00-05:00", minutes: 50, files: ["src/a.ts", "docs/ü.md"] }, // crosses into December
+    { agent: "codex", id: "s2", cwd: "/w", start: "2026-11-01T00:30:00-04:00", minutes: 40, every: 7 },
+    { agent: "claude-code", id: "s3", cwd: "/w", start: "2026-12-02T09:00:00-05:00", minutes: 12, zone: false },
+    { agent: "claude-code", id: "s1", cwd: "/w/café \"q\"", start: "2026-12-03T10:00:00-05:00", minutes: 9 }, // resumed: same file
+  ];
+  const fast = mkdtempSync(join(tmpdir(), "ws-fast-")), slow = mkdtempSync(join(tmpdir(), "ws-slow-"));
+  process.env.WORKSTUB_HOME = fast;
+  for (const s of sessions) recordSession(s);
+  for (const s of sessions) for (const { ms, p, zone } of samplePayloads(s)) {
+    hook(s.agent, p, { ...process.env, WORKSTUB_HOME: slow, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: zone });
+  }
+  const files = (home) => readdirSync(join(home, "records"), { recursive: true }).map(String).filter((f) => f.endsWith(".jsonl")).sort();
+  assert.deepEqual(files(fast), files(slow));
+  assert.equal(files(slow).length, 3);
+  for (const f of files(slow)) assert.equal(readFileSync(join(fast, "records", f), "utf8"), readFileSync(join(slow, "records", f), "utf8"), f);
 });

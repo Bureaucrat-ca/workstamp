@@ -1,4 +1,4 @@
-// Billing accuracy, the way a user meets it: work recorded through the real hook, then entries and
+// Billing accuracy, the way a user meets it: work recorded as the real hook records it, then entries and
 // documents through the API, on this computer's book and on the account's. Concurrent sessions,
 // idle time, work added by hand, midnight and period boundaries, time zones and rounding.
 process.env.TZ = "America/Toronto";
@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { offsetAt, recordSession } from "./sample.mjs";
+import { offsetAt, recordPayloads, recordSession } from "./sample.mjs";
 import { hook, systemOffset, workstub } from "./recorders.mjs";
 import { unzipText } from "./unzip.mjs";
 import { api } from "../lib/api.mjs";
@@ -26,12 +26,12 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const EMAIL = "maya@example.com";
 const NOW = () => new Date("2027-04-01T15:00:00Z");
 
-// A session with events at exactly these times (ISO), through the real hook.
+// A session with events at exactly these times (ISO), as the hook records them (tests/sample.mjs).
 function recordAt(id, cwd, times) {
-  times.forEach((t, i) => hook("claude-code",
-    i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } },
-    { ...process.env, WORKSTUB_NOW: new Date(t).toISOString(), WORKSTUB_OFFSET: offsetAt(t) },
-  ));
+  recordPayloads("claude-code", times.map((t, i) => ({ ms: t,
+    p: i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } },
+    zone: offsetAt(t),
+  })));
 }
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
 
