@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { startServer, signIn, startPlan, user } from "./harness.mjs";
+import { spawn } from "node:child_process";
+import { closeBrowser, page, startServer, signIn, startPlan, user } from "./harness.mjs";
 import { FIXTURES, age, claudeSession, copyFixtures, liveSession } from "./transcripts.mjs";
 import { offsetAt } from "../sample.mjs";
 
@@ -215,6 +216,37 @@ test("setup mentions import once when the agents have past sessions", () => {
   const first = u.ws("setup", "--name", "Lena");
   assert.match(first.out, /2 past sessions .*workstub import/);
   assert.doesNotMatch(u.ws("setup").out, /import/);
+});
+
+test("the app shows imported work as imported", async () => {
+  const u = user();
+  const t = Date.now() - 40 * MIN;
+  claudeSession(u, { id: "app-1", cwd: "/w/app", steps: [{ at: t, prompt: "x" }, { at: t + 5 * MIN, tool: "Edit", input: { file_path: "/w/app/a.ts" } }, { at: t + 6 * MIN, reply: true }] });
+  age(u.env.CLAUDE_CONFIG_DIR, Date.now() - 31 * MIN);
+  u.record({ id: "live-2", cwd: u.work("live"), start: t, minutes: 20, files: ["b.ts"] });
+  assert.match(u.ws("import").out, /Imported 1 session/);
+  const proc = spawn("node", [new URL("../../bin/workstub.mjs", import.meta.url).pathname, "app", "--no-open"], { env: u.env, stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let log = "";
+      const timer = setTimeout(() => reject(new Error("app didn't start:\n" + log)), 10_000);
+      const read = (d) => { log += d; const m = /http:\/\/\S+/.exec(log); if (m) { clearTimeout(timer); resolve(m[0]); } };
+      proc.stdout.on("data", read); proc.stderr.on("data", read);
+    });
+    const p = await page();
+    await p.goto(url);
+    // Both unassigned: they wait in "who is this for" first.
+    await p.locator("#w-ask-rows tr").nth(1).waitFor();
+    const tags = () => p.locator("#w-ask-rows tr, #w-rows tr").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".desc .tag")].map((t) => t.textContent).join("|")));
+    assert.deepEqual((await tags()).sort(), ["", "imported"]);
+    // Assigned, it stays marked.
+    assert.equal(u.ws("assign", "claude-code-app-1", "Acme").code, 0);
+    await p.reload();
+    await p.locator("#w-rows tr").first().waitFor();
+    assert.ok((await p.locator("#w-rows tr .desc .tag").allTextContents()).includes("imported"));
+    assert.deepEqual(await p.locator("#w-ask-rows tr .desc .tag").allTextContents(), [], "the live session isn't marked");
+    assert.deepEqual(p.errors, []);
+  } finally { proc.kill(); await closeBrowser(); }
 });
 
 let server;
