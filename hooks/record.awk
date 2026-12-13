@@ -9,7 +9,8 @@
 # Secrets in what is kept are replaced with [redacted]; when unsure, it removes.
 #
 # Plain POSIX awk (macOS, Linux, Git Bash on Windows), run with LC_ALL=C: no gawk extensions,
-# no {n,m} intervals, no backreferences.
+# no {n,m} intervals, no backreferences. hooks/record.ps1 does the same on Windows without sh;
+# a change here goes there too (tests/recorder-golden.test.mjs holds them to the same bytes).
 
 BEGIN {
   KIND["SessionStart"] = "start"; KIND["UserPromptSubmit"] = "prompt"; KIND["PostToolUse"] = "tool"
@@ -168,13 +169,13 @@ function keyblocks(s,   a, rest, e) {
 }
 
 # "Bearer <token>": the word stays, the token goes.
-function bearer(s,   out, t, k, tok) {
+function bearer(s,   out, a, t, k, tok) {
   out = ""
   while (match(tolower(s), "(bearer|basic)[ \t]+[A-Za-z0-9._~+/=-]+")) {
-    t = substr(s, RSTART, RLENGTH)
+    a = RSTART; t = substr(s, a, RLENGTH) # match() below moves RSTART
     match(t, "^[A-Za-z]+[ \t]+"); k = RLENGTH; tok = substr(t, k + 1)
-    out = out substr(s, 1, RSTART - 1) (length(tok) >= 12 && tok != "[redacted]" ? substr(t, 1, k) "[redacted]" : t)
-    s = substr(s, RSTART + length(t))
+    out = out substr(s, 1, a - 1) (length(tok) >= 12 && tok != "[redacted]" ? substr(t, 1, k) "[redacted]" : t)
+    s = substr(s, a + length(t))
   }
   return out s
 }
@@ -330,6 +331,8 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
       k = (in_ ".command") in ISARR ? in_ ".command" : in_ ".cmd"
       for (i = 0; (k "." i) in VAL; i++) cmd = cmd (i ? " " : "") str(k "." i)
     } else cmd = first(in_ ".command", in_ ".cmd", "")
+    # Codex also sends apply_patch with the patch as the command: its files, never its lines.
+    if (cmd ~ /^[ \t\n]*\*\*\* Begin Patch/) { patchfiles(cmd); cmd = "" }
     if (cmd != "") redirects(cmd)
     if (cmd != "" && (t = programs(cmd)) != "") json = json "," Q "cmd" Q ":" t
   }
