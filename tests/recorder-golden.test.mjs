@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { verifyChain } from "../lib/sessions.mjs";
 import { cases } from "./fixtures/recorder/cases.mjs";
-import { recorders, systemOffset } from "./recorders.mjs";
+import { WIN, powershells, recorders, systemOffset } from "./recorders.mjs";
+import { hookCommand, viaHook } from "../lib/import.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GOLDEN = join(ROOT, "tests", "fixtures", "recorder", "golden.json");
@@ -105,6 +106,21 @@ for (const recorder of list) {
     assert.match(line.t, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.ok(Date.parse(line.t) >= before && Date.parse(line.t) <= Date.now() + 1000, line.t);
     assert.equal(line.z, systemOffset());
+  });
+}
+
+// workstub import runs many payloads through one recorder (lib/import.mjs: viaHook): record.awk
+// under sh, or record.ps1 -Emit on Windows. Each event must be the golden one, without its links.
+const batch = [];
+if (!WIN) batch.push(["sh", hookCommand]);
+for (const [label, exe] of powershells()) batch.push([label, (agent) => hookCommand(agent, true, exe)]);
+for (const [label, command] of batch) {
+  test(`workstub import's recorder under ${label} keeps the same events`, async () => {
+    for (const c of cases.filter((c) => c.steps.every((s) => typeof s.input !== "string"))) {
+      const want = Object.values(golden[c.name].files).flatMap((t) => t.split("\n").filter(Boolean)).map((l) => { const { prev, h, ...e } = JSON.parse(l); return JSON.stringify(e); }).sort();
+      const got = await viaHook(c.agent, c.steps.map((s) => ({ ms: Date.parse(s.now), z: s.z, p: s.input })), command(c.agent));
+      assert.deepEqual(got.filter(Boolean).map((e) => JSON.stringify(e)).sort(), want, c.name);
+    }
   });
 }
 

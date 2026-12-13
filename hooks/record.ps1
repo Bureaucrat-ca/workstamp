@@ -13,8 +13,12 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File record.ps1 <agent>
 # or, from a hook already running in PowerShell (no second start, no execution policy):
 #   & ([scriptblock]::Create([IO.File]::ReadAllText($env:CLAUDE_PLUGIN_ROOT + '\hooks\record.ps1'))) <agent>
+# or, for workstub import (lib/import.mjs), many payloads in one start, writing nothing:
+#   powershell ... -File record.ps1 -Emit <agent>
+# reads lines in threes (time, UTC offset, payload as one line of JSON) and prints for each what
+# record.awk prints (file name, event, folder), then a line with \036.
 # Keep this file ASCII: Windows PowerShell reads scripts without a BOM as the ANSI code page.
-param([string]$Agent = 'unknown')
+param([string]$Agent = 'unknown', [switch]$Emit)
 
 $ErrorActionPreference = 'Stop'
 $L1 = [Text.Encoding]::GetEncoding(28591)
@@ -464,6 +468,25 @@ function Ask([string]$clients, [string]$cli, [string]$id) {
 function ReadText([string]$path) { if ([IO.File]::Exists($path)) { return $L1.GetString([IO.File]::ReadAllBytes($path)) }; return $null }
 function JoinP([string]$a, [string]$b) { return [IO.Path]::Combine($a, $b) }
 $Win = [IO.Path]::DirectorySeparatorChar -eq '\'
+
+if ($Emit) {
+  $stdin = [IO.MemoryStream]::new()
+  [Console]::OpenStandardInput().CopyTo($stdin)
+  [string[]]$lines = $L1.GetString($stdin.ToArray()).Split([char]10)
+  $o = [Console]::OpenStandardOutput()
+  $agentL1 = $L1.GetString([Text.Encoding]::UTF8.GetBytes($Agent))
+  # Like sh's read: only lines that end with a newline count.
+  for ($i = 0; $i + 2 -lt $lines.Length - 1; $i += 3) {
+    $VAL.Clear(); $ISOBJ.Clear(); $ISARR.Clear(); $SEEN.Clear(); [void]$FILES.Clear()
+    $script:TYPE = @{}; $script:PATH = @{}; $script:IDX = @{}; $script:KEY = @{}
+    $text = ''
+    try { Parse $lines[$i + 2]; foreach ($l in @(Emit $agentL1 $lines[$i] $lines[$i + 1])) { $text += $l + "`n" } } catch { $text = '' }
+    $b = $L1.GetBytes($text + [char]30 + "`n")
+    $o.Write($b, 0, $b.Length)
+  }
+  $o.Flush()
+  return
+}
 
 try {
   $here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($env:CLAUDE_PLUGIN_ROOT) { JoinP $env:CLAUDE_PLUGIN_ROOT 'hooks' } else { $env:PLUGIN_ROOT + [IO.Path]::DirectorySeparatorChar + 'hooks' }

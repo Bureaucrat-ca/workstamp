@@ -29,6 +29,9 @@ const plugin = { CLAUDE_PLUGIN_ROOT: ROOT.replace(/[\\/]$/, ""), PLUGIN_ROOT: RO
 // Codex runs a hook in PowerShell as -Command <command> plus these lines (codex-rs hooks command_runner).
 const CODEX_TAIL = "\nif ($?) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nexit 1";
 
+// The PowerShells here: Windows PowerShell 5.1 on Windows, and PowerShell 7 where installed.
+export const powershells = () => [...(WIN ? [["Windows PowerShell 5.1", "powershell.exe"]] : []), ...(pwsh ? [["PowerShell 7", pwsh]] : [])];
+
 // Every way the recorder runs on this system: { name, run(agent, input, env) -> spawnSync result }.
 export function recorders() {
   const list = [];
@@ -37,8 +40,7 @@ export function recorders() {
     list.push({ name: "hook commands under sh", run: (agent, input, env) => exec("sh", ["-c", manifest(agent === "codex" ? "codex-hooks.json" : "claude-hooks.json", agent, "sh")], input, { ...env, ...plugin }) });
   }
   if (gitBash) list.push({ name: "record.sh under Git Bash", run: (agent, input, env) => exec("sh", [RECORD_SH.replaceAll("\\", "/"), agent], input, env) });
-  const shells = WIN ? [["Windows PowerShell 5.1", "powershell.exe"], ...(pwsh ? [["PowerShell 7", pwsh]] : [])] : pwsh ? [["PowerShell 7", pwsh]] : [];
-  for (const [label, exe] of shells) {
+  for (const [label, exe] of powershells()) {
     list.push({ name: `record.ps1 under ${label}`, run: (agent, input, env) => exec(exe, [...PS, "-File", RECORD_PS1, agent], input, env) });
     if (WIN) list.push({
       name: `hook commands under ${label}`,
