@@ -92,7 +92,10 @@ card required) delivers the paperwork for you:
   [workstub.dev/verify](https://workstub.dev/verify).
 
 Each computer syncs your settings, clients and one entry per session and day; full records are
-backed up encrypted with a key only you hold, and folder names never leave the computer. Download
+backed up encrypted with a key only you hold, and folder names never leave the computer. Save the
+key's recovery code (`workstub key --save`); other computers need it (`workstub key --use <code>`).
+Lost it on every computer? `workstub key --new` starts over: the old encrypted backups are deleted
+and each computer sends its records again with the new key. Download
 or delete your data any time; it's deleted 90 days after your plan ends. Start at
 [workstub.dev/account](https://workstub.dev/account) or with `workstub plan --start`.
 
