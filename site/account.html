@@ -13,7 +13,7 @@
 <body>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
 </div></header>
 <main class="wrap doc">
 <h1>Account</h1>
@@ -39,6 +39,12 @@
     <p class="small muted" style="margin-top:8px">US$29 a month after the trial. Card required; cancel any time.</p>
   </div>
   <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
+  <div id="keys" hidden>
+    <h2>API keys</h2>
+    <ul id="key-list"></ul>
+    <form id="key-new" class="row"><label>Name <input id="key-name" maxlength="60" placeholder="MCP"></label><button>Make a key</button></form>
+    <p id="key-made" hidden><code id="key-value"></code> Copy it now; it won't be shown again.</p>
+  </div>
   <p class="muted">In your terminal, sign in the same way with <code>workstamp login</code>.</p>
 </section>
 <p class="err" id="err" role="alert"></p>
@@ -65,7 +71,8 @@
       const p = await api("GET", "/api/plan");
       $("who").textContent = "Signed in as " + p.email + ".";
       show("s-plan");
-      $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
+      $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan; $("keys").hidden = !p.plan;
+      if (p.plan) listKeys();
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
       $("plan-title").textContent = p.plan ? "Workstamp Professional" : "Choose a plan";
       $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstamp plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";
@@ -84,6 +91,20 @@
     try { window.wsTrack?.("checkout_start", { plan: b.dataset.plan }); const { url } = await api("POST", "/api/checkout", { plan: "pro" }); location.href = url; } catch (x) { err(x.message); }
   });
   $("manage").addEventListener("click", async () => { err(); try { location.href = (await api("POST", "/api/portal")).url; } catch (x) { err(x.message); } });
+  async function listKeys() {
+    const { keys } = await api("GET", "/api/apikeys");
+    $("key-list").replaceChildren(...keys.map((k) => {
+      const li = document.createElement("li");
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: "Delete" });
+      b.addEventListener("click", async () => { if (!confirm(`Delete the key "${k.name}"? Anything using it stops working.`)) return; err(); try { await api("DELETE", "/api/apikeys/" + k.id); listKeys(); } catch (x) { err(x.message); } });
+      li.append(`${k.name}, made ${new Date(k.created).toLocaleDateString("en-CA", { dateStyle: "medium" })} `, b);
+      return li;
+    }));
+  }
+  $("key-new").addEventListener("submit", async (e) => {
+    e.preventDefault(); err();
+    try { const k = await api("POST", "/api/apikeys", { name: $("key-name").value }); $("key-value").textContent = k.key; $("key-made").hidden = false; $("key-name").value = ""; listKeys(); } catch (x) { err(x.message); }
+  });
   $("out").addEventListener("click", () => { store.set("ws-session", null); $("who").textContent = "Signed out."; show("s-email"); });
   refresh();
 }

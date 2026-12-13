@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App · Workstamp</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<style>
+.app{padding-top:24px}
+.app [hidden]{display:none!important}
+.app h2{font-size:18px;margin:24px 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:0 0 12px}
+.bar label{margin:0 0 4px}
+.bar>div{flex:1 1 140px;max-width:220px}
+.app table input:not([type=checkbox]){padding:4px 8px;font-size:15px}
+.app td{vertical-align:middle}
+.app input:not([type=checkbox]),.app select{height:38px}
+.app table input:not([type=checkbox]){height:32px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.nw{white-space:nowrap}
+.desc{min-width:240px}
+.desc input{min-width:220px}
+.hours input{width:84px}
+.edited input:not([type=checkbox]){background:#fff8c5}
+.reset,.del{min-height:0;padding:0 6px;border:0;background:none;color:var(--muted);font-size:13px}
+.reset:hover,.del:hover{background:none;color:var(--fg)}
+.fld{display:flex;align-items:center;gap:2px}
+.tag{display:block;font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 16px;max-width:720px}
+.grid .wide{grid-column:1/-1}
+.rows{display:grid;gap:6px;max-width:720px}
+.row{display:flex;gap:6px;align-items:center}
+.row input{flex:1}
+.row input[type=number]{flex:0 0 96px}
+fieldset{border:0;padding:0;margin:12px 0 0}
+legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 16px}
+.checks label{margin:0;font-weight:400}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+details{border:1px solid var(--border);border-radius:var(--r);margin:0 0 8px}
+summary{cursor:pointer;padding:8px 12px;font-weight:500}
+details>form{padding:0 12px 12px}
+.totals{max-width:360px;margin:12px 0}
+.totals td{padding:4px 0}
+.totals tr:last-child td{font-weight:600}
+.status{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+</div></header>
+<main class="wrap app">
+<p id="gate" hidden></p>
+<div id="ui" hidden>
+  <div class="tabs" role="tablist" aria-label="Workstamp">
+    <button type="button" role="tab" id="tab-work" aria-controls="work" aria-selected="true">Work</button>
+    <button type="button" role="tab" id="tab-make" aria-controls="make" aria-selected="false">Make</button>
+    <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false">Settings</button>
+  </div>
+
+  <section role="tabpanel" id="work" aria-labelledby="tab-work">
+    <form class="bar" id="w-filter">
+      <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
+      <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
+      <div><label for="w-client">Client</label><select id="w-client" data-clients="all"></select></div>
+    </form>
+    <p class="err" id="w-err" role="alert"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Date</th><th>Client</th><th>Description</th><th class="n">Recorded</th><th class="n">Billed</th><th>Billable</th><th><span class="trap">Actions</span></th></tr></thead>
+        <tbody id="w-rows"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="w-none" hidden>No work in these dates.</p>
+    <h2>Add work</h2>
+    <form class="grid" id="w-add">
+      <div><label for="a-client">Client</label><select id="a-client" data-clients required></select></div>
+      <div><label for="a-date">Date</label><input type="date" id="a-date" required></div>
+      <div><label for="a-hours">Hours</label><input type="number" id="a-hours" min="0" max="24" step="0.25" required></div>
+      <div class="wide"><label for="a-desc">Description</label><input id="a-desc" maxlength="2000"></div>
+      <div class="actions wide"><button class="btn-primary">Add</button></div>
+    </form>
+  </section>
+
+  <section role="tabpanel" id="make" aria-labelledby="tab-make" hidden>
+    <form class="bar" id="m-range">
+      <div><label for="m-client">Client</label><select id="m-client" data-clients required></select></div>
+      <div><label for="m-from">From</label><input type="date" id="m-from" required></div>
+      <div><label for="m-to">To</label><input type="date" id="m-to" required></div>
+    </form>
+    <div class="scroll">
+      <table>
+        <thead><tr><th><span class="trap">Include</span></th><th>Date</th><th>Description</th><th class="n">Hours</th></tr></thead>
+        <tbody id="m-rows"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="m-none" hidden>No work in these dates.</p>
+    <table class="totals"><tbody id="m-totals"></tbody></table>
+    <form id="m-make">
+      <fieldset><legend>Documents</legend>
+        <div class="checks">
+          <label><input type="checkbox" name="doc" value="timesheet" checked> Timesheet</label>
+          <label><input type="checkbox" name="doc" value="report" checked> Work report</label>
+          <label><input type="checkbox" name="doc" value="invoice" checked> Invoice</label>
+        </div>
+      </fieldset>
+      <div class="actions"><button class="btn-primary" id="m-go">Make</button><span class="status" id="m-status" role="status"></span></div>
+    </form>
+    <p class="err" id="m-err" role="alert"></p>
+  </section>
+
+  <section role="tabpanel" id="settings" aria-labelledby="tab-settings" hidden>
+    <h2>Your business</h2>
+    <form id="s-biz">
+      <div class="grid">
+        <div><label for="s-name">Name</label><input id="s-name" name="name" maxlength="120"></div>
+        <div><label for="s-email">Email</label><input type="email" id="s-email" name="email" maxlength="200"></div>
+        <div><label for="s-phone">Phone</label><input type="tel" id="s-phone" name="phone" maxlength="60"></div>
+        <div class="wide"><label for="s-address">Address</label><textarea id="s-address" name="address" rows="3" maxlength="400"></textarea></div>
+        <div><label for="s-currency">Currency</label><input id="s-currency" name="currency" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="CAD"></div>
+        <div><label for="s-terms">Payment terms (days)</label><input type="number" id="s-terms" name="paymentTermsDays" min="0" max="365" step="1"></div>
+      </div>
+      <fieldset><legend>Tax registrations</legend><div class="rows" data-rows="taxIds"></div></fieldset>
+      <fieldset><legend>Taxes</legend><div class="rows" data-rows="taxes"></div></fieldset>
+      <div class="grid"><div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div></div>
+      <div class="actions"><button class="btn-primary">Save</button><span class="status" role="status"></span></div>
+      <p class="err" role="alert"></p>
+    </form>
+
+    <h2>Clients</h2>
+    <div id="s-clients"></div>
+    <form class="bar" id="s-add">
+      <div><label for="c-new">New client</label><input id="c-new" maxlength="80" required></div>
+      <button>Add</button>
+    </form>
+    <p class="err" id="c-err" role="alert"></p>
+  </section>
+</div>
+</main>
+<footer class="site-f"><div class="wrap">
+  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

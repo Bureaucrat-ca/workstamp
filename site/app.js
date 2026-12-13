@@ -1,0 +1,325 @@
+// The Workstamp app: your work, documents and settings, over the API (lib/api.mjs).
+// On this computer (workstamp app) the token comes in the URL as #local=...; on workstamp.dev it
+// is the Professional plan token, got with the account sign-in.
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
+
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get("local")) { store(sessionStorage).set("ws-local", hash.get("local")); history.replaceState(null, "", location.pathname + location.search); }
+const local = store(sessionStorage).get("ws-local");
+let token = local;
+
+async function call(method, path, body, bearer = token) {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer }, body: body ? JSON.stringify(body) : undefined });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || "Something went wrong.");
+  return out;
+}
+const enc = encodeURIComponent;
+const showErr = (node, e) => { node.textContent = e ? e.message || String(e) : ""; };
+
+// --- Dates and numbers -----------------------------------------------------------------------
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = new Date();
+const monthStart = iso(new Date(today.getFullYear(), today.getMonth(), 1));
+const monthEnd = iso(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+const hm = (h) => { if (h == null) return ""; const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+const money = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(n); } catch { return `${n.toFixed(2)} ${cur}`; } };
+const blankNull = (v) => (v === "" ? null : v);
+
+// --- Clients, shared by every screen -----------------------------------------------------------
+let clients = [];
+async function loadClients() {
+  clients = (await call("GET", "/v1/clients")).clients.sort((a, b) => a.name.localeCompare(b.name));
+  for (const sel of document.querySelectorAll("select[data-clients]")) {
+    const keep = sel.value;
+    sel.replaceChildren(...(sel.dataset.clients === "all" ? [el("option", { value: "", textContent: "All" })] : []), ...clients.map((c) => el("option", { value: c.name, textContent: c.name })));
+    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  }
+  renderClients();
+}
+
+// --- Tabs ---------------------------------------------------------------------------------------
+const TABS = ["work", "make", "settings"];
+function showTab() {
+  const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "work";
+  for (const t of TABS) { $(`tab-${t}`).setAttribute("aria-selected", t === name); $(t).hidden = t !== name; }
+  if (name === "work") loadWork();
+  if (name === "make") loadMake();
+  if (name === "settings") loadSettings();
+}
+for (const t of TABS) $(`tab-${t}`).addEventListener("click", () => { location.hash = t; });
+addEventListener("hashchange", showTab);
+
+// --- Work -----------------------------------------------------------------------------------------
+$("w-from").value = monthStart; $("w-to").value = monthEnd; $("a-date").value = iso(today);
+$("w-filter").addEventListener("change", loadWork);
+$("w-filter").addEventListener("submit", (e) => e.preventDefault());
+
+async function loadWork() {
+  showErr($("w-err"));
+  const [from, to, client] = [$("w-from").value, $("w-to").value, $("w-client").value];
+  if (!from || !to) return;
+  try {
+    const { entries } = await call("GET", `/v1/entries?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`);
+    $("w-rows").replaceChildren(...entries.map(workRow));
+    $("w-none").hidden = entries.length > 0;
+  } catch (e) { showErr($("w-err"), e); }
+}
+
+async function patch(entry, body) {
+  showErr($("w-err"));
+  try { return await call("PATCH", `/v1/entries/${enc(entry.key)}`, body); }
+  catch (e) { showErr($("w-err"), e); return null; }
+}
+
+function workRow(e) {
+  const tr = el("tr");
+  const manual = e.kind === "manual";
+  const render = (x) => { Object.assign(e, x); tr.replaceWith(workRow(e)); };
+  const field = (name, input, label) => {
+    const edited = e.edited.includes(name);
+    input.setAttribute("aria-label", label);
+    input.addEventListener("change", async () => { const x = await patch(e, { [name]: input.type === "number" ? (input.value === "" ? null : Number(input.value)) : input.value }); if (x) render(x); });
+    const reset = edited ? el("button", { type: "button", className: "reset", textContent: "↺" }) : null;
+    reset?.setAttribute("aria-label", `Back to recorded ${name === "hours" ? "hours" : name}`);
+    reset?.addEventListener("click", async () => { const x = await patch(e, { [name]: null }); if (x) render(x); });
+    return el("div", { className: "fld" + (edited ? " edited" : "") }, input, reset);
+  };
+  const desc = field("description", el("input", { value: e.description, maxLength: 2000 }), `Description, ${e.date}`);
+  const hours = field("hours", el("input", { type: "number", min: 0, max: 24, step: 0.25, value: e.hours }), `Billed hours, ${e.date}`);
+  const billable = el("input", { type: "checkbox", checked: e.billable });
+  billable.setAttribute("aria-label", `Billable, ${e.date}`);
+  billable.addEventListener("change", async () => { const x = await patch(e, { billable: billable.checked }); if (x) render(x); else billable.checked = !billable.checked; });
+  let del = null;
+  if (manual) {
+    del = el("button", { type: "button", className: "del", textContent: "Delete" });
+    del.setAttribute("aria-label", `Delete work added by hand, ${e.date}`);
+    del.addEventListener("click", async () => {
+      try { await call("DELETE", `/v1/entries/${enc(e.key)}`); tr.remove(); } catch (x) { showErr($("w-err"), x); }
+    });
+  }
+  tr.append(
+    el("td", { textContent: e.date, className: "nw" }),
+    el("td", { textContent: e.client }),
+    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null),
+    el("td", { className: "n", textContent: hm(e.recorded) }),
+    el("td", { className: "n hours" }, hours),
+    el("td", {}, billable),
+    el("td", {}, del),
+  );
+  return tr;
+}
+
+$("w-add").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  showErr($("w-err"));
+  try {
+    await call("POST", "/v1/entries", { client: $("a-client").value, date: $("a-date").value, hours: Number($("a-hours").value), description: $("a-desc").value });
+    $("a-hours").value = ""; $("a-desc").value = "";
+    loadWork();
+  } catch (e) { showErr($("w-err"), e); }
+});
+
+// --- Make -----------------------------------------------------------------------------------------
+$("m-from").value = monthStart; $("m-to").value = monthEnd;
+const excluded = new Set();
+$("m-range").addEventListener("change", () => { excluded.clear(); loadMake(); });
+$("m-range").addEventListener("submit", (e) => e.preventDefault());
+const range = () => ({ client: $("m-client").value, from: $("m-from").value, to: $("m-to").value, exclude: [...excluded] });
+
+async function loadMake() {
+  showErr($("m-err")); $("m-status").textContent = "";
+  const r = range();
+  if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); $("m-totals").replaceChildren(); return; }
+  try {
+    const { entries } = await call("GET", `/v1/entries?from=${r.from}&to=${r.to}&client=${enc(r.client)}`);
+    $("m-rows").replaceChildren(...entries.map((e) => {
+      const box = el("input", { type: "checkbox", checked: !excluded.has(e.key) });
+      box.setAttribute("aria-label", `Include ${e.date}: ${e.description || "work"}`);
+      box.addEventListener("change", () => { box.checked ? excluded.delete(e.key) : excluded.add(e.key); preview(); });
+      return el("tr", {}, el("td", {}, box), el("td", { textContent: e.date, className: "nw" }), el("td", { textContent: e.description + (e.billable ? "" : " (not billable)") }), el("td", { className: "n", textContent: e.hours.toFixed(2) }));
+    }));
+    $("m-none").hidden = entries.length > 0;
+    await preview();
+  } catch (e) { showErr($("m-err"), e); }
+}
+
+async function preview() {
+  showErr($("m-err"));
+  try {
+    const p = await call("POST", "/v1/documents", { ...range(), preview: true });
+    const row = (k, v) => el("tr", {}, el("td", { textContent: k }), el("td", { className: "n", textContent: v }));
+    $("m-totals").replaceChildren(
+      row("Hours", p.hours),
+      ...(p.subtotal == null ? [] : [row("Subtotal", money(p.subtotal, p.currency)), ...p.taxes.map((t) => row(`${t.name} ${t.rate}%`, money(t.amount, p.currency))), row(`Total (${p.currency})`, money(p.total, p.currency))]),
+    );
+  } catch (e) { $("m-totals").replaceChildren(); showErr($("m-err"), e); }
+}
+
+function download({ name, type, data }) {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const a = el("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+$("m-make").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  showErr($("m-err")); $("m-status").textContent = "";
+  const make = [...document.querySelectorAll("#m-make [name=doc]:checked")].map((b) => b.value);
+  if (!make.length) return showErr($("m-err"), "Choose at least one document.");
+  $("m-go").disabled = true;
+  try {
+    const { files } = await call("POST", "/v1/documents", { ...range(), make });
+    files.forEach(download);
+    $("m-status").textContent = files.map((f) => f.name).join(", ");
+  } catch (e) { showErr($("m-err"), e); }
+  $("m-go").disabled = false;
+});
+
+// --- Settings ---------------------------------------------------------------------------------------
+// A list of small records edited as rows of inputs: tax registrations and taxes.
+const SHAPES = {
+  taxIds: [["name", "Name", "text"], ["number", "Number", "text"]],
+  taxes: [["name", "Name", "text"], ["rate", "Rate %", "number"], ["number", "Number", "text"]],
+};
+function rows(box, shape, list = []) {
+  box.replaceChildren();
+  const add = (item = {}) => {
+    const row = el("div", { className: "row" }, ...SHAPES[shape].map(([k, label, type]) => {
+      const i = el("input", { type, name: k, placeholder: label, value: item[k] ?? "" });
+      if (type === "number") Object.assign(i, { min: 0, max: 100, step: "any" });
+      i.setAttribute("aria-label", label);
+      return i;
+    }));
+    const rm = el("button", { type: "button", className: "del", textContent: "Remove" });
+    rm.addEventListener("click", () => row.remove());
+    row.append(rm);
+    plus.before(row);
+  };
+  const plus = el("button", { type: "button", textContent: "Add" });
+  plus.setAttribute("aria-label", shape === "taxes" ? "Add a tax" : "Add a tax registration");
+  plus.style.justifySelf = "start";
+  plus.addEventListener("click", () => add());
+  box.append(plus);
+  list.forEach(add);
+}
+const readRows = (box, shape) => [...box.querySelectorAll(".row")].map((r) => Object.fromEntries(SHAPES[shape].map(([k, , type]) => {
+  const v = r.querySelector(`[name=${k}]`).value.trim();
+  return [k, type === "number" ? Number(v) : v || undefined];
+}))).filter((x) => x.name);
+
+async function loadSettings() {
+  const f = $("s-biz");
+  try {
+    const s = await call("GET", "/v1/settings");
+    defaultCurrency = s.currency || "CAD";
+    for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
+    for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
+    await loadClients();
+  } catch (e) { showErr(f.querySelector(".err"), e); }
+}
+
+$("s-biz").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, out = f.querySelector(".err"), status = f.querySelector(".status");
+  showErr(out); status.textContent = "";
+  const v = (k) => blankNull(f.elements[k].value.trim());
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes") };
+  for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
+  try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; } catch (e) { showErr(out, e); }
+});
+
+const DOCS = [["timesheet", "Timesheet"], ["report", "Work report"], ["invoice", "Invoice"]];
+const WHEN = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off"]];
+const DEFAULT_SCHEDULE = { timesheet: "week", report: "month", invoice: "month" };
+const open = new Set();
+let defaultCurrency = "CAD";
+
+function renderClients() {
+  $("s-clients").replaceChildren(...clients.map(clientForm));
+}
+
+function clientForm(c) {
+  const id = (k) => `c-${clients.indexOf(c)}-${k}`;
+  const input = (k, label, props = {}, wide = false) => el("div", wide ? { className: "wide" } : {}, el("label", { htmlFor: id(k), textContent: label }), el(props.rows ? "textarea" : "input", { id: id(k), name: k, value: c[k] ?? "", ...props }));
+  const schedule = { ...DEFAULT_SCHEDULE, ...c.schedule };
+  const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
+  const taxBox = el("div", { className: "rows" });
+  rows(taxBox, "taxes", c.taxes || []);
+  taxBox.hidden = !own.checked;
+  own.addEventListener("change", () => { taxBox.hidden = !own.checked; });
+  const status = el("span", { className: "status", role: "status" });
+  const err = el("p", { className: "err", role: "alert" });
+  const del = el("button", { type: "button", textContent: "Delete client" });
+  const form = el("form", {},
+    el("div", { className: "grid" },
+      input("rate", "Rate per hour", { type: "number", min: 0, step: "any" }),
+      input("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaultCurrency }),
+      input("email", "Email", { type: "email" }),
+      input("taxId", "Tax ID"),
+      input("address", "Address", { rows: 3, maxLength: 400 }, true),
+      ...DOCS.map(([d, label]) => el("div", {}, el("label", { htmlFor: id(d), textContent: label }), el("select", { id: id(d), name: d }, ...WHEN.map(([v, t]) => el("option", { value: v, textContent: t, selected: schedule[d] === v }))))),
+      el("div", { className: "wide" }, el("label", {}, el("input", { type: "checkbox", name: "sendToClient", checked: !!c.sendToClient }), " Send a copy to the client")),
+      local ? input("folders", "Folders (one per line)", { rows: 3, value: (c.folders || []).join("\n"), placeholder: "/home/you/projects/client" }, true) : null,
+    ),
+    el("fieldset", {}, el("label", {}, own, " Own taxes"), taxBox),
+    el("div", { className: "actions" }, el("button", { className: "btn-primary", textContent: "Save" }), del, status),
+    err,
+  );
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault(); showErr(err); status.textContent = "";
+    const f = form.elements, v = (k) => blankNull(f[k].value.trim());
+    const body = {
+      rate: v("rate") == null ? null : Number(v("rate")), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
+      schedule: Object.fromEntries(DOCS.map(([d]) => [d, f[d].value])), sendToClient: f.sendToClient.checked,
+      taxes: own.checked ? readRows(taxBox, "taxes") : null,
+    };
+    if (local) body.folders = f.folders.value.split("\n").map((s) => s.trim()).filter(Boolean);
+    try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); status.textContent = "Saved."; summary.textContent = c.name; } catch (e) { showErr(err, e); }
+  });
+  del.addEventListener("click", async () => {
+    if (!confirm(`Delete ${c.name}? Their work stays in the record.`)) return;
+    try { await call("DELETE", `/v1/clients/${enc(c.name)}`); open.delete(c.name); await loadClients(); } catch (e) { showErr(err, e); }
+  });
+  const summary = el("summary", { textContent: c.name });
+  const d = el("details", { open: open.has(c.name) }, summary, form);
+  d.addEventListener("toggle", () => { d.open ? open.add(c.name) : open.delete(c.name); });
+  return d;
+}
+
+$("s-add").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); showErr($("c-err"));
+  const name = $("c-new").value.trim();
+  try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; open.add(name); await loadClients(); } catch (e) { showErr($("c-err"), e); }
+});
+
+// --- Start --------------------------------------------------------------------------------------
+function gate(text, link) {
+  $("gate").replaceChildren(el("a", { href: "/account", textContent: link }), text ? " " + text : "");
+  $("gate").hidden = false;
+}
+
+async function start() {
+  if (local) {
+    // The page is served by workstamp on this computer: the site's other pages are on workstamp.dev.
+    for (const a of document.querySelectorAll(".site-h a[href^='/'], .site-f a[href^='/']")) a.href = "https://workstamp.dev" + a.getAttribute("href");
+    document.querySelector("[data-consent]")?.remove();
+  } else {
+    document.head.append(el("script", { src: "/analytics.js", defer: true }));
+    const session = store(localStorage).get("ws-session");
+    if (!session) return gate("", "Sign in");
+    try {
+      const p = await call("GET", "/api/plan", null, session);
+      if (!p.token) return gate("", "Start Workstamp Professional");
+      token = p.token;
+    } catch { return gate("", "Sign in"); }
+  }
+  $("ui").hidden = false;
+  try { await loadClients(); } catch (e) { showErr($("w-err"), e); }
+  showTab();
+}
+start();

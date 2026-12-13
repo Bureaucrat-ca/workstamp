@@ -96,6 +96,7 @@ th{font-size:14px;font-weight:600;color:var(--muted)}
   h1{font-size:28px}
   h2{font-size:20px}
   .site-h nav{gap:14px}
+  .site-h nav a[href^="https://github.com"]{display:none}
   section.block{padding-top:44px}
   table.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--border)}
   table.stack th{display:none}
