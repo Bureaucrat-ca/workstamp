@@ -26,6 +26,9 @@ Set up once:
   workstamp client <name> [same options]      change a client
   workstamp client                            list clients and their schedules
 
+See and change your work in the browser:
+  workstamp app [--port 8080] [--no-open]
+
 Every day:
   workstamp log [--client name] [--since 2026-12-01]
   workstamp summary <session|latest> [text]   what a session was about, in your words
@@ -377,7 +380,20 @@ async function plan() {
   }
 }
 
-const commands = { log, client, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan };
+// The app in your browser, on this computer's records (Professional: workstamp.dev/app).
+async function app() {
+  const { startApp } = await import("../lib/app-server.mjs");
+  const { url } = await startApp({ port: Number(flag("port", "0")) });
+  console.log(`Workstamp is open at ${url}\nKeep this running while you use it; Ctrl+C to stop.`);
+  if (!has("no-open")) {
+    const { spawn } = await import("node:child_process");
+    const [cmd, ...pre] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["cmd", "/c", "start", ""] : ["xdg-open"];
+    try { spawn(cmd, [...pre, url], { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch {}
+  }
+  await new Promise(() => {});
+}
+
+const commands = { log, client, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstamp.mjs") || process.argv[1]?.endsWith("/workstamp")) {
   const cmd = commands[args[0]];

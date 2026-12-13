@@ -177,6 +177,19 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.match(apiProof.out, /by hand|0\.50 h/);
   assert.match(execFileSync("pdftotext", [apiPdf, "-"]).toString(), /Call with Northwind[\s\S]*Fixed duplicate charges, with tests|Fixed duplicate charges, with tests[\s\S]*Call with Northwind/);
 
+  // API keys: made while signed in on the site, shown once, work on /v1 until deleted.
+  const site = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+  const apiKey = await api("POST", "/api/apikeys", { name: "MCP" }, site);
+  assert.equal(apiKey.status, 200, JSON.stringify(apiKey.body));
+  assert.match(apiKey.body.key, /^wsk_[0-9a-f]{12}_/);
+  assert.deepEqual((await api("GET", "/api/apikeys", null, site)).body.keys.map((k) => k.name), ["MCP"]);
+  assert.ok(!JSON.stringify((await api("GET", "/api/apikeys", null, site)).body).includes(apiKey.body.key.split("_")[2]), "the secret isn't shown again");
+  assert.equal((await api("GET", "/v1/clients", null, apiKey.body.key)).body.clients[0].name, "northwind");
+  assert.equal((await api("GET", "/v1/clients", null, apiKey.body.key.slice(0, -2) + "xx")).status, 401);
+  assert.equal((await api("POST", "/api/apikeys", { name: "x" }, apiKey.body.key)).status, 401, "a key can't make keys");
+  assert.equal((await api("DELETE", `/api/apikeys/${apiKey.body.id}`, null, site)).status, 200);
+  assert.equal((await api("GET", "/v1/clients", null, apiKey.body.key)).status, 401);
+
   // A second computer on the same account, with work of its own in that week.
   const laptop = user(server);
   laptop.record({ id: "l1", cwd: laptop.work("northwind"), start: t - 6 * HOUR, minutes: 30, files: ["src/laptop.ts"] });

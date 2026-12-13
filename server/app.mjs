@@ -200,10 +200,57 @@ export function api(deps) {
     return p.email;
   };
 
+  // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed
+  // in on the site; the secret is shown once and only its hash is kept. A key works while the
+  // account has Professional (checked at most hourly).
+  const KEY = /^wsk_([0-9a-f]{12})_([\w-]{32,64})$/;
+  async function keyOwner(token) {
+    const m = KEY.exec(token);
+    const k = m && (await store.get(`apikey#${m[1]}`));
+    if (!k || !timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(k.hash))) throw new HttpError(401, "This API key isn't valid. Make one at workstamp.dev/account");
+    if (!(k.checked > now() - 3600e3)) {
+      if (!(await subscriptionOf(k.email))) throw new HttpError(401, "A paid plan is needed for this. See workstamp.dev/account");
+      await store.put(`apikey#${m[1]}`, { ...k, checked: now() });
+    }
+    return k.email;
+  }
+  const apiUser = async (headers) => {
+    const t = /^Bearer (wsk_.+)$/.exec(headers.authorization || "");
+    if (!t) return paid(headers);
+    const email = await keyOwner(t[1]);
+    await limit(`records#${sha(email)}`, 2000, DAY);
+    return email;
+  };
+  async function keys(headers) {
+    const { email } = bearer(headers, "session");
+    const a = (await store.get(`keys#${sha(email)}`)) || { ids: [] };
+    const list = [];
+    for (const id of a.ids) { const k = await store.get(`apikey#${id}`); if (k) list.push({ id, name: k.name, created: k.created }); }
+    return { email, a, list };
+  }
+  async function makeKey(headers, { name }) {
+    const { email, a, list } = await keys(headers);
+    if (!(await subscriptionOf(email))) throw new HttpError(402, "API keys come with Workstamp Professional.");
+    if (list.length >= 10) throw bad("You have 10 keys already. Delete one first.");
+    name = String(name || "API key").trim().slice(0, 60) || "API key";
+    const id = randomBytes(6).toString("hex"), secret = randomBytes(32).toString("base64url");
+    const created = new Date(now()).toISOString();
+    await store.put(`apikey#${id}`, { email, hash: sha(secret), name, created, checked: now() });
+    await store.put(`keys#${sha(email)}`, { ids: [...list.map((k) => k.id), id] });
+    return { id, name, created, key: `wsk_${id}_${secret}` };
+  }
+  async function dropKey(headers, id) {
+    const { email, list } = await keys(headers);
+    if (!list.some((k) => k.id === id)) throw new HttpError(404, "No such key.");
+    await store.del(`apikey#${id}`);
+    await store.put(`keys#${sha(email)}`, { ids: list.map((k) => k.id).filter((x) => x !== id) });
+    return { deleted: id };
+  }
+
   // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
   // Documents made here carry the proof (Workstamp's signature and an independent timestamp).
   async function v1(method, path, query, headers, body) {
-    const email = await paid(headers);
+    const email = await apiUser(headers);
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
     const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf) });
@@ -214,6 +261,10 @@ export function api(deps) {
 
   async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?" }) {
     if (path.startsWith("/v1/")) return v1(method, path, query, headers, body);
+    const apikey = /^\/api\/apikeys\/([0-9a-f]{12})$/.exec(path);
+    if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
+    if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
+    if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
     const link = /^\/api\/links\/([^/]+)$/.exec(path);
     if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
