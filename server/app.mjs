@@ -58,6 +58,7 @@ export function api(deps) {
     if (!EMAIL.test(email)) throw bad("Enter a valid email address.");
     await limit(`login#${sha(email)}`, 5, 3600e3);
     await limit(`login-ip#${ip}`, 20, 3600e3);
+    await limit("login-all", 600, 3600e3); // bounds email sent if the per-address limit is dodged
     const code = String(randomInt(0, 1e6)).padStart(6, "0");
     await store.put(`code#${sha(email)}`, { code: sha(code), tries: 0 }, Math.floor(now() / 1000) + 900);
     await mail(email, "Your Workstamp sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstamp · workstamp.dev`);

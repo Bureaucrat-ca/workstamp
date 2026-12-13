@@ -14,8 +14,8 @@ const TAX_CODE = "txcd_10103001";
 // seat). Yearly = 10 months. Lookup keys are what the API asks for, so prices can change without
 // code changes.
 export const PLANS = {
-  solo: { name: "Workstamp Solo", description: "Invoices, client verify links and encrypted sync for independent developers.", a: 19, b: 29 },
-  team: { name: "Workstamp Team", description: "Everything in Solo, with shared clients and integrations. Billed per seat.", a: 49, b: 59 },
+  solo: { name: "Workstamp Solo", description: "Stamped invoices from your coding sessions, with links clients can check. For independent developers.", a: 19, b: 29 },
+  team: { name: "Workstamp Team", description: "Everything in Solo, a seat for each developer on one bill.", a: 49, b: 59 },
 };
 export const lookupKey = (plan, variant, interval) => `${plan}_${variant}_${interval}`;
 

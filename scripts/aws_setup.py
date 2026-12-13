@@ -1,0 +1,173 @@
+"""Workstamp's AWS side, set up with direct API calls. Idempotent; seconds.
+
+    uv run --with boto3 python scripts/aws_setup.py          # everything
+    uv run --with boto3 python scripts/aws_setup.py --code   # just the API's code
+
+- Table "workstamp" (ca-central-1): key pk, pay per request, entries expire by "expires",
+  point-in-time recovery and deletion protection on. Holds sign-in codes, rate counters and
+  encrypted client links, nothing else.
+- Mail: workstamp.dev verified for SES with DKIM (then: python scripts/namecheap.py dkim).
+- Lambda "workstamp-api" (server/lambda.mjs): Node 22, arm64, function URL. workstamp.dev/api/*
+  is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as
+  workstamp.dev and write its own logs (kept 14 days). At most 20 run at once.
+- Settings from .env: STRIPE_SECRET_KEY (a restricted live key once live), WORKSTAMP_SIGNING_KEY.
+- Budget: $10 a month for everything tagged project=workstamp, alerts to ALERT_EMAIL.
+Writes aws/names.json (no secrets).
+"""
+
+import io
+import json
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import boto3
+
+ROOT = Path(__file__).resolve().parent.parent
+REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstamp-api", "workstamp", "workstamp.dev"
+TAGS = {"project": "workstamp"}
+session = boto3.Session(region_name=REGION)
+ACCOUNT = session.client("sts").get_caller_identity()["Account"]
+db, iam, lam, logs, ses, budgets = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets"))
+
+
+def env() -> dict:
+    code = "process.stdout.write(JSON.stringify(process.env))"
+    return json.loads(subprocess.run(["node", "--env-file=.env", "-e", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+
+
+def table():
+    try:
+        db.describe_table(TableName=TABLE)
+    except db.exceptions.ResourceNotFoundException:
+        db.create_table(TableName=TABLE, AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+                        KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}], BillingMode="PAY_PER_REQUEST",
+                        DeletionProtectionEnabled=True, Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])
+        db.get_waiter("table_exists").wait(TableName=TABLE)
+    ttl = db.describe_time_to_live(TableName=TABLE)["TimeToLiveDescription"]
+    if ttl.get("TimeToLiveStatus") not in ("ENABLED", "ENABLING"):
+        db.update_time_to_live(TableName=TABLE, TimeToLiveSpecification={"Enabled": True, "AttributeName": "expires"})
+    db.update_continuous_backups(TableName=TABLE, PointInTimeRecoverySpecification={"PointInTimeRecoveryEnabled": True})
+
+
+def mail():
+    try:
+        ses.get_email_identity(EmailIdentity=DOMAIN)
+    except ses.exceptions.NotFoundException:
+        ses.create_email_identity(EmailIdentity=DOMAIN, Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])
+    status = ses.get_email_identity(EmailIdentity=DOMAIN)["DkimAttributes"]["Status"]
+    print("SES DKIM:", status, "" if status == "SUCCESS" else "(run: python scripts/namecheap.py dkim)")
+
+
+def build() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("package.json", '{"type":"module"}')
+        z.writestr("index.mjs", 'export { handler } from "./server/lambda.mjs";\n')
+        for f in ["server/lambda.mjs", "server/app.mjs", "server/outside.mjs", "lib/tokens.mjs", "lib/store.mjs"]:
+            z.write(ROOT / f, f)
+    return buf.getvalue()
+
+
+def role() -> str:
+    trust = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
+    try:
+        arn = iam.get_role(RoleName=NAME)["Role"]["Arn"]
+    except iam.exceptions.NoSuchEntityException:
+        arn = iam.create_role(RoleName=NAME, AssumeRolePolicyDocument=json.dumps(trust), Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])["Role"]["Arn"]
+        time.sleep(10)
+    policy = {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Resource": f"arn:aws:dynamodb:{REGION}:{ACCOUNT}:table/{TABLE}",
+         "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]},
+        {"Effect": "Allow", "Resource": f"arn:aws:ses:{REGION}:{ACCOUNT}:identity/{DOMAIN}", "Action": ["ses:SendEmail"]},
+        {"Effect": "Allow", "Resource": f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/aws/lambda/{NAME}:*", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"]},
+    ]}
+    iam.put_role_policy(RoleName=NAME, PolicyName="api", PolicyDocument=json.dumps(policy))
+    return arn
+
+
+def function(role_arn: str, code: bytes):
+    e = env()
+    missing = [k for k in ("STRIPE_SECRET_KEY", "WORKSTAMP_SIGNING_KEY") if not e.get(k)]
+    if missing:
+        sys.exit(".env is missing " + ", ".join(missing))
+    variables = {"STRIPE_SECRET_KEY": e["STRIPE_SECRET_KEY"], "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
+                 "WORKSTAMP_TABLE": TABLE, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on")}
+    group = f"/aws/lambda/{NAME}"
+    try:
+        logs.create_log_group(logGroupName=group, tags=TAGS)
+    except logs.exceptions.ResourceAlreadyExistsException:
+        pass
+    logs.put_retention_policy(logGroupName=group, retentionInDays=14)
+    config = dict(Role=role_arn, Runtime="nodejs22.x", Handler="index.handler", MemorySize=512, Timeout=20,
+                  Environment={"Variables": variables}, LoggingConfig={"LogFormat": "Text", "LogGroup": group})
+    try:
+        lam.get_function(FunctionName=NAME)
+    except lam.exceptions.ResourceNotFoundException:
+        for attempt in range(6):
+            try:
+                lam.create_function(FunctionName=NAME, Code={"ZipFile": code}, Architectures=["arm64"], Tags=TAGS, **config)
+                break
+            except lam.exceptions.InvalidParameterValueException:
+                if attempt == 5:
+                    raise
+                time.sleep(5)
+        lam.get_waiter("function_active_v2").wait(FunctionName=NAME)
+    else:
+        lam.update_function_configuration(FunctionName=NAME, **config)
+        lam.get_waiter("function_updated_v2").wait(FunctionName=NAME)
+        update_code(code)
+    try:
+        lam.put_function_concurrency(FunctionName=NAME, ReservedConcurrentExecutions=20)
+    except lam.exceptions.InvalidParameterValueException as err:
+        print("concurrency cap not set:", err)
+
+
+def update_code(code: bytes):
+    lam.update_function_code(FunctionName=NAME, ZipFile=code, Architectures=["arm64"])
+    lam.get_waiter("function_updated_v2").wait(FunctionName=NAME)
+
+
+def url() -> str:
+    try:
+        out = lam.get_function_url_config(FunctionName=NAME)
+    except lam.exceptions.ResourceNotFoundException:
+        out = lam.create_function_url_config(FunctionName=NAME, AuthType="NONE")
+    for sid, extra in (("url", {"Action": "lambda:InvokeFunctionUrl", "FunctionUrlAuthType": "NONE"}),
+                       ("url-invoke", {"Action": "lambda:InvokeFunction", "InvokedViaFunctionUrl": True})):
+        try:
+            lam.add_permission(FunctionName=NAME, StatementId=sid, Principal="*", **extra)
+        except lam.exceptions.ResourceConflictException:
+            pass
+    return out["FunctionUrl"].rstrip("/")
+
+
+def budget():
+    name = "workstamp-monthly"
+    try:
+        budgets.describe_budget(AccountId=ACCOUNT, BudgetName=name)
+        return
+    except budgets.exceptions.NotFoundException:
+        pass
+    to = [{"SubscriptionType": "EMAIL", "Address": env()["ALERT_EMAIL"]}]
+    budgets.create_budget(AccountId=ACCOUNT, Budget={
+        "BudgetName": name, "BudgetLimit": {"Amount": "10", "Unit": "USD"}, "TimeUnit": "MONTHLY", "BudgetType": "COST",
+        "CostFilters": {"TagKeyValue": ["user:project$workstamp"]}},
+        NotificationsWithSubscribers=[
+            {"Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80}, "Subscribers": to},
+            {"Notification": {"NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100}, "Subscribers": to}])
+
+
+if __name__ == "__main__":
+    if "--code" in sys.argv:
+        update_code(build())
+        sys.exit(print("code updated"))
+    table()
+    mail()
+    function(role(), build())
+    api = url()
+    budget()
+    (ROOT / "aws" / "names.json").write_text(json.dumps({"region": REGION, "account": ACCOUNT, "table": TABLE, "api": api}, indent=2) + "\n")
+    print("api", api)

@@ -19,10 +19,12 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
     async subscriptionsFor(email) {
       const out = [];
       for (const c of await customersFor(email)) {
-        const subs = (await call(`/subscriptions?customer=${c.id}&status=all&limit=20&expand[]=data.items.data.price.product`)).data;
+        const subs = (await call(`/subscriptions?customer=${c.id}&status=all&limit=20`)).data;
         for (const s of subs) {
           const item = s.items.data[0];
-          out.push({ id: s.id, status: s.status, plan: item?.price?.product?.metadata?.plan ?? null, seats: item?.quantity ?? 1, periodEnd: (s.current_period_end ?? item?.current_period_end ?? 0) * 1000 });
+          // The plan is the first part of the price's lookup key (solo_a_month), set by scripts/stripe_setup.mjs.
+          const plan = item?.price?.lookup_key?.split("_")[0] ?? null;
+          out.push({ id: s.id, status: s.status, plan, seats: item?.quantity ?? 1, periodEnd: (s.current_period_end ?? item?.current_period_end ?? 0) * 1000 });
         }
       }
       return out;
