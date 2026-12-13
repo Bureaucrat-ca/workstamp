@@ -60,7 +60,16 @@ export function recordSession({ agent = "claude-code", ...session }) {
   recordPayloads(agent, samplePayloads(session));
 }
 
+// Through the real hook, one hooks/record.sh per event, with everything it does besides writing
+// (the background sync when signed in): what the black-box tests need from a recorded session.
+export async function recordSessionViaHook({ agent = "claude-code", ...session }) {
+  const { hook } = await import("./recorders.mjs");
+  for (const { ms, p, zone } of samplePayloads(session)) hook(agent, p, { ...process.env, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: zone });
+}
+
 if (process.argv[1]?.endsWith("sample.mjs")) {
   const [id, cwd, start, minutes, ...files] = process.argv.slice(2);
-  recordSession({ id, cwd, start, minutes: Number(minutes), files });
+  const session = { id, cwd, start, minutes: Number(minutes), files };
+  if (process.env.WORKSTUB_SAMPLE_VIA_HOOK === "1") await recordSessionViaHook(session);
+  else recordSession(session);
 }
