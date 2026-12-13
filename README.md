@@ -65,7 +65,7 @@ Everything stays in `~/.workstamp` as plain JSON lines you can read.
 
 | Recorded | Never recorded |
 | --- | --- |
-| When each event happened | Prompts and replies |
+| When each event happened, with the computer's UTC offset | Prompts and replies |
 | Which tool ran | Code and file contents |
 | Paths of files touched | Command output |
 | Program names, such as `npm test` | Full commands and arguments |

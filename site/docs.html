@@ -78,7 +78,7 @@ workstamp make acme all</code></pre>
 
 <h2 id="hours">Hours</h2>
 <p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> or the app and change any entry before you send.</p>
-<p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; Professional's scheduled documents follow the time zone of the computer that last changed your settings. If your computer's time zone changes while you travel, work near midnight can move to the next or previous day; check it before you send. Daylight saving changes nothing: hours are the time that actually passed.</p>
+<p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; Professional's scheduled documents follow the time zone of the computer that last changed your settings. Each piece of work keeps the day it had where it was recorded, so travelling doesn't move it. Daylight saving changes nothing: hours are the time that actually passed.</p>
 <p>Two sessions at the same time, for one client or two, are each billed as recorded. <code>workstamp hours</code>, <code>workstamp entries</code> and the app point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
 <p>Invoices round each line's amount to the cent; the subtotal is the sum of the lines, and each tax is rounded on the subtotal.</p>
 
@@ -86,7 +86,7 @@ workstamp make acme all</code></pre>
 <p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
 <div class="scroll"><table>
 <tr><th>Recorded</th><th>Never recorded</th></tr>
-<tr><td>When each event happened</td><td>Prompts and replies</td></tr>
+<tr><td>When each event happened, with the computer's UTC offset</td><td>Prompts and replies</td></tr>
 <tr><td>Which tool ran</td><td>Code and file contents</td></tr>
 <tr><td>Paths of files touched</td><td>Command output</td></tr>
 <tr><td>Program names, such as <code>npm test</code></td><td>Full commands and arguments</td></tr>

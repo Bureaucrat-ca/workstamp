@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { recordSession } from "./sample.mjs";
+import { offsetAt, recordSession } from "./sample.mjs";
 import { api } from "../lib/api.mjs";
 import { localBook } from "../lib/book-local.mjs";
 import { dayEntries } from "../lib/deliver.mjs";
@@ -31,7 +31,7 @@ const NOW = () => new Date("2027-04-01T15:00:00Z");
 function recordAt(id, cwd, times) {
   times.forEach((t, i) => spawnSync("sh", [HOOK, "claude-code"], {
     input: JSON.stringify(i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
-    env: { ...process.env, WORKSTAMP_NOW: new Date(t).toISOString() },
+    env: { ...process.env, WORKSTAMP_NOW: new Date(t).toISOString(), WORKSTAMP_OFFSET: offsetAt(t) },
   }));
 }
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
@@ -186,9 +186,59 @@ describe("time zones between this computer and the account", () => {
     assert.equal((await preview(inVancouver, "Alder", "2026-12-01", "2026-12-31")).hours, 1);
   });
 
-  test("travelling: a session synced again from another time zone replaces its entries, it isn't billed twice", async () => {
+  test("the hook records the computer's UTC offset with each event; it stays on the computer", async () => {
+    const home = fresh();
+    spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify({ session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }), env: { ...process.env, WORKSTAMP_NOW: "", WORKSTAMP_OFFSET: "" } });
+    const [s] = sessions();
+    const line = JSON.parse(execFileSync("cat", [s.path], { encoding: "utf8" }));
+    assert.equal(line.z, execFileSync("date", ["+%z"], { encoding: "utf8" }).trim());
+    assert.ok(s.chain.ok);
+    const [entry] = dayEntries(s);
+    assert.ok(!JSON.stringify(entry).includes(line.z) && !("z" in entry), "entries (what syncs) carry the day, not the offset");
+    void home;
+  });
+
+  test("travelling: entry days and your changes stay where the work was recorded", async () => {
     fresh();
     recordSession({ id: "late", cwd: "/work/a", start: "2026-11-30T21:30:00-05:00", minutes: 120 }); // 21:30 to 23:30 in Toronto
+    recordSession({ id: "flight", cwd: "/work/a", start: "2026-12-02T23:30:00-05:00", minutes: 60 }); // 23:30 to 00:30, the night before the flight
+    const call = api(localBook(), { now: NOW });
+    await forClient(call, "Alder", ["late", "flight"]);
+    const [late] = await entries(call, "2026-11-30", "2026-11-30", "Alder");
+    await call("PATCH", `/v1/entries/${key(late)}`, {}, { billable: false });
+    const before = (await entries(call, "2026-11-01", "2026-12-31", "Alder")).map((e) => [e.date, e.recorded, e.billable]);
+    assert.deepEqual(before, [["2026-11-30", 2, false], ["2026-12-02", 0.5, true], ["2026-12-03", 0.5, true]]);
+    for (const tz of ["Europe/Paris", "Asia/Tokyo", "Pacific/Honolulu"]) {
+      process.env.TZ = tz;
+      try { assert.deepEqual((await entries(call, "2026-11-01", "2026-12-31", "Alder")).map((e) => [e.date, e.recorded, e.billable]), before, tz); }
+      finally { process.env.TZ = "America/Toronto"; }
+    }
+  });
+
+  test("travelling mid-session: each event keeps the day of the zone it was recorded in", async () => {
+    fresh();
+    // 23:40 to 23:56 in Toronto, then the computer's zone becomes Vancouver's: 22:00 to 22:20 there,
+    // which is past midnight in Toronto.
+    recordAt("move", "/work/a", every("2026-12-04T23:40:00-05:00", 16));
+    process.env.TZ = "America/Vancouver";
+    try { recordAt("move", "/work/a", every("2026-12-04T22:00:00-07:00", 20)); } finally { process.env.TZ = "America/Toronto"; }
+    const days = dayEntries(sessions()[0]).map((e) => [e.date, Math.round(e.recorded / 6e4)]);
+    assert.deepEqual(days, [["2026-12-04", 40]], "all on Dec 4, where it was recorded, though it ran past midnight in Toronto");
+  });
+
+  test("sessions recorded before the offset was kept follow the computer's zone, as before", async () => {
+    fresh();
+    recordSession({ id: "old", cwd: "/work/a", start: "2026-11-30T21:30:00-05:00", minutes: 120, zone: false });
+    assert.ok(!("z" in JSON.parse(execFileSync("head", ["-1", sessions()[0].path], { encoding: "utf8" }))));
+    assert.deepEqual(dayEntries(sessions()[0]).map((e) => e.date), ["2026-11-30"]);
+    process.env.TZ = "Europe/Paris";
+    try { assert.deepEqual(dayEntries(sessions()[0]).map((e) => e.date), ["2026-12-01"]); } finally { process.env.TZ = "America/Toronto"; }
+  });
+
+  test("travelling: a session synced again from another time zone replaces its entries, it isn't billed twice", async () => {
+    fresh();
+    // Recorded before offsets were kept, so its days move with the computer's zone.
+    recordSession({ id: "late", cwd: "/work/a", start: "2026-11-30T21:30:00-05:00", minutes: 120, zone: false }); // 21:30 to 23:30 in Toronto
     recordKey({ make: true });
     const d = device(), me = { id: d.id, public: d.publicKey }, keyfp = fingerprint(recordKey().key);
     const { rec } = accountOf([]);
@@ -225,6 +275,33 @@ describe("time zones between this computer and the account", () => {
     assert.deepEqual(mails, ["Workstamp: Alder, invoice for Nov 30, 2026 to Dec 6, 2026", "Workstamp: Alder, invoice for Dec 7, 2026 to Dec 13, 2026"], mails.join("\n"));
     assert.equal(periods.length, 2, JSON.stringify(periods));
   });
+});
+
+test("delivered periods keep their days: the client's copy 48 hours later, and the next period, even after the account's zone moves 14 hours", async () => {
+  fresh();
+  recordSession({ id: "sun", cwd: "/work/a", start: "2026-12-06T10:00:00-05:00", minutes: 60 }); // Sunday, the week's last day
+  recordSession({ id: "mon", cwd: "/work/a", start: "2026-12-07T10:00:00-05:00", minutes: 30 }); // Monday, the next week
+  const raw = await localBook().recorded("2026-11-01", "2026-12-31");
+  const store = memoryStore(), mails = [], signed = [];
+  let now = Date.parse("2026-12-08T15:00:00Z");
+  const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(`${to}: ${subject}`); }, now: () => now, sign: (p) => { signed.push(p); return "x"; }, signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
+  await store.put(`entries#${sha(EMAIL)}#2026-12`, Object.fromEntries(raw.map((e) => [e.key, e])));
+  const assignments = Object.fromEntries(raw.map((e) => [e.session, { client: "Alder", place: e.place, at: "2026-11-01T00:00:00Z" }]));
+  await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, email: "ap@alder.example", sendToClient: true, opened: "2026-11-30T15:00:00Z", schedule: { timesheet: "off", report: "off", invoice: "week" } } }, profile: { from: "Maya", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
+  await rec.deliver(EMAIL);
+  assert.deepEqual(mails, [`${EMAIL}: Workstamp: Alder, invoice for Nov 30, 2026 to Dec 6, 2026`]);
+  const a = await store.get(`acct#${sha(EMAIL)}`);
+  a.config.profile.tz = "Asia/Tokyo"; // fourteen hours ahead of Toronto
+  await store.put(`acct#${sha(EMAIL)}`, a);
+  now = Date.parse("2026-12-10T16:00:00Z");
+  await rec.deliver(EMAIL);
+  assert.deepEqual(mails.slice(1), ["ap@alder.example: Maya: invoice, Nov 30, 2026 to Dec 6, 2026"]);
+  const approve = signed.find((p) => p.kind === "approve");
+  assert.deepEqual(approve.docs.map((d) => [d.first, d.last]), [["2026-11-30", "2026-12-06"]]);
+  assert.equal(approve.hours, 1, "Monday's work isn't in the copy of the week before");
+  now = Date.parse("2026-12-15T16:00:00Z");
+  await rec.deliver(EMAIL);
+  assert.deepEqual(mails.slice(2), [`${EMAIL}: Workstamp: Alder, invoice for Dec 7, 2026 to Dec 13, 2026`], "the next week starts on Monday, Dec 7, not a day later");
 });
 
 test("workstamp hours: its amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", () => {

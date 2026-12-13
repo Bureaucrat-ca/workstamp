@@ -15,7 +15,12 @@ if [ -z "$now" ]; then
   case $now in *.[0-9][0-9][0-9]*) now=$(printf '%s' "$now" | cut -c1-23)Z ;; *) now=$(date -u +%Y-%m-%dT%H:%M:%S).000Z ;; esac
 fi
 
-out=$(LC_ALL=C awk -v agent="$agent" -v now="$now" -f "$dir/record.awk" 2>/dev/null) || exit 0
+# The computer's UTC offset (-0500), kept with each event so the day it falls on never moves when
+# the computer's time zone changes later (travel). It stays in the record on this computer.
+zone=${WORKSTAMP_OFFSET-$(date +%z 2>/dev/null)}
+[ -n "$zone" ] || zone=$(date +%z 2>/dev/null)
+
+out=$(LC_ALL=C awk -v agent="$agent" -v now="$now" -v zone="$zone" -f "$dir/record.awk" 2>/dev/null) || exit 0
 [ -n "$out" ] || exit 0
 name=$(printf '%s\n' "$out" | sed -n 1p)
 event=$(printf '%s\n' "$out" | sed -n 2p)

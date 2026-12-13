@@ -14,7 +14,7 @@
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
-import { DOCS, localDate } from "../lib/deliver.mjs";
+import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { formats, localeOf, t } from "../lib/i18n.mjs";
@@ -155,7 +155,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const me = a.config.profile;
     const token = sign({
       kind: "approve", acct: sha(a.email), id: doc.id, client: name, from: me.from || "", locale: localeOf(c, me),
-      docs: items.map((i) => ({ doc: i.doc, number: i.doc === "invoice" ? i.period.number ?? doc.number ?? undefined : undefined, first: localDate(i.period.from), last: localDate(new Date(Date.parse(i.period.until) - 1)) })),
+      docs: items.map((i) => ({ doc: i.doc, number: i.doc === "invoice" ? i.period.number ?? doc.number ?? undefined : undefined, ...daysOf(i.period) })),
       files: files.filter(([n]) => !n.endsWith(".json")).map(([, data]) => sha(data)),
       hours: doc.hours ?? undefined, total: doc.total ?? undefined, currency: doc.total != null ? doc.currency : undefined,
       exp: now() + APPROVE_DAYS * 864e5,
@@ -187,7 +187,8 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   async function build(a, name, doc, period, number) {
     const c = a.config.clients[name];
     const me = a.config.profile;
-    const all = await entriesFor(a.email, period.from, period.until);
+    const { first, last } = daysOf(period);
+    const all = await entriesFor(a.email, first, last);
     const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, name, period });
     const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
     a.numbers = { seq: me.seq, numbers: me.numbers };
@@ -210,6 +211,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
         const t = a.ledger[name][doc];
         t.periods.push({ ...period });
         t.next = period.until;
+        t.nextDay = localDate(period.until);
       }
       await saveAccount(a);
       for (const [name, c] of Object.entries(a.config.clients)) {
@@ -239,7 +241,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
           const id = randomBytes(6).toString("hex");
           const hours = invoice ? Math.round(invoice.lines.reduce((s, l) => s + l.hours, 0) * 100) / 100 : undefined;
           const sent = await mailDocuments(a, name, c, ready, copies, true, { id, number: invoice?.number, hours, total: invoice?.total, currency: invoice?.currency });
-          const days = ready.flatMap((r) => [localDate(r.period.from), localDate(new Date(Date.parse(r.period.until) - 1))]).sort();
+          const days = ready.flatMap((r) => Object.values(daysOf(r.period))).sort();
           a.documents = [...(a.documents || []), { id, made: at.toISOString(), client: name, from: days[0], to: days.at(-1), number: invoice?.number || null, files: copies.map(([n]) => n).filter((n) => !n.endsWith(".json")), sent: { ...sent, at: at.toISOString() }, scheduled: true }].slice(-500);
         }
         for (const r of ready) r.period.clientSent = at.toISOString();
