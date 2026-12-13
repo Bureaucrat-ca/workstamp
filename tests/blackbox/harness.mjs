@@ -48,11 +48,17 @@ export async function startServer() {
 // A user: their own home folder, work folder, documents folder and CLI pointed at the server.
 export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
-  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_OUT: join(dir, "out"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "" };
+  // The agents' own folders (their transcripts, for workstub import) are the user's too, never this computer's.
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_OUT: join(dir, "out"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex") };
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
   const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTUB_TEST_CLOCK: String(server.offset()) } : env);
   const ws = (...args) => {
     const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: clocked(), encoding: "utf8", timeout: 30_000 });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
+  // A command answering its questions as if typed in a terminal (WORKSTUB_TTY=1), one line each.
+  const typed = (lines, ...args) => {
+    const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: { ...clocked(), WORKSTUB_TTY: "1" }, input: lines.map((l) => l + "\n").join(""), encoding: "utf8", timeout: 30_000 });
     return { code: r.status, out: r.stdout + r.stderr };
   };
   // A session with real duration (billable time), its events at the given times.
@@ -61,6 +67,8 @@ export function user(server) {
     if (r.status !== 0) throw new Error(r.stderr);
   };
   const hook = (agent, payload) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env, encoding: "utf8" });
+  // The hook at a given time, with the computer's UTC offset then (z).
+  const hookAt = (agent, payload, ms, z) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env: { ...env, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: z }, encoding: "utf8" });
   // A whole session as a coding agent would report it, at real times spaced by `gapMin` minutes.
   const session = (agent, id, cwd, files) => {
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" });
@@ -69,7 +77,7 @@ export function user(server) {
     hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
   };
-  return { dir, env, out: join(dir, "out"), ws, hook, session, record, work };
+  return { dir, env, out: join(dir, "out"), ws, typed, hook, hookAt, session, record, work };
 }
 
 // Signs a user in through the CLI, reading the code from the fake mailbox.

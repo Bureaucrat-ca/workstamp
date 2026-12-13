@@ -1,0 +1,12 @@
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"start","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","source":"startup","t":"2026-12-13T22:00:22.777Z","transcript":"/home/dev/.claude/projects/-home-dev-acme/a7f00dfe-69be-4778-b366-dc1fd810209b.jsonl","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"prompt","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:23.748Z","z":"-0500"}
+{"agent":"claude-code","cmd":["ls"],"cwd":"/home/dev/acme","ev":"tool","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:26.646Z","tool":"Bash","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"tool","files":["/home/dev/acme/a.txt"],"session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:27.462Z","tool":"Write","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"tool","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:29.201Z","tool":"Agent","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"tool","files":["/home/dev/acme/a.txt"],"session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:29.943Z","tool":"Read","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"stop","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:31.498Z","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"prompt","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:31.569Z","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"tool","files":["/home/dev/acme/a.txt"],"session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:32.848Z","tool":"Read","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"tool","files":["/home/dev/acme/a.txt"],"session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:33.716Z","tool":"Edit","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"stop","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:35.031Z","z":"-0500"}
+{"agent":"claude-code","cwd":"/home/dev/acme","ev":"end","reason":"other","session":"a7f00dfe-69be-4778-b366-dc1fd810209b","t":"2026-12-13T22:00:35.220Z","transcript":"/home/dev/.claude/projects/-home-dev-acme/a7f00dfe-69be-4778-b366-dc1fd810209b.jsonl","z":"-0500"}
