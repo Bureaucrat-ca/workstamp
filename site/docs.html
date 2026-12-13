@@ -3,39 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Docs · Workstamp</title>
-<meta name="description" content="Install Workstamp, record sessions, write reports and check them.">
-<meta name="description" content="What Workstamp keeps on your computer, and the little that reaches us.">
+<title>Documentation · Workstamp</title>
+<meta name="description" content="Install Workstamp, record sessions, and make timesheets, work reports and invoices from them.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/legal.css">
-</head>
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<main>
-<a class="brand" href="/" aria-label="Workstamp, home"><svg width="150" height="38" viewBox="0 0 172 44" aria-hidden="true"><rect x="1.5" y="1.5" width="169" height="41" fill="none" stroke="currentColor" stroke-width="3"/><rect x="6" y="6" width="160" height="32" fill="none" stroke="currentColor" stroke-width="1"/><text x="86" y="27.5" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="15" letter-spacing="3.4" fill="currentColor">WORKSTAMP</text></svg></a>
-<h1>Docs</h1>
-<p class="muted">Install the plugin, record sessions, and turn them into reports your clients can check.</p>
-<p class="toc"><a href="#install">Install</a><a href="#use">Use</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#plans">Open source and paid</a></p>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+  <nav aria-label="Main"><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1>Documentation</h1>
+<p class="toc"><a href="#install">Install</a><a href="#start">Getting started</a><a href="#commands">Commands</a><a href="#hours">Hours</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#professional">Professional</a></p>
 
 <h2 id="install">Install</h2>
-<p>Workstamp needs Node.js 20 or later on your PATH.</p>
-<p><strong>Claude Code</strong>: send these as two separate messages.</p>
+<p>Workstamp has two parts: a plugin for your coding agent, which records sessions, and the <code>workstamp</code> command, which makes documents from them. Neither needs Node.js.</p>
+<h3>Claude Code</h3>
+<p>Send these as two separate prompts:</p>
 <pre><code>/plugin marketplace add bureaucrat-ca/workstamp
 /plugin install workstamp@workstamp</code></pre>
-<p><strong>Codex</strong>: in a terminal, then open Codex, type <code>/hooks</code> and trust Workstamp's hooks.</p>
+<h3>Codex</h3>
+<p>In a terminal, then open Codex, type <code>/hooks</code> and trust Workstamp's hooks:</p>
 <pre><code>codex plugin marketplace add bureaucrat-ca/workstamp
 codex plugin add workstamp@workstamp</code></pre>
 <p>Recording starts with your next session.</p>
+<h3>The command</h3>
+<pre><code>curl -fsSL https://workstamp.dev/install.sh | sh</code></pre>
+<p>This downloads the binary for your system (macOS, Linux, or Windows with Git Bash) from the <a href="https://github.com/bureaucrat-ca/workstamp/releases">GitHub releases</a>, checks it against the release's <code>SHA256SUMS</code>, and puts it in <code>~/.local/bin</code>. You can also download it yourself from the releases page. Inside your agent, the plugin's skills run the same command for you.</p>
 
-<h2 id="use">Use</h2>
-<p>In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> lists sessions and writes reports. In a terminal, the same commands run with <code>npx workstamp</code>:</p>
-<pre><code>npx workstamp log --since 2026-12-01
-npx workstamp client add northwind ~/clients/northwind --rate 110
-npx workstamp report --client northwind --since 2026-12-01
-npx workstamp verify northwind-2026-12.md</code></pre>
-<p>Sessions belong to a client by folder: everything recorded under that path counts for them. Reports are written as Markdown and CSV. Hours are active time, with gaps of more than ten minutes left out, rounded to the quarter hour.</p>
+<h2 id="start">Getting started</h2>
+<pre><code>workstamp setup --from "Your business"
+workstamp client add acme ~/work/acme --rate 110 --email billing@acme.example
+workstamp log
+workstamp make acme all</code></pre>
+<p>Sessions belong to a client by folder: everything recorded under that path counts for them. In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
+
+<h2 id="commands">Commands</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>setup --from "Name" [--currency CAD] [--due-days 15]</code></td><td>Your name or business on invoices, currency and payment terms.</td></tr>
+<tr><td><code>client add &lt;name&gt; &lt;folder&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, and <code>--send-to-client</code>.</td></tr>
+<tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules.</td></tr>
+<tr><td><code>log [--client name] [--since 2026-12-01]</code></td><td>Recorded sessions with active time and summaries.</td></tr>
+<tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
+<tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
+<tr><td><code>hours &lt;client&gt; &lt;session&gt; &lt;date&gt; &lt;hours|reset&gt;</code></td><td>Changes the billable hours of one entry.</td></tr>
+<tr><td><code>make &lt;client&gt; &lt;timesheet|report|invoice|all&gt; [--period …]</code></td><td>Makes documents now. With Professional, <code>--email</code> sends them to you and <code>--to-client</code> to the client.</td></tr>
+<tr><td><code>verify [invoice.json]</code></td><td>Checks your records, or an invoice against them.</td></tr>
+<tr><td><code>login [email]</code>, <code>logout</code></td><td>Signs in with a code sent by email; there's no password.</td></tr>
+<tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstamp Professional.</td></tr>
+<tr><td><code>status</code></td><td>Professional: what's been sent and when the next delivery is.</td></tr>
+<tr><td><code>sync</code></td><td>Professional: sends new work to your account. Runs by itself while you work.</td></tr>
+<tr><td><code>key [--use &lt;recovery code&gt;]</code></td><td>Professional: shows your record key's recovery code, or uses it on another computer.</td></tr>
+</table></div>
+<p>Periods: <code>current</code> (so far), <code>last</code>, or any date inside the period. Weeks start on Monday.</p>
+
+<h2 id="hours">Hours</h2>
+<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> and change any entry before you send.</p>
 
 <h2 id="recorded">What's recorded</h2>
 <p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
@@ -49,20 +74,24 @@ npx workstamp verify northwind-2026-12.md</code></pre>
 </table></div>
 
 <h2 id="verify">Verification</h2>
-<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. A report lists each session with the hash at the end of its chain, and one root hash over all of them.</p>
-<p><code>npx workstamp verify report.md</code> checks the report against your records. It confirms:</p>
-<ul>
-<li>the records haven't been changed, removed or reordered since the report was written;</li>
-<li>the report lists exactly those sessions.</li>
-</ul>
-<p>With a paid plan, each invoice is stamped: our server signs the hash of its records and of the invoice itself, with the time. That shows neither changed after that time. Clients can check it from the link you send.</p>
-<p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded. Work done outside a recorded session isn't in the chain.</p>
+<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Invoices and reports list the sessions behind them with one root hash over all of them. <code>workstamp verify invoice.json</code> confirms the records haven't been changed, removed or reordered since, and that the invoice lists exactly those sessions.</p>
+<p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded.</p>
 
-<h2 id="plans">Open source and paid</h2>
-<p>The recorder, summaries, reports and local verification are MIT-licensed and free. They work without an account and make no network requests.</p>
-<p>Paid plans add stamped invoices (<code>workstamp invoice --client acme --link</code>) and links clients can open and check. Shared invoices are encrypted on your computer; we store only the encrypted copy. Sign in with <code>workstamp login</code>, pick a plan with <code>workstamp plan</code>. See <a href="/privacy">Privacy</a>.</p>
-<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a> · <a href="#" data-consent>Analytics</a></p>
+<h2 id="professional">Workstamp Professional</h2>
+<p>US$29 a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
+<p>Each computer syncs its work to your account: your settings, and one readable entry per session and day (times, hours, summary). The full session record is sent too, encrypted with a record key only you hold. Sessions outside a client's folder never leave the computer. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied.</p>
+<pre><code>workstamp login you@example.com
+workstamp plan --start
+workstamp client acme --invoice month --send-to-client
+workstamp sync
+workstamp status</code></pre>
+<p>The first sync makes your record key. Save its recovery code (<code>workstamp key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstamp key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
+<p>See <a href="/privacy">Privacy</a> for what the server keeps. You can also start the plan from your <a href="/account">account</a>.</p>
 </main>
+<footer class="site-f"><div class="wrap">
+  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
 <script src="/analytics.js" defer></script>
 </body>
 </html>

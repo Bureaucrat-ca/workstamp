@@ -48,3 +48,21 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   assert.deepEqual(p.errors, ["Failed to load resource: the server responded with a status of 400 (Bad Request)"]);
   await p.close();
 });
+
+test("the homepage offers the install commands before the demo, the install script and sample files", async () => {
+  const p = await page({ width: 390 });
+  await p.goto(server.url + "/");
+  const top = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top + scrollY);
+  assert.ok(await top("#install") < await top(".term"), "install comes first on a phone");
+  assert.match(await p.textContent("#install"), /curl -fsSL https:\/\/workstamp\.dev\/install\.sh \| sh/);
+  const script = await (await fetch(server.url + "/install.sh")).text();
+  assert.match(script, /^#!\/bin\/sh/);
+  for (const f of ["timesheet.xlsx", "work-report.pdf", "invoice.pdf"]) {
+    assert.ok(await p.$(`a[href='/samples/${f}'][download]`), f);
+    const res = await fetch(server.url + "/samples/" + f);
+    assert.equal(res.status, 200, f);
+    assert.ok((await res.arrayBuffer()).byteLength > 1000, f);
+  }
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

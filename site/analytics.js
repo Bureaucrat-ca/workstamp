@@ -4,7 +4,7 @@
 //
 // Where a visit came from (UTM tags, the linking site) is kept for this tab only, so a visitor
 // who says yes on a later page is still credited to the ad that brought them.
-// Events: install_click, github_click, sign_in, checkout_start, plan_active; the price test's
+// Events: install_click (copy buttons), github_click, sign_in, checkout_start, plan_active; a stored
 // variant goes along as price_variant.
 (() => {
   const ID = "G-LLE8S1J4MG";
@@ -42,7 +42,7 @@
     box.setAttribute("aria-label", "Analytics");
     box.innerHTML = '<p>Can we count your visit with Google Analytics? <a href="/privacy#analytics">Details</a></p><div><button type="button" data-a="no">No</button><button type="button" data-a="yes">Yes</button></div>';
     const css = document.createElement("style");
-    css.textContent = "#ws-consent{position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin-left:auto;z-index:50;background:#fdfdfb;color:#161616;border:1.5px solid #161616;padding:14px 16px;font:14px/1.5 'IBM Plex Sans',system-ui,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#ws-consent p{margin:0;flex:1 1 220px}#ws-consent a{color:inherit}#ws-consent div{display:flex;gap:8px}#ws-consent button{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;border:1px solid #161616;border-radius:0;min-height:40px;padding:0 16px;cursor:pointer;background:transparent;color:#161616}#ws-consent button[data-a=yes]{background:#161616;color:#fff}#ws-consent button:hover{border-color:#0c6b4c}";
+    css.textContent = "#ws-consent{position:fixed;left:16px;right:16px;bottom:16px;max-width:420px;margin-left:auto;z-index:50;background:#fff;color:#24292f;border:1px solid #d0d7de;border-radius:6px;padding:12px 16px;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#ws-consent p{margin:0;flex:1 1 220px}#ws-consent a{color:#17633f}#ws-consent div{display:flex;gap:8px}#ws-consent button{font-family:inherit;font-size:14px;font-weight:500;line-height:20px;border:1px solid #d0d7de;border-radius:6px;min-height:32px;padding:5px 16px;cursor:pointer;background:#f6f8fa;color:#24292f}#ws-consent button:hover{background:#eaeef2}#ws-consent button[data-a=yes]{background:#17633f;border-color:rgba(27,31,36,.15);color:#fff}";
     box.prepend(css);
     box.addEventListener("click", (e) => {
       const a = e.target.closest("button")?.dataset.a;

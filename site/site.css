@@ -1,0 +1,104 @@
+/* Workstamp site: one design system for every page. Tokens follow GitHub Primer. */
+:root{
+  --bg:#fff; --fg:#24292f; --muted:#57606a; --border:#d0d7de; --subtle:#f6f8fa; --accent:#17633f;
+  --term-bg:#171b20; --term-fg:#dde3e9; --term-cmd:#79d9a5; --term-dim:#8c959f; --danger:#cf222e;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --r:6px; --w:1040px; --pad:24px;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--sans)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code,pre,kbd{font-family:var(--mono)}
+:not(pre)>code{font-size:85%;background:var(--subtle);border:1px solid var(--border);border-radius:4px;padding:.1em .35em}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 var(--pad)}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+
+/* Header */
+.site-h{border-bottom:1px solid var(--border)}
+.site-h .wrap{height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--fg);font-weight:600;font-size:18px}
+.brand:hover{text-decoration:none}
+.brand svg{width:22px;height:22px;flex:none}
+.site-h nav{display:flex;gap:20px;font-size:14px}
+.site-h nav a{color:var(--fg)}
+.site-h nav a:hover{color:var(--accent);text-decoration:none}
+
+/* Type */
+h1{font-size:36px;line-height:1.2;font-weight:600;margin:0 0 16px;letter-spacing:-.01em}
+h2{font-size:24px;line-height:1.25;font-weight:600;margin:0 0 8px}
+h3{font-size:16px;font-weight:600;margin:24px 0 8px}
+p{margin:0 0 16px}
+.lead{font-size:18px;color:var(--muted)}
+section.block{padding:56px 0 0}
+section.block>.wrap>p.intro{color:var(--muted);max-width:640px}
+
+/* Buttons and inputs (Primer-like) */
+.btn,button{font:500 14px/20px var(--sans);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 16px;min-height:32px;border:1px solid var(--border);border-radius:var(--r);background:var(--subtle);color:var(--fg);cursor:pointer}
+.btn:hover,button:hover{background:#eaeef2;text-decoration:none}
+.btn-primary,button.btn-primary{background:var(--accent);border-color:rgba(27,31,36,.15);color:#fff}
+.btn-primary:hover,button.btn-primary:hover{background:#12512f}
+button:disabled{opacity:.6;cursor:default}
+input,textarea,select{font:16px/20px var(--sans);padding:7px 12px;border:1px solid var(--border);border-radius:var(--r);background:#fff;color:var(--fg);width:100%}
+input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(23,99,63,.3)}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+label:has(input[type=checkbox]){font-weight:400}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+
+/* Copyable command */
+.cmd{display:flex;align-items:center;border:1px solid var(--border);border-radius:var(--r);background:var(--subtle);margin:0 0 8px}
+.cmd code{flex:1;font-size:13.5px;line-height:20px;padding:9px 12px;white-space:pre;overflow-x:auto;background:none;border:0;border-radius:0}
+.copy{flex:none;width:36px;height:36px;min-height:0;padding:0;margin:2px;border:0;background:none;color:var(--muted)}
+.copy:hover{background:#eaeef2;color:var(--fg)}
+.copy .ok{display:none;color:var(--accent)}
+.copy.done .ok{display:inline}
+.copy.done .cp{display:none}
+
+/* Tabs (underline style, as in Primer UnderlineNav) */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:0 0 12px;overflow-x:auto}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;min-height:0;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs button:hover{background:none;color:var(--fg)}
+.js [role=tabpanel][hidden]{display:none}
+
+/* Tables */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:14px;font-weight:600;color:var(--muted)}
+.scroll{overflow-x:auto}
+
+/* Footer */
+.site-f{margin-top:72px;border-top:1px solid var(--border);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+.site-f .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px}
+.site-f nav{display:flex;flex-wrap:wrap;gap:6px 18px}
+.site-f a{color:var(--muted)}
+.site-f a:hover{color:var(--accent)}
+
+/* Docs, legal, account and contact pages */
+.doc{max-width:760px;padding-top:40px}
+.doc h2{margin-top:40px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.doc pre{background:var(--subtle);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;overflow-x:auto;font-size:13.5px;line-height:1.6;margin:0 0 16px}
+.doc ul{padding-left:24px;margin:0 0 16px}
+.doc li{margin:4px 0}
+.toc{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:0 0 8px}
+.form{display:grid;gap:4px;max-width:440px;margin:16px 0}
+.form button{justify-self:start;margin-top:12px}
+.err{color:var(--danger)}
+.trap{position:absolute;left:-9999px}
+
+@media (max-width:640px){
+  :root{--pad:16px}
+  h1{font-size:28px}
+  h2{font-size:20px}
+  .site-h nav{gap:14px}
+  section.block{padding-top:44px}
+  table.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--border)}
+  table.stack th{display:none}
+  table.stack td{display:block;border:0;padding:2px 0}
+  table.stack td:first-child code{white-space:normal;word-break:break-word}
+}

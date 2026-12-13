@@ -13,7 +13,7 @@ Write a summary of what this session accomplished, for the client who will pay f
 Show the summary to the user and save it with:
 
 ```sh
-node "${CLAUDE_PLUGIN_ROOT}/bin/workstamp.mjs" summary latest --cwd "$PWD" "<the summary>"
+sh "${CLAUDE_PLUGIN_ROOT}/bin/workstamp" summary latest --cwd "$PWD" "<the summary>"
 ```
 
 If the user asked for changes, save the revised text the same way; the latest save wins.

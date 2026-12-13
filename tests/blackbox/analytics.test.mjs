@@ -45,10 +45,11 @@ test("a yes on a later page still credits the ad, and events go through", async 
   assert.match(config[2].page_location, /utm_source=reddit&utm_medium=paid&utm_campaign=launch/);
 
   await p.goto(server.url + "/");
-  await p.click("a[href='/docs#install']");
+  await p.click("#install [data-copy=install] >> visible=true");
   await p.waitForTimeout(100);
   const l = await layer(p);
   assert.ok(!(l.find((a) => a[0] === "config")[2].page_location || "").includes("utm"), "only the first page carries the landing");
+  assert.ok(l.some((a) => a[0] === "event" && a[1] === "install_click"), "copying an install command counts");
 
   await p.goto(server.url + "/");
   // The footer link takes the yes back.
