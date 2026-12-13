@@ -10,81 +10,78 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
-.hero{padding-top:48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:32px;align-items:start}
-.install .cmd code{white-space:pre-wrap;word-break:break-all;font-size:13px}
-.hero .lead{margin-bottom:24px}
-.install h2{font-size:14px;font-weight:600;margin:0 0 8px}
-.install .tabs{margin-bottom:10px}
-.install p.small{margin:0 0 6px}
-.install .part+.part{margin-top:20px}
-.links{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:20px}
+.hero{padding-top:56px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px;align-items:center}
+.hero h1{font-size:46px;line-height:1.08}
+.hero .lead{margin-bottom:28px;max-width:34em}
+.hero-art{width:100%;height:auto;display:block}
+.install .tabs{margin-bottom:12px}
+.install .tabs button{font-size:15px;padding:8px 14px}
+.install p.small{margin:0 0 8px}
+.install .cli{margin-top:18px}
+.install .cmd code{font-size:13.5px;white-space:pre-wrap;word-break:break-all}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px}
+.actions .btn{gap:8px}
+.actions .note{font-size:14px;color:var(--muted);flex-basis:100%;margin:0}
 
-.term{background:var(--term-bg);color:var(--term-fg);border-radius:var(--r);overflow:hidden}
-.term nav{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid rgba(221,227,233,.14);overflow-x:auto}
-.term nav a{color:var(--term-dim);font-size:13px;padding:9px 8px 7px;border-bottom:2px solid transparent;white-space:nowrap}
-.term nav a:hover{color:var(--term-fg);text-decoration:none}
-.term nav a[aria-current=step]{color:var(--term-fg);border-bottom-color:var(--term-cmd)}
-.term-body{position:relative;margin:0;padding:14px 16px 18px;height:560px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre;color:var(--term-fg);scroll-padding-top:12px}
-.term-body:focus-visible{outline-offset:-2px}
-.term-body{scrollbar-width:thin;scrollbar-color:#57606a transparent}
-.term-body::-webkit-scrollbar{width:8px;height:8px}
-.term-body::-webkit-scrollbar-thumb{background:#57606a;border-radius:4px}
-.term-body::-webkit-scrollbar-corner{background:transparent}
+.band{background:var(--mint)}
+section.block.band{margin-top:72px;padding:56px 0}
+.flow{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:16px}
+.flow>li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px;align-items:start}
+.say{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:15px}
+.say b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.say q{quotes:"\201C" "\201D";color:var(--dark);font-weight:600}
+.say p{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.say code{white-space:nowrap}
+.term{background:var(--term-bg);color:var(--term-fg);border-radius:10px;margin:0;padding:14px 16px;overflow-x:auto;font-size:12.5px;line-height:1.6;white-space:pre}
+.term{scrollbar-width:thin;scrollbar-color:#3d6b58 transparent}
 .term .ps{color:var(--term-dim);user-select:none}
 .term .cm{color:var(--term-cmd)}
-.term .dim{color:var(--term-dim)}
-.term-cap{font-size:14px;color:var(--muted);margin:10px 0 0}
+.same{margin:20px 0 0;font-size:15px}
 
-.files{list-style:none;margin:16px 0 0;padding:0;border:1px solid var(--border);border-radius:var(--r)}
-.files li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:14px 16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start;margin-top:16px}
+.files{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:10px}
+.files li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:14px 16px}
 .files li+li{border-top:1px solid var(--border)}
-.files .i{width:20px;height:20px;color:var(--muted);margin-top:1px}
-.files a{font-family:var(--mono);font-size:14px;font-weight:600}
-.files p{margin:2px 0 0;font-size:14px;color:var(--muted)}
-.files .size{font-size:14px;color:var(--muted);white-space:nowrap}
+.files .t{font:700 10px/22px var(--sans);text-align:center;border-radius:4px;color:#fff;background:var(--dark)}
+.files .t.x{background:var(--accent)}
+.files a{font-weight:600}
+.files p{margin:0;font-size:14px;color:var(--muted);grid-column:2}
+.files .size{font-size:14px;color:var(--muted);white-space:nowrap;grid-row:1;grid-column:3}
+.facts{margin:0;padding-left:20px}
+.facts li{margin:0 0 10px}
 
-.cmds td:first-child{width:46%;padding-right:16px}
-.cmds .cmd{margin:0}
-.cmds .cmd code{font-size:13px;padding:6px 10px}
-.cmds .copy{width:30px;height:30px}
-.cmds td{vertical-align:middle;padding-top:6px;padding-bottom:6px}
+.pro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px;align-items:center;margin-top:16px}
+.pro img{width:100%;height:auto;display:block}
+.pro ul{margin:0 0 16px;padding-left:20px}
+.pro li{margin:0 0 8px}
+.price{font-size:15px;color:var(--muted);margin:0}
+.price b{color:var(--dark);font-size:18px}
 
-.mail-wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:start;margin-top:8px}
-.mail{border:1px solid var(--border);border-radius:var(--r);font-size:14px}
-.mail-h{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;padding:12px 16px;background:var(--subtle);border-bottom:1px solid var(--border);border-radius:var(--r) var(--r) 0 0}
-.mail-h dt{color:var(--muted)}
-.mail-h dd{margin:0;overflow-wrap:anywhere}
-.mail-h dd:last-of-type{font-weight:600}
-.mail-b{padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
-.mail-b .link{color:var(--accent);text-decoration:underline}
-.mail-a{list-style:none;margin:0;padding:8px 16px 12px;border-top:1px solid var(--border);display:grid;gap:6px}
-.mail-a li{display:flex;gap:8px;align-items:center}
-.mail-a li span:first-of-type{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
-.mail-a .muted{margin-left:auto;white-space:nowrap}
-
-.pricing{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:20px}
-.pricing h3{margin:0;font-size:20px}
-.pricing .price{font-size:16px;margin:4px 0 12px;color:var(--muted)}
-.pricing .price b{color:var(--fg);font-size:20px}
-.pricing ul{margin:0 0 16px;padding-left:20px}
-.pricing li{margin:6px 0}
-.pricing>div+div{border-left:1px solid var(--border);padding-left:40px}
+.plans{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.plans th,.plans td{padding:14px 16px 14px 0;border-bottom:1px solid var(--border);vertical-align:top}
+.plans th{font-size:16px;color:var(--dark);width:26%}
+.plans th span{display:block;font-weight:400;font-size:14px;color:var(--muted)}
+.plans td a{white-space:nowrap}
+.open{margin-top:40px}
+.open p{max-width:720px}
 
 @media (max-width:900px){
-  .hero,.mail-wrap{grid-template-columns:minmax(0,1fr);gap:32px}
-  .term-body{height:420px}
+  .hero,.two,.pro{grid-template-columns:minmax(0,1fr);gap:32px}
+  .hero-art{max-width:420px;margin:0 auto}
+  .flow>li{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pro img{max-width:420px}
 }
 @media (max-width:640px){
   .hero{padding-top:32px}
+  .hero h1{font-size:32px}
   .hero .lead{font-size:16px}
-  .pricing{grid-template-columns:minmax(0,1fr);gap:28px}
-  .pricing>div+div{border-left:0;padding-left:0;border-top:1px solid var(--border);padding-top:24px}
-  .cmds tr{display:grid;grid-template-columns:minmax(0,1fr)}
-  .cmds td:first-child{width:auto;padding-right:0;border-bottom:0;padding-bottom:2px}
-  .cmds td{padding-top:4px;padding-bottom:10px}
-  .cmds thead{display:none}
-  .files li{grid-template-columns:24px minmax(0,1fr)}
-  .files .size{grid-column:2}
+  .hero-art{max-width:320px}
+  section.block.band{margin-top:48px;padding:44px 0}
+  .install .tabs button{padding:8px 10px}
+  .plans tr{display:grid;grid-template-columns:minmax(0,1fr)}
+  .plans th{width:auto;border-bottom:0;padding-bottom:4px}
+  .plans td{padding-top:0}
+  .pro img{max-width:300px}
 }
 </style>
 </head>
@@ -95,237 +92,141 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
-  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
 </svg>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 
 <main>
 <div class="wrap hero">
   <div>
     <h1>Timesheets and invoices from your coding sessions.</h1>
-    <p class="lead">Workstamp is an open-source plugin for Claude Code and Codex that records when you work and on what, on your own computer. Its command line tool and app turn those records into Excel timesheets, PDF work reports and invoices.</p>
+    <p class="lead">Workstamp records your Claude Code and Codex sessions on your computer. Sort them by client, check the hours, and make timesheets, work reports and invoices.</p>
 
     <div class="install" id="install">
-      <div class="part">
-        <h2>Add the plugin to record sessions</h2>
-        <div class="tabs" role="tablist" aria-label="Coding agent">
-          <button type="button" role="tab" id="tab-claude" aria-controls="in-claude" aria-selected="true">Claude Code</button>
-          <button type="button" role="tab" id="tab-codex" aria-controls="in-codex" aria-selected="false">Codex</button>
-        </div>
-        <div role="tabpanel" id="in-claude" aria-labelledby="tab-claude">
-          <p class="small muted">Send as two separate prompts:</p>
-          <div class="cmd"><code>/plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-          <div class="cmd"><code>/plugin install workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-        </div>
-        <div role="tabpanel" id="in-codex" aria-labelledby="tab-codex">
-          <p class="small muted">In a terminal, then trust its hooks in Codex with <code>/hooks</code>:</p>
-          <div class="cmd"><code>codex plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-          <div class="cmd"><code>codex plugin add workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-        </div>
+      <div class="tabs" role="tablist" aria-label="Coding agent">
+        <button type="button" role="tab" id="tab-claude" aria-controls="in-claude" aria-selected="true">Claude Code</button>
+        <button type="button" role="tab" id="tab-codex" aria-controls="in-codex" aria-selected="false">Codex</button>
       </div>
-      <div class="part">
-        <h2>Install the command line tool</h2>
+      <div role="tabpanel" id="in-claude" aria-labelledby="tab-claude">
+        <p class="small muted">Send as two prompts:</p>
+        <div class="cmd"><code>/plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>/plugin install workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+      </div>
+      <div role="tabpanel" id="in-codex" aria-labelledby="tab-codex">
+        <p class="small muted">In a terminal, then trust its hooks in Codex with <code>/hooks</code>:</p>
+        <div class="cmd"><code>codex plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>codex plugin add workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+      </div>
+      <div class="cli">
+        <p class="small muted">Then the command line tool (macOS, Linux, Windows with Git Bash):</p>
         <div class="cmd"><code>curl -fsSL https://workstamp.dev/install.sh | sh</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-        <p class="small muted">macOS, Linux and Windows (Git Bash). A single binary; no Node.js needed.</p>
       </div>
     </div>
-    <p class="links"><a href="/docs">Documentation</a><a href="https://github.com/bureaucrat-ca/workstamp">Source code</a><a href="https://github.com/bureaucrat-ca/workstamp/releases">Releases</a></p>
-  </div>
 
-  <div>
-    <div class="term">
-      <nav aria-label="Steps in this session">
-        <a href="#demo-1" aria-current="step">1. Install</a><a href="#demo-2">2. Set up</a><a href="#demo-3">3. Activity</a><a href="#demo-4">4. Documents</a><a href="#demo-5">5. Delivery</a>
-      </nav>
-<!-- demo:start -->
-<pre class="term-body" tabindex="0" aria-label="Terminal session"><code><span class="tstep" id="demo-1" data-step="Install"><span class="dim"># Install the command line tool</span>
-<span class="ps">$</span> <span class="cm">curl -fsSL https://workstamp.dev/install.sh | sh</span>
-Downloading workstamp-linux-x64
-Checksum OK
-Installed ~/.local/bin/workstamp
-Run: workstamp help</span>
-
-<span class="tstep" id="demo-2" data-step="Set up"><span class="dim"># Your name for invoices, and a client</span>
-<span class="ps">$</span> <span class="cm">workstamp setup --name "Maya Lindqvist"</span>
-Maya Lindqvist · CAD · invoices due in 15 days
-
-<span class="ps">$</span> <span class="cm">workstamp client add Alderbrook --rate 120 --email ap@alderbrook.example</span>
-Alderbrook  120/h
-  timesheet every week, report every month, invoice every month
-  to you (client: ap@alderbrook.example)</span>
-
-<span class="tstep" id="demo-3" data-step="Activity"><span class="dim"># A week later: sessions the plugin recorded in Claude Code and Codex. Your agent asked who the
-# first one was for; the rest, from the same folder, followed.</span>
-<span class="ps">$</span> <span class="cm">workstamp log</span>
-DATE    SESSION   AGENT        ACTIVE   CLIENT             SUMMARY
-Dec 07  s_2a3cac  claude-code  1h 52m   Alderbrook         Fixed cart totals rounding wrong for items sold by weight
-Dec 07  s_9e368d  codex        1h 14m   Alderbrook (auto)  Added a CSV export of daily orders for the bookkeeper
-Dec 08  s_bb7e66  claude-code  1h 36m   Alderbrook (auto)  Product pages load about twice as fast on phones
-Dec 09  s_846341  claude-code  2h 18m   Alderbrook (auto)  34 tool calls, 3 files
-Dec 10  s_c1bf78  codex        1h 01m   Alderbrook (auto)  Customers can choose a pickup time at checkout
-Dec 11  s_96421a  claude-code  1h 23m   Alderbrook (auto)  Partial refunds no longer refund the shipping twice
-6 sessions · 9h 24m active · root 7ef95bad15ff
-
-<span class="ps">$</span> <span class="cm">workstamp summary s_846341 "Stock levels sync from the warehouse every 15 minutes"</span>
-s_846341: summary saved
-
-<span class="ps">$</span> <span class="cm">workstamp hours Alderbrook</span>
-Alderbrook, Dec 1, 2026 to Dec 13, 2026 (so far)
-DATE        SESSION   RECORDED  BILLABLE  WORK
-2026-12-07  s_2a3cac    1h 52m      1.75  Fixed cart totals rounding wrong for items sold by weight
-2026-12-07  s_9e368d    1h 14m      1.25  Added a CSV export of daily orders for the bookkeeper
-2026-12-08  s_bb7e66    1h 36m      1.50  Product pages load about twice as fast on phones
-2026-12-09  s_846341    2h 18m      2.25  Stock levels sync from the warehouse every 15 minutes
-2026-12-10  s_c1bf78    1h 01m      1.00  Customers can choose a pickup time at checkout
-2026-12-11  s_96421a    1h 23m      1.50  Partial refunds no longer refund the shipping twice
-6 entries · 9.25 billable hours · 1110.00
-Change one: workstamp edit &lt;session&gt; --hours &lt;hours&gt;</span>
-
-<span class="tstep" id="demo-4" data-step="Documents"><span class="dim"># This month's timesheet, work report and invoice, made on this computer</span>
-<span class="ps">$</span> <span class="cm">workstamp make Alderbrook all</span>
-~/Workstamp/Alderbrook/timesheet/timesheet-Alderbrook-2026-12-07.xlsx
-~/Workstamp/Alderbrook/report/report-Alderbrook-2026-12-01.pdf
-~/Workstamp/Alderbrook/invoice/invoice-2026-0001.pdf
-~/Workstamp/Alderbrook/invoice/invoice-2026-0001.json
-
-<span class="ps">$</span> <span class="cm">workstamp verify</span>
-6 of 6 sessions intact</span>
-
-<span class="tstep" id="demo-5" data-step="Delivery"><span class="dim"># Workstamp Professional: the documents made and emailed on schedule</span>
-<span class="ps">$</span> <span class="cm">workstamp login maya@lindqvist.example</span>
-Code sent to maya@lindqvist.example. Finish with: workstamp login --code &lt;6 digits&gt;
-
-<span class="ps">$</span> <span class="cm">workstamp login --code 233255</span>
-Signed in as maya@lindqvist.example.
-
-<span class="ps">$</span> <span class="cm">workstamp plan --start</span>
-Open this to start Workstamp Professional (30 days free, then your card is charged; cancel any time):
-<span class="dim">(Stripe Checkout link)</span>
-Then run: workstamp plan
-
-<span class="ps">$</span> <span class="cm">workstamp plan</span>
-maya@lindqvist.example: Workstamp Professional, free until 2027-01-12.
-
-<span class="ps">$</span> <span class="cm">workstamp client Alderbrook --send-to-client</span>
-Alderbrook  120/h
-  timesheet every week, report every month, invoice every month
-  to you and to ap@alderbrook.example after 48 hours
-
-<span class="ps">$</span> <span class="cm">workstamp sync</span>
-Made your record key. Save its recovery code somewhere safe; your other computers need it: workstamp key
-Sent 6 sessions to your account.
-
-<span class="ps">$</span> <span class="cm">workstamp status</span>
-Alderbrook (copies to ap@alderbrook.example)
-  timesheet: every week, next after 2026-12-14
-  report: every month, next after 2027-01-01
-  invoice: every month, next after 2027-01-01</span></code></pre>
-<!-- demo:end -->
+    <div class="actions">
+      <a class="btn btn-primary btn-lg" href="/account">Start free trial (30 days)</a>
+      <a class="btn btn-lg" href="https://github.com/bureaucrat-ca/workstamp"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg>View on GitHub</a>
+      <p class="note">Recording and documents are free and open source, no account needed.</p>
     </div>
-    <p class="term-cap">A real session with Workstamp. The freelancer and client are made up.</p>
   </div>
+
+  <img class="hero-art" src="/art/hero.svg" width="640" height="440" fetchpriority="high" alt="A laptop showing workstamp log with three recorded pieces of work, and arrows from it to a timesheet (XLSX), a work report (PDF) and an invoice (PDF).">
 </div>
 
-<section class="block" aria-labelledby="files-h"><div class="wrap">
-  <h2 id="files-h">Example files</h2>
-  <p class="intro">Made by <code>workstamp make Alderbrook all</code> in the session above.</p>
-  <ul class="files">
-    <li><svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg><div><a href="/samples/timesheet.xlsx" download>timesheet.xlsx</a><p>Excel timesheet: one row per session and day, with start and end times, recorded and billable hours, and amounts.</p></div><span class="size">3.7 KB</span></li>
-    <li><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg><div><a href="/samples/work-report.pdf" download>work-report.pdf</a><p>Work report for the client: what was done each day, in plain words, with the hours.</p></div><span class="size">2.2 KB</span></li>
-    <li><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg><div><a href="/samples/invoice.pdf" download>invoice.pdf</a><p>Invoice with one line per piece of work, each tied to its recorded session.</p></div><span class="size">2.2 KB</span></li>
-  </ul>
+<section class="block band" aria-labelledby="flow-h"><div class="wrap">
+  <h2 id="flow-h">Ask your agent, or type the command.</h2>
+  <p class="intro">A real run of the current release. The freelancer and client are made up.</p>
+  <ol class="flow">
+    <li>
+      <div class="say"><b>Assign a client</b><q>That session was for Acme.</q><p>Later sessions in the same folder follow (auto).</p></div>
+<pre class="term" tabindex="0" aria-label="Terminal: assign a client"><span class="ps">$</span> <span class="cm">workstamp assign s_ed7394 Acme</span>
+s_ed7394: Acme
+
+<span class="ps">$</span> <span class="cm">workstamp log</span>
+DATE    SESSION   AGENT        ACTIVE   CLIENT             SUMMARY
+Dec 08  s_ed7394  claude-code  1h 32m   Acme               Fixed cart totals rounding wrong for items sold by weight
+Dec 09  s_c651dd  claude-code  1h 14m   Acme (auto)        Added a CSV export of daily orders for the bookkeeper
+Dec 10  s_cd2733  claude-code  0h 48m   Acme (auto)        Tidied the README after the export change
+3 sessions · 3h 34m active · root 3d24f193faed</pre>
+    </li>
+    <li>
+      <div class="say"><b>Add a meeting</b><q>Add a 1h call with Acme yesterday about the spring sale.</q></div>
+<pre class="term" tabindex="0" aria-label="Terminal: add a meeting"><span class="ps">$</span> <span class="cm">workstamp add --date 2026-12-12 --hours 1 --description "Call with Acme about the spring sale" --client Acme</span>
+Added m_8b4d6469ebcd: 2026-12-12, 1.00 h, Acme: Call with Acme about the spring sale</pre>
+    </li>
+    <li>
+      <div class="say"><b>Change billable hours</b><q>Don't bill the README tidy-up.</q><p>Or set any entry's hours with <code>--hours</code>.</p></div>
+<pre class="term" tabindex="0" aria-label="Terminal: mark an entry not billable"><span class="ps">$</span> <span class="cm">workstamp edit s_cd2733 --not-billable</span>
+s_cd2733    2026-12-10  Acme (auto)         0.75* (not billable) Tidied the README after the export change
+
+<span class="ps">$</span> <span class="cm">workstamp hours Acme</span>
+Acme, Dec 1, 2026 to Dec 13, 2026 (so far)
+DATE        SESSION   RECORDED  BILLABLE  WORK
+2026-12-08  s_ed7394    1h 32m      1.50  Fixed cart totals rounding wrong for items sold by weight
+2026-12-09  s_c651dd    1h 14m      1.25  Added a CSV export of daily orders for the bookkeeper
+2026-12-10  s_cd2733    0h 48m      0.00* Tidied the README after the export change
+2026-12-12  by hand                 1.00  Call with Acme about the spring sale
+4 entries · 3.75 billable hours · 450.00 · * changed by you</pre>
+    </li>
+    <li>
+      <div class="say"><b>Make and send documents</b><q>Make Acme's timesheet, report and invoice, and email them to Acme.</q><p>With Professional, add <code>--send me</code> or <code>--send client</code> to email them.</p></div>
+<pre class="term" tabindex="0" aria-label="Terminal: make documents"><span class="ps">$</span> <span class="cm">workstamp make Acme all</span>
+~/Workstamp/Acme/timesheet/timesheet-Acme-2026-12-07.xlsx
+~/Workstamp/Acme/report/report-Acme-2026-12-01.pdf
+~/Workstamp/Acme/invoice/invoice-2026-0001.pdf
+~/Workstamp/Acme/invoice/invoice-2026-0001.json</pre>
+    </li>
+  </ol>
+  <p class="same">The command line, the app (<code>workstamp app</code>), your agent through the <a href="/docs#mcp">MCP server</a>, and the <a href="/docs#api">API</a> all work on the same records. <a href="/docs#commands">All commands</a></p>
 </div></section>
 
-<section class="block" aria-labelledby="cmds-h"><div class="wrap">
-  <h2 id="cmds-h">Commands</h2>
-  <div class="scroll"><table class="cmds">
-    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
-    <tbody>
-      <tr><td><div class="cmd"><code>workstamp client add &lt;name&gt; --rate 120</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Adds a client. Your agent asks who a session is for when it can't tell from your earlier choices.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp log</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Lists recorded sessions with active time and summaries.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp summary latest "&lt;text&gt;"</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Describes a session in your words. In your agent, <code>/workstamp:summary</code> writes it for you.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp hours &lt;client&gt;</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows billable hours for the period. Change any entry before you bill.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp app</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Opens the app in your browser: see and change your work, add work by hand, make documents.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp make &lt;client&gt; all</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Writes the timesheet, work report and invoice to <code>~/Workstamp</code>.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp verify</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Checks that no record was changed or removed, an invoice against its records, or a document's proof.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp status</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows what's been sent and when the next delivery is. Professional.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp sync</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Sends new work to your account. Runs by itself while you work. Professional.</td></tr>
-      <tr><td><div class="cmd"><code>workstamp key</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows your record key's recovery code. On another computer, <code>workstamp key --use &lt;code&gt;</code>. Professional.</td></tr>
-    </tbody>
-  </table></div>
-  <p class="small" style="margin-top:12px"><a href="/docs#commands">All commands</a></p>
+<section class="block" aria-labelledby="docs-h"><div class="wrap">
+  <h2 id="docs-h">Documents your client can check.</h2>
+  <div class="two">
+    <ul class="files">
+      <li><span class="t x" aria-hidden="true">XLSX</span><a href="/samples/timesheet.xlsx" download>Timesheet</a><span class="size">4 KB</span><p>One row per session and day: times, recorded and billable hours, amounts.</p></li>
+      <li><span class="t" aria-hidden="true">PDF</span><a href="/samples/work-report.pdf" download>Work report</a><span class="size">2.5 KB</span><p>What was done each day, in plain words, with the hours.</p></li>
+      <li><span class="t" aria-hidden="true">PDF</span><a href="/samples/invoice.pdf" download>Invoice</a><span class="size">3.5 KB</span><p>One line per piece of work, with HST and payment terms.</p></li>
+    </ul>
+    <ul class="facts">
+      <li>Recorded hours are a starting point. Change any entry, add work by hand, or leave it off the bill.</li>
+      <li>Each client has its own rate, currency, taxes, payment terms and notes, and gets documents in English, French or Spanish.</li>
+      <li>Professional documents carry an invisible proof: Workstamp's signature and an independent RFC 3161 timestamp from DigiCert. Anyone can check at <a href="/verify">workstamp.dev/verify</a> that a document is authentic and unchanged since it was made. It doesn't show the hours billed are right.</li>
+    </ul>
+  </div>
 </div></section>
 
-<section class="block" aria-labelledby="mail-h"><div class="wrap">
-  <h2 id="mail-h">Get your paperwork by email.</h2>
-  <div class="mail-wrap">
+<section class="block" aria-labelledby="pro-h"><div class="wrap">
+  <h2 id="pro-h">Your paperwork, on schedule.</h2>
+  <div class="pro">
+    <img src="/art/delivery.svg" width="690" height="300" loading="lazy" alt="A calendar with one day marked, and an arrow to an envelope holding a timesheet, a work report and an invoice.">
     <div>
-      <p>With Workstamp Professional, each of your computers syncs its work to your account. When a period ends (weekly, every two weeks or monthly, set per client), Workstamp makes the timesheet, work report and invoice from all your computers' work and emails them to you, even if your computers are off.</p>
-      <p>If you choose, the client gets their copy 48 hours later, with you copied, so you have time to check the hours first.</p>
-      <p>The app at <a href="/app">workstamp.dev/app</a>, your agent (through the <a href="/docs#mcp">MCP server</a>) and the <a href="/docs#api">API</a> work on the same account, and can email documents to you or your client any time. Each document carries an invisible proof, with an independent timestamp, that anyone can check at <a href="/verify">workstamp.dev/verify</a>.</p>
-      <p>What syncs: your settings and clients, and one entry per session and day (times, hours, summary, who it is for). The full session records are backed up encrypted with a key only you hold. Folder names never leave your computer.</p>
-      <p>The first 30 days are free. A card is required to start; it's charged US$29 a month after the trial unless you cancel. Cancel any time.</p>
+      <p>With Workstamp Professional:</p>
+      <ul>
+        <li>Each of your computers syncs its work to your account.</li>
+        <li>On each client's schedule (weekly, every two weeks or monthly), the documents are made and emailed to you, even when your computers are off.</li>
+        <li>Send them to you or your client any time, from the command line, the app or your agent.</li>
+        <li>If you choose, the client gets a copy 48 hours later, so you can check the hours first.</li>
+        <li>Clients approve documents with a sign-off link.</li>
+      </ul>
+      <p class="price"><b>US$29</b> a month. First 30 days free; card required to start, cancel any time.</p>
     </div>
-    <figure class="mail" style="margin:0" aria-label="Example delivery email">
-<!-- mail:start -->
-<dl class="mail-h">
-<dt>From</dt><dd>Workstamp &lt;hello@workstamp.dev&gt;</dd>
-<dt>To</dt><dd>maya@lindqvist.example</dd>
-<dt>Subject</dt><dd>Workstamp: Alderbrook, timesheet, report, invoice</dd>
-</dl>
-<div class="mail-b">Your Workstamp delivery for Alderbrook:
-
-- Timesheet, Dec 7, 2026 to Dec 13, 2026
-- Report, Dec 1, 2026 to Dec 31, 2026
-- Invoice, Dec 1, 2026 to Dec 31, 2026
-
-Check the hours, change any with: workstamp hours Alderbrook
-Then forward these to your client, or let Workstamp send them to ap@alderbrook.example in 48 hours.
-
-Workstamp · workstamp.dev</div>
-<ul class="mail-a" aria-label="Attachments">
-<li><svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg><span>timesheet-Alderbrook-2026-12-07.xlsx</span><span class="muted">3.7 KB</span></li>
-<li><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg><span>report-Alderbrook-2026-12-01.pdf</span><span class="muted">2.2 KB</span></li>
-<li><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg><span>invoice-2027-0001.pdf</span><span class="muted">2.3 KB</span></li>
-</ul>
-<!-- mail:end -->
-    </figure>
   </div>
 </div></section>
 
 <section class="block" id="pricing" aria-labelledby="price-h"><div class="wrap">
   <h2 id="price-h">Pricing</h2>
-  <div class="pricing">
-    <div>
-      <h3>Free</h3>
-      <p class="price"><b>$0</b>, open source (MIT), no account</p>
-      <ul>
-        <li>Records sessions in Claude Code and Codex</li>
-        <li>Timesheets, work reports and invoices with <code>workstamp make</code> or <code>workstamp app</code>, in English, French or Spanish</li>
-        <li>Nothing leaves your computer</li>
-      </ul>
-    </div>
-    <div>
-      <h3>Workstamp Professional</h3>
-      <p class="price"><b>US$29</b> a month, first 30 days free</p>
-      <ul>
-        <li>Everything in Free</li>
-        <li>Timesheets, work reports and invoices made and emailed to you on each client's schedule</li>
-        <li>Optionally sent to the client after a 48-hour review, with you copied</li>
-        <li>Email documents to you or the client any time</li>
-        <li>Client sign-off: clients approve with one click, stamped</li>
-        <li>Optional encrypted backup of your agent chats</li>
-        <li>The app at workstamp.dev/app, the MCP server and the API</li>
-        <li>A proof in each document anyone can check, with an independent timestamp</li>
-        <li>Work from all your computers in one timesheet</li>
-        <li>Session records backed up, encrypted with your key</li>
-      </ul>
-      <p><a href="/account">Start the free trial</a> <span class="muted small">· card required, cancel any time</span></p>
-    </div>
+  <table class="plans">
+    <tr><th scope="row">Free<span>Open source, no account</span></th><td>Records sessions in Claude Code and Codex. Makes timesheets, work reports and invoices on your computer with <code>workstamp make</code> or <code>workstamp app</code>, in English, French or Spanish.</td></tr>
+    <tr><th scope="row">Professional<span>US$29 a month, 30 days free</span></th><td>Everything in Free, plus sync, scheduled and on-demand email delivery, client copies after a 48-hour review, client sign-off, verifiable documents, and the app, MCP server and API on your account. <a href="/account">Start free trial</a></td></tr>
+  </table>
+
+  <div class="open">
+    <h3>Open source and private</h3>
+    <p>Workstamp is MIT-licensed; read the <a href="https://github.com/bureaucrat-ca/workstamp">source on GitHub</a>. Records stay on your computer in <code>~/.workstamp</code> as plain files. With Professional, readable entries (times, hours, summary, client), client names and settings sync to your account; full records go encrypted with a key only you hold. Folder names stay on your computer. <a href="/privacy">Privacy</a></p>
   </div>
 </div></section>
 </main>
@@ -354,22 +255,6 @@ Workstamp · workstamp.dev</div>
     b.classList.add("done");
     setTimeout(() => b.classList.remove("done"), 1500);
   });
-
-  // Terminal steps: jump within the transcript, and mark the step in view.
-  const body = document.querySelector(".term-body");
-  const steps = [...document.querySelectorAll(".term nav a")];
-  for (const a of steps) a.addEventListener("click", (e) => {
-    e.preventDefault();
-    body.scrollTo({ top: document.querySelector(a.getAttribute("href")).offsetTop - 12 });
-  });
-  const mark = () => {
-    const y = body.scrollTop + 40;
-    let cur = steps[0];
-    for (const a of steps) if (document.querySelector(a.getAttribute("href")).offsetTop <= y) cur = a;
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 2) cur = steps.at(-1);
-    for (const a of steps) a.toggleAttribute("aria-current", a === cur), a === cur && a.setAttribute("aria-current", "step");
-  };
-  body.addEventListener("scroll", mark, { passive: true });
 }
 </script>
 <script src="/analytics.js" defer></script>

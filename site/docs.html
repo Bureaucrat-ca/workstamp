@@ -11,7 +11,7 @@
 <body>
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 <main class="wrap doc">
 <h1>Documentation</h1>
@@ -78,6 +78,9 @@ workstamp make acme all</code></pre>
 
 <h2 id="hours">Hours</h2>
 <p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> or the app and change any entry before you send.</p>
+<p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; Professional's scheduled documents follow the time zone of the computer that last changed your settings. If your computer's time zone changes while you travel, work near midnight can move to the next or previous day; check it before you send. Daylight saving changes nothing: hours are the time that actually passed.</p>
+<p>Two sessions at the same time, for one client or two, are each billed as recorded. <code>workstamp hours</code>, <code>workstamp entries</code> and the app point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
+<p>Invoices round each line's amount to the cent; the subtotal is the sum of the lines, and each tax is rounded on the subtotal.</p>
 
 <h2 id="recorded">What's recorded</h2>
 <p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
