@@ -285,8 +285,9 @@ export function api(deps) {
     const subs = (await stripe.subscriptionsFor(email)).filter((s) => PLANS.includes(s.plan));
     for (const s of subs) if (LIVE.includes(s.status)) await stripe.cancelSubscription(s.id);
     // Plan tokens already given out stay valid until their period's end; until then, refuse them.
-    const until = Math.max(0, ...subs.map((s) => s.periodEnd + PLAN_GRACE));
-    if (until > now()) await store.put(`deleted#${sha(email)}`, { at: now() }, Math.ceil(until / 1000));
+    // Always, even with no subscription on file: a token's lifetime is at most a period plus grace.
+    const until = Math.max(now() + 40 * DAY, ...subs.map((s) => s.periodEnd + PLAN_GRACE));
+    await store.put(`deleted#${sha(email)}`, { at: now() }, Math.ceil(until / 1000));
     const n = await forget(email);
     console.log(`${sha(email).slice(0, 8)} deleted by its owner: ${n.records} records, ${n.keys} keys`);
     return { deleted: true };
