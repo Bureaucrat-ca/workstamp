@@ -14,6 +14,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run blackbox
