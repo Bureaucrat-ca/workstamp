@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { beforeEach, test } from "node:test";
 import { recordSession } from "./sample.mjs";
 import { hook as record, workstub } from "./recorders.mjs";
@@ -131,7 +131,10 @@ test("clients set up with folders by older versions keep their history", () => {
   assert.equal(start("next", "/work/northwind/app"), null, "learned from the history");
 
   // The old folder argument still works, once, the same way.
-  assert.match(ws("client", "add", "acme", "/work/acme").stdout, /1 session in \/work\/acme now for acme/);
+  // (On Windows the folder given is resolved to C:\work\acme; real sessions there record it so.)
+  const acme = resolve("/work/acme");
+  if (acme !== "/work/acme") recordSession({ id: "acme2", cwd: acme, start: "2026-11-05T13:00", minutes: 30 });
+  assert.match(ws("client", "add", "acme", "/work/acme").stdout, new RegExp(`1 session in ${acme.replace(/\\/g, "\\\\")} now for acme`));
   assert.match(ws("log", "--client", "acme").stdout, /1 sessions/);
   assert.ok(existsSync(join(home, "places.tsv")));
 });
