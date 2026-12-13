@@ -1,23 +1,23 @@
-"""Workstamp's AWS side, set up with direct API calls. Idempotent; seconds.
+"""Workstub's AWS side, set up with direct API calls. Idempotent; seconds.
 
     uv run --with boto3 python scripts/aws_setup.py          # everything
     uv run --with boto3 python scripts/aws_setup.py --code   # just the API's code
 
-- Table "workstamp" (ca-central-1): key pk, pay per request, entries expire by "expires",
+- Table "workstub" (ca-central-1): key pk, pay per request, entries expire by "expires",
   point-in-time recovery and deletion protection on. Holds sign-in codes, rate counters and
   Professional accounts, nothing else.
-- Mail: workstamp.dev verified for SES with DKIM (then: python scripts/namecheap.py dkim).
-- Lambda "workstamp-api" (server/lambda.mjs): Node 22, arm64, function URL. workstamp.dev/api/*
+- Mail: workstub.dev verified for SES with DKIM (then: python scripts/namecheap.py dkim).
+- Lambda "workstub-api" (server/lambda.mjs): Node 22, arm64, function URL. workstub.dev/api/*
   is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as
-  workstamp.dev and write its own logs (kept 14 days). At most 20 run at once.
-- Settings from .env: WORKSTAMP_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
+  workstub.dev and write its own logs (kept 14 days). At most 20 run at once.
+- Settings from .env: WORKSTUB_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
   live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
-- Bucket "workstamp-records-<account>": the encrypted session records Professional computers
+- Bucket "workstub-records-<account>": the encrypted session records Professional computers
   upload (encrypted again at rest, private, versioned so an overwritten record can be recovered).
-- Schedule "workstamp-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
-- Budget: $10 a month for everything tagged project=workstamp, alerts to ALERT_EMAIL.
+- Schedule "workstub-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
+- Budget: $10 a month for everything tagged project=workstub, alerts to ALERT_EMAIL.
 - Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
-  "workstamp-alerts", which emails ALERT_EMAIL (confirm the subscription email once). The daily
+  "workstub-alerts", which emails ALERT_EMAIL (confirm the subscription email once). The daily
   run itself emails ALERT_EMAIL when an account fails.
 Writes aws/names.json (no secrets).
 """
@@ -33,12 +33,12 @@ from pathlib import Path
 import boto3
 
 ROOT = Path(__file__).resolve().parent.parent
-REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstamp-api", "workstamp", "workstamp.dev"
-TAGS = {"project": "workstamp"}
+REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstub-api", "workstub", "workstub.dev"
+TAGS = {"project": "workstub"}
 session = boto3.Session(region_name=REGION)
 ACCOUNT = session.client("sts").get_caller_identity()["Account"]
 db, iam, lam, logs, ses, budgets, s3, events, sns, cw = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events", "sns", "cloudwatch"))
-BUCKET = f"workstamp-records-{ACCOUNT}"
+BUCKET = f"workstub-records-{ACCOUNT}"
 
 
 def env() -> dict:
@@ -71,14 +71,14 @@ def bucket():
     s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
 
 
-RULE = "workstamp-daily"
+RULE = "workstub-daily"
 
 
 def schedule():
     rule = RULE
     arn = events.put_rule(Name=rule, ScheduleExpression="cron(0 13 * * ? *)", State="ENABLED", Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])["RuleArn"]
     fn = lam.get_function(FunctionName=NAME)["Configuration"]["FunctionArn"]
-    events.put_targets(Rule=rule, Targets=[{"Id": "api", "Arn": fn, "Input": json.dumps({"workstamp": "schedule"})}])
+    events.put_targets(Rule=rule, Targets=[{"Id": "api", "Arn": fn, "Input": json.dumps({"workstub": "schedule"})}])
     try:
         lam.add_permission(FunctionName=NAME, StatementId="daily", Action="lambda:InvokeFunction", Principal="events.amazonaws.com", SourceArn=arn)
     except lam.exceptions.ResourceConflictException:
@@ -147,13 +147,13 @@ def role() -> str:
 
 def function(role_arn: str, code: bytes):
     e = env()
-    missing = [k for k in ("STRIPE_SECRET_KEY", "WORKSTAMP_SIGNING_KEY") if not e.get(k)]
+    missing = [k for k in ("STRIPE_SECRET_KEY", "WORKSTUB_SIGNING_KEY") if not e.get(k)]
     if missing:
         sys.exit(".env is missing " + ", ".join(missing))
     stripe_key = e.get("STRIPE_LIVE_SECRET_KEY") or e["STRIPE_SECRET_KEY"]
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
-    variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
-                 "WORKSTAMP_TABLE": TABLE, "WORKSTAMP_BUCKET": BUCKET, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
+    variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTUB_SIGNING_KEY": e["WORKSTUB_SIGNING_KEY"],
+                 "WORKSTUB_TABLE": TABLE, "WORKSTUB_BUCKET": BUCKET, "MAIL_FROM": f"Workstub <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
                  "ALERT_EMAIL": e.get("ALERT_EMAIL", "")}
     group = f"/aws/lambda/{NAME}"
     try:
@@ -205,7 +205,7 @@ def url() -> str:
 
 
 def budget():
-    name = "workstamp-monthly"
+    name = "workstub-monthly"
     try:
         budgets.describe_budget(AccountId=ACCOUNT, BudgetName=name)
         return
@@ -214,7 +214,7 @@ def budget():
     to = [{"SubscriptionType": "EMAIL", "Address": env()["ALERT_EMAIL"]}]
     budgets.create_budget(AccountId=ACCOUNT, Budget={
         "BudgetName": name, "BudgetLimit": {"Amount": "10", "Unit": "USD"}, "TimeUnit": "MONTHLY", "BudgetType": "COST",
-        "CostFilters": {"TagKeyValue": ["user:project$workstamp"]}},
+        "CostFilters": {"TagKeyValue": ["user:project$workstub"]}},
         NotificationsWithSubscribers=[
             {"Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80}, "Subscribers": to},
             {"Notification": {"NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100}, "Subscribers": to}])
@@ -223,14 +223,14 @@ def budget():
 def alarms():
     """The API's errors and the schedule's failed invocations, emailed to ALERT_EMAIL through SNS."""
     tags = [{"Key": k, "Value": v} for k, v in TAGS.items()]
-    topic = sns.create_topic(Name="workstamp-alerts", Tags=tags)["TopicArn"]  # returns the existing one
+    topic = sns.create_topic(Name="workstub-alerts", Tags=tags)["TopicArn"]  # returns the existing one
     to = env()["ALERT_EMAIL"]
     subs = sns.get_paginator("list_subscriptions_by_topic").paginate(TopicArn=topic)
     if not any(s["Protocol"] == "email" and s["Endpoint"] == to for page in subs for s in page["Subscriptions"]):
         sns.subscribe(TopicArn=topic, Protocol="email", Endpoint=to)
         print("alerts: confirm the subscription in the email AWS just sent to ALERT_EMAIL")
-    for name, namespace, metric, dimension in (("workstamp-api-errors", "AWS/Lambda", "Errors", {"Name": "FunctionName", "Value": NAME}),
-                                               ("workstamp-daily-failed", "AWS/Events", "FailedInvocations", {"Name": "RuleName", "Value": RULE})):
+    for name, namespace, metric, dimension in (("workstub-api-errors", "AWS/Lambda", "Errors", {"Name": "FunctionName", "Value": NAME}),
+                                               ("workstub-daily-failed", "AWS/Events", "FailedInvocations", {"Name": "RuleName", "Value": RULE})):
         cw.put_metric_alarm(AlarmName=name, Namespace=namespace, MetricName=metric, Dimensions=[dimension], Statistic="Sum", Period=300,
                             EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanOrEqualToThreshold", TreatMissingData="notBreaching",
                             AlarmActions=[topic], Tags=tags)

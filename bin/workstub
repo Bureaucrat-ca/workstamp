@@ -1,12 +1,12 @@
 #!/bin/sh
-# Runs workstamp without Node: on first use, downloads the standalone binary for this
+# Runs workstub without Node: on first use, downloads the standalone binary for this
 # machine from the GitHub release matching .claude-plugin/plugin.json, checks its sha256,
-# keeps it in ${WORKSTAMP_HOME:-$HOME/.workstamp}/bin and runs it.
-#   WORKSTAMP_BIN=/path/to/binary   run that binary instead (tests, dev)
-#   WORKSTAMP_DEV=1                 run bin/workstamp.mjs with node, if node is installed
+# keeps it in ${WORKSTUB_HOME:-$HOME/.workstub}/bin and runs it.
+#   WORKSTUB_BIN=/path/to/binary   run that binary instead (tests, dev)
+#   WORKSTUB_DEV=1                 run bin/workstub.mjs with node, if node is installed
 set -eu
 
-die() { echo "workstamp: $*" >&2; exit 1; }
+die() { echo "workstub: $*" >&2; exit 1; }
 
 # The folder this launcher really lives in, following symlinks (e.g. from a PATH folder).
 self=$0
@@ -16,9 +16,9 @@ while [ -L "$self" ]; do
 done
 here=$(cd "$(dirname "$self")" && pwd)
 
-[ -n "${WORKSTAMP_BIN:-}" ] && exec "$WORKSTAMP_BIN" "$@"
-if [ "${WORKSTAMP_DEV:-}" = 1 ] && command -v node >/dev/null 2>&1; then
-  exec node "$here/workstamp.mjs" "$@"
+[ -n "${WORKSTUB_BIN:-}" ] && exec "$WORKSTUB_BIN" "$@"
+if [ "${WORKSTUB_DEV:-}" = 1 ] && command -v node >/dev/null 2>&1; then
+  exec node "$here/workstub.mjs" "$@"
 fi
 
 manifest=$here/../.claude-plugin/plugin.json
@@ -42,12 +42,12 @@ if [ "$os" = windows ]; then
   [ "$arch" = x64 ] || die "only 64-bit Intel/AMD Windows is supported"
 fi
 
-dir=${WORKSTAMP_HOME:-$HOME/.workstamp}/bin
-bin=$dir/workstamp-$version$ext
+dir=${WORKSTUB_HOME:-$HOME/.workstub}/bin
+bin=$dir/workstub-$version$ext
 
 if [ ! -x "$bin" ]; then
-  name=workstamp-$os-$arch$ext
-  base=https://github.com/bureaucrat-ca/workstamp/releases/download/v$version
+  name=workstub-$os-$arch$ext
+  base=https://github.com/bureaucrat-ca/workstub/releases/download/v$version
 
   fetch() {
     if command -v curl >/dev/null 2>&1; then curl -fsL --retry 2 -o "$2" "$1"

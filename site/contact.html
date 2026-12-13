@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contact · Workstamp</title>
-<meta name="description" content="Write to Workstamp.">
+<title>Contact · Workstub</title>
+<meta name="description" content="Write to Workstub.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 <main class="wrap doc">
 <h1>Contact</h1>
-<p class="muted">Questions, billing, or anything else. We usually answer within a few days. Bugs and feature requests are best as <a href="https://github.com/bureaucrat-ca/workstamp/issues">GitHub issues</a>.</p>
+<p class="muted">Questions, billing, or anything else. We usually answer within a few days. Bugs and feature requests are best as <a href="https://github.com/bureaucrat-ca/workstub/issues">GitHub issues</a>.</p>
 <form class="contact form" action="https://formspree.io/f/xreyoaaw" method="POST">
-  <input type="hidden" name="_subject" value="Workstamp: contact">
+  <input type="hidden" name="_subject" value="Workstub: contact">
   <input type="text" name="_gotcha" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label for="email">Your email</label>
   <input id="email" name="_replyto" type="email" autocomplete="email" required>
@@ -26,10 +26,10 @@
   <button type="submit" class="btn-primary">Send</button>
   <p class="status muted" role="status" aria-live="polite"></p>
 </form>
-<p class="muted">Or email <a href="mailto:support@workstamp.dev">support@workstamp.dev</a>.</p>
+<p class="muted">Or email <a href="mailto:support@workstub.dev">support@workstub.dev</a>.</p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
   <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
 </div></footer>
 <script>
@@ -44,7 +44,7 @@ document.querySelector("form.contact").addEventListener("submit", async (e) => {
     form.reset();
     status.textContent = "Sent. We'll reply by email.";
   } catch {
-    status.textContent = "Couldn't send. Please email support@workstamp.dev instead.";
+    status.textContent = "Couldn't send. Please email support@workstub.dev instead.";
   } finally {
     button.disabled = false;
   }

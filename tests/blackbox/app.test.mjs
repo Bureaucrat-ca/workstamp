@@ -1,4 +1,4 @@
-// The app on this computer (workstamp app), driven in a real browser: change recorded work, add
+// The app on this computer (workstub app), driven in a real browser: change recorded work, add
 // work by hand, choose what goes on an invoice and download it, change your business details.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -24,7 +24,7 @@ before(async () => {
   assert.equal(u.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
   u.record({ id: "gamma", cwd: u.work("elsewhere"), start: day(3), minutes: 30, files: ["notes.md"] });
   const port = await freePort();
-  proc = spawn("node", [join(ROOT, "bin/workstamp.mjs"), "app", "--no-open", "--port", String(port)], { env: u.env, stdio: ["ignore", "pipe", "pipe"] });
+  proc = spawn("node", [join(ROOT, "bin/workstub.mjs"), "app", "--no-open", "--port", String(port)], { env: u.env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   url = await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("app didn't start:\n" + log)), 10_000);

@@ -35,7 +35,7 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   // Off by default: only records go.
   assert.match(u.ws("sync").out, /Sent 2 sessions/);
   assert.deepEqual(await chats(), []);
-  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).plan;
+  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
   assert.equal((await server.api("GET", "/v1/settings", null, plan())).body.keepChats, undefined);
 
   // On: the next sync sends the chat of the session that has one, unreadable to the server.
@@ -48,7 +48,7 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.deepEqual(kept.map((b) => b.key), [`records/${h}/chats/claude-code-c2`]);
   const bytes = Buffer.from(kept[0].data, "base64");
   assert.ok(!bytes.includes("roadmap"));
-  const key = Buffer.from(JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "keys.json"), "utf8")).record, "base64");
+  const key = Buffer.from(JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8")).record, "base64");
   assert.equal(gunzipSync(decrypt(key, bytes)).toString(), readFileSync(chat, "utf8"));
   assert.match(u.ws("sync").out, /up to date/, "an unchanged chat isn't sent again");
 
@@ -60,7 +60,7 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.match(u.ws("sync").out, /chat not kept: over 20 MB/);
 
   // Your data lists them like records.
-  const session = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+  const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.chats.items.map((c) => c.session), ["claude-code-c2"]);
   assert.deepEqual(exported.records.items.map((r) => r.session).sort(), ["claude-code-c1", "claude-code-c2"]);

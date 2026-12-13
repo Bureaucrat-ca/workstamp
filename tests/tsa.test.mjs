@@ -1,5 +1,5 @@
 // Independent timestamps (RFC 3161): tokens DigiCert and Sectigo really issued are checked the
-// way workstamp.dev/verify checks them. The tokens in tests/fixtures stamp sha256("hello workstamp").
+// way workstub.dev/verify checks them. The tokens in tests/fixtures stamp sha256("hello workstub").
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { checkToken, request, timestamp } from "../site/tsa.js";
 import { checkSeal, seal, sealLine } from "../site/seal.js";
 
-const hash = createHash("sha256").update("hello workstamp").digest();
+const hash = createHash("sha256").update("hello workstub").digest();
 const fixture = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}.tst`, import.meta.url)));
 
 test("real DigiCert and Sectigo timestamps check out, chained to roots from the trust store", async () => {
@@ -26,11 +26,11 @@ test("a timestamp for something else, an edited one, or one from an authority we
   assert.equal((await checkToken(sig, hash)).ok, false);
   const time = Uint8Array.from(t); const at = Buffer.from(time).indexOf("20", 60); time[at + 3] ^= 1;
   assert.equal((await checkToken(time, hash)).ok, false);
-  assert.match((await checkToken(t, hash, {})).problem, /isn't one Workstamp trusts/);
+  assert.match((await checkToken(t, hash, {})).problem, /isn't one Workstub trusts/);
   assert.match((await checkToken(new Uint8Array([1, 2, 3]), hash)).problem, /unreadable/);
 });
 
-test("a document whose timestamp doesn't match it says so, and its Workstamp signature still stands", async () => {
+test("a document whose timestamp doesn't match it says so, and its Workstub signature still stands", async () => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const pub = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64url");
   const file = Buffer.from(`%PDF-1.4\n%${sealLine({ doc: "invoice", lines: [] })}\n%%EOF\n`, "latin1");
@@ -50,8 +50,8 @@ test("requests are well formed DER asking for SHA-256 and the authority's certif
   assert.deepEqual([...q.subarray(-3)], [0x01, 0x01, 0xff]);
 });
 
-// Needs the network: WORKSTAMP_LIVE=1 npm test
-test("live: an authority stamps a document and the stamp checks out", { skip: !process.env.WORKSTAMP_LIVE }, async () => {
+// Needs the network: WORKSTUB_LIVE=1 npm test
+test("live: an authority stamps a document and the stamp checks out", { skip: !process.env.WORKSTUB_LIVE }, async () => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const pub = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64url");
   const file = Buffer.from(`%PDF-1.4\n%${sealLine({ doc: "invoice", lines: [] })}\n%%EOF\n`, "latin1");

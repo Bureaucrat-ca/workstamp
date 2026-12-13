@@ -19,10 +19,10 @@ jobs:
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME doesn't match plugin.json version $version"; exit 1; }
       - run: scripts/build.sh
       - name: Smoke test
-        run: dist/workstamp-linux-x64 help
+        run: dist/workstub-linux-x64 help
       - name: Upload to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/workstamp-* dist/SHA256SUMS --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/workstub-* dist/SHA256SUMS --clobber

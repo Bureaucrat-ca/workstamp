@@ -1,5 +1,5 @@
-// The Workstamp app: your work, documents and settings, over the API (lib/api.mjs).
-// On this computer (workstamp app) the token comes in the URL as #local=...; on workstamp.dev it
+// The Workstub app: your work, documents and settings, over the API (lib/api.mjs).
+// On this computer (workstub app) the token comes in the URL as #local=...; on workstub.dev it
 // is the Professional plan token, got with the account sign-in.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
@@ -9,7 +9,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("local")) { store(sessionStorage).set("ws-local", hash.get("local")); history.replaceState(null, "", location.pathname + location.search); }
 const local = store(sessionStorage).get("ws-local");
 let token = local;
-let accountEmail = null; // on workstamp.dev: who "Email to me" goes to
+let accountEmail = null; // on workstub.dev: who "Email to me" goes to
 
 async function call(method, path, body, bearer = token) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer }, body: body ? JSON.stringify(body) : undefined });
@@ -249,7 +249,7 @@ $("m-make").addEventListener("submit", async (ev) => {
   $("m-go").disabled = false;
 });
 
-// After making, on workstamp.dev (this computer has no mail service): email the same documents to
+// After making, on workstub.dev (this computer has no mail service): email the same documents to
 // you, or to the client if it has an email, once the recipients are confirmed.
 function offerSend(made) {
   if (local) return;
@@ -410,8 +410,8 @@ function gate(text, link) {
 
 async function start() {
   if (local) {
-    // The page is served by workstamp on this computer: the site's other pages are on workstamp.dev.
-    for (const a of document.querySelectorAll(".site-h a[href^='/'], .site-f a[href^='/']")) a.href = "https://workstamp.dev" + a.getAttribute("href");
+    // The page is served by workstub on this computer: the site's other pages are on workstub.dev.
+    for (const a of document.querySelectorAll(".site-h a[href^='/'], .site-f a[href^='/']")) a.href = "https://workstub.dev" + a.getAttribute("href");
     document.querySelector("[data-consent]")?.remove();
   } else {
     document.head.append(el("script", { src: "/analytics.js", defer: true }));
@@ -419,7 +419,7 @@ async function start() {
     if (!session) return gate("", "Sign in");
     try {
       const p = await call("GET", "/api/plan", null, session);
-      if (!p.token) return gate("", "Start Workstamp Professional");
+      if (!p.token) return gate("", "Start Workstub Professional");
       token = p.token;
       accountEmail = p.email;
     } catch { return gate("", "Sign in"); }

@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Account · Workstamp</title>
+<title>Account · Workstub</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Sign in to Workstamp and manage Workstamp Professional.">
+<meta name="description" content="Sign in to Workstub and manage Workstub Professional.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>.step[hidden]{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#buy{margin:16px 0}</style>
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 <main class="wrap doc">
 <h1>Account</h1>
@@ -35,7 +35,7 @@
   <h2 id="plan-title">Choose a plan</h2>
   <p class="muted" id="plan-text">The first 30 days are free. Your card is charged after, unless you cancel.</p>
   <div id="buy">
-    <button type="button" class="btn-primary" data-plan="pro">Start 30 free days of Workstamp Professional</button>
+    <button type="button" class="btn-primary" data-plan="pro">Start 30 free days of Workstub Professional</button>
     <p class="small muted" style="margin-top:8px">US$29 a month after the trial. Card required; cancel any time.</p>
   </div>
   <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
@@ -45,11 +45,11 @@
     <form id="key-new" class="row"><label>Name <input id="key-name" maxlength="60" placeholder="Script"></label><button>Make a key</button></form>
     <p id="key-made" hidden><code id="key-value"></code> Copy it now; it won't be shown again.</p>
   </div>
-  <p class="muted">In your terminal, sign in the same way with <code>workstamp login</code>.</p>
+  <p class="muted">In your terminal, sign in the same way with <code>workstub login</code>.</p>
   <h2>Your data</h2>
   <p class="row"><button type="button" id="export">Download your data</button><button type="button" id="del">Delete account</button></p>
   <form class="form" id="del-form" hidden>
-    <p>This cancels Workstamp Professional and deletes everything we hold for your account, now. It can't be undone.</p>
+    <p>This cancels Workstub Professional and deletes everything we hold for your account, now. It can't be undone.</p>
     <label for="del-email">Type your email to confirm</label>
     <input id="del-email" type="email" autocomplete="off" required>
     <button type="submit">Delete everything</button>
@@ -58,7 +58,7 @@
 <p class="err" id="err" role="alert"></p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
   <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
 </div></footer>
 <script>
@@ -82,8 +82,8 @@
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan; $("keys").hidden = !p.plan;
       if (p.plan) listKeys();
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
-      $("plan-title").textContent = p.plan ? "Workstamp Professional" : "Choose a plan";
-      $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstamp plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";
+      $("plan-title").textContent = p.plan ? "Workstub Professional" : "Choose a plan";
+      $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstub plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";
     } catch (e) { store.set("ws-session", null); show("s-email"); err(e.message); }
   }
   $("s-email").addEventListener("submit", async (e) => {
@@ -116,7 +116,7 @@
   $("export").addEventListener("click", async () => {
     err();
     try {
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(await api("GET", "/api/account/export"), null, 2)], { type: "application/json" })), download: "workstamp-data.json" });
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(await api("GET", "/api/account/export"), null, 2)], { type: "application/json" })), download: "workstub-data.json" });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch (x) { err(x.message); }
   });

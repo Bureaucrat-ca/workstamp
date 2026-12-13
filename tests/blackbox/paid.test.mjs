@@ -54,10 +54,10 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
     assert.equal(r.code, 1, args.join(" "));
     assert.match(r.out, /needs a paid plan/);
   }
-  assert.match(u.ws("make", "northwind", "invoice", "--email").out, /needs Workstamp Professional/);
+  assert.match(u.ws("make", "northwind", "invoice", "--email").out, /needs Workstub Professional/);
 
   await startPlan(server, u);
-  assert.match(u.ws("plan").out, /Workstamp Professional, free until \d{4}-\d\d-\d\d/);
+  assert.match(u.ws("plan").out, /Workstub Professional, free until \d{4}-\d\d-\d\d/);
 
   // The first sync makes the record key and sends every session, the unassigned one too; the next
   // has nothing new.
@@ -67,7 +67,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.match(first.out, /Sent 3 sessions/);
   assert.match(u.ws("sync").out, /up to date/);
   const code = recoveryCode(u.ws("key").out);
-  assert.ok(code, "workstamp key shows the recovery code");
+  assert.ok(code, "workstub key shows the recovery code");
 
   // The server holds the records encrypted: no folder, file or command can be read in them.
   const blobs = await (await server.fake("/fake/blobs")).json();
@@ -105,7 +105,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.ok(names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
   assert.ok(!names.some((n) => n.endsWith(".json")));
   const letter = (await lastMail("lena@example.com")).text;
-  assert.match(letter, /workstamp hours northwind/);
+  assert.match(letter, /workstub hours northwind/);
   assert.match(letter, /billing@northwind\.test in 48 hours/);
   assert.doesNotMatch(letter, /\/v\//, "no client links any more");
   assert.deepEqual(await sent("billing@northwind.test"), [], "the client waits for the review");
@@ -153,13 +153,13 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   writeFileSync(edited, JSON.stringify({ ...inv, sessions: inv.sessions.slice(1) }));
   assert.equal(u.ws("verify", edited).code, 1);
 
-  // The PDF itself carries Workstamp's proof: it reads normally, checks out with no records at
+  // The PDF itself carries Workstub's proof: it reads normally, checks out with no records at
   // hand, and any edit to the file is caught.
   const pdfFile = file.replace(".json", ".pdf");
   assert.match(execFileSync("pdftotext", [pdfFile, "-"]).toString(), /Fixed duplicate charges on retry/);
   const proof = u.ws("verify", pdfFile);
   assert.equal(proof.code, 0, proof.out);
-  assert.match(proof.out, /made by Workstamp .* unchanged since: invoice/);
+  assert.match(proof.out, /made by Workstub .* unchanged since: invoice/);
   assert.match(proof.out, new RegExp(`${id}  3\\.00 h .*record received`));
   const bytes = readFileSync(pdfFile);
   const at = bytes.indexOf("412.5") >= 0 ? bytes.indexOf("412.5") : bytes.length - 40;
@@ -167,10 +167,10 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   writeFileSync(pdfFile.replace(".pdf", "-edited.pdf"), bytes);
   const caught = u.ws("verify", pdfFile.replace(".pdf", "-edited.pdf"));
   assert.equal(caught.code, 1);
-  assert.match(caught.out, /changed after Workstamp made it/);
+  assert.match(caught.out, /changed after Workstub made it/);
 
   // The same work through the API (what the app, MCP server and plugin use), on the account.
-  const plan = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).plan;
+  const plan = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
   const { api } = server;
   const day = firstWeek.slice(0, 10);
   const week = await api("GET", `/v1/entries?from=${day}&to=${new Date(Date.parse(day) + 6 * 864e5).toISOString().slice(0, 10)}&client=northwind`, null, plan);
@@ -190,7 +190,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.match(execFileSync("pdftotext", [apiPdf, "-"]).toString(), /Call with Northwind[\s\S]*Fixed duplicate charges, with tests|Fixed duplicate charges, with tests[\s\S]*Call with Northwind/);
 
   // API keys: made while signed in on the site, shown once, work on /v1 until deleted.
-  const site = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+  const site = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
   const apiKey = await api("POST", "/api/apikeys", { name: "MCP" }, site);
   assert.equal(apiKey.status, 200, JSON.stringify(apiKey.body));
   assert.match(apiKey.body.key, /^wsk_[0-9a-f]{12}_/);
@@ -211,7 +211,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   const locked = laptop.ws("sync");
   assert.equal(locked.code, 1);
   assert.match(locked.out, /recovery code/);
-  assert.match(locked.out, /workstamp key --use/);
+  assert.match(locked.out, /workstub key --use/);
   assert.equal((await (await server.fake("/fake/blobs")).json()).length, 3, "nothing sent without the key");
   laptop.ws("key", "--use", "0".repeat(52));
   assert.match(laptop.ws("sync").out, /isn't your account's/);
@@ -245,7 +245,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
 
   // The first computer takes the newer settings: both computers' choices are kept.
   assert.match(u.ws("sync").out, /Settings updated from your account/);
-  const chosen = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "assignments.json"), "utf8"));
+  const chosen = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "assignments.json"), "utf8"));
   assert.deepEqual(Object.keys(chosen).sort(), ["claude-code-l1", "claude-code-s1"]);
 });
 
@@ -277,7 +277,7 @@ test("plans end: cancel in the portal, and once the plan lapses nothing is deliv
     assert.equal(r.code, 1, args.join(" "));
     assert.match(r.out, /needs a paid plan/);
   }
-  assert.match(u.ws("make", "acme", "timesheet", "--email").out, /needs Workstamp Professional/);
+  assert.match(u.ws("make", "acme", "timesheet", "--email").out, /needs Workstub Professional/);
   assert.match(u.ws("plan").out, /no plan/);
   const byHand = u.ws("make", "acme", "timesheet");
   assert.equal(byHand.code, 0, "making documents by hand stays free");
@@ -289,7 +289,7 @@ test("plans end: cancel in the portal, and once the plan lapses nothing is deliv
   assert.equal((await docs()).length, 1);
 
   await startPlan(server, u);
-  assert.match(u.ws("plan").out, /Workstamp Professional, active until/);
+  assert.match(u.ws("plan").out, /Workstub Professional, active until/);
 });
 
 test("a French-speaking client: their own contact, copies, terms and notes, and a client copy in French", async () => {
@@ -340,7 +340,7 @@ test("signed in to Professional, the commands, the app and the API work on one b
   await signIn(server, u, "rosa@example.com");
   await startPlan(server, u);
   assert.equal(u.ws("sync").code, 0);
-  const { session, plan } = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8"));
+  const { session, plan } = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8"));
   const day = server.now().toLocaleDateString("en-CA");
   const json = (...args) => { const r = u.ws(...args, "--json"); assert.equal(r.code, 0, r.out); return JSON.parse(r.out); };
 
@@ -378,7 +378,7 @@ test("signed in to Professional, the commands, the app and the API work on one b
   await p.getByRole("button", { name: "Email to me" }).click();
   await p.waitForSelector("#m-status:has-text('Emailed to rosa@example.com')");
   assert.match(asked[0], /rosa@example\.com/);
-  assert.ok((await sent("rosa@example.com")).some((m) => /^Workstamp: acme, timesheet, report, invoice/.test(m.subject)));
+  assert.ok((await sent("rosa@example.com")).some((m) => /^Workstub: acme, timesheet, report, invoice/.test(m.subject)));
 
   assert.equal((await server.api("PUT", "/v1/clients/acme", { email: "billing@acme.test", cc: ["ap@acme.test"] }, plan)).status, 200);
   await openMake();
@@ -444,7 +444,7 @@ test("the API refuses what it should", async () => {
   // A session token can't stand in for a plan token.
   const u = user(server);
   await signIn(server, u, "lee@example.com");
-  const session = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+  const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
   assert.equal((await api("POST", "/api/stamp", { root: "a".repeat(64) }, session)).status, 401);
   assert.equal((await api("GET", "/v1/settings")).status, 401);
   assert.equal((await api("GET", "/v1/settings", null, session)).status, 401, "the API is for Professional");

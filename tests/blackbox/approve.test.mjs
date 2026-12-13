@@ -27,7 +27,7 @@ async function contractor(email, client, extra = []) {
   u.ws("assign", "latest", client);
   await signIn(server, u, email);
   await startPlan(server, u);
-  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).plan;
+  const plan = () => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
   return { u, plan };
 }
 
@@ -74,7 +74,7 @@ test("a client approves an invoice on the link in its email; the contractor is t
   assert.equal(again.body.approved.by, "Pat Kim");
   assert.equal((await sent("lena@example.com")).filter((m) => /approved/.test(m.subject)).length, 1);
 
-  // The documents list shows it: the API, the command, and the receipt Workstamp signed.
+  // The documents list shows it: the API, the command, and the receipt Workstub signed.
   const [doc] = (await server.api("GET", "/v1/documents", null, plan())).body.documents;
   assert.equal(doc.approved.by, "Pat Kim");
   assert.match(doc.approved.at, /^\d{4}-\d\d-\d\dT/);
@@ -85,7 +85,7 @@ test("a client approves an invoice on the link in its email; the contractor is t
   assert.equal(JSON.parse(u.ws("documents", "--json").out).documents[0].approved.by, "Pat Kim");
 
   // Your data lists the approval with its receipt; deleting the account removes it.
-  const session = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+  const session = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.approvals.map((x) => [x.document, x.receipt]), [[doc.id, doc.approved.receipt]]);
   assert.ok("timestamp" in exported.approvals[0]);

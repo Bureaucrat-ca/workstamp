@@ -1,7 +1,7 @@
 {
-  "name": "workstamp",
-  "owner": { "name": "Bureaucrat Inc.", "url": "https://workstamp.dev" },
+  "name": "workstub",
+  "owner": { "name": "Bureaucrat Inc.", "url": "https://workstub.dev" },
   "plugins": [
-    { "name": "workstamp", "source": "./", "description": "Your coding sessions, ready to invoice." }
+    { "name": "workstub", "source": "./", "description": "Your coding sessions, ready to invoice." }
   ]
 }

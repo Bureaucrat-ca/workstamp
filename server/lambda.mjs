@@ -1,10 +1,10 @@
-// The API on AWS Lambda (scripts/aws_setup.py), behind workstamp.dev/api/* (a Vercel rewrite).
+// The API on AWS Lambda (scripts/aws_setup.py), behind workstub.dev/api/* (a Vercel rewrite).
 // Same handler as the local server; storage in DynamoDB, mail through SES, real Stripe.
 import { api, isWeb, respond } from "./app.mjs";
 import { dynamoStore, realStripe, s3Blobs, sesMail } from "./outside.mjs";
 import { privateKeyObject } from "../lib/tokens.mjs";
 
-const SITE = "https://workstamp.dev";
+const SITE = "https://workstub.dev";
 let handle;
 
 // Who's asking: the visitor's address as Vercel forwards it, else the caller's own. A caller
@@ -15,9 +15,9 @@ export function clientIp(event) {
 }
 
 export async function handler(event) {
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY), site: SITE });
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), site: SITE });
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
-  if (event.source === "aws.events" || event.workstamp === "schedule") return handle.schedule();
+  if (event.source === "aws.events" || event.workstub === "schedule") return handle.schedule();
   const headers = {};
   for (const [k, v] of Object.entries(event.headers ?? {})) headers[k.toLowerCase()] = v;
   const path = event.rawPath ?? "/";

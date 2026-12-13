@@ -8,7 +8,7 @@
 //   POST /oauth/token        authorization_code (+ code_verifier), refresh_token (rotated on use)
 //
 // The person signs in in the browser with the same email code as the site, and needs a live
-// Workstamp Professional plan. Access tokens are Workstamp-signed ("mcp", 1 hour); refresh
+// Workstub Professional plan. Access tokens are Workstub-signed ("mcp", 1 hour); refresh
 // tokens are random and only their hash is kept (90 days, single use).
 //
 // Kept in the store, each expiring on its own:
@@ -69,7 +69,7 @@ export function oauth({ store, now, site, sign, read, login, verifyCode, subscri
   const get = async (kind, id) => (typeof id === "string" && (kind === "oauth-refresh" || IDENT.test(id)) && (await store.get(`${kind}#${id}`))) || null;
   const take = async (kind, id) => (typeof id === "string" && (kind === "oauth-refresh" || IDENT.test(id)) && (await store.take(`${kind}#${id}`))) || null;
 
-  const protectedResource = { resource: mcpUrl, authorization_servers: [site], bearer_methods_supported: ["header"], resource_name: "Workstamp", resource_documentation: `${site}/docs` };
+  const protectedResource = { resource: mcpUrl, authorization_servers: [site], bearer_methods_supported: ["header"], resource_name: "Workstub", resource_documentation: `${site}/docs` };
   const authorizationServer = {
     issuer: site,
     authorization_endpoint: `${site}/oauth/authorize`,
@@ -92,13 +92,13 @@ export function oauth({ store, now, site, sign, read, login, verifyCode, subscri
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${esc(title)} · Workstamp</title>
+<title>${esc(title)} · Workstub</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
 </div></header>
 <main class="wrap doc">
 ${body}
@@ -127,7 +127,7 @@ ${body}
   <button type="submit" class="btn-primary">Send code</button>
 </form>`;
     const body = `<h1>Connect ${client}</h1>
-<p class="muted">Sign in to let ${client} use your Workstamp Professional account. You go back to ${esc(new URL(form.redirect_uri).host)} after.</p>
+<p class="muted">Sign in to let ${client} use your Workstub Professional account. You go back to ${esc(new URL(form.redirect_uri).host)} after.</p>
 ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return page(`Connect ${form.client_name || "your assistant"}`, body, alert ? 400 : 200);
   }
@@ -165,7 +165,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
   async function authorizeGet(req) {
     const q = new URL(req.url).searchParams;
     const client = await get("oauth-client", q.get("client_id"));
-    if (!client) return errorPage("This request didn't come from an app registered with Workstamp. Go back to your assistant and add the connector again.");
+    if (!client) return errorPage("This request didn't come from an app registered with Workstub. Go back to your assistant and add the connector again.");
     const sent = q.has("redirect_uri");
     const redirectUri = sent ? q.get("redirect_uri") : client.redirect_uris.length === 1 ? client.redirect_uris[0] : null;
     if (!redirectUri || !client.redirect_uris.includes(redirectUri)) return errorPage("This request asked to send you to an address its app never registered, so it was stopped. Go back to your assistant and add the connector again.");
@@ -187,8 +187,8 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
   // Signed in as `email` by any method: needs Professional, then back to the client with a code.
   async function finish(nonce, email) {
     if (!(await subscriptionOf(email))) {
-      return page("Workstamp Professional needed", `<h1>Workstamp Professional needed</h1>
-<p class="muted">${esc(email)} doesn't have Workstamp Professional. Start it on your <a href="${esc(site)}/account">account page</a>, then connect again.</p>`, 403);
+      return page("Workstub Professional needed", `<h1>Workstub Professional needed</h1>
+<p class="muted">${esc(email)} doesn't have Workstub Professional. Start it on your <a href="${esc(site)}/account">account page</a>, then connect again.</p>`, 403);
     }
     const form = await take("oauth-form", nonce);
     if (!form) return errorPage(EXPIRED);
@@ -245,7 +245,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     if (f.grant_type === "refresh_token") {
       const r = f.refresh_token && (await take("oauth-refresh", sha(f.refresh_token)));
       if (!r || r.client_id !== id) return oauthError(400, "invalid_grant", "The refresh token is unknown, expired, already used or not this client's.");
-      if (!(await subscriptionOf(r.email))) return oauthError(400, "invalid_grant", `Workstamp Professional has ended for this account. See ${site}/account`);
+      if (!(await subscriptionOf(r.email))) return oauthError(400, "invalid_grant", `Workstub Professional has ended for this account. See ${site}/account`);
       return issue(id, r.email);
     }
     const grant = await take("oauth-code", f.code);
@@ -260,7 +260,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     const challenge = (error) => `Bearer ${error ? `error="${error}", ` : ""}resource_metadata="${site}/.well-known/oauth-protected-resource"`;
     const deny = (message, error) => ({ deny: json({ jsonrpc: "2.0", id: null, error: { code: -32001, message } }, 401, { "WWW-Authenticate": challenge(error) }) });
     const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") || "");
-    if (!m) return deny(`Sign in to Workstamp: connect ${mcpUrl} from an MCP client that supports OAuth.`);
+    if (!m) return deny(`Sign in to Workstub: connect ${mcpUrl} from an MCP client that supports OAuth.`);
     const t = read(m[1], "mcp");
     return t ? { email: t.email, iat: t.iat } : deny("This token isn't valid or has expired. Sign in again.", "invalid_token");
   }

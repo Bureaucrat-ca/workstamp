@@ -6,7 +6,7 @@
 //     lines: [{ date, session, hours, amount, text, detail }], total,
 //     sessions: [[recordId, chainHead], ...], root, receipt }
 // root is sha256 over the sorted "recordId:chainHead" list (same as lib/sessions.mjs rootOf).
-// receipt, when present, is a token signed by Workstamp: { kind: "stamp", root, doc, n, t },
+// receipt, when present, is a token signed by Workstub: { kind: "stamp", root, doc, n, t },
 // where doc is docHash(invoice): the receipt then covers amounts and wording, not only sessions.
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -31,7 +31,7 @@ export async function rootOf(sessions) {
 }
 
 // What a client can check without the freelancer's records: the session list hashes to the
-// root, and (if stamped) Workstamp signed that root at a given time.
+// root, and (if stamped) Workstub signed that root at a given time.
 export async function check(inv, publicKey) {
   const out = { rootMatches: false, stamped: null, problems: [] };
   if (!Array.isArray(inv.sessions) || !inv.root) { out.problems.push("This invoice carries no activity record."); return out; }
@@ -58,7 +58,7 @@ function impression(inv, stamped) {
   const d = new Date(stamped);
   const mon = d.toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" }).toUpperCase();
   const n = inv.sessions.length;
-  return `<svg class="stamp" viewBox="0 0 220 220" aria-hidden="true"><defs><filter id="ws-ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="11" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.95" result="m"/><feComposite in="d" in2="m" operator="in"/></filter><path id="ws-ring" d="M110,110 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs><g filter="url(#ws-ink)" fill="#0c6b4c" stroke="#0c6b4c" opacity=".92"><circle cx="110" cy="110" r="101" fill="none" stroke-width="5"/><circle cx="110" cy="110" r="93" fill="none" stroke-width="1.4"/><circle cx="110" cy="110" r="64" fill="none" stroke-width="1.4"/><text font-family="IBM Plex Mono, monospace" font-weight="600" font-size="14.5" letter-spacing="4.6" stroke="none"><textPath href="#ws-ring">WORKSTAMP · VERIFIED · ${n} SESSION${n === 1 ? "" : "S"} ·</textPath></text><text x="110" y="100" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="12" letter-spacing="3" stroke="none">${esc(mon)}</text><text x="110" y="132" text-anchor="middle" font-family="Newsreader, Georgia, serif" font-size="34" stroke="none">${d.getUTCFullYear()}</text><text x="110" y="152" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" letter-spacing="2" stroke="none">${esc(inv.root.slice(0, 6))}</text></g></svg>`;
+  return `<svg class="stamp" viewBox="0 0 220 220" aria-hidden="true"><defs><filter id="ws-ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="11" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.95" result="m"/><feComposite in="d" in2="m" operator="in"/></filter><path id="ws-ring" d="M110,110 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs><g filter="url(#ws-ink)" fill="#0c6b4c" stroke="#0c6b4c" opacity=".92"><circle cx="110" cy="110" r="101" fill="none" stroke-width="5"/><circle cx="110" cy="110" r="93" fill="none" stroke-width="1.4"/><circle cx="110" cy="110" r="64" fill="none" stroke-width="1.4"/><text font-family="IBM Plex Mono, monospace" font-weight="600" font-size="14.5" letter-spacing="4.6" stroke="none"><textPath href="#ws-ring">WORKSTUB · VERIFIED · ${n} SESSION${n === 1 ? "" : "S"} ·</textPath></text><text x="110" y="100" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="12" letter-spacing="3" stroke="none">${esc(mon)}</text><text x="110" y="132" text-anchor="middle" font-family="Newsreader, Georgia, serif" font-size="34" stroke="none">${d.getUTCFullYear()}</text><text x="110" y="152" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" letter-spacing="2" stroke="none">${esc(inv.root.slice(0, 6))}</text></g></svg>`;
 }
 
 export function render(inv, result) {
@@ -68,7 +68,7 @@ export function render(inv, result) {
   const seal = result
     ? result.problems.length
       ? `<div class="seal bad"><b>Could not verify.</b> ${result.problems.map(esc).join(" ")}</div>`
-      : `${result.stamped ? impression(inv, result.stamped) : ""}<div class="seal ok"><b>Records verified.</b> ${inv.sessions.length} recorded session${inv.sessions.length === 1 ? "" : "s"} back${inv.sessions.length === 1 ? "s" : ""} this invoice${result.stamped ? `, and Workstamp stamped it on ${esc(day(result.stamped.slice(0, 10)))}; neither has changed since` : ""}. This doesn't show the work was correct or that all work was recorded.</div>`
+      : `${result.stamped ? impression(inv, result.stamped) : ""}<div class="seal ok"><b>Records verified.</b> ${inv.sessions.length} recorded session${inv.sessions.length === 1 ? "" : "s"} back${inv.sessions.length === 1 ? "s" : ""} this invoice${result.stamped ? `, and Workstub stamped it on ${esc(day(result.stamped.slice(0, 10)))}; neither has changed since` : ""}. This doesn't show the work was correct or that all work was recorded.</div>`
     : `<div class="seal">Backed by ${inv.sessions.length} recorded session${inv.sessions.length === 1 ? "" : "s"} · record <code>${esc(inv.root.slice(0, 12))}</code></div>`;
   return `<article class="invoice">
   <header><div class="from">${esc(inv.from?.name || "")}${inv.from?.email ? `<div class="m">${esc(inv.from.email)}</div>` : ""}</div>

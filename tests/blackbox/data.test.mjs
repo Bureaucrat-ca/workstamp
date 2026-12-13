@@ -12,12 +12,12 @@ before(async () => { server = await startServer(); });
 after(async () => { server.stop(); await closeBrowser(); });
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
-const OWNER = "owner@workstamp.test"; // the fake server's ALERT_EMAIL
+const OWNER = "owner@workstub.test"; // the fake server's ALERT_EMAIL
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const kept = async () => (await server.fake("/fake/store")).json();
 const blobs = async () => (await server.fake("/fake/blobs")).json();
 const schedule = async () => (await server.fake("/fake/schedule")).json();
-const session = (u) => JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
+const session = (u) => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
 
 // A paying user with a client, a synced session and an API key. Returns what's kept for them.
 async function payingUser(email) {
@@ -52,7 +52,7 @@ test("the download has the readable data and no secrets", async () => {
   const email = "dana@example.com";
   const { u, key, h } = await payingUser(email);
   assert.equal((await server.api("GET", "/api/account/export")).status, 401);
-  const plan = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).plan;
+  const plan = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).plan;
   assert.equal((await server.api("GET", "/api/account/export", null, plan)).status, 401, "signed in on the site, not a plan token");
   const r = await server.api("GET", "/api/account/export", null, session(u));
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -71,7 +71,7 @@ test("the download has the readable data and no secrets", async () => {
   assert.equal(d.records.items[0].session, "claude-code-d1");
   assert.ok(d.records.items[0].bytes > 100);
   assert.match(d.records.note, /encrypted with your record key/);
-  assert.match(d.records.note, /workstamp/);
+  assert.match(d.records.note, /workstub/);
   for (const k of ["edits", "manual", "documents", "ledger"]) assert.ok(k in d, k);
 
   const text = JSON.stringify(d);
@@ -101,13 +101,13 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   const download = p.waitForEvent("download");
   await p.getByRole("button", { name: "Download your data" }).click();
   const file = await download;
-  assert.equal(file.suggestedFilename(), "workstamp-data.json");
+  assert.equal(file.suggestedFilename(), "workstub-data.json");
   const saved = JSON.parse(readFileSync(await file.path(), "utf8"));
   assert.equal(saved.entries.length, 1);
   assert.equal(saved.clients.acme.rate, 90);
 
   await p.getByRole("button", { name: "Delete account" }).click();
-  assert.match(await p.textContent("#del-form"), /cancels Workstamp Professional.*can't be undone/s);
+  assert.match(await p.textContent("#del-form"), /cancels Workstub Professional.*can't be undone/s);
   await p.fill("#del-email", "RUI@example.co");
   await p.getByRole("button", { name: "Delete everything" }).click();
   await p.waitForSelector("#err:has-text('Type your email')");

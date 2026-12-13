@@ -41,7 +41,7 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   await p.waitForSelector("#plan-title:has-text('Professional')");
   assert.match(await p.textContent("#plan-text"), /Free until/);
   await p.click("#manage");
-  await p.waitForFunction(() => /Choose a plan|Start Workstamp Professional/.test(document.querySelector("#plan-title")?.textContent || ""));
+  await p.waitForFunction(() => /Choose a plan|Start Workstub Professional/.test(document.querySelector("#plan-title")?.textContent || ""));
   await p.click("#out");
   await p.waitForSelector("#email:visible");
   // The one wrong code above is answered 400; the browser logs that, nothing else may fail.
@@ -54,7 +54,7 @@ test("the homepage offers the install commands before the demo, the install scri
   await p.goto(server.url + "/");
   const top = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top + scrollY);
   assert.ok(await top("#install") < await top(".term"), "install comes first on a phone");
-  assert.match(await p.textContent("#install"), /curl -fsSL https:\/\/workstamp\.dev\/install\.sh \| sh/);
+  assert.match(await p.textContent("#install"), /curl -fsSL https:\/\/workstub\.dev\/install\.sh \| sh/);
   const script = await (await fetch(server.url + "/install.sh")).text();
   assert.match(script, /^#!\/bin\/sh/);
   for (const f of ["timesheet.xlsx", "work-report.pdf", "invoice.pdf"]) {

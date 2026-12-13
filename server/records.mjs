@@ -1,4 +1,4 @@
-// Workstamp Professional on the server: what computers upload, and the paperwork made from it.
+// Workstub Professional on the server: what computers upload, and the paperwork made from it.
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
 //   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
@@ -7,7 +7,7 @@
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
-//   approval#<h>#<document>  { receipt, timestamp }: a client's approval, signed by Workstamp, and
+//   approval#<h>#<document>  { receipt, timestamp }: a client's approval, signed by Workstub, and
 //                          its RFC 3161 timestamp (the document itself carries approved: { at, by, receipt })
 // Kept encrypted with the user's record key, which we never see (S3):
 //   records/<h>/<session>        the session's full record
@@ -43,21 +43,21 @@ const months = (from, until) => {
   return out;
 };
 
-export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, site = "https://workstamp.dev" }) {
+export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   const saveAccount = (a) => { const { expires, ...rest } = a; return store.put(acctKey(a.email), rest); };
 
   function checkDevice(a, device) {
-    if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstamp sync");
+    if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstub sync");
     const known = a.devices[device.id];
     if (known && known.public !== device.public) throw bad("This computer's key doesn't match the one registered for it.");
     a.devices[device.id] ??= { public: device.public, added: new Date(now()).toISOString() };
   }
 
   function checkKey(a, keyfp) {
-    if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("This computer has no record key yet. Run: workstamp sync");
+    if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("This computer has no record key yet. Run: workstub sync");
     a.keyfp ??= keyfp;
-    if (a.keyfp !== keyfp) throw bad("This computer uses a different record key than your account. Enter your recovery code: workstamp key --use <code>");
+    if (a.keyfp !== keyfp) throw bad("This computer uses a different record key than your account. Enter your recovery code: workstub key --use <code>");
   }
 
   // The settings every computer shares. The newest copy wins; who each session is for is merged
@@ -148,7 +148,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   const contractorOf = (a) => ({ name: a.config.profile.from || a.email, email: a.config.profile.email || a.email });
   const attach = (files) => files.filter(([n]) => !n.endsWith(".json")).map(([n, data]) => ({ name: n, data: Buffer.from(data).toString("base64") }));
 
-  // The client's link to approve the documents or ask about them: a token Workstamp signs, naming
+  // The client's link to approve the documents or ask about them: a token Workstub signs, naming
   // the account by a hash, the document, and the sha256 of each file sent. Nothing is stored for it.
   // doc: { id, number?, hours?, total?, currency? }.
   function approveLink(a, name, c, items, files, doc) {
@@ -175,7 +175,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       return { to: c.email, cc };
     }
     const one = items.every((i) => periodName(i.period) === periodName(items[0].period));
-    await mail(a.email, `Workstamp: ${name}, ${items.map((i) => i.doc).join(", ")}${one ? ` for ${periodName(items[0].period)}` : ""}`, letter({ name, c, me, items }), attach(files));
+    await mail(a.email, `Workstub: ${name}, ${items.map((i) => i.doc).join(", ")}${one ? ` for ${periodName(items[0].period)}` : ""}`, letter({ name, c, me, items }), attach(files));
     return { to: a.email };
   }
   // The API's send (lib/api.mjs): documents made from the account's book, by email.
@@ -193,7 +193,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
     a.numbers = { seq: me.seq, numbers: me.numbers };
     // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
-    // workstamp.dev/verify.
+    // workstub.dev/verify.
     out.files = await Promise.all(out.files.map(async ([n, data]) => [n, n.endsWith(".json") ? data : Buffer.from(await seal(data, signBytes, stamp))]));
     return out;
   }
@@ -252,7 +252,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   }
 
   // The client's side of a link to approve documents (app.mjs checks the token): what was sent,
-  // and approving it or asking a question. Approving is recorded once: Workstamp signs what was
+  // and approving it or asking a question. Approving is recorded once: Workstub signs what was
   // approved (the files' hashes) with the time, has that timestamped by an independent authority,
   // and emails the contractor. A question is emailed to the contractor, replies going to the client.
   async function approval(p, { action, by, message } = {}) {
@@ -282,7 +282,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
         doc.approved = { at, ...(by ? { by } : {}), receipt };
         await saveAccount(a);
         await mail(a.email, `${p.client} approved ${what}`, [`${p.client} approved ${what} (${when})${by ? `, as ${by}` : ""}, on ${at.slice(0, 16).replace("T", " ")} UTC.`, "",
-          "Workstamp signed the approval with the hashes of the files you sent and had it timestamped independently. It is listed with your documents: workstamp documents", "", "Workstamp · workstamp.dev"].join("\n"));
+          "Workstub signed the approval with the hashes of the files you sent and had it timestamped independently. It is listed with your documents: workstub documents", "", "Workstub · workstub.dev"].join("\n"));
       }
       return view();
     }
@@ -291,7 +291,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!message || message.length > 2000) throw bad("Write a question of at most 2000 characters.");
       const replyTo = a.config?.clients?.[p.client]?.email;
       await mail(a.email, `Question from ${p.client} about ${what}`, [`${p.client} asked about ${what} (${when}):`, "", message, "",
-        replyTo ? `Reply to this email to answer them at ${replyTo}.` : `${p.client} has no email address in your settings any more; answer them directly.`, "", "Workstamp · workstamp.dev"].join("\n"), [], replyTo ? { replyTo } : {});
+        replyTo ? `Reply to this email to answer them at ${replyTo}.` : `${p.client} has no email address in your settings any more; answer them directly.`, "", "Workstub · workstub.dev"].join("\n"), [], replyTo ? { replyTo } : {});
       return view({ asked: true });
     }
     throw bad("action is approve or question.");
@@ -368,7 +368,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       edits: cfg.adjustments || {}, manual: cfg.manual || {}, entries, documents: a.documents || [], ledger: a.ledger || {},
       devices: a.devices || {},
       records: {
-        note: "Each session's full record, encrypted with your record key, which we never see. The originals are on your computer: workstamp keeps them in ~/.workstamp.",
+        note: "Each session's full record, encrypted with your record key, which we never see. The originals are on your computer: workstub keeps them in ~/.workstub.",
         items: stored.filter((b) => !b.key.slice(prefix.length).includes("/")).map((b) => ({ session: b.key.slice(prefix.length), bytes: b.bytes })),
       },
       chats: {

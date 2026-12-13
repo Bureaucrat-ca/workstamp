@@ -8,7 +8,7 @@ import { activeMs, rootOf, sessions, verifyChain } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
 
 const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
-beforeEach(() => { process.env.WORKSTAMP_HOME = mkdtempSync(join(tmpdir(), "ws-")); });
+beforeEach(() => { process.env.WORKSTUB_HOME = mkdtempSync(join(tmpdir(), "ws-")); });
 
 const hook = (agent, payload) => spawnSync("sh", [HOOK, agent], { input: JSON.stringify(payload), env: process.env, encoding: "utf8" });
 // What the recorder keeps from one shell command: { cmd, files } of the stored event.

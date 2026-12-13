@@ -1,4 +1,4 @@
-// Live smoke test against workstamp.dev with the Stripe sandbox: a real Checkout paid with
+// Live smoke test against workstub.dev with the Stripe sandbox: a real Checkout paid with
 // Stripe's test card in a real browser, then the CLI makes a stamped invoice and a client link
 // and the link is checked in the browser. Owner-run (needs .env), never against live Stripe.
 //   node --env-file=.env tests/live/smoke.mjs [--keep]
@@ -11,12 +11,12 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { privateKeyObject, signToken } from "../../lib/tokens.mjs";
 
-const SITE = process.env.WORKSTAMP_SITE || "https://workstamp.dev";
+const SITE = process.env.WORKSTUB_SITE || "https://workstub.dev";
 const KEY = process.env.STRIPE_SECRET_KEY || "";
 if (!/^(sk|rk)_test_/.test(KEY)) throw new Error("smoke test runs only with a Stripe test key");
 const ROOT = new URL("../../", import.meta.url).pathname;
-const email = `smoke+${Date.now()}@workstamp.dev`;
-const session = signToken({ kind: "session", email, exp: Date.now() + 3600e3 }, privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY));
+const email = `smoke+${Date.now()}@workstub.dev`;
+const session = signToken({ kind: "session", email, exp: Date.now() + 3600e3 }, privateKeyObject(process.env.WORKSTUB_SIGNING_KEY));
 const step = (s) => console.log("·", s);
 
 const call = async (method, path, body, token = session) => {
@@ -35,13 +35,13 @@ const page = await browser.newPage({ locale: "en-US" });
 // test API with the same price and metadata Checkout would set.
 try {
   await page.goto(url);
-  await page.waitForSelector("text=Subscribe to Workstamp Solo", { timeout: 30_000 });
+  await page.waitForSelector("text=Subscribe to Workstub Solo", { timeout: 30_000 });
   const text = await page.textContent("body");
   assert.match(text, /\$19\.00/);
-  step("Checkout opens: Workstamp Solo, $19.00 a month");
+  step("Checkout opens: Workstub Solo, $19.00 a month");
 } catch (e) {
-  await page.screenshot({ path: join(tmpdir(), "workstamp-smoke.png"), fullPage: true });
-  throw new Error(e.message + `\nscreenshot: ${join(tmpdir(), "workstamp-smoke.png")}`);
+  await page.screenshot({ path: join(tmpdir(), "workstub-smoke.png"), fullPage: true });
+  throw new Error(e.message + `\nscreenshot: ${join(tmpdir(), "workstub-smoke.png")}`);
 }
 const stripe = async (path, form) => {
   const r = await fetch("https://api.stripe.com/v1" + path, { method: form ? "POST" : "GET", headers: { Authorization: "Bearer " + KEY, "Content-Type": "application/x-www-form-urlencoded" }, body: form && new URLSearchParams(form) });
@@ -51,7 +51,7 @@ const stripe = async (path, form) => {
 };
 const price = (await stripe("/prices?active=true&lookup_keys[]=solo_a_month")).data[0];
 const customer = await stripe("/customers", { email, payment_method: "pm_card_visa", "invoice_settings[default_payment_method]": "pm_card_visa" });
-await stripe("/subscriptions", { customer: customer.id, "items[0][price]": price.id, "metadata[account]": email, "metadata[app]": "workstamp" });
+await stripe("/subscriptions", { customer: customer.id, "items[0][price]": price.id, "metadata[account]": email, "metadata[app]": "workstub" });
 step("test subscription created (test card)");
 
 let plan;
@@ -61,15 +61,15 @@ step(`plan solo active until ${new Date(plan.until).toISOString().slice(0, 10)}`
 
 // The CLI, signed in with this session, makes a stamped invoice and a link.
 const dir = mkdtempSync(join(tmpdir(), "ws-smoke-"));
-const env = { ...process.env, WORKSTAMP_HOME: join(dir, "home"), WORKSTAMP_API: SITE, WORKSTAMP_PUBLIC_KEY: "" };
+const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: SITE, WORKSTUB_PUBLIC_KEY: "" };
 writeFileSync(join(dir, "dummy"), "");
-spawnSync("mkdir", ["-p", join(env.WORKSTAMP_HOME), join(dir, "work/acme")]);
-writeFileSync(join(env.WORKSTAMP_HOME, "account.json"), JSON.stringify({ email, session }));
+spawnSync("mkdir", ["-p", join(env.WORKSTUB_HOME), join(dir, "work/acme")]);
+writeFileSync(join(env.WORKSTUB_HOME, "account.json"), JSON.stringify({ email, session }));
 const hook = (p) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), "claude-code"], { input: JSON.stringify({ session_id: "smoke", cwd: join(dir, "work/acme"), ...p }), env });
 hook({ hook_event_name: "SessionStart" });
 hook({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "app.ts" } });
 hook({ hook_event_name: "SessionEnd" });
-const ws = (...a) => spawnSync(join(ROOT, "bin/workstamp"), a, { cwd: dir, env, encoding: "utf8" });
+const ws = (...a) => spawnSync(join(ROOT, "bin/workstub"), a, { cwd: dir, env, encoding: "utf8" });
 ws("client", "add", "acme", join(dir, "work/acme"), "--rate", "100");
 const inv = ws("invoice", "--client", "acme", "--from", "Smoke Test", "--link");
 assert.equal(inv.status, 0, inv.stdout + inv.stderr);

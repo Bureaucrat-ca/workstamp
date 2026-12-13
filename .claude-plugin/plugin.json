@@ -1,13 +1,13 @@
 {
-  "name": "workstamp",
+  "name": "workstub",
   "version": "0.4.0",
   "description": "Record coding sessions locally, write client-ready work summaries and invoices backed by verifiable activity records.",
   "author": {
     "name": "Bureaucrat Inc.",
-    "url": "https://workstamp.dev"
+    "url": "https://workstub.dev"
   },
-  "homepage": "https://workstamp.dev",
-  "repository": "https://github.com/bureaucrat-ca/workstamp",
+  "homepage": "https://workstub.dev",
+  "repository": "https://github.com/bureaucrat-ca/workstub",
   "license": "MIT",
   "keywords": [
     "billing",
@@ -19,9 +19,9 @@
   "skills": "./skills/",
   "hooks": "./hooks/claude-hooks.json",
   "mcpServers": {
-    "workstamp": {
+    "workstub": {
       "type": "http",
-      "url": "https://workstamp.dev/mcp"
+      "url": "https://workstub.dev/mcp"
     }
   }
 }

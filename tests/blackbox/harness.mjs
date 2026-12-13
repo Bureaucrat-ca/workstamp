@@ -1,6 +1,6 @@
-// Black-box harness: runs Workstamp the way a user does. A real server process (server/dev.mjs
+// Black-box harness: runs Workstub the way a user does. A real server process (server/dev.mjs
 // --fake: Stripe, email and storage faked), the real CLI and hook as subprocesses, each with its
-// own ~/.workstamp, and a real browser for the site. Tests see only what a user could see:
+// own ~/.workstub, and a real browser for the site. Tests see only what a user could see:
 // command output, files, emails in the fake mailbox, HTTP answers and rendered pages.
 //
 // Time: server.advance(ms) moves the server's clock and, through tests/blackbox/clock.mjs loaded
@@ -47,11 +47,11 @@ export async function startServer() {
 // A user: their own home folder, work folder, documents folder and CLI pointed at the server.
 export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
-  const env = { ...process.env, WORKSTAMP_HOME: join(dir, "home"), WORKSTAMP_OUT: join(dir, "out"), WORKSTAMP_API: server?.url ?? "http://127.0.0.1:9", WORKSTAMP_PUBLIC_KEY: server?.pub ?? "" };
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_OUT: join(dir, "out"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "" };
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
-  const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTAMP_TEST_CLOCK: String(server.offset()) } : env);
+  const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTUB_TEST_CLOCK: String(server.offset()) } : env);
   const ws = (...args) => {
-    const r = spawnSync(join(ROOT, "bin/workstamp"), args, { cwd: dir, env: clocked(), encoding: "utf8", timeout: 30_000 });
+    const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: clocked(), encoding: "utf8", timeout: 30_000 });
     return { code: r.status, out: r.stdout + r.stderr };
   };
   // A session with real duration (billable time), its events at the given times.
@@ -79,7 +79,7 @@ export async function signIn(server, u, email) {
   return u.ws("login", "--code", mail.code);
 }
 
-// Starts Workstamp Professional through the CLI and completes the fake Stripe Checkout.
+// Starts Workstub Professional through the CLI and completes the fake Stripe Checkout.
 export async function startPlan(server, u) {
   const r = u.ws("plan", "--start");
   const url = /https?:\/\/\S+/.exec(r.out)?.[0];

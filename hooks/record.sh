@@ -1,15 +1,15 @@
 #!/bin/sh
 # Hook entry point for every agent: reads the hook payload on stdin and appends one event to the
-# session's record, ~/.workstamp/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
+# session's record, ~/.workstub/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
 # hash of the one before it, so a changed, removed or reordered line shows.
 # Needs only sh, awk and a sha256 tool (sha256sum, shasum or openssl): nothing to install.
 # Never blocks or fails the agent: any problem and it exits 0 without output.
 #   sh record.sh <agent>
 agent=${1:-unknown}
 dir=$(dirname "$0")
-home=${WORKSTAMP_HOME:-$HOME/.workstamp}
+home=${WORKSTUB_HOME:-$HOME/.workstub}
 
-now=$WORKSTAMP_NOW
+now=$WORKSTUB_NOW
 if [ -z "$now" ]; then
   now=$(date -u +%Y-%m-%dT%H:%M:%S.%N 2>/dev/null)
   case $now in *.[0-9][0-9][0-9]*) now=$(printf '%s' "$now" | cut -c1-23)Z ;; *) now=$(date -u +%Y-%m-%dT%H:%M:%S).000Z ;; esac
@@ -17,7 +17,7 @@ fi
 
 # The computer's UTC offset (-0500), kept with each event so the day it falls on never moves when
 # the computer's time zone changes later (travel). It stays in the record on this computer.
-zone=${WORKSTAMP_OFFSET-$(date +%z 2>/dev/null)}
+zone=${WORKSTUB_OFFSET-$(date +%z 2>/dev/null)}
 [ -n "$zone" ] || zone=$(date +%z 2>/dev/null)
 
 out=$(LC_ALL=C awk -v agent="$agent" -v now="$now" -v zone="$zone" -f "$dir/record.awk" 2>/dev/null) || exit 0
@@ -66,17 +66,17 @@ if [ -n "$cwd" ]; then
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)
   if ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
-    { cat "$home/clients.txt" 2>/dev/null; } | WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstamp LC_ALL=C awk -v mode=ask -f "$dir/record.awk" 2>/dev/null
+    { cat "$home/clients.txt" 2>/dev/null; } | WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" 2>/dev/null
   fi
 fi
 
-# Workstamp Professional: when a session starts or ends, or at most every 15 minutes while it
-# runs, new work is sent to the account in the background (workstamp sync), so documents can be
+# Workstub Professional: when a session starts or ends, or at most every 15 minutes while it
+# runs, new work is sent to the account in the background (workstub sync), so documents can be
 # made on schedule. Only for signed-in accounts with a plan; the agent never waits for it.
 case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
   if grep -q '"plan"' "$home/account.json" 2>/dev/null; then
     case $event in *'"ev":"stop"'*) [ -n "$(find "$home/sync.log" -mmin -15 2>/dev/null)" ] && exit 0 ;; esac
-    (nohup sh "$dir/../bin/workstamp" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
+    (nohup sh "$dir/../bin/workstub" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
     touch "$home/sync.log" 2>/dev/null
   fi ;;
 esac

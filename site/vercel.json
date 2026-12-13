@@ -54,7 +54,7 @@
       "headers": [
         {
           "key": "WWW-Authenticate",
-          "value": "Bearer resource_metadata=\"https://workstamp.dev/.well-known/oauth-protected-resource\""
+          "value": "Bearer resource_metadata=\"https://workstub.dev/.well-known/oauth-protected-resource\""
         }
       ]
     }

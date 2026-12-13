@@ -39,7 +39,7 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
         "line_items[0][price]": price.id,
         "line_items[0][quantity]": String(seats),
         "subscription_data[metadata][account]": email,
-        "subscription_data[metadata][app]": "workstamp",
+        "subscription_data[metadata][app]": "workstub",
         // A free month with the card taken up front, as BuildData's feeds do; once per customer.
         ...(trial ? { "subscription_data[trial_period_days]": String(trial), payment_method_collection: "always" } : {}),
         ...managed(),
@@ -75,7 +75,7 @@ export function mime({ from, to, cc, replyTo, subject, text, attachments }) {
 export async function sesMail() {
   const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
   const ses = new SESv2Client({ region: process.env.AWS_REGION || "ca-central-1" });
-  const from = process.env.MAIL_FROM || "Workstamp <hello@workstamp.dev>";
+  const from = process.env.MAIL_FROM || "Workstub <hello@workstub.dev>";
   return (to, subject, text, attachments = [], { cc, replyTo } = {}) =>
     ses.send(new SendEmailCommand(attachments.length
       ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
@@ -83,7 +83,7 @@ export async function sesMail() {
 }
 
 // DynamoDB: one table, key "pk", TTL attribute "expires" (seconds).
-export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
+export async function dynamoStore(table = process.env.WORKSTUB_TABLE) {
   const { DynamoDBClient, GetItemCommand, PutItemCommand, DeleteItemCommand, UpdateItemCommand } = await import("@aws-sdk/client-dynamodb");
   const db = new DynamoDBClient({ region: process.env.AWS_REGION || "ca-central-1" });
   return {
@@ -127,8 +127,8 @@ export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
   };
 }
 
-// S3: the encrypted session records (bucket from WORKSTAMP_BUCKET, encrypted at rest, versioned).
-export async function s3Blobs(bucket = process.env.WORKSTAMP_BUCKET) {
+// S3: the encrypted session records (bucket from WORKSTUB_BUCKET, encrypted at rest, versioned).
+export async function s3Blobs(bucket = process.env.WORKSTUB_BUCKET) {
   const { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, DeleteObjectsCommand } = await import("@aws-sdk/client-s3");
   const s3 = new S3Client({ region: process.env.AWS_REGION || "ca-central-1" });
   return {

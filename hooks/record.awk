@@ -1,4 +1,4 @@
-# Turns one agent hook payload (JSON on stdin) into the event Workstamp stores, and prints two
+# Turns one agent hook payload (JSON on stdin) into the event Workstub stores, and prints two
 # lines: the session's file name, then the event as canonical JSON (keys sorted, escaped the way
 # JSON.stringify does, so the hash can be checked again later). When a session starts (not when
 # its context is compacted), a third line: the folder as recorded, to look up who it is for.
@@ -342,7 +342,7 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   json = json "," Q "t" Q ":" enc(now)
   if (ev == "tool") json = json "," Q "tool" Q ":" enc(cut(first("tool_name", "toolName", "") == "" ? "tool" : first("tool_name", "toolName", ""), 60))
   # Where the agent keeps its own transcript of the session (its path, never its contents), so
-  # `workstamp sync` can keep the chat when you turned that on (workstamp setup --keep-chats on).
+  # `workstub sync` can keep the chat when you turned that on (workstub setup --keep-chats on).
   if ((ev == "start" || ev == "end") && str("transcript_path") != "") json = json "," Q "transcript" Q ":" enc(cut(redact(str("transcript_path")), 500))
   if (zone ~ /^[+-][0-9][0-9][0-9][0-9]$/) json = json "," Q "z" Q ":" Q zone Q
   print safe(agent) "-" safe(session) ".jsonl"
@@ -359,9 +359,9 @@ function ask(   n, L, i, names, cli, id, t) {
   n = split(src, L, "\n"); names = ""
   for (i = 1; i <= n; i++) if (L[i] != "") names = names Q L[i] Q ", "
   cli = "sh " Q ENVIRON["WS_CLI"] Q; id = ENVIRON["WS_ID"]
-  t = "Workstamp records this session for invoicing and doesn't know who it is for yet. In your first reply, without holding up the user's request, ask them in one short question which client this session is for: " names "a new client (by name), or not client work. Then record the answer by running one of:\n" \
+  t = "Workstub records this session for invoicing and doesn't know who it is for yet. In your first reply, without holding up the user's request, ask them in one short question which client this session is for: " names "a new client (by name), or not client work. Then record the answer by running one of:\n" \
     cli " assign " id " " Q "<client name>" Q "   (a new name adds the client)\n" \
     cli " assign " id " --none   (not client work)\n" \
-    "Workstamp remembers the answer for this folder."
+    "Workstub remembers the answer for this folder."
   print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q "SessionStart" Q "," Q "additionalContext" Q ":" enc(t) "}}"
 }

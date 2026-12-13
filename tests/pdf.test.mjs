@@ -34,8 +34,8 @@ function sample() {
     doc.circle(450, 600, 40, { fill: [0.04, 0.48, 0.32], stroke: [0, 0.3, 0], width: 2 });
     doc.text(420, 604, "PAID", { font: "sans-bold", size: 14, color: [0, 0.4, 0] });
   });
-  doc.text(MARGIN, 700, "workstamp.dev", { color: [0, 0, 0.8] });
-  doc.link(MARGIN, 690, doc.widthOf("workstamp.dev"), 14, "https://workstamp.dev/?a=(1)");
+  doc.text(MARGIN, 700, "workstub.dev", { color: [0, 0, 0.8] });
+  doc.link(MARGIN, 690, doc.widthOf("workstub.dev"), 14, "https://workstub.dev/?a=(1)");
   doc.page();
   doc.text(MARGIN, 72, "Page two: session log", { font: "sans-bold", size: 14 });
   doc.text(MARGIN, 100, "Second page body", { font: "mono-bold" });
@@ -98,7 +98,7 @@ test("pdftotext reads the document", () => {
   const buf = sample().toBuffer();
   const out = pdftotext(buf, "-layout");
   const [first, second] = out.split("\f");
-  for (const s of ["Invoice 0042", ACCENTED, "Refactored the billing", "1,234.50", "$9,876.00", "centered", "workstamp.dev"]) {
+  for (const s of ["Invoice 0042", ACCENTED, "Refactored the billing", "1,234.50", "$9,876.00", "centered", "workstub.dev"]) {
     assert.ok(first.includes(s), `page 1 missing ${s}\n${first}`);
   }
   assert.ok(second.includes("Page two: session log"));
@@ -130,7 +130,7 @@ test("structure: xref offsets, link, opacity, rotation", () => {
   assert.equal(s.slice(startxref, startxref + 4), "xref");
   const entries = s.slice(startxref).match(/^(\d{10}) 00000 n $/gm);
   entries.forEach((e, i) => assert.equal(s.slice(Number(e.slice(0, 10))).split("\n")[0], `${i + 1} 0 obj`));
-  assert.match(s, /\/URI \(https:\/\/workstamp\.dev\/\?a=\\\(1\\\)\)/);
+  assert.match(s, /\/URI \(https:\/\/workstub\.dev\/\?a=\\\(1\\\)\)/);
   assert.match(s, /\/ca 0\.4 \/CA 0\.4/);
   const streams = [...s.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => inflateSync(Buffer.from(m[1], "latin1")).toString("latin1"));
   assert.match(streams[0], /q\n\/GS1 gs\n0\.866 0\.5 -0\.5 0\.866 [-\d.]+ [-\d.]+ cm/);

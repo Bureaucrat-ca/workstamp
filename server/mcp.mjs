@@ -1,4 +1,4 @@
-// The remote MCP server at workstamp.dev/mcp: the v1 API (lib/api.mjs) on a Professional
+// The remote MCP server at workstub.dev/mcp: the v1 API (lib/api.mjs) on a Professional
 // account's book, as tools. Stateless Streamable HTTP (POST only, JSON answers); the caller signs
 // in through server/oauth.mjs and `run` is app.mjs's v1 call for that account.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -52,7 +52,7 @@ function tools(server, run) {
     { ...range, exclude }, (a) => run("POST", "/v1/documents", {}, { ...a, preview: true }));
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstamp's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first.",
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
       ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),
@@ -63,7 +63,7 @@ function tools(server, run) {
     return {
       content: [
         { type: "text", text: JSON.stringify(document) },
-        ...files.map((f) => ({ type: "resource", resource: { uri: `workstamp://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
+        ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
       ],
     };
   });
@@ -74,7 +74,7 @@ export async function mcpResponse(req, run) {
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "This server is stateless: send JSON-RPC requests with POST." } }), { status: 405, headers: { Allow: "POST", "Content-Type": "application/json" } });
   }
-  const server = new McpServer({ name: "workstamp", version: "1.0.0", websiteUrl: "https://workstamp.dev" }, { instructions: "Workstamp: your recorded coding work, ready to invoice. Dates are YYYY-MM-DD in the account's time zone." });
+  const server = new McpServer({ name: "workstub", version: "1.0.0", websiteUrl: "https://workstub.dev" }, { instructions: "Workstub: your recorded coding work, ready to invoice. Dates are YYYY-MM-DD in the account's time zone." });
   tools(server, run);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);

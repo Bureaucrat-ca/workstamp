@@ -1,7 +1,7 @@
-"""Namecheap for workstamp.dev: check, buy, email forwarding, DNS. Never prints keys.
+"""Namecheap for workstub.dev: check, buy, email forwarding, DNS. Never prints keys.
 
 Run: uv run --with httpx --with boto3 --with pydantic python scripts/namecheap.py <command>
-  check                  is workstamp.dev available, and at what price (premium or not)
+  check                  is workstub.dev available, and at what price (premium or not)
   buy --yes              register it (1 year), contacts copied from an existing domain
   forwarding             show email forwarding
   forward                support@ → ALERT_EMAIL (Namecheap mail forwarding, like the other domains)
@@ -23,7 +23,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).parent))
 from sync_env_secrets import parse_env  # noqa: E402
 
-SLD, TLD = "workstamp", "dev"
+SLD, TLD = "workstub", "dev"
 DOMAIN = f"{SLD}.{TLD}"
 CONTACTS_FROM = "luckylynx.ca"  # an existing registration whose contacts we reuse
 env = parse_env((Path(__file__).parent.parent / ".env").read_text())

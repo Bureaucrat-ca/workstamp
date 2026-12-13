@@ -1,4 +1,4 @@
-// The remote MCP server (workstamp.dev/mcp) the way an MCP client uses it: register, send the
+// The remote MCP server (workstub.dev/mcp) the way an MCP client uses it: register, send the
 // person to the sign-in page, sign in with the emailed code, swap the code for tokens, refresh,
 // then call tools over Streamable HTTP with the official SDK client.
 import assert from "node:assert/strict";
@@ -52,7 +52,7 @@ async function authorize(clientId, email) {
 
 const token = async (fields) => { const r = await post("/oauth/token", fields); return { status: r.status, body: await r.json() }; };
 
-// A Workstamp Professional account with one client, through the site's API.
+// A Workstub Professional account with one client, through the site's API.
 async function professional(email) {
   await server.api("POST", "/api/login", { email });
   const { session } = (await server.api("POST", "/api/login/verify", { email, code: await code(email) })).body;
@@ -172,17 +172,17 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mailed = JSON.parse((await call("make_documents", { client: "northwind", from: day, to: day, make: ["timesheet"], send: "me" })).content[0].text);
   assert.equal(mailed.sent.to, email);
   const got = await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json();
-  assert.match(got.subject, /^Workstamp: northwind, timesheet/);
+  assert.match(got.subject, /^Workstub: northwind, timesheet/);
   assert.match(got.attachments[0].name, /^timesheet-.*\.xlsx$/);
   await mcp.close();
 });
 
-test("an account without Workstamp Professional is told so and gets no code", async () => {
+test("an account without Workstub Professional is told so and gets no code", async () => {
   const client = await (await register()).json();
   const res = await signInPage(client.client_id, pkce().challenge, "nopay@example.com");
   assert.equal(res.status, 403);
   const html = await res.text();
-  assert.match(html, /Workstamp Professional needed/);
+  assert.match(html, /Workstub Professional needed/);
   assert.match(html, /href="[^"]*\/account"/);
 });
 

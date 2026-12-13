@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// workstamp: your coding sessions, ready to invoice. Recording, exports and checks run offline;
-// scheduled delivery, stamps and email come with Workstamp Professional.
+// workstub: your coding sessions, ready to invoice. Recording, exports and checks run offline;
+// scheduled delivery, stamps and email come with Workstub Professional.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -18,68 +18,68 @@ import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
 import { checkSeal } from "../site/seal.js";
 
-const HELP = `workstamp: your coding sessions, ready to invoice
+const HELP = `workstub: your coding sessions, ready to invoice
 
 Set up once:
-  workstamp setup --name "Your business" [--email you@example.com] [--address "..."] [--phone ...]
+  workstub setup --name "Your business" [--email you@example.com] [--address "..."] [--phone ...]
                   [--currency CAD] [--due-days 15] [--locale fr-CA] [--notes "Thank you"]
                   [--tax GST:5[:number]]... [--tax-id "GST/HST:123456789 RT0001"]...
                   your business on invoices; alone: shows it. "" clears a field.
                   [--keep-chats on|off] [--delete-chats]   Professional: also keep each session's
                   chat (the agent's transcript), encrypted with your record key; off by default.
                   off stops new uploads and keeps past ones; --delete-chats deletes those.
-  workstamp client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
+  workstub client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
                        [--timesheet week] [--report month] [--invoice month]   (week, 2weeks, month, off)
                        [--cc a@client.com,b@client.com] [--contact "Jane Roy"] [--due-days 30]
                        [--address "..."] [--tax-id ...] [--tax HST:13]... [--notes "PO 4471"]
                        [--locale fr-CA]   documents in en, fr or es; "" clears
-  workstamp client <name> [same options]      change a client
-  workstamp client remove <name>              its work stays in the record
-  workstamp client                            list clients and their schedules
+  workstub client <name> [same options]      change a client
+  workstub client remove <name>              its work stays in the record
+  workstub client                            list clients and their schedules
 
 Who a session is for: your coding agent asks when a session starts in a new folder. Sessions in a
 folder where you always chose the same client get that client automatically (auto).
-  workstamp assign <session|latest> <client>  a new name adds the client
-  workstamp assign <session|latest> --none    not client work
-  workstamp assign <session|latest> --clear   forget your choice
+  workstub assign <session|latest> <client>  a new name adds the client
+  workstub assign <session|latest> --none    not client work
+  workstub assign <session|latest> --clear   forget your choice
 
 See and change your work in the browser:
-  workstamp app [--port 8080] [--no-open]
+  workstub app [--port 8080] [--no-open]
 
 Every day:
-  workstamp log [--client name|none] [--since 2026-12-01]   none: unassigned
-  workstamp summary <session|latest> [text]   what a session was about, in your words
-  workstamp hours <client> [--period current|last|2026-12-01]
-  workstamp hours <client> <session> <date> <hours|reset>    change billable hours
+  workstub log [--client name|none] [--since 2026-12-01]   none: unassigned
+  workstub summary <session|latest> [text]   what a session was about, in your words
+  workstub hours <client> [--period current|last|2026-12-01]
+  workstub hours <client> <session> <date> <hours|reset>    change billable hours
 
 Your work, entry by entry (an entry is a session's work on one day, or work added by hand):
-  workstamp entries [--from 2026-12-01] [--to 2026-12-31] [--client name|none]   this month by default
-  workstamp edit <session|latest|key> [--date YYYY-MM-DD] [--hours N|reset] [--description "..."|reset]
+  workstub entries [--from 2026-12-01] [--to 2026-12-31] [--client name|none]   this month by default
+  workstub edit <session|latest|key> [--date YYYY-MM-DD] [--hours N|reset] [--description "..."|reset]
                  [--billable|--not-billable] [--client name|--none|--clear]
                  --client moves the whole session; --date when it ran on more than one day
-  workstamp add --date YYYY-MM-DD --hours N --description "..." [--client name] [--not-billable]
+  workstub add --date YYYY-MM-DD --hours N --description "..." [--client name] [--not-billable]
                                               work added by hand, like a call; --date: today if left out
-  workstamp remove <key>                      work added by hand (recorded work: edit --not-billable)
+  workstub remove <key>                      work added by hand (recorded work: edit --not-billable)
 
 Documents (by hand, any time):
-  workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01]
+  workstub make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01]
                  [--send me|client]           Professional: email them to you, or to the client
                                               (copied to its cc list and you)
-  workstamp documents                         what was made in the app or through the API
-  workstamp verify [invoice.json|file.pdf|file.xlsx]   check records, an invoice against them, or a
+  workstub documents                         what was made in the app or through the API
+  workstub verify [invoice.json|file.pdf|file.xlsx]   check records, an invoice against them, or a
                                               Professional document's proof
 
 Add --json to log, hours, setup, client, entries, edit, add, remove, make and documents for
 scripts and agents. Signed in to Professional, the commands that change your book or make documents
 work on your account, the same as the app.
 
-Workstamp Professional (30 days free):
-  workstamp login [email]                     sign in with a code sent by email
-  workstamp plan [--start] [--manage]
-  workstamp status                            what's been delivered and what's next
-  workstamp sync                              send new work to your account (runs by itself)
-  workstamp key [--use <recovery code>]       your record key's recovery code, or use it here
-  workstamp logout
+Workstub Professional (30 days free):
+  workstub login [email]                     sign in with a code sent by email
+  workstub plan [--start] [--manage]
+  workstub status                            what's been delivered and what's next
+  workstub sync                              send new work to your account (runs by itself)
+  workstub key [--use <recovery code>]       your record key's recovery code, or use it here
+  workstub logout
 
 Records: ${home()}`;
 
@@ -97,7 +97,7 @@ const asJson = has("json");
 // The answer as JSON (--json), or as text for people.
 const out = (body, text) => console.log(asJson ? JSON.stringify(body, null, 2) : text(body));
 const enc = encodeURIComponent;
-const fail = (msg) => { process.stderr.write(`workstamp: ${msg}\n`); process.exit(1); };
+const fail = (msg) => { process.stderr.write(`workstub: ${msg}\n`); process.exit(1); };
 const fmtDur = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "2-digit" });
 
@@ -158,7 +158,7 @@ async function setup() {
     s.deletedChats = (await call("DELETE", "/api/sync/chats", null, token)).deleted;
     forgetChats();
   }
-  out(s, (s) => `${s.name || '(no business name: workstamp setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}` +
+  out(s, (s) => `${s.name || '(no business name: workstub setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}` +
     (s.deletedChats != null ? `\nDeleted ${s.deletedChats} uploaded chat${s.deletedChats === 1 ? "" : "s"}.` : ""));
 }
 
@@ -199,22 +199,22 @@ async function client() {
   const call = await book();
   const list = (await call("GET", "/v1/clients")).clients;
   if (sub === "add") {
-    if (!name || name.startsWith("--")) fail("usage: workstamp client add <name> [--rate 110] [--email billing@client.com]");
+    if (!name || name.startsWith("--")) fail("usage: workstub client add <name> [--rate 110] [--email billing@client.com]");
     const c = await call("PUT", `/v1/clients/${enc(name)}`, {}, clientBody(list.find((x) => x.name === name) || {}));
     // Older versions took a folder: its sessions become this client's.
     if (folder && !folder.startsWith("--")) { const n = assignFolders([[name, resolve(folder)]]); console.log(`${n} session${n === 1 ? "" : "s"} in ${resolve(folder)} now for ${name}.`); }
     return out(c, describe);
   }
   if (sub === "remove") {
-    if (!name) fail("usage: workstamp client remove <name>");
+    if (!name) fail("usage: workstub client remove <name>");
     return out(await call("DELETE", `/v1/clients/${enc(name)}`), (r) => `Removed ${r.deleted}. Its work stays in the record.`);
   }
   if (sub && sub !== "list") {
     const old = list.find((x) => x.name === sub);
-    if (!old) fail(`no client ${sub}: workstamp client add ${sub}`);
+    if (!old) fail(`no client ${sub}: workstub client add ${sub}`);
     return out(await call("PUT", `/v1/clients/${enc(sub)}`, {}, clientBody(old)), describe);
   }
-  out({ clients: list }, ({ clients: l }) => (l.length ? l.map(describe).join("\n") : "No clients yet: workstamp client add <name>"));
+  out({ clients: list }, ({ clients: l }) => (l.length ? l.map(describe).join("\n") : "No clients yet: workstub client add <name>"));
 }
 
 // Who a session is for: a client (added if new), not client work (--none), or back to what was
@@ -222,7 +222,7 @@ async function client() {
 function assignCmd() {
   const none = has("none"), clear = has("clear");
   const ref = args[1], name = args.slice(2).join(" ").trim();
-  if (!ref || (!none && !clear && !name)) fail("usage: workstamp assign <session|latest> <client> | --none | --clear");
+  if (!ref || (!none && !clear && !name)) fail("usage: workstub assign <session|latest> <client> | --none | --clear");
   const s = findSession(ref);
   if (!s) fail(`no session ${ref}`);
   const all = clients();
@@ -247,7 +247,7 @@ function findSession(ref) {
 
 function summary() {
   const ref = args[1];
-  if (!ref) fail("usage: workstamp summary <session|latest> [text]");
+  if (!ref) fail("usage: workstub summary <session|latest> [text]");
   const s = findSession(ref);
   if (!s) fail(`no session ${ref}`);
   const text = args.slice(2).join(" ").trim();
@@ -277,9 +277,9 @@ export function buildReport({ name, rate, list }) {
     "",
     `Root \`${root}\``,
     "",
-    "Check with `workstamp verify <this file>`. It confirms these records have not changed since this report was written and that the report lists exactly them. It does not show whether the work was correct, the hours justified, or that all work was recorded.",
+    "Check with `workstub verify <this file>`. It confirms these records have not changed since this report was written and that the report lists exactly them. It does not show whether the work was correct, the hours justified, or that all work was recorded.",
     "",
-    "<!-- workstamp",
+    "<!-- workstub",
     ...list.map((s) => `${s.id} ${s.chain.head}`),
     `root ${root}`,
     "-->",
@@ -291,12 +291,12 @@ export function buildReport({ name, rate, list }) {
 
 function report() {
   const name = flag("client");
-  if (!name) fail("usage: workstamp report --client <name> [--since d] [--until d] [--out file]");
+  if (!name) fail("usage: workstub report --client <name> [--since d] [--until d] [--out file]");
   const out = flag("out", `${name}-${new Date().toISOString().slice(0, 7)}.md`);
   const list = pick({ client: name, since: flag("since"), until: flag("until") });
   if (!list.length) fail(`no sessions for ${name} in that period`);
   const broken = list.filter((s) => !s.chain.ok);
-  if (broken.length) fail(`${broken.length} session(s) fail their chain check; run workstamp verify`);
+  if (broken.length) fail(`${broken.length} session(s) fail their chain check; run workstub verify`);
   const { md, csv, total } = buildReport({ name, rate: clients()[name]?.rate, list });
   writeFileSync(out, md);
   writeFileSync(out.replace(/\.md$/, "") + ".csv", csv);
@@ -307,10 +307,10 @@ async function hours() {
   const spec = flag("period", "current");
   const [name, ref, date, value] = args.slice(1);
   const all = clients();
-  if (!name || !all[name]) fail("usage: workstamp hours <client> [--period current|last|2026-12-01]");
+  if (!name || !all[name]) fail("usage: workstub hours <client> [--period current|last|2026-12-01]");
   if (ref) {
     const s = sessions().find((x) => shortId(x) === ref || x.id === ref);
-    if (!s || !/^\d{4}-\d\d-\d\d$/.test(date || "") || value === undefined) fail("usage: workstamp hours <client> <session> <YYYY-MM-DD> <hours|reset>");
+    if (!s || !/^\d{4}-\d\d-\d\d$/.test(date || "") || value === undefined) fail("usage: workstub hours <client> <session> <YYYY-MM-DD> <hours|reset>");
     if (value !== "reset" && !(Number(value) >= 0 && Number(value) <= 24)) fail("hours must be between 0 and 24");
     const e = await (await book())("PATCH", `/v1/entries/${enc(entryKey(s.id, date))}`, {}, { hours: value === "reset" ? null : Number(value) });
     return out(e, (e) => `${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${e.hours} billable hours`}`);
@@ -329,7 +329,7 @@ async function hours() {
     lines.push("DATE        SESSION   RECORDED  BILLABLE  WORK");
     for (const e of list) lines.push(`${e.date}  ${(e.short || "by hand").padEnd(8)}  ${(e.recorded == null ? "" : fmtDur(e.recorded * 36e5)).padStart(8)}  ${billed(e).toFixed(2).padStart(8)}${e.edited.length ? "*" : " "} ${firstLine(e.description)}${alongside(e)}`);
     lines.push(`${list.length} entries · ${billable.toFixed(2)} billable hours${rate ? ` · ${amount.toFixed(2)}` : ""}${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`);
-    lines.push("Change one: workstamp edit <session> --hours <hours>");
+    lines.push("Change one: workstub edit <session> --hours <hours>");
     return lines.join("\n");
   });
 }
@@ -340,7 +340,7 @@ async function makeCmd() {
   const send = flag("send") ?? (toClient ? "client" : email ? "me" : undefined);
   if (send !== undefined && !["me", "client"].includes(send)) fail("--send is me or client");
   const [name, doc] = args.slice(1);
-  if (!name || !clients()[name] || ![...DOCS, "all"].includes(doc)) fail("usage: workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01] [--send me|client]");
+  if (!name || !clients()[name] || ![...DOCS, "all"].includes(doc)) fail("usage: workstub make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01] [--send me|client]");
   const made = [];
   for (const d of doc === "all" ? DOCS : [doc]) { const m = await make(name, d, spec, { send, log: asJson ? () => {} : console.log }); if (m) made.push(m); }
   if (asJson) console.log(JSON.stringify({ made }, null, 2));
@@ -353,11 +353,11 @@ const entryLine = (e) => `${ref(e).padEnd(10)}  ${e.date}  ${label(e).padEnd(17)
 // An entry's key from what the user has at hand: a key (m_..., <session>|<date>), or a session on
 // this computer (short id, id or latest) with --date when it ran on more than one day.
 function entryRef(given, date) {
-  if (!given) fail("which entry? A session (s_..., latest) or a key from: workstamp entries");
+  if (!given) fail("which entry? A session (s_..., latest) or a key from: workstub entries");
   if (given.startsWith("m_")) return given;
   const [sref, kdate] = given.split("|");
   const s = findSession(sref);
-  if (!s) { if (kdate) return given; fail(`no session ${given} on this computer; use its key from: workstamp entries --json`); }
+  if (!s) { if (kdate) return given; fail(`no session ${given} on this computer; use its key from: workstub entries --json`); }
   const days = dayEntries(s).map((e) => e.date);
   const day = kdate || date || (days.length === 1 ? days[0] : null);
   if (!day) fail(`${shortId(s)} has work on ${days.join(", ")}: add --date`);
@@ -387,7 +387,7 @@ async function edit() {
   if (has("none")) body.client = false;
   if (has("clear")) body.client = null;
   const key = entryRef(args[1], date);
-  if (!Object.keys(body).length) fail("usage: workstamp edit <session|latest|key> [--hours N|reset] [--description \"...\"|reset] [--billable|--not-billable] [--client name|--none|--clear]");
+  if (!Object.keys(body).length) fail("usage: workstub edit <session|latest|key> [--hours N|reset] [--description \"...\"|reset] [--billable|--not-billable] [--client name|--none|--clear]");
   out(await (await book())("PATCH", `/v1/entries/${enc(key)}`, {}, body), entryLine);
 }
 
@@ -400,7 +400,7 @@ async function add() {
     if (list.length !== 1) fail("which client? --client <name>");
     name = list[0].name;
   }
-  if (hours === undefined) fail('usage: workstamp add --date YYYY-MM-DD --hours N --description "..." [--client name]');
+  if (hours === undefined) fail('usage: workstub add --date YYYY-MM-DD --hours N --description "..." [--client name]');
   out(await call("POST", "/v1/entries", {}, { client: name, date, hours: Number(hours), description, ...(billable ? {} : { billable: false }) }), (e) => `Added ${e.key}: ${e.date}, ${e.hours.toFixed(2)} h, ${e.client}: ${e.description}`);
 }
 
@@ -426,17 +426,17 @@ function key() {
   const code = flag("use");
   if (code) {
     try { useRecoveryCode(code); } catch (e) { fail(e.message); }
-    return console.log("Record key saved. Run: workstamp sync");
+    return console.log("Record key saved. Run: workstub sync");
   }
   const k = recordKey();
-  if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstamp sync), or entered with: workstamp key --use <code>");
-  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstamp, can read your synced records.`);
+  if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstub sync), or entered with: workstub key --use <code>");
+  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.`);
 }
 
 async function status() {
   const { token } = await planToken();
   const { config, ledger } = await call("GET", "/api/status", null, token);
-  if (!config || !Object.keys(config.clients).length) return console.log("No clients on your account yet: workstamp client add <name>, then workstamp sync");
+  if (!config || !Object.keys(config.clients).length) return console.log("No clients on your account yet: workstub client add <name>, then workstub sync");
   for (const [name, c] of Object.entries(config.clients)) {
     console.log(`${name}${c.sendToClient && c.email ? ` (copies to ${c.email})` : ""}`);
     for (const doc of DOCS) {
@@ -453,8 +453,8 @@ async function status() {
 }
 
 export function verifyReport(text, list = sessions()) {
-  const block = text.match(/<!-- workstamp\n([\s\S]*?)\n-->/);
-  if (!block) return { ok: false, problems: ["no workstamp record block in this file"] };
+  const block = text.match(/<!-- workstub\n([\s\S]*?)\n-->/);
+  if (!block) return { ok: false, problems: ["no workstub record block in this file"] };
   const entries = block[1].split("\n").map((l) => l.split(" "));
   const root = entries.find((e) => e[0] === "root")?.[1];
   const listed = entries.filter((e) => e[0] !== "root");
@@ -477,23 +477,23 @@ export function verifyReport(text, list = sessions()) {
 }
 
 async function verifyInvoice(inv) {
-  const text = ["<!-- workstamp", ...inv.sessions.map(([id, head]) => `${id} ${head}`), `root ${inv.root}`, "-->"].join("\n");
+  const text = ["<!-- workstub", ...inv.sessions.map(([id, head]) => `${id} ${head}`), `root ${inv.root}`, "-->"].join("\n");
   const local = verifyReport(text);
-  const r = await check(inv, process.env.WORKSTAMP_PUBLIC_KEY || PUBLIC_KEY);
+  const r = await check(inv, process.env.WORKSTUB_PUBLIC_KEY || PUBLIC_KEY);
   const problems = [...local.problems, ...r.problems];
   if (problems.length) { for (const p of [...new Set(problems)]) console.log(`✗ ${p}`); process.exit(1); }
   console.log(`✓ ${inv.sessions.length} records match root ${inv.root.slice(0, 12)}`);
   console.log("✓ none changed or removed since the invoice");
-  if (r.stamped) console.log(`✓ stamped by Workstamp at ${r.stamped}`);
+  if (r.stamped) console.log(`✓ stamped by Workstub at ${r.stamped}`);
 }
 
-// A timesheet, work report or invoice from Workstamp Professional: checks its hidden proof.
+// A timesheet, work report or invoice from Workstub Professional: checks its hidden proof.
 export async function verifyDocument(file) {
-  const r = await checkSeal(readFileSync(file), process.env.WORKSTAMP_PUBLIC_KEY || PUBLIC_KEY);
-  if (r.status === "none") { console.log("✗ no Workstamp proof in this file (made with the free tool, or saved again by another program)"); process.exit(1); }
-  if (r.status === "changed") { console.log("✗ this file was changed after Workstamp made it"); process.exit(1); }
+  const r = await checkSeal(readFileSync(file), process.env.WORKSTUB_PUBLIC_KEY || PUBLIC_KEY);
+  if (r.status === "none") { console.log("✗ no Workstub proof in this file (made with the free tool, or saved again by another program)"); process.exit(1); }
+  if (r.status === "changed") { console.log("✗ this file was changed after Workstub made it"); process.exit(1); }
   const p = r.proof;
-  console.log(`✓ made by Workstamp on ${p.made.slice(0, 10)}, unchanged since: ${p.doc}${p.number ? ` ${p.number}` : ""} for ${p.client}`);
+  console.log(`✓ made by Workstub on ${p.made.slice(0, 10)}, unchanged since: ${p.doc}${p.number ? ` ${p.number}` : ""} for ${p.client}`);
   const t = r.timestamp;
   if (t?.ok) console.log(`✓ independently timestamped by ${t.authority} at ${t.time.slice(0, 16).replace("T", " ")} UTC`);
   else console.log(`· no independent timestamp${t ? `: ${t.problem}` : ""}`);
@@ -523,10 +523,10 @@ async function login() {
   if (code) return console.log(`Signed in as ${await finishLogin(code)}.`);
   if (!email) {
     const a = account();
-    return console.log(a.email && a.session ? `Signed in as ${a.email}.` : "Not signed in. Run: workstamp login you@example.com");
+    return console.log(a.email && a.session ? `Signed in as ${a.email}.` : "Not signed in. Run: workstub login you@example.com");
   }
   await startLogin(email);
-  if (!process.stdin.isTTY) return console.log(`Code sent to ${email}. Finish with: workstamp login --code <6 digits>`);
+  if (!process.stdin.isTTY) return console.log(`Code sent to ${email}. Finish with: workstub login --code <6 digits>`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const typed = await rl.question(`Code sent to ${email}. Code: `);
   rl.close();
@@ -540,10 +540,10 @@ function logout() {
 
 async function plan() {
   const a = account();
-  if (!a.session) fail("Sign in first: workstamp login you@example.com");
+  if (!a.session) fail("Sign in first: workstub login you@example.com");
   if (has("start")) {
     const { url } = await call("POST", "/api/checkout", { plan: "pro", interval: "month" }, a.session);
-    return console.log(`Open this to start Workstamp Professional (30 days free, then your card is charged; cancel any time):\n${url}\nThen run: workstamp plan`);
+    return console.log(`Open this to start Workstub Professional (30 days free, then your card is charged; cancel any time):\n${url}\nThen run: workstub plan`);
   }
   if (has("manage")) {
     const { url } = await call("POST", "/api/portal", null, a.session);
@@ -552,19 +552,19 @@ async function plan() {
   try {
     const p = await planToken({ refresh: true });
     // end: when the trial or paid period ends (exp adds a few days' grace for late renewals).
-    console.log(`${a.email}: Workstamp Professional, ${p.trial ? "free until" : "active until"} ${new Date(p.end ?? p.exp).toISOString().slice(0, 10)}.`);
+    console.log(`${a.email}: Workstub Professional, ${p.trial ? "free until" : "active until"} ${new Date(p.end ?? p.exp).toISOString().slice(0, 10)}.`);
   } catch (e) {
     // Only "no paid plan" means no plan; an expired sign-in or no connection is said as it is.
     if (!(e instanceof AccountError) || !/paid plan/.test(e.message)) throw e;
-    console.log(`${a.email}: no plan. Start your 30 free days with: workstamp plan --start`);
+    console.log(`${a.email}: no plan. Start your 30 free days with: workstub plan --start`);
   }
 }
 
-// The app in your browser, on this computer's records (Professional: workstamp.dev/app).
+// The app in your browser, on this computer's records (Professional: workstub.dev/app).
 async function app() {
   const { startApp } = await import("../lib/app-server.mjs");
   const { url } = await startApp({ port: Number(flag("port", "0")) });
-  console.log(`Workstamp is open at ${url}\nKeep this running while you use it; Ctrl+C to stop.`);
+  console.log(`Workstub is open at ${url}\nKeep this running while you use it; Ctrl+C to stop.`);
   if (!has("no-open")) {
     const { spawn } = await import("node:child_process");
     const [cmd, ...pre] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["cmd", "/c", "start", ""] : ["xdg-open"];
@@ -575,7 +575,7 @@ async function app() {
 
 const commands = { log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
 
-if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstamp.mjs") || process.argv[1]?.endsWith("/workstamp")) {
+if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];
   if (!cmd) { console.log(HELP); process.exit(args[0] && !["help", "-h", "--help"].includes(args[0]) ? 1 : 0); }
   Promise.resolve(cmd()).catch((e) => fail(e instanceof AccountError ? e.message : e.stack || e.message));

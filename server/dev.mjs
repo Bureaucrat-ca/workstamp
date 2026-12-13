@@ -1,4 +1,4 @@
-// Local server: the site (site/) and the API on one port, like workstamp.dev.
+// Local server: the site (site/) and the API on one port, like workstub.dev.
 //   node server/dev.mjs [port] --fake       fakes for Stripe, email and storage (tests use this)
 //   node --env-file=.env server/dev.mjs     real Stripe sandbox and SES, memory storage
 // Prints "listening <url>" and, in fake mode, the public key the CLI must trust.
@@ -19,7 +19,7 @@ if (fake) {
 } else {
   const { realStripe, sesMail } = await import("./outside.mjs");
   const { memoryStore, memoryBlobs } = await import("./fakes.mjs");
-  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY) };
+  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY) };
 }
 const pub = rawPublicKey(deps.key);
 let handle, site; // set once the port is known (port 0 picks a free one)

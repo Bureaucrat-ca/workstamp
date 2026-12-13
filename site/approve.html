@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Workstamp</title>
+<title>Workstub</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
@@ -19,7 +19,7 @@
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
 </div></header>
 <main class="wrap doc">
 <h1 id="title"></h1>
@@ -65,7 +65,7 @@
   function render(v) {
     text = v.text;
     document.documentElement.lang = v.locale.split("-")[0];
-    document.title = `${text.title} · Workstamp`;
+    document.title = `${text.title} · Workstub`;
     $("title").textContent = text.title;
     $("intro").textContent = text.intro;
     for (const [id, k] of [["l-from", "from"], ["l-client", "client"], ["l-docs", "documents"], ["l-hours", "hours"], ["l-amount", "amount"], ["l-by", "by"], ["b-approve", "approve"], ["note", "note"], ["b-ask", "question"], ["l-message", "message"], ["b-send", "send"]]) $(id).textContent = text[k];

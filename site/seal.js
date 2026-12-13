@@ -1,20 +1,20 @@
 import { checkToken } from "./tsa.js";
 
-// The proof inside a Workstamp Professional document (timesheet, work report or invoice).
-// Runs in the browser (workstamp.dev/verify) and in Node (the server and `workstamp verify`).
+// The proof inside a Workstub Professional document (timesheet, work report or invoice).
+// Runs in the browser (workstub.dev/verify) and in Node (the server and `workstub verify`).
 //
 // A document carries one line of ASCII, invisible to readers of the file:
-//   WORKSTAMP-PROOF-1 <body> <stamp> <sig>
-// body: base64url of the JSON proof (what Workstamp vouches for: each line's date, session,
-//   hours, and when Workstamp received the session's record).
-// The message: "WORKSTAMP-PROOF-1.<body>.<sha256 of the whole file with stamp and sig as dots>",
+//   WORKSTUB-PROOF-1 <body> <stamp> <sig>
+// body: base64url of the JSON proof (what Workstub vouches for: each line's date, session,
+//   hours, and when Workstub received the session's record).
+// The message: "WORKSTUB-PROOF-1.<body>.<sha256 of the whole file with stamp and sig as dots>",
 //   so it covers every byte of the file: change anything and nothing verifies.
 // stamp: an RFC 3161 timestamp of sha256(message) from an independent authority (site/tsa.js),
 //   base64url, padded with dots to 12288 characters; all dots if no authority answered.
-// sig: 86 base64url characters, Workstamp's Ed25519 signature of the message.
+// sig: 86 base64url characters, Workstub's Ed25519 signature of the message.
 // PDF: the line is a comment after the header. XLSX: it is the zip's comment.
 
-export const MARK = "WORKSTAMP-PROOF-1";
+export const MARK = "WORKSTUB-PROOF-1";
 export const SIG_LEN = 86;
 export const STAMP_LEN = 12288;
 export const PLACEHOLDER = ".".repeat(SIG_LEN);
@@ -78,8 +78,8 @@ export async function seal(bytes, sign, stamp = async () => null) {
 }
 
 // { status: "valid" | "changed" | "none", proof? }
-//   valid: Workstamp made this exact file; proof says what it vouches for.
-//   changed: it has Workstamp's proof, but the file was edited after (proof shows the original).
+//   valid: Workstub made this exact file; proof says what it vouches for.
+//   changed: it has Workstub's proof, but the file was edited after (proof shows the original).
 //   none: no proof (made with the free tool, or re-saved by a program that dropped it).
 // timestamp: null if the file has none, else { ok, time, authority, problem? } (site/tsa.js).
 export async function checkSeal(bytes, publicKey = PUBLIC_KEY) {

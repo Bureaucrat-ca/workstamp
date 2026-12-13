@@ -21,7 +21,7 @@ after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 function recordWork() {
   const home = mkdtempSync(join(tmpdir(), "ws-api-"));
   dirs.push(home);
-  process.env.WORKSTAMP_HOME = home;
+  process.env.WORKSTUB_HOME = home;
   recordSession({ id: "alpha", cwd: "/work/alder/app", start: "2026-12-08T10:00:00-05:00", minutes: 50, files: ["src/cart.ts"] });
   recordSession({ id: "beta", cwd: "/work/alder/app", start: "2026-12-09T13:00:00-05:00", minutes: 95, files: ["src/api.ts"] });
   recordSession({ id: "gamma", cwd: "/work/other", start: "2026-12-09T09:00:00-05:00", minutes: 30 });
@@ -244,7 +244,7 @@ describe("sending documents by email", () => {
     await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
     const r = await call("POST", "/v1/documents", {}, { ...range, send: "me" });
     assert.equal(r.status, 400);
-    assert.match(r.body.error, /^Sending email needs Workstamp's server \(sign in with workstamp plan\)/);
+    assert.match(r.body.error, /^Sending email needs Workstub's server \(sign in with workstub plan\)/);
     assert.equal((await call("GET", "/v1/documents")).body.documents.length, 0);
   });
 

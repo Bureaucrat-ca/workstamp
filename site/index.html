@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workstamp: timesheets and invoices from your coding sessions</title>
+<title>Workstub: timesheets and invoices from your coding sessions</title>
 <meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions on your computer, and a command line tool and app that turn them into timesheets, work reports and invoices.">
-<meta property="og:title" content="Workstamp">
+<meta property="og:title" content="Workstub">
 <meta property="og:description" content="Timesheets and invoices from your coding sessions.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
@@ -95,15 +95,15 @@ section.block.band{margin-top:72px;padding:56px 0}
   <symbol id="i-gh" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
 </svg>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 
 <main>
 <div class="wrap hero">
   <div>
     <h1>Timesheets and invoices from your coding sessions.</h1>
-    <p class="lead">Workstamp records your Claude Code and Codex sessions on your computer. Sort them by client, check the hours, and make timesheets, work reports and invoices.</p>
+    <p class="lead">Workstub records your Claude Code and Codex sessions on your computer. Sort them by client, check the hours, and make timesheets, work reports and invoices.</p>
 
     <div class="install" id="install">
       <div class="tabs" role="tablist" aria-label="Coding agent">
@@ -112,28 +112,28 @@ section.block.band{margin-top:72px;padding:56px 0}
       </div>
       <div role="tabpanel" id="in-claude" aria-labelledby="tab-claude">
         <p class="small muted">Send as two prompts:</p>
-        <div class="cmd"><code>/plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-        <div class="cmd"><code>/plugin install workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>/plugin marketplace add bureaucrat-ca/workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>/plugin install workstub@workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
       </div>
       <div role="tabpanel" id="in-codex" aria-labelledby="tab-codex">
         <p class="small muted">In a terminal, then trust its hooks in Codex with <code>/hooks</code>:</p>
-        <div class="cmd"><code>codex plugin marketplace add bureaucrat-ca/workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
-        <div class="cmd"><code>codex plugin add workstamp@workstamp</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>codex plugin marketplace add bureaucrat-ca/workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>codex plugin add workstub@workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
       </div>
       <div class="cli">
         <p class="small muted">Then the command line tool (macOS, Linux, Windows with Git Bash):</p>
-        <div class="cmd"><code>curl -fsSL https://workstamp.dev/install.sh | sh</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        <div class="cmd"><code>curl -fsSL https://workstub.dev/install.sh | sh</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
       </div>
     </div>
 
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="/account">Start free trial (30 days)</a>
-      <a class="btn btn-lg" href="https://github.com/bureaucrat-ca/workstamp"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg>View on GitHub</a>
+      <a class="btn btn-lg" href="https://github.com/bureaucrat-ca/workstub"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg>View on GitHub</a>
       <p class="note">Recording and documents are free and open source, no account needed.</p>
     </div>
   </div>
 
-  <img class="hero-art" src="/art/hero.svg" width="640" height="440" fetchpriority="high" alt="A laptop showing workstamp log with three recorded pieces of work, and arrows from it to a timesheet (XLSX), a work report (PDF) and an invoice (PDF).">
+  <img class="hero-art" src="/art/hero.svg" width="640" height="440" fetchpriority="high" alt="A laptop showing workstub log with three recorded pieces of work, and arrows from it to a timesheet (XLSX), a work report (PDF) and an invoice (PDF).">
 </div>
 
 <section class="block band" aria-labelledby="flow-h"><div class="wrap">
@@ -142,10 +142,10 @@ section.block.band{margin-top:72px;padding:56px 0}
   <ol class="flow">
     <li>
       <div class="say"><b>Assign a client</b><q>That session was for Acme.</q><p>Later sessions in the same folder follow (auto).</p></div>
-<pre class="term" tabindex="0" aria-label="Terminal: assign a client"><span class="ps">$</span> <span class="cm">workstamp assign s_ed7394 Acme</span>
+<pre class="term" tabindex="0" aria-label="Terminal: assign a client"><span class="ps">$</span> <span class="cm">workstub assign s_ed7394 Acme</span>
 s_ed7394: Acme
 
-<span class="ps">$</span> <span class="cm">workstamp log</span>
+<span class="ps">$</span> <span class="cm">workstub log</span>
 DATE    SESSION   AGENT        ACTIVE   CLIENT             SUMMARY
 Dec 08  s_ed7394  claude-code  1h 32m   Acme               Fixed cart totals rounding wrong for items sold by weight
 Dec 09  s_c651dd  claude-code  1h 14m   Acme (auto)        Added a CSV export of daily orders for the bookkeeper
@@ -154,15 +154,15 @@ Dec 10  s_cd2733  claude-code  0h 48m   Acme (auto)        Tidied the README aft
     </li>
     <li>
       <div class="say"><b>Add a meeting</b><q>Add a 1h call with Acme yesterday about the spring sale.</q></div>
-<pre class="term" tabindex="0" aria-label="Terminal: add a meeting"><span class="ps">$</span> <span class="cm">workstamp add --date 2026-12-12 --hours 1 --description "Call with Acme about the spring sale" --client Acme</span>
+<pre class="term" tabindex="0" aria-label="Terminal: add a meeting"><span class="ps">$</span> <span class="cm">workstub add --date 2026-12-12 --hours 1 --description "Call with Acme about the spring sale" --client Acme</span>
 Added m_8b4d6469ebcd: 2026-12-12, 1.00 h, Acme: Call with Acme about the spring sale</pre>
     </li>
     <li>
       <div class="say"><b>Change billable hours</b><q>Don't bill the README tidy-up.</q><p>Or set any entry's hours with <code>--hours</code>.</p></div>
-<pre class="term" tabindex="0" aria-label="Terminal: mark an entry not billable"><span class="ps">$</span> <span class="cm">workstamp edit s_cd2733 --not-billable</span>
+<pre class="term" tabindex="0" aria-label="Terminal: mark an entry not billable"><span class="ps">$</span> <span class="cm">workstub edit s_cd2733 --not-billable</span>
 s_cd2733    2026-12-10  Acme (auto)         0.75* (not billable) Tidied the README after the export change
 
-<span class="ps">$</span> <span class="cm">workstamp hours Acme</span>
+<span class="ps">$</span> <span class="cm">workstub hours Acme</span>
 Acme, Dec 1, 2026 to Dec 13, 2026 (so far)
 DATE        SESSION   RECORDED  BILLABLE  WORK
 2026-12-08  s_ed7394    1h 32m      1.50  Fixed cart totals rounding wrong for items sold by weight
@@ -173,14 +173,14 @@ DATE        SESSION   RECORDED  BILLABLE  WORK
     </li>
     <li>
       <div class="say"><b>Make and send documents</b><q>Make Acme's timesheet, report and invoice, and email them to Acme.</q><p>With Professional, add <code>--send me</code> or <code>--send client</code> to email them.</p></div>
-<pre class="term" tabindex="0" aria-label="Terminal: make documents"><span class="ps">$</span> <span class="cm">workstamp make Acme all</span>
-~/Workstamp/Acme/timesheet/timesheet-Acme-2026-12-07.xlsx
-~/Workstamp/Acme/report/report-Acme-2026-12-01.pdf
-~/Workstamp/Acme/invoice/invoice-2026-0001.pdf
-~/Workstamp/Acme/invoice/invoice-2026-0001.json</pre>
+<pre class="term" tabindex="0" aria-label="Terminal: make documents"><span class="ps">$</span> <span class="cm">workstub make Acme all</span>
+~/Workstub/Acme/timesheet/timesheet-Acme-2026-12-07.xlsx
+~/Workstub/Acme/report/report-Acme-2026-12-01.pdf
+~/Workstub/Acme/invoice/invoice-2026-0001.pdf
+~/Workstub/Acme/invoice/invoice-2026-0001.json</pre>
     </li>
   </ol>
-  <p class="same">The command line, the app (<code>workstamp app</code>), your agent through the <a href="/docs#mcp">MCP server</a>, and the <a href="/docs#api">API</a> all work on the same records. <a href="/docs#commands">All commands</a></p>
+  <p class="same">The command line, the app (<code>workstub app</code>), your agent through the <a href="/docs#mcp">MCP server</a>, and the <a href="/docs#api">API</a> all work on the same records. <a href="/docs#commands">All commands</a></p>
 </div></section>
 
 <section class="block" aria-labelledby="docs-h"><div class="wrap">
@@ -194,7 +194,7 @@ DATE        SESSION   RECORDED  BILLABLE  WORK
     <ul class="facts">
       <li>Recorded hours are a starting point. Change any entry, add work by hand, or leave it off the bill.</li>
       <li>Each client has its own rate, currency, taxes, payment terms and notes, and gets documents in English, French or Spanish.</li>
-      <li>Professional documents carry an invisible proof: Workstamp's signature and an independent RFC 3161 timestamp from DigiCert. Anyone can check at <a href="/verify">workstamp.dev/verify</a> that a document is authentic and unchanged since it was made. It doesn't show the hours billed are right.</li>
+      <li>Professional documents carry an invisible proof: Workstub's signature and an independent RFC 3161 timestamp from DigiCert. Anyone can check at <a href="/verify">workstub.dev/verify</a> that a document is authentic and unchanged since it was made. It doesn't show the hours billed are right.</li>
     </ul>
   </div>
 </div></section>
@@ -204,7 +204,7 @@ DATE        SESSION   RECORDED  BILLABLE  WORK
   <div class="pro">
     <img src="/art/delivery.svg" width="690" height="300" loading="lazy" alt="A calendar with one day marked, and an arrow to an envelope holding a timesheet, a work report and an invoice.">
     <div>
-      <p>With Workstamp Professional:</p>
+      <p>With Workstub Professional:</p>
       <ul>
         <li>Each of your computers syncs its work to your account.</li>
         <li>On each client's schedule (weekly, every two weeks or monthly), the documents are made and emailed to you, even when your computers are off.</li>
@@ -220,19 +220,19 @@ DATE        SESSION   RECORDED  BILLABLE  WORK
 <section class="block" id="pricing" aria-labelledby="price-h"><div class="wrap">
   <h2 id="price-h">Pricing</h2>
   <table class="plans">
-    <tr><th scope="row">Free<span>Open source, no account</span></th><td>Records sessions in Claude Code and Codex. Makes timesheets, work reports and invoices on your computer with <code>workstamp make</code> or <code>workstamp app</code>, in English, French or Spanish.</td></tr>
+    <tr><th scope="row">Free<span>Open source, no account</span></th><td>Records sessions in Claude Code and Codex. Makes timesheets, work reports and invoices on your computer with <code>workstub make</code> or <code>workstub app</code>, in English, French or Spanish.</td></tr>
     <tr><th scope="row">Professional<span>US$29 a month, 30 days free</span></th><td>Everything in Free, plus sync, scheduled and on-demand email delivery, client copies after a 48-hour review, client sign-off, verifiable documents, and the app, MCP server and API on your account. <a href="/account">Start free trial</a></td></tr>
   </table>
 
   <div class="open">
     <h3>Open source and private</h3>
-    <p>Workstamp is MIT-licensed; read the <a href="https://github.com/bureaucrat-ca/workstamp">source on GitHub</a>. Records stay on your computer in <code>~/.workstamp</code> as plain files. With Professional, readable entries (times, hours, summary, client), client names and settings sync to your account; full records go encrypted with a key only you hold. Folder names stay on your computer. <a href="/privacy">Privacy</a></p>
+    <p>Workstub is MIT-licensed; read the <a href="https://github.com/bureaucrat-ca/workstub">source on GitHub</a>. Records stay on your computer in <code>~/.workstub</code> as plain files. With Professional, readable entries (times, hours, summary, client), client names and settings sync to your account; full records go encrypted with a key only you hold. Folder names stay on your computer. <a href="/privacy">Privacy</a></p>
   </div>
 </div></section>
 </main>
 
 <footer class="site-f"><div class="wrap">
-  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
   <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
 </div></footer>
 <script>

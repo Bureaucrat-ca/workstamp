@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync .env with AWS Secrets Manager (copied from Lucky Lynx; secret workstamp/env).
+"""Sync .env with AWS Secrets Manager (copied from Lucky Lynx; secret workstub/env).
 
 Run: uv run --with boto3 --with pydantic python scripts/sync_env_secrets.py
 """
@@ -253,7 +253,7 @@ def print_result(result: SyncResult) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync .env with AWS Secrets Manager")
-    parser.add_argument("--secret-name", default="workstamp/env")
+    parser.add_argument("--secret-name", default="workstub/env")
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
     parser.add_argument(
         "--strategy",

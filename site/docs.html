@@ -3,49 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Documentation · Workstamp</title>
-<meta name="description" content="Install Workstamp, record sessions, and make timesheets, work reports and invoices from them.">
+<title>Documentation · Workstub</title>
+<meta name="description" content="Install Workstub, record sessions, and make timesheets, work reports and invoices from them.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 <main class="wrap doc">
 <h1>Documentation</h1>
 <p class="toc"><a href="#install">Install</a><a href="#start">Getting started</a><a href="#clients">Clients</a><a href="#app">The app</a><a href="#commands">Commands</a><a href="#documents">Documents</a><a href="#hours">Hours</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#professional">Professional</a><a href="#mcp">MCP</a><a href="#api">API</a><a href="#data">Your data</a></p>
 
 <h2 id="install">Install</h2>
-<p>Workstamp has two parts: a plugin for your coding agent, which records sessions, and the <code>workstamp</code> command, which makes documents from them. Neither needs Node.js.</p>
+<p>Workstub has two parts: a plugin for your coding agent, which records sessions, and the <code>workstub</code> command, which makes documents from them. Neither needs Node.js.</p>
 <h3>Claude Code</h3>
 <p>Send these as two separate prompts:</p>
-<pre><code>/plugin marketplace add bureaucrat-ca/workstamp
-/plugin install workstamp@workstamp</code></pre>
+<pre><code>/plugin marketplace add bureaucrat-ca/workstub
+/plugin install workstub@workstub</code></pre>
 <h3>Codex</h3>
-<p>In a terminal, then open Codex, type <code>/hooks</code> and trust Workstamp's hooks:</p>
-<pre><code>codex plugin marketplace add bureaucrat-ca/workstamp
-codex plugin add workstamp@workstamp</code></pre>
+<p>In a terminal, then open Codex, type <code>/hooks</code> and trust Workstub's hooks:</p>
+<pre><code>codex plugin marketplace add bureaucrat-ca/workstub
+codex plugin add workstub@workstub</code></pre>
 <p>Recording starts with your next session.</p>
 <h3>The command</h3>
-<pre><code>curl -fsSL https://workstamp.dev/install.sh | sh</code></pre>
-<p>This downloads the binary for your system (macOS, Linux, or Windows with Git Bash) from the <a href="https://github.com/bureaucrat-ca/workstamp/releases">GitHub releases</a>, checks it against the release's <code>SHA256SUMS</code>, and puts it in <code>~/.local/bin</code>. You can also download it yourself from the releases page. Inside your agent, the plugin's skills run the same command for you.</p>
+<pre><code>curl -fsSL https://workstub.dev/install.sh | sh</code></pre>
+<p>This downloads the binary for your system (macOS, Linux, or Windows with Git Bash) from the <a href="https://github.com/bureaucrat-ca/workstub/releases">GitHub releases</a>, checks it against the release's <code>SHA256SUMS</code>, and puts it in <code>~/.local/bin</code>. You can also download it yourself from the releases page. Inside your agent, the plugin's skills run the same command for you.</p>
 
 <h2 id="start">Getting started</h2>
-<pre><code>workstamp setup --name "Your business"
-workstamp client add acme --rate 110 --email billing@acme.example
-workstamp log
-workstamp make acme all</code></pre>
-<p>In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours, changes them and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
+<pre><code>workstub setup --name "Your business"
+workstub client add acme --rate 110 --email billing@acme.example
+workstub log
+workstub make acme all</code></pre>
+<p>In your agent, <code>/workstub:summary</code> writes a client-facing summary of the current session, and <code>/workstub:report</code> shows your hours, changes them and makes documents. Documents are written to <code>~/Workstub/&lt;client&gt;/</code>.</p>
 
 <h2 id="clients">Clients and sessions</h2>
-<p>A client is a name you add, with a rate and, if you like, an email. Workstamp doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). Change any session's client with <code>assign</code>, <code>edit</code> or in the app.</p>
+<p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). Change any session's client with <code>assign</code>, <code>edit</code> or in the app.</p>
 
 <h2 id="app">The app</h2>
 <p>See and change your work in a browser: <strong>Work</strong> lists entries for any range, asks who unassigned sessions are for, and lets you change hours, descriptions, billable or client, or add work by hand. <strong>Make</strong> previews and makes documents for any client and range. <strong>Settings</strong> holds your business details, taxes and clients.</p>
-<pre><code>workstamp app</code></pre>
-<p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstamp.dev/app</a>, on all your computers' work.</p>
+<pre><code>workstub app</code></pre>
+<p>This opens the app on this computer's records, free and without an account; it only answers on this computer. With Professional, use it from anywhere at <a href="/app">workstub.dev/app</a>, on all your computers' work.</p>
 
 <h2 id="commands">Commands</h2>
 <div class="scroll"><table class="stack">
@@ -66,7 +66,7 @@ workstamp make acme all</code></pre>
 <tr><td><code>documents</code></td><td>What was made in the app or through the API, and to whom it was emailed.</td></tr>
 <tr><td><code>verify [invoice.json|file.pdf|file.xlsx]</code></td><td>Checks your records, an invoice against them, or a Professional document's proof.</td></tr>
 <tr><td><code>login [email]</code>, <code>logout</code></td><td>Signs in with a code sent by email; there's no password.</td></tr>
-<tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstamp Professional.</td></tr>
+<tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstub Professional.</td></tr>
 <tr><td><code>status</code></td><td>Professional: what's been sent and when the next delivery is.</td></tr>
 <tr><td><code>sync</code></td><td>Professional: sends new work to your account. Runs by itself while you work.</td></tr>
 <tr><td><code>key [--use &lt;recovery code&gt;]</code></td><td>Professional: shows your record key's recovery code, or uses it on another computer.</td></tr>
@@ -77,13 +77,13 @@ workstamp make acme all</code></pre>
 <p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), made by <code>make</code>, the app or your agent, for a period or any range. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, cc list, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents and emails in English, French or Spanish.</p>
 
 <h2 id="hours">Hours</h2>
-<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstamp hours</code> or the app and change any entry before you send.</p>
+<p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check with <code>workstub hours</code> or the app and change any entry before you send.</p>
 <p>A session that runs past midnight is split there, each day getting the time it holds; a period ending at midnight splits it the same way. Days and periods follow your computer's time zone; Professional's scheduled documents follow the time zone of the computer that last changed your settings. Each piece of work keeps the day it had where it was recorded, so travelling doesn't move it. Daylight saving changes nothing: hours are the time that actually passed.</p>
-<p>Two sessions at the same time, for one client or two, are each billed as recorded. <code>workstamp hours</code>, <code>workstamp entries</code> and the app point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
+<p>Two sessions at the same time, for one client or two, are each billed as recorded. <code>workstub hours</code>, <code>workstub entries</code> and the app point them out ("at the same time as s_…"), so you can change the hours if they shouldn't add up. Work added by hand has no start and end, so it isn't checked.</p>
 <p>Invoices round each line's amount to the cent; the subtotal is the sum of the lines, and each tax is rounded on the subtotal.</p>
 
 <h2 id="recorded">What's recorded</h2>
-<p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
+<p>Everything stays in <code>~/.workstub</code> on your computer, as plain JSON lines you can read.</p>
 <div class="scroll"><table>
 <tr><th>Recorded</th><th>Never recorded</th></tr>
 <tr><td>When each event happened, with the computer's UTC offset</td><td>Prompts and replies</td></tr>
@@ -94,29 +94,29 @@ workstamp make acme all</code></pre>
 </table></div>
 
 <h2 id="verify">Verification</h2>
-<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Invoices and reports list the sessions behind them with one root hash over all of them. <code>workstamp verify invoice.json</code> confirms the records haven't been changed, removed or reordered since, and that the invoice lists exactly those sessions.</p>
-<p>Documents made by Workstamp Professional also carry an invisible proof: Workstamp's signature, and a timestamp from an independent authority (DigiCert, or Sectigo), so the time a document was made can be checked without trusting us. Anyone can drop the file on <a href="/verify">workstamp.dev/verify</a>, which checks it in the browser without uploading it, or run <code>workstamp verify file.pdf</code>. A document that was edited, or saved again by a program that drops the proof, no longer verifies.</p>
+<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. Invoices and reports list the sessions behind them with one root hash over all of them. <code>workstub verify invoice.json</code> confirms the records haven't been changed, removed or reordered since, and that the invoice lists exactly those sessions.</p>
+<p>Documents made by Workstub Professional also carry an invisible proof: Workstub's signature, and a timestamp from an independent authority (DigiCert, or Sectigo), so the time a document was made can be checked without trusting us. Anyone can drop the file on <a href="/verify">workstub.dev/verify</a>, which checks it in the browser without uploading it, or run <code>workstub verify file.pdf</code>. A document that was edited, or saved again by a program that drops the proof, no longer verifies.</p>
 <p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded.</p>
 
-<h2 id="professional">Workstamp Professional</h2>
+<h2 id="professional">Workstub Professional</h2>
 <p>US$29 a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
 <p>Each computer syncs its work to your account: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied. Any time, the app, your agent or <code>make --send</code> can email documents to you or to the client (with its cc list and you).</p>
-<pre><code>workstamp login you@example.com
-workstamp plan --start
-workstamp client acme --invoice month --send-to-client
-workstamp sync
-workstamp status</code></pre>
-<p><strong>Client sign-off.</strong> Every copy sent to your client has a Review and approve link. Your client approves the documents, or asks you a question that comes to you by email. Approvals are signed and independently timestamped, and show in the app and <code>workstamp documents</code>. Links work for 120 days.</p>
-<p><strong>Keep chats</strong> (off by default): <code>workstamp setup --keep-chats on</code>. Sync also keeps each session's chat, the transcript your coding agent writes, encrypted on your computer with your record key, so Workstamp can't read it. Up to 20 MB per chat. <code>--keep-chats off</code> stops new uploads; add <code>--delete-chats</code> to delete the ones already kept.</p>
-<p>The first sync makes your record key. Save its recovery code (<code>workstamp key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstamp key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
+<pre><code>workstub login you@example.com
+workstub plan --start
+workstub client acme --invoice month --send-to-client
+workstub sync
+workstub status</code></pre>
+<p><strong>Client sign-off.</strong> Every copy sent to your client has a Review and approve link. Your client approves the documents, or asks you a question that comes to you by email. Approvals are signed and independently timestamped, and show in the app and <code>workstub documents</code>. Links work for 120 days.</p>
+<p><strong>Keep chats</strong> (off by default): <code>workstub setup --keep-chats on</code>. Sync also keeps each session's chat, the transcript your coding agent writes, encrypted on your computer with your record key, so Workstub can't read it. Up to 20 MB per chat. <code>--keep-chats off</code> stops new uploads; add <code>--delete-chats</code> to delete the ones already kept.</p>
+<p>The first sync makes your record key. Save its recovery code (<code>workstub key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstub key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
 
 <h2 id="mcp">MCP server</h2>
-<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstamp.dev/mcp</code>. You sign in in the browser with the same email code; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstamp</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
-<pre><code>claude mcp add --transport http workstamp https://workstamp.dev/mcp</code></pre>
+<p>With Professional, your agent can read and change your work through the MCP server at <code>https://workstub.dev/mcp</code>. You sign in in the browser with the same email code; there's no key to copy. The Claude Code and Codex plugins already include it: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em> to sign in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
+<pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
 <p>Tools: <code>list_clients</code>, <code>update_client</code>, <code>get_settings</code>, <code>update_settings</code>, <code>list_entries</code>, <code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code>, <code>preview_documents</code> and <code>make_documents</code> (which can also email them).</p>
 
 <h2 id="api">API</h2>
-<p>The same things over HTTP, for your own scripts. With Professional, make a key on your <a href="/account">account page</a> and send it as <code>Authorization: Bearer wsk_…</code> to <code>https://workstamp.dev/v1/…</code>. Errors are <code>{ "error": "…" }</code> with 400, 404 or 409.</p>
+<p>The same things over HTTP, for your own scripts. With Professional, make a key on your <a href="/account">account page</a> and send it as <code>Authorization: Bearer wsk_…</code> to <code>https://workstub.dev/v1/…</code>. Errors are <code>{ "error": "…" }</code> with 400, 404 or 409.</p>
 <div class="scroll"><table class="stack">
 <tr><th>Endpoint</th><th>What it does</th></tr>
 <tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details; <code>null</code> clears a field.</td></tr>
@@ -125,13 +125,13 @@ workstamp status</code></pre>
 <tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
 <tr><td><code>POST /v1/documents</code>, <code>GET /v1/documents</code></td><td>Preview, make (and with <code>send</code>, email) documents; list what was made.</td></tr>
 </table></div>
-<p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstamp/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
+<p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstub/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
 
 <h2 id="data">Your data</h2>
 <p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. We delete it 90 days after your plan ends. See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
   <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
 </div></footer>
 <script src="/analytics.js" defer></script>

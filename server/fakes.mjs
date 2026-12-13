@@ -85,7 +85,7 @@ export function installFakes() {
   const store = memoryStore(now);
   const stripe = fakeStripe(() => base, now);
   const deps = {
-    store, stripe, now, key: privateKey, alertTo: "owner@workstamp.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
+    store, stripe, now, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       const copies = [cc ?? []].flat();

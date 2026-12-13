@@ -7,7 +7,7 @@
 <path d="M4 314H370L356 338Q353 343 347 343H27Q21 343 18 338Z" fill="#c7dfd0" stroke="#12382c" stroke-width="5"/>
 <path d="M160 314v6q0 4 4 4h46q4 0 4-4v-6" fill="none" stroke="#12382c" stroke-width="4"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="15">
-<text x="58" y="148" fill="#f4c542">&#8250;</text><text x="74" y="148" fill="#fff">workstamp log</text>
+<text x="58" y="148" fill="#f4c542">&#8250;</text><text x="74" y="148" fill="#fff">workstub log</text>
 </g>
 <g font-size="13.5" fill="#e5f2ea">
 <circle cx="66" cy="183" r="8" fill="#146b49"/><path d="m62 183 3 3 6-6" fill="none" stroke="#e5f2ea" stroke-width="2.4" stroke-linecap="round"/>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Verify a document · Workstamp</title>
-<meta name="description" content="Check that a timesheet, work report or invoice from Workstamp is unchanged since it was made.">
+<title>Verify a document · Workstub</title>
+<meta name="description" content="Check that a timesheet, work report or invoice from Workstub is unchanged since it was made.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
@@ -22,17 +22,17 @@
 </head>
 <body>
 <header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
-  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav><a class="btn btn-primary cta" href="/account">Start free trial</a>
 </div></header>
 <main class="wrap doc">
 <h1>Verify a document</h1>
-<p>A timesheet, work report or invoice from Workstamp Professional. The file is checked in your browser and never uploaded.</p>
+<p>A timesheet, work report or invoice from Workstub Professional. The file is checked in your browser and never uploaded.</p>
 <label class="drop" id="drop">Drop the file here, or choose it<input type="file" id="file" accept=".pdf,.xlsx"></label>
 <div id="result" aria-live="polite"></div>
 </main>
 <footer class="site-f"><div class="wrap">
-  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <span>Workstub is open source (MIT), published by Bureaucrat Inc.</span>
   <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
 </div></footer>
 <script type="module">
@@ -45,15 +45,15 @@ const when = (iso) => new Date(iso).toLocaleString(undefined, { year: "numeric",
 function show(name, r) {
   result.replaceChildren();
   const p = r.proof;
-  if (r.status === "none") return result.append(el("div", { className: "verdict bad" }, `${name}: no Workstamp proof`, el("small", { textContent: "It was made with the free tool, or saved again by a program that removed the proof. Ask for the file as it was emailed." })));
+  if (r.status === "none") return result.append(el("div", { className: "verdict bad" }, `${name}: no Workstub proof`, el("small", { textContent: "It was made with the free tool, or saved again by a program that removed the proof. Ask for the file as it was emailed." })));
   const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} for ${p.client}, ${day(p.period.first)} to ${day(p.period.last)}`;
   result.append(r.status === "valid"
-    ? el("div", { className: "verdict valid" }, `Made by Workstamp on ${day(p.made)}, unchanged since`, el("small", { textContent: what }))
-    : el("div", { className: "verdict bad" }, "Changed after Workstamp made it", el("small", { textContent: `This file no longer matches what Workstamp made. What Workstamp made (${what}), which may also have been altered:` })));
+    ? el("div", { className: "verdict valid" }, `Made by Workstub on ${day(p.made)}, unchanged since`, el("small", { textContent: what }))
+    : el("div", { className: "verdict bad" }, "Changed after Workstub made it", el("small", { textContent: `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:` })));
   const t = r.timestamp;
   if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
   const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
-  result.append(el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstamp"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows)));
+  result.append(el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows)));
 }
 
 async function open(f) {

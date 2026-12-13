@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { user } from "./harness.mjs";
 
 const allRecords = (u) => {
-  const recs = join(u.env.WORKSTAMP_HOME, "records");
+  const recs = join(u.env.WORKSTUB_HOME, "records");
   return readdirSync(recs).flatMap((m) => readdirSync(join(recs, m)).map((f) => readFileSync(join(recs, m, f), "utf8"))).join("\n");
 };
 
@@ -33,7 +33,7 @@ test("the hook never breaks the agent: bad input, unwritable home, unknown event
     assert.equal(r.status, 0); assert.equal(r.stdout, ""); assert.equal(r.stderr, "");
   }
   const notADir = join(u.dir, "file"); writeFileSync(notADir, "x");
-  const r = spawn({ ...u, env: { ...u.env, WORKSTAMP_HOME: join(notADir, "home") } }, JSON.stringify({ session_id: "x", cwd: "/", hook_event_name: "SessionStart" }));
+  const r = spawn({ ...u, env: { ...u.env, WORKSTUB_HOME: join(notADir, "home") } }, JSON.stringify({ session_id: "x", cwd: "/", hook_event_name: "SessionStart" }));
   assert.equal(r.status, 0); assert.equal(r.stdout, "");
 });
 
@@ -84,7 +84,7 @@ test("make and verify work offline; edits, deletions and reorders are caught", (
   writeFileSync(dropped, JSON.stringify({ ...data, sessions: data.sessions.slice(1) }));
   assert.equal(u.ws("verify", dropped).code, 1);
 
-  const recs = join(u.env.WORKSTAMP_HOME, "records");
+  const recs = join(u.env.WORKSTUB_HOME, "records");
   const file = readdirSync(recs).flatMap((m) => readdirSync(join(recs, m)).map((f) => join(recs, m, f))).find((f) => f.endsWith("-r2.jsonl"));
   const lines = readFileSync(file, "utf8").trim().split("\n");
   for (const broken of [lines.slice(0, 2).concat(lines.slice(3)), [lines[0], lines[2], lines[1], ...lines.slice(3)], lines.map((l) => l.replace("style.css", "x.css"))]) {
@@ -116,7 +116,7 @@ test("paid commands explain themselves offline instead of crashing", () => {
   for (const flag of ["--email", "--to-client"]) {
     const out = u.ws("make", "acme", "timesheet", flag);
     assert.equal(out.code, 1);
-    assert.match(out.out, /needs Workstamp Professional/);
+    assert.match(out.out, /needs Workstub Professional/);
     noStack(out);
   }
   assert.equal(u.ws("make", "acme", "timesheet").code, 0, "making documents by hand stays free and offline");
@@ -125,7 +125,7 @@ test("paid commands explain themselves offline instead of crashing", () => {
   const key = u.ws("key");
   assert.equal(key.code, 0);
   assert.match(key.out, /No record key yet/);
-  assert.match(key.out, /workstamp sync/);
+  assert.match(key.out, /workstub sync/);
   assert.match(key.out, /key --use/);
   const short = u.ws("key", "--use", "ABCD-EFGH");
   assert.equal(short.code, 1);
@@ -135,5 +135,5 @@ test("paid commands explain themselves offline instead of crashing", () => {
 
   assert.equal(u.ws("nonsense").code, 1);
   assert.equal(u.ws("deliver").code, 1, "delivery is the server's job now");
-  assert.match(u.ws("help").out, /workstamp make <client>/);
+  assert.match(u.ws("help").out, /workstub make <client>/);
 });

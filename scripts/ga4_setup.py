@@ -1,4 +1,4 @@
-"""Create (or find) the Workstamp GA4 property, its web stream, and the funnel's key events.
+"""Create (or find) the Workstub GA4 property, its web stream, and the funnel's key events.
 
 Idempotent: running it again changes nothing. Uses the shared service account (GSC_SA_KEY),
 which needs Editor on the Google Analytics account.
@@ -21,8 +21,8 @@ from google.oauth2 import service_account
 load_dotenv()
 BASE = "https://analyticsadmin.googleapis.com/v1beta"
 SCOPES = ["https://www.googleapis.com/auth/analytics.edit"]
-NAME = "Workstamp"
-SITE = "https://workstamp.dev"
+NAME = "Workstub"
+SITE = "https://workstub.dev"
 # The funnel steps worth counting as conversions (see site/analytics.js).
 KEY_EVENTS = ["install_click", "sign_in", "checkout_start", "plan_active"]
 

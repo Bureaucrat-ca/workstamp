@@ -1,18 +1,18 @@
 {
-  "name": "workstamp",
+  "name": "workstub",
   "version": "0.4.0",
   "description": "Your coding sessions, ready to invoice.",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "workstamp": "bin/workstamp.mjs"
+    "workstub": "bin/workstub.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "WORKSTAMP_DEV=1 node --test tests/*.test.mjs",
-    "blackbox": "WORKSTAMP_DEV=1 node --test --test-concurrency=1 tests/blackbox/*.test.mjs"
+    "test": "WORKSTUB_DEV=1 node --test tests/*.test.mjs",
+    "blackbox": "WORKSTUB_DEV=1 node --test --test-concurrency=1 tests/blackbox/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

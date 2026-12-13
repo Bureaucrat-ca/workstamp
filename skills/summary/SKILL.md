@@ -1,6 +1,6 @@
 ---
 name: summary
-description: Write a short client-facing summary of the work done in this coding session and save it to the Workstamp record. Use when the user asks to summarize the session for a client, timesheet or invoice, or runs /workstamp:summary.
+description: Write a short client-facing summary of the work done in this coding session and save it to the Workstub record. Use when the user asks to summarize the session for a client, timesheet or invoice, or runs /workstub:summary.
 ---
 
 Write a summary of what this session accomplished, for the client who will pay for it:
@@ -13,7 +13,7 @@ Write a summary of what this session accomplished, for the client who will pay f
 Show the summary to the user and save it with:
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/bin/workstamp" summary latest --cwd "$PWD" "<the summary>"
+sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" summary latest --cwd "$PWD" "<the summary>"
 ```
 
 If the user asked for changes, save the revised text the same way; the latest save wins.

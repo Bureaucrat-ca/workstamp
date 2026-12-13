@@ -24,7 +24,7 @@ const dir = mkdtempSync(join(tmpdir(), "ws-i18n-"));
 const text = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }); };
 const xlsxText = (buf) => { const f = join(dir, `${Math.random()}.xlsx`); writeFileSync(f, buf); return execFileSync("unzip", ["-p", f], { encoding: "utf8" }); };
 const make = (doc, locale) => makeDoc({ name: "Northwind", c: client(locale), me: { ...me }, contractor: { name: "Lena Ortiz" }, doc, period, list, number: "2027-0001", now });
-const shots = process.env.WORKSTAMP_SHOTS; // a folder: write one invoice per language as PNG
+const shots = process.env.WORKSTUB_SHOTS; // a folder: write one invoice per language as PNG
 
 const expect = {
   "en-CA": { invoice: ["INVOICE", "No. 2027-0001", "Issued January 4, 2027", "Due February 18, 2027", "BILLED TO", "Attn: Claire Dubé", "Tax ID EU123", "Work from December 1, 2026 to December 31, 2026", "WORK", "HOURS", "AMOUNT", "Subtotal", "TOTAL DUE, CAD", "12.75 hours at $112.50 an hour", "$1,649.18", "Dec 8, 2026", "PO 4471", "Backed by 3 recorded sessions", "12 tool calls across 3 files"],
@@ -78,13 +78,13 @@ test("the client's email: subject and letter in their language, addressed to the
   assert.match(body, /^Bonjour Claire Dubé,\n\nVeuillez trouver ci-joint la facture du 1 déc\. 2026 au 31 déc\. 2026 et le rapport de travail du/);
   assert.match(letter({ name: "Northwind", c: client("es-MX"), me, items, forClient: true }), /^Hola, Claire Dubé:\n\nLe adjunto la factura del 1 dic 2026 al 31 dic 2026 y el informe de trabajo/);
   assert.match(letter({ name: "Northwind", c: { }, me, items, forClient: true }), /^Hello,\n\nAttached: the invoice for Dec 1, 2026 to Dec 31, 2026 and the work report for/);
-  assert.match(letter({ name: "Northwind", c: fr, me, items }), /^Your Workstamp delivery for Northwind:/, "your own email stays in English");
+  assert.match(letter({ name: "Northwind", c: fr, me, items }), /^Your Workstub delivery for Northwind:/, "your own email stays in English");
 });
 
 test("the client's email links to the approval page; the page's words come in each language", () => {
   const items = [{ doc: "invoice", period }];
-  const url = "https://workstamp.dev/approve#tok";
-  assert.match(letter({ name: "Northwind", c: client("fr-CA"), me, items, forClient: true, approve: url }), /\n\nVérifier et approuver : https:\/\/workstamp\.dev\/approve#tok\n/);
+  const url = "https://workstub.dev/approve#tok";
+  assert.match(letter({ name: "Northwind", c: client("fr-CA"), me, items, forClient: true, approve: url }), /\n\nVérifier et approuver : https:\/\/workstub\.dev\/approve#tok\n/);
   assert.match(letter({ name: "Northwind", c: client("es-MX"), me, items, forClient: true, approve: url }), /Revisar y aprobar: https/);
   assert.match(letter({ name: "Northwind", c: {}, me, items, forClient: true, approve: url }), /Review and approve: https/);
   assert.doesNotMatch(letter({ name: "Northwind", c: {}, me, items, forClient: true }), /approve/);

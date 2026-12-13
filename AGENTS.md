@@ -1,9 +1,9 @@
-# Workstamp
+# Workstub
 
 A command-line utility and app that record coding-agent sessions locally and turn them into
 timesheets, work reports and invoices, with an optional paid service that makes and delivers them
 by email, plus the app, an MCP server and an API on the account. Bureaucrat Inc. Repo
-`bureaucrat-ca/workstamp`, site https://workstamp.dev.
+`bureaucrat-ca/workstub`, site https://workstub.dev.
 
 ## Positioning
 
@@ -20,21 +20,21 @@ was recorded. It shows records unchanged since a time, and that an invoice refer
 Free (MIT), no account, offline: recording, secret stripping, hash chains, summaries, clients
 and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make` (timesheet .xlsx,
 report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
-`workstamp app` (the app on 127.0.0.1).
+`workstub app` (the app on 127.0.0.1).
 
-Workstamp Professional, US$29/month, 30 days free with card upfront (Stripe lookup key
+Workstub Professional, US$29/month, 30 days free with card upfront (Stripe lookup key
 `pro_month`): every session syncs to the account; scheduled delivery by email to the
 contractor, optional client copy after a 48-hour review, documents emailed on demand (to me or
-the client, 50 a day); the app at workstamp.dev/app; the MCP server at workstamp.dev/mcp (OAuth
+the client, 50 a day); the app at workstub.dev/app; the MCP server at workstub.dev/mcp (OAuth
 browser sign-in); the /v1 API (`lib/api.mjs`) with API keys from the account page; a hidden
-proof in every document (Workstamp signature + RFC 3161 timestamp), checked at /verify.
+proof in every document (Workstub signature + RFC 3161 timestamp), checked at /verify.
 
 ## Layout
 
 - `hooks/record.sh` + `hooks/record.awk`: the recorder, POSIX sh and awk only. The only place
   that decides what is kept. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
   `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`.
-- `bin/workstamp`: sh launcher that downloads the release binary; `bin/workstamp.mjs`: the CLI.
+- `bin/workstub`: sh launcher that downloads the release binary; `bin/workstub.mjs`: the CLI.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
   `xlsx.mjs`, no dependencies), delivery (`run.mjs`), account and tokens.
 - `lib/api.mjs`: the /v1 API router, the same on this computer (`lib/app-server.mjs`) and the
@@ -42,13 +42,13 @@ proof in every document (Workstamp signature + RFC 3161 timestamp), checked at /
 - `server/`: the paid service (`app.mjs`, one handler with injected deps; AWS Lambda + DynamoDB + SES
   in ca-central-1, Stripe). `mcp.mjs` + `oauth.mjs`: the MCP server and its sign-in.
   `server/dev.mjs --fake` runs it locally with fakes.
-- `site/`: workstamp.dev (static, Vercel); `site/app.html` is the app. `skills/`: agent slash commands.
+- `site/`: workstub.dev (static, Vercel); `site/app.html` is the app. `skills/`: agent slash commands.
 - `tests/`: unit tests (`npm test`); `tests/blackbox/` drives the real CLI, hooks and site
   (`npm run blackbox`).
 
 ## Promises
 
-- Records live in `~/.workstamp` as plain JSONL. No code, prompts or file contents leave the
+- Records live in `~/.workstub` as plain JSONL. No code, prompts or file contents leave the
   machine, except chats a Professional user opts to keep (`--keep-chats`), encrypted with their
   record key so we can't read them. Professional syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder, never the folder); full records go encrypted with a key

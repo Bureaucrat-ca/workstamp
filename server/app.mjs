@@ -1,4 +1,4 @@
-// The Workstamp API. One handler shared by the local server (server/dev.mjs) and AWS Lambda
+// The Workstub API. One handler shared by the local server (server/dev.mjs) and AWS Lambda
 // (server/lambda.mjs). Everything outside (storage, email, Stripe, clock, key) comes in through
 // `deps`, so tests swap in fakes and nothing here reaches the network on its own.
 //
@@ -19,7 +19,7 @@
 //   POST /api/approval        {token, action?: "approve"|"question", by?, message?}   the client's
 //                             link to approve documents (site/approve.html): what was sent and
 //                             whether it is approved; approve it, or email the contractor a question
-//   Workstamp Professional records (server/records.mjs), all Bearer plan:
+//   Workstub Professional records (server/records.mjs), all Bearer plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
 //   GET  /api/sync/config                                    -> {config, keyfp}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
@@ -60,7 +60,7 @@ const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstamp.dev", timestampOf = (hash) => timestamp(hash) } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash) } = deps;
   const pub = createPublicKey(key); // tokens are checked against the key this server signs with
   const sign = (p) => signToken(p, key);
   const read = (t, kind) => readToken(t, kind, now(), pub);
@@ -75,7 +75,7 @@ export function api(deps) {
   function bearer(headers, kind) {
     const m = /^Bearer (.+)$/.exec(headers.authorization || "");
     const t = m && read(m[1], kind);
-    if (!t) throw new HttpError(401, kind === "plan" ? "A paid plan is needed for this. Run: workstamp plan" : "Sign in first. Run: workstamp login");
+    if (!t) throw new HttpError(401, kind === "plan" ? "A paid plan is needed for this. Run: workstub plan" : "Sign in first. Run: workstub login");
     return t;
   }
 
@@ -87,7 +87,7 @@ export function api(deps) {
     await limit("login-all", 600, 3600e3); // bounds email sent if the per-address limit is dodged
     const code = String(randomInt(0, 1e6)).padStart(6, "0");
     await store.put(`code#${sha(email)}`, { code: sha(code), tries: 0 }, Math.floor(now() / 1000) + 900);
-    await mail(email, "Your Workstamp sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstamp · workstamp.dev`);
+    await mail(email, "Your Workstub sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstub · workstub.dev`);
     return { sent: true };
   }
 
@@ -122,7 +122,7 @@ export function api(deps) {
   async function checkout(headers, { plan: p = "pro" }) {
     const { email } = bearer(headers, "session");
     if (p !== "pro") throw bad("Unknown plan.");
-    if (await subscriptionOf(email)) throw bad("You already have a plan. Manage it with: workstamp plan --manage");
+    if (await subscriptionOf(email)) throw bad("You already have a plan. Manage it with: workstub plan --manage");
     // The free month is for first-time customers: anyone who has had a subscription pays from day one.
     const trial = (await stripe.subscriptionsFor(email)).length ? 0 : TRIAL_DAYS;
     const url = await stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account`, trial });
@@ -136,7 +136,7 @@ export function api(deps) {
     return { url };
   }
 
-  // A stamp: Workstamp's signature that a record root (and optionally a document hash, such as
+  // A stamp: Workstub's signature that a record root (and optionally a document hash, such as
   // an invoice's) existed at this time. Nothing else about the work is sent or kept.
   async function stamp(headers, { root, doc, count }) {
     const p = bearer(headers, "plan");
@@ -204,7 +204,7 @@ export function api(deps) {
   // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
   async function notDeleted({ email, iat }) {
     const gone = await store.get(`deleted#${sha(email)}`);
-    if (gone && !(iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstamp plan");
+    if (gone && !(iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstub plan");
   }
 
   // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed
@@ -214,9 +214,9 @@ export function api(deps) {
   async function keyOwner(token) {
     const m = KEY.exec(token);
     const k = m && (await store.get(`apikey#${m[1]}`));
-    if (!k || !timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(k.hash))) throw new HttpError(401, "This API key isn't valid. Make one at workstamp.dev/account");
+    if (!k || !timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(k.hash))) throw new HttpError(401, "This API key isn't valid. Make one at workstub.dev/account");
     if (!(k.checked > now() - 3600e3)) {
-      if (!(await subscriptionOf(k.email))) throw new HttpError(401, "A paid plan is needed for this. See workstamp.dev/account");
+      if (!(await subscriptionOf(k.email))) throw new HttpError(401, "A paid plan is needed for this. See workstub.dev/account");
       await store.put(`apikey#${m[1]}`, { ...k, checked: now() });
     }
     return k.email;
@@ -237,7 +237,7 @@ export function api(deps) {
   }
   async function makeKey(headers, { name }) {
     const { email, a, list } = await keys(headers);
-    if (!(await subscriptionOf(email))) throw new HttpError(402, "API keys come with Workstamp Professional.");
+    if (!(await subscriptionOf(email))) throw new HttpError(402, "API keys come with Workstub Professional.");
     if (list.length >= 10) throw bad("You have 10 keys already. Delete one first.");
     name = String(name || "API key").trim().slice(0, 60) || "API key";
     const id = randomBytes(6).toString("hex"), secret = randomBytes(32).toString("base64url");
@@ -254,7 +254,7 @@ export function api(deps) {
     return { deleted: id };
   }
 
-  // Everything Workstamp holds for an account, deleted: what records.mjs keeps and the API keys.
+  // Everything Workstub holds for an account, deleted: what records.mjs keeps and the API keys.
   // Not here: the account's Stripe customer and subscriptions (Stripe's records of billing),
   // and OAuth
   // refresh tokens (kept by hash only; they stop working without a plan and expire in 90 days).
@@ -290,7 +290,7 @@ export function api(deps) {
   }
 
   // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
-  // Documents made here carry the proof (Workstamp's signature and an independent timestamp), and
+  // Documents made here carry the proof (Workstub's signature and an independent timestamp), and
   // can be emailed (send: to the account, or the client's copy), at most 50 a day per account.
   async function v1(method, path, query, headers, body) {
     return onBook(await apiUser(headers), method, path, query, body);
@@ -376,7 +376,7 @@ export function api(deps) {
       }
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
-    if (failures.length && alertTo) await mail(alertTo, `Workstamp daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstamp-api logs.\n`);
+    if (failures.length && alertTo) await mail(alertTo, `Workstub daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstub-api logs.\n`);
     return { done, failed, deleted };
   };
   handle.web = web;

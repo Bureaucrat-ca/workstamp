@@ -1,14 +1,14 @@
 {
-  "name": "workstamp",
+  "name": "workstub",
   "interface": {
-    "displayName": "Workstamp"
+    "displayName": "Workstub"
   },
   "plugins": [
     {
-      "name": "workstamp",
+      "name": "workstub",
       "source": {
         "source": "url",
-        "url": "https://github.com/bureaucrat-ca/workstamp.git",
+        "url": "https://github.com/bureaucrat-ca/workstub.git",
         "ref": "main"
       },
       "policy": {

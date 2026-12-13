@@ -1,5 +1,5 @@
 // Records a realistic session at a chosen time, for tests and sample documents.
-// Usage: WORKSTAMP_HOME=... node tests/sample.mjs <id> <cwd> <start ISO> <minutes> [file ...]
+// Usage: WORKSTUB_HOME=... node tests/sample.mjs <id> <cwd> <start ISO> <minutes> [file ...]
 import { spawnSync } from "node:child_process";
 
 const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
@@ -7,7 +7,7 @@ const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
 export const offsetAt = (ms) => { const m = -new Date(ms).getTimezoneOffset(), a = Math.abs(m); return `${m < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}${String(a % 60).padStart(2, "0")}`; };
 // zone: false records like versions before the offset was kept.
 let zoned = true;
-const append = (agent, payload, ms) => spawnSync("sh", [HOOK, agent], { input: JSON.stringify(payload), env: { ...process.env, WORKSTAMP_NOW: new Date(ms).toISOString(), WORKSTAMP_OFFSET: zoned ? offsetAt(ms) : "none" } });
+const append = (agent, payload, ms) => spawnSync("sh", [HOOK, agent], { input: JSON.stringify(payload), env: { ...process.env, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: zoned ? offsetAt(ms) : "none" } });
 
 export function recordSession({ agent = "claude-code", id, cwd, start, minutes, files = [], every = 4, zone = true }) {
   zoned = zone;

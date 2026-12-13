@@ -9,15 +9,15 @@ const LIVE = process.argv.includes("--live");
 const KEY = LIVE ? process.env.STRIPE_LIVE_SETUP_KEY || process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
 if (!KEY) throw new Error((LIVE ? "STRIPE_LIVE_SECRET_KEY" : "STRIPE_SECRET_KEY") + " is not set");
 if (LIVE !== /_live_/.test(KEY)) throw new Error(LIVE ? "that isn't a live key" : "STRIPE_SECRET_KEY must be a test key; use --live for live");
-const SITE = "https://workstamp.dev";
+const SITE = "https://workstub.dev";
 
 // SaaS for business use: the tax code Managed Payments needs to collect and remit sales tax and VAT.
 const TAX_CODE = "txcd_10103001";
 
-// One plan: Workstamp Professional, US$29 a month, tax included, with 30 days free (set at
+// One plan: Workstub Professional, US$29 a month, tax included, with 30 days free (set at
 // checkout). The lookup key is what the API asks for, so the price can change without code changes.
 export const PLANS = {
-  pro: { name: "Workstamp Professional", description: "Your timesheets, work reports and invoices, made from your coding sessions and emailed on your schedule.", prices: { month: 29 } },
+  pro: { name: "Workstub Professional", description: "Your timesheets, work reports and invoices, made from your coding sessions and emailed on your schedule.", prices: { month: 29 } },
 };
 // Plans sold before Professional: archived, so they can't be bought. Existing subscriptions go on.
 const RETIRED = ["solo", "team"];
@@ -37,9 +37,9 @@ const mode = /^(sk|rk)_live/.test(KEY) ? "live" : "sandbox";
 console.log(`Stripe (${mode})`);
 
 for (const [plan, p] of Object.entries(PLANS)) {
-  const fields = { name: p.name, description: p.description, tax_code: TAX_CODE, url: SITE, "metadata[app]": "workstamp", "metadata[plan]": plan };
+  const fields = { name: p.name, description: p.description, tax_code: TAX_CODE, url: SITE, "metadata[app]": "workstub", "metadata[plan]": plan };
   // List, not search: search lags by up to a minute, so a quick rerun would make duplicates.
-  let product = (await stripe("/products?active=true&limit=100")).data.find((x) => x.metadata?.app === "workstamp" && x.metadata?.plan === plan);
+  let product = (await stripe("/products?active=true&limit=100")).data.find((x) => x.metadata?.app === "workstub" && x.metadata?.plan === plan);
   product = product ? await stripe("/products/" + product.id, fields) : await stripe("/products", fields);
   console.log(`${plan}: product ${product.id}`);
   for (const [interval, usd] of Object.entries(p.prices)) {
@@ -56,7 +56,7 @@ for (const [plan, p] of Object.entries(PLANS)) {
   }
 }
 
-for (const product of (await stripe("/products?active=true&limit=100")).data.filter((x) => x.metadata?.app === "workstamp" && RETIRED.includes(x.metadata?.plan))) {
+for (const product of (await stripe("/products?active=true&limit=100")).data.filter((x) => x.metadata?.app === "workstub" && RETIRED.includes(x.metadata?.plan))) {
   for (const price of (await stripe(`/prices?active=true&product=${product.id}&limit=100`)).data) await stripe("/prices/" + price.id, { active: "false" });
   await stripe("/products/" + product.id, { active: "false" });
   console.log(`${product.metadata.plan}: archived ${product.id}`);
@@ -65,7 +65,7 @@ for (const product of (await stripe("/products?active=true&limit=100")).data.fil
 // The customer portal: cancel at period end, update the card, see invoices. There is one plan, so
 // nothing to switch to. The email can't be changed there (it's the account).
 const portal = {
-  "business_profile[headline]": "Workstamp: manage your plan",
+  "business_profile[headline]": "Workstub: manage your plan",
   "business_profile[privacy_policy_url]": SITE + "/privacy",
   "business_profile[terms_of_service_url]": SITE + "/terms",
   default_return_url: SITE + "/account",

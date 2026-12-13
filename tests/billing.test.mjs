@@ -19,10 +19,10 @@ import { records } from "../server/records.mjs";
 import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 
 const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
-const BIN = new URL("../bin/workstamp", import.meta.url).pathname;
+const BIN = new URL("../bin/workstub", import.meta.url).pathname;
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
-const fresh = () => { const d = mkdtempSync(join(tmpdir(), "ws-bill-")); dirs.push(d); process.env.WORKSTAMP_HOME = d; return d; };
+const fresh = () => { const d = mkdtempSync(join(tmpdir(), "ws-bill-")); dirs.push(d); process.env.WORKSTUB_HOME = d; return d; };
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const EMAIL = "maya@example.com";
 const NOW = () => new Date("2027-04-01T15:00:00Z");
@@ -31,7 +31,7 @@ const NOW = () => new Date("2027-04-01T15:00:00Z");
 function recordAt(id, cwd, times) {
   times.forEach((t, i) => spawnSync("sh", [HOOK, "claude-code"], {
     input: JSON.stringify(i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
-    env: { ...process.env, WORKSTAMP_NOW: new Date(t).toISOString(), WORKSTAMP_OFFSET: offsetAt(t) },
+    env: { ...process.env, WORKSTUB_NOW: new Date(t).toISOString(), WORKSTUB_OFFSET: offsetAt(t) },
   }));
 }
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
@@ -188,7 +188,7 @@ describe("time zones between this computer and the account", () => {
 
   test("the hook records the computer's UTC offset with each event; it stays on the computer", async () => {
     const home = fresh();
-    spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify({ session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }), env: { ...process.env, WORKSTAMP_NOW: "", WORKSTAMP_OFFSET: "" } });
+    spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify({ session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }), env: { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" } });
     const [s] = sessions();
     const line = JSON.parse(execFileSync("cat", [s.path], { encoding: "utf8" }));
     assert.equal(line.z, execFileSync("date", ["+%z"], { encoding: "utf8" }).trim());
@@ -272,7 +272,7 @@ describe("time zones between this computer and the account", () => {
     now = Date.parse("2026-12-15T15:00:00Z");
     await rec.deliver(EMAIL);
     const periods = (await store.get(`acct#${sha(EMAIL)}`)).ledger.Alder.invoice.periods;
-    assert.deepEqual(mails, ["Workstamp: Alder, invoice for Nov 30, 2026 to Dec 6, 2026", "Workstamp: Alder, invoice for Dec 7, 2026 to Dec 13, 2026"], mails.join("\n"));
+    assert.deepEqual(mails, ["Workstub: Alder, invoice for Nov 30, 2026 to Dec 6, 2026", "Workstub: Alder, invoice for Dec 7, 2026 to Dec 13, 2026"], mails.join("\n"));
     assert.equal(periods.length, 2, JSON.stringify(periods));
   });
 });
@@ -289,7 +289,7 @@ test("delivered periods keep their days: the client's copy 48 hours later, and t
   const assignments = Object.fromEntries(raw.map((e) => [e.session, { client: "Alder", place: e.place, at: "2026-11-01T00:00:00Z" }]));
   await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, email: "ap@alder.example", sendToClient: true, opened: "2026-11-30T15:00:00Z", schedule: { timesheet: "off", report: "off", invoice: "week" } } }, profile: { from: "Maya", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
   await rec.deliver(EMAIL);
-  assert.deepEqual(mails, [`${EMAIL}: Workstamp: Alder, invoice for Nov 30, 2026 to Dec 6, 2026`]);
+  assert.deepEqual(mails, [`${EMAIL}: Workstub: Alder, invoice for Nov 30, 2026 to Dec 6, 2026`]);
   const a = await store.get(`acct#${sha(EMAIL)}`);
   a.config.profile.tz = "Asia/Tokyo"; // fourteen hours ahead of Toronto
   await store.put(`acct#${sha(EMAIL)}`, a);
@@ -301,14 +301,14 @@ test("delivered periods keep their days: the client's copy 48 hours later, and t
   assert.equal(approve.hours, 1, "Monday's work isn't in the copy of the week before");
   now = Date.parse("2026-12-15T16:00:00Z");
   await rec.deliver(EMAIL);
-  assert.deepEqual(mails.slice(2), [`${EMAIL}: Workstamp: Alder, invoice for Dec 7, 2026 to Dec 13, 2026`], "the next week starts on Monday, Dec 7, not a day later");
+  assert.deepEqual(mails.slice(2), [`${EMAIL}: Workstub: Alder, invoice for Dec 7, 2026 to Dec 13, 2026`], "the next week starts on Monday, Dec 7, not a day later");
 });
 
-test("workstamp hours: its amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", () => {
+test("workstub hours: its amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", () => {
   const dir = fresh();
   for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
   recordSession({ id: "other", cwd: "/work/b", start: "2026-12-14T10:05:00-05:00", minutes: 8 });
-  const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: { ...process.env, WORKSTAMP_API: "http://127.0.0.1:9", WORKSTAMP_OUT: join(dir, "out") }, encoding: "utf8" });
+  const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_OUT: join(dir, "out") }, encoding: "utf8" });
   ws("client", "add", "Alder", "--rate", "85.5");
   for (const id of ["a1", "a2", "a3"]) assert.equal(ws("assign", `claude-code-${id}`, "Alder").status, 0);
   const r = ws("hours", "Alder", "--period", "2026-12-15", "--json");

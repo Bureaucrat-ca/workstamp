@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { recordSession } from "./sample.mjs";
 
-const BIN = new URL("../bin/workstamp", import.meta.url).pathname;
+const BIN = new URL("../bin/workstub", import.meta.url).pathname;
 const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
 let dir;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTAMP_HOME = join(dir, "home"); process.env.WORKSTAMP_OUT = join(dir, "out"); process.env.WORKSTAMP_API = "http://127.0.0.1:9"; });
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_OUT = join(dir, "out"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
 const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: process.env, encoding: "utf8" });
 const hook = (p) => spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify(p), env: process.env });
 
@@ -61,7 +61,7 @@ test("a client's sessions become a timesheet, report and invoice that verify, an
   assert.match(ws("verify", "cut.json").stdout, /root|doesn't match/);
 
   // Editing a stored record is caught.
-  const path = spawnSync("sh", ["-c", `ls ${process.env.WORKSTAMP_HOME}/records/*/claude-code-one.jsonl`], { encoding: "utf8" }).stdout.trim();
+  const path = spawnSync("sh", ["-c", `ls ${process.env.WORKSTUB_HOME}/records/*/claude-code-one.jsonl`], { encoding: "utf8" }).stdout.trim();
   writeFileSync(path, readFileSync(path, "utf8").replace("src/pay.ts", "src/other.ts"));
   const bad = ws("verify", json);
   assert.equal(bad.status, 1);
@@ -81,11 +81,11 @@ const start = (id, cwd, source = "startup") => {
   return out ? JSON.parse(out).hookSpecificOutput : null;
 };
 
-test("a new session is asked who it is for only when Workstamp can't tell; answers are learned per place", () => {
+test("a new session is asked who it is for only when Workstub can't tell; answers are learned per place", () => {
   const ask = start("a", "/work/acme");
   assert.equal(ask.hookEventName, "SessionStart");
   assert.match(ask.additionalContext, /which client/);
-  assert.match(ask.additionalContext, /bin\/workstamp" assign claude-code-a "<client name>"/);
+  assert.match(ask.additionalContext, /bin\/workstub" assign claude-code-a "<client name>"/);
   assert.match(ask.additionalContext, /assign claude-code-a --none/);
   assert.match(ws("assign", "claude-code-a", "Acme").stdout, /Added client Acme\.[\s\S]*: Acme$/m);
 
@@ -109,7 +109,7 @@ test("a new session is asked who it is for only when Workstamp can't tell; answe
   assert.match(ws("log", "--client", "none").stdout, /1 sessions/);
   assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme \(auto\)$/m);
   assert.equal(start("f", "/work/acme"), null);
-  assert.ok(!readFileSync(join(process.env.WORKSTAMP_HOME, "places.tsv"), "utf8").includes("/work"), "the cache keeps hashes, not folders");
+  assert.ok(!readFileSync(join(process.env.WORKSTUB_HOME, "places.tsv"), "utf8").includes("/work"), "the cache keeps hashes, not folders");
 });
 
 test("clients set up with folders by older versions keep their history", () => {
@@ -117,7 +117,7 @@ test("clients set up with folders by older versions keep their history", () => {
   recordSession({ id: "old2", cwd: "/work/northwind/api", start: "2026-11-04T09:00", minutes: 30 });
   recordSession({ id: "mine", cwd: "/work/personal", start: "2026-11-04T11:00", minutes: 30 });
   recordSession({ id: "acme", cwd: "/work/acme", start: "2026-11-05T11:00", minutes: 30 });
-  const home = process.env.WORKSTAMP_HOME;
+  const home = process.env.WORKSTUB_HOME;
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, "clients.json"), JSON.stringify({ northwind: { paths: ["/work/northwind"], rate: 110, opened: "2026-11-01T00:00:00.000Z" } }));
 
@@ -202,7 +202,7 @@ test("everything the app and API can do has a command, with --json for agents, o
   assert.deepEqual(docs.map((d) => d.files.find((f) => !f.endsWith(".json")).split("-")[0]).sort(), ["invoice", "report", "timesheet"]);
   assert.deepEqual(docs.map((d) => [d.from, d.to]).sort(), [["2026-11-02", "2026-11-08"], ["2026-11-02", "2026-11-08"], ["2026-11-02", "2026-11-08"]], "each document's own schedule: all weekly");
   assert.equal(json("make", "Acme", "invoice", "--period", "2026-11-03").made[0].document.number, docs.find((d) => d.number).number, "made again, same number");
-  failing(/needs Workstamp Professional/, "make", "Acme", "invoice", "--send", "me");
+  failing(/needs Workstub Professional/, "make", "Acme", "invoice", "--send", "me");
   failing(/--send is me or client/, "make", "Acme", "invoice", "--send", "boss");
   const help = ws("help").stdout;
   for (const c of ["entries", "edit <", "add --date", "remove <", "documents", "client remove", "--send me|client"]) assert.ok(help.includes(c), c);

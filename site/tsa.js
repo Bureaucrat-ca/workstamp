@@ -1,5 +1,5 @@
 // RFC 3161 timestamps from an independent authority (DigiCert, else Sectigo): proof that a
-// hash existed at a time, signed by someone other than Workstamp. Runs in the browser and Node.
+// hash existed at a time, signed by someone other than Workstub. Runs in the browser and Node.
 //   request(hash)            -> DER TimeStampReq (asks for the authority's certificates too)
 //   tokenOf(responseDER)     -> the TimeStampToken, or throws if not granted
 //   checkToken(token, hash)  -> { ok, time, authority, problem? }
@@ -170,7 +170,7 @@ export async function checkToken(token, hash, roots = ROOTS) {
       if (!up || !(await verifyWith(up, k, h, c.sig, c.tbs))) break;
       c = up;
     }
-    return { ok: false, time, authority: leaf.subjectName, problem: "the timestamp authority isn't one Workstamp trusts" };
+    return { ok: false, time, authority: leaf.subjectName, problem: "the timestamp authority isn't one Workstub trusts" };
   } catch {
     return { ok: false, problem: "unreadable timestamp" };
   }
