@@ -1,11 +1,12 @@
 ---
 name: report
-description: Show recorded Workstub sessions and hours, change them (hours, descriptions, billable, client), add work by hand, or make a client's timesheet (.xlsx), work report (PDF) or invoice (PDF) and email it. Use when the user asks for their hours, a timesheet, a work log, to change or add work, or for a report or invoice for a client, or runs /workstub:report.
+description: Show recorded Workstub sessions and hours, change them (hours, descriptions, billable, client), add work by hand, import past sessions from before Workstub was installed, or make a client's timesheet (.xlsx), work report (PDF) or invoice (PDF) and email it. Use when the user asks for their hours, a timesheet, a work log, to change or add work, to import their past or earlier sessions, or for a report or invoice for a client, or runs /workstub:report.
 ---
 
 Run Workstub's CLI as `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`. On first use it downloads its binary from the GitHub release and checks its checksum; that can take a few seconds. Add `--json` to `log`, `hours`, `setup`, `client`, `entries`, `edit`, `add`, `remove`, `make` and `documents` to read their answer as JSON. When the user is signed in to Professional these work on their account, the same as the app. Commands:
 
 - `log [--client name|none] [--since YYYY-MM-DD]`: recorded sessions (`s_...`) with who they are for (`auto`: learned from the user's choices in that folder; `unassigned`: not chosen yet), active time and summaries. `--client none` lists the unassigned ones.
+- `import [--since YYYY-MM-DD] [--agent claude-code|codex] [--dry-run]`: adds the user's sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on this computer (Claude Code keeps about the last 30 days), with the same details live recording keeps and marked as imported. Safe to run again: sessions already recorded are skipped, and so are sessions still running, this conversation included (run it again later for those). `--dry-run` shows what would come in. Run by you, it can't ask who the work is for: tell the user to run `workstub import` in their own terminal, which asks once per folder, or to choose in `app`.
 - `client`: lists clients and their schedules. `client add <name> [--rate N] [--email billing@client.com] [--cc a@x.com,b@x.com]` adds one; `client <name> [same options]` changes one; `client remove <name>` removes one (its work stays).
 - `assign <session|latest> <client>`: who a session is for; a new name adds the client. `--none`: not client work. `--clear`: forget the choice.
 - `setup [--name "Business name"] [--email ...] [--address ...] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA] [--keep-chats on|off [--delete-chats]]`: the user's business on invoices; alone it shows them. A name is needed before an invoice. `--keep-chats on` (Professional, off by default) also keeps each session's chat, encrypted with the user's key.
@@ -19,6 +20,7 @@ Run Workstub's CLI as `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`. On fi
 - `app`: opens the app in the browser, to see and change work and make documents.
 
 Examples:
+- "Import my past sessions": `import --dry-run`, show the user what would come in, then `import`.
 - "Mark that as not billable": `edit latest --not-billable` (or the session or key from `entries`).
 - "Add a 2h call with Acme yesterday": `add --client Acme --date <yesterday's date> --hours 2 --description "Call with Acme"`.
 - "Move that session to Northwind": `edit <session> --client Northwind` (add the client first with `client add Northwind` if `client` doesn't list it).
