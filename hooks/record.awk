@@ -24,9 +24,10 @@ BEGIN {
 # Anything before the payload's first brace (a byte-order mark) goes: awks that read UTF-8, like
 # macOS's, see a BOM as one character and others as three bytes, so it's removed by position.
 NR == 1 && mode != "ask" { sub(/^[^{]*/, "") }
-# Carriage returns only end lines in valid JSON (inside strings they're escaped), and macOS's
-# 2020 awk drops payloads that keep them, so they go.
-{ gsub(/\r/, ""); src = src (NR > 1 ? "\n" : "") $0 }
+# Line breaks in a payload are only whitespace between values (valid JSON escapes them inside
+# strings), and macOS's 2020 awk can't parse a payload that keeps them: lines are joined with a
+# space and carriage returns dropped. The client list read at session start keeps its lines.
+{ if (mode != "ask") gsub(/\r/, ""); src = src (NR > 1 ? (mode == "ask" ? "\n" : " ") : "") $0 }
 END { if (mode == "ask") ask(); else { parse(src); emit() } }
 
 # --- JSON in ---------------------------------------------------------------------------------

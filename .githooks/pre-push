@@ -1,5 +1,10 @@
 #!/bin/sh
-# Runs the unit tests before every push; a failure blocks it. Wired by `npm install` (the
-# "prepare" script sets core.hooksPath to .githooks). Skip once with `git push --no-verify`.
+# Runs the unit tests before every push; a failure blocks it and shows what failed. Wired by
+# `npm install` (the "prepare" script sets core.hooksPath to .githooks). Skip once with
+# `git push --no-verify`.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-npm test --silent
+out=$(npm test --silent 2>&1) && { printf '%s\n' "$out" | grep -E '^# (pass|fail)' | tr '\n' ' '; echo; exit 0; }
+printf '%s\n' "$out" | grep -E -A30 '^not ok' | head -150
+printf '%s\n' "$out" | grep -E '^# (pass|fail)'
+echo "pre-push: unit tests failed, push blocked" >&2
+exit 1
