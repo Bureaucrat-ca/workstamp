@@ -126,11 +126,14 @@ function clientPicker(e, label, pick) {
 // for its place: the list is loaded again.
 async function choose(e, client) { if (await patch(e, { client })) loadWork(); }
 
+// Work rebuilt from the agent's transcript (workstub import), not recorded as it happened.
+const importedTag = (e) => (e.imported ? el("span", { className: "tag", textContent: "imported" }) : null);
+
 function askRow(list) {
   const e = list[0];
   return el("tr", {},
     el("td", { textContent: list.map((x) => x.date).join(", "), className: "nw" }),
-    el("td", { className: "desc", textContent: e.description }),
+    el("td", { className: "desc" }, e.description, importedTag(e)),
     el("td", { className: "n", textContent: hm(list.reduce((a, x) => a + x.recorded, 0)) }),
     el("td", {}, clientPicker(e, `Who is this for, ${e.date}`, (client) => choose(e, client))),
   );
@@ -171,7 +174,7 @@ function workRow(e) {
   tr.append(
     el("td", { textContent: e.date, className: "nw" }),
     el("td", {}, clientPicker(e, `Client, ${e.date}`, (client) => choose(e, client))),
-    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null,
+    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null, importedTag(e),
       e.overlaps?.length ? el("span", { className: "tag", textContent: `at the same time as ${e.overlaps.join(", ")}` }) : null),
     el("td", { className: "n", textContent: hm(e.recorded) }),
     el("td", { className: "n hours" }, hours),
