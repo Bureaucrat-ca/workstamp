@@ -21,6 +21,19 @@ jobs:
   # Native Windows, no WSL: the recorder (hooks/record.ps1) must write the same bytes as
   # record.sh under Windows PowerShell 5.1 (on every Windows), PowerShell 7 and Git Bash, and the
   # CLI tests run with the recorder and launcher (bin/workstub.ps1) Windows users get.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Only what runs on the user's Mac: the recorder (macOS's own sh and BSD awk) and import.
+      - name: Recorder and import (macOS sh and awk)
+        run: node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs
   windows:
     runs-on: windows-latest
     timeout-minutes: 10
