@@ -135,3 +135,75 @@ test("clients set up with folders by older versions keep their history", () => {
   assert.match(ws("log", "--client", "acme").stdout, /1 sessions/);
   assert.ok(existsSync(join(home, "places.tsv")));
 });
+
+test("everything the app and API can do has a command, with --json for agents, on this computer's book", () => {
+  recordSession({ id: "one", cwd: "/work/acme/app", start: "2026-11-03T09:00", minutes: 90, files: ["src/pay.ts"] });
+  const json = (...a) => { const r = ws(...a, "--json"); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  const failing = (re, ...a) => { const r = ws(...a); assert.equal(r.status, 1, r.stdout); assert.match(r.stderr, re); };
+
+  // Your business: setup takes every setting.
+  const me = json("setup", "--name", "Lena Ortiz", "--email", "lena@example.com", "--address", "1 Main St\nOttawa", "--phone", "555-0100", "--tax-id", "GST/HST:123456789 RT0001", "--tax", "GST:5", "--tax", "QST:9.975:1234567890", "--due-days", "30", "--notes", "Thank you", "--locale", "fr-CA", "--currency", "cad");
+  assert.deepEqual([me.name, me.email, me.currency, me.paymentTermsDays, me.locale], ["Lena Ortiz", "lena@example.com", "CAD", 30, "fr-CA"]);
+  assert.deepEqual(me.taxes, [{ name: "GST", rate: 5 }, { name: "QST", rate: 9.975, number: "1234567890" }]);
+  assert.deepEqual(me.taxIds, [{ name: "GST/HST", number: "123456789 RT0001" }]);
+  assert.equal(json("setup", "--notes", "").notes, undefined, '"" clears');
+  assert.match(ws("setup").stdout, /Lena Ortiz · CAD · invoices due in 30 days/);
+  failing(/tax rate/, "setup", "--tax", "GST:lots");
+  failing(/locale/, "setup", "--locale", "klingon");
+
+  // Clients: add with every detail, change, remove.
+  const acme = json("client", "add", "Acme", "--rate", "100", "--address", "9 Bay St", "--tax-id", "EU123", "--tax", "HST:13", "--invoice", "week");
+  assert.deepEqual([acme.rate, acme.address, acme.taxId, acme.taxes, acme.schedule.invoice], [100, "9 Bay St", "EU123", [{ name: "HST", rate: 13 }], "week"]);
+  assert.equal(json("client", "Acme", "--report", "week").schedule.invoice, "week", "a schedule change keeps the rest");
+  ws("client", "add", "Northwind");
+  assert.deepEqual(json("client").clients.map((c) => c.name), ["Acme", "Northwind"]);
+  assert.match(ws("assign", "claude-code-one", "Acme").stdout, /: Acme$/m);
+
+  // Entries: listed with what to call them; changed by session (or key); work added by hand.
+  const listed = json("entries", "--from", "2026-11-01", "--to", "2026-11-30").entries;
+  assert.deepEqual(listed.map((e) => [e.date, e.client, e.hours, e.kind]), [["2026-11-03", "Acme", 1.5, "recorded"]]);
+  const id = ws("log").stdout.match(/(s_[0-9a-f]{6})/)[1];
+  assert.match(ws("entries", "--from", "2026-11-01", "--to", "2026-11-30").stdout, new RegExp(`${id}\\s+2026-11-03\\s+Acme\\s+1\\.50`));
+  const edited = json("edit", id, "--hours", "2", "--description", "Fixed checkout");
+  assert.deepEqual([edited.hours, edited.recorded, edited.description, edited.edited], [2, 1.5, "Fixed checkout", ["description", "hours"]]);
+  assert.equal(json("edit", listed[0].key, "--not-billable").billable, false, "the full key works too");
+  assert.equal(json("edit", `${id}|2026-11-03`, "--billable").billable, true);
+  assert.equal(json("edit", id, "--hours", "reset").hours, 1.5);
+  assert.equal(json("edit", id, "--client", "Northwind").client, "Northwind", "the whole session moves");
+  assert.equal(json("entries", "--from", "2026-11-01", "--to", "2026-11-30", "--client", "Northwind").entries.length, 1);
+  assert.equal(json("edit", id, "--none").client, false);
+  assert.equal(json("edit", id, "--clear").client, null);
+  failing(/no such client/, "edit", id, "--client", "Nobody");
+  failing(/2026-11-04/, "edit", id, "--date", "2026-11-04", "--hours", "1");
+
+  const added = json("add", "--client", "Acme", "--date", "2026-11-04", "--hours", "2", "--description", "Call with Acme");
+  assert.match(added.key, /^m_/);
+  assert.equal(json("edit", added.key, "--hours", "2.5").hours, 2.5);
+  assert.match(ws("add", "--client", "Acme", "--hours", "1", "--description", "today").stdout, /^Added m_\w+: \d{4}-\d\d-\d\d, 1\.00 h, Acme: today$/m);
+  failing(/hours/, "add", "--client", "Acme", "--date", "2026-11-04", "--hours", "30");
+  assert.equal(json("remove", added.key).deleted, added.key);
+  failing(/billable/, "remove", id);
+
+  assert.equal(json("client", "remove", "Northwind").deleted, "Northwind");
+  assert.deepEqual(json("client").clients.map((c) => c.name), ["Acme"]);
+  failing(/no such client/, "client", "remove", "Northwind");
+
+  // Sessions, hours and documents as JSON too; what make makes is listed with what the app made.
+  const sessionsJson = json("log").sessions;
+  assert.deepEqual(sessionsJson.map((x) => [x.session, x.client, x.active, x.intact]), [[id, null, 1.5, true]]);
+  json("edit", id, "--client", "Acme");
+  const hoursJson = json("hours", "Acme", "--period", "2026-11-03");
+  assert.deepEqual([hoursJson.from, hoursJson.to, hoursJson.billable, hoursJson.amount], ["2026-11-02", "2026-11-08", 1.5, 150], "Acme's invoices are weekly");
+  assert.deepEqual(json("documents").documents, []);
+  const made = json("make", "Acme", "all", "--period", "2026-11-03").made;
+  assert.equal(made.length, 3);
+  assert.ok(made.every((m) => m.files.every((f) => existsSync(f))));
+  const docs = json("documents").documents;
+  assert.deepEqual(docs.map((d) => d.files.find((f) => !f.endsWith(".json")).split("-")[0]).sort(), ["invoice", "report", "timesheet"]);
+  assert.deepEqual(docs.map((d) => [d.from, d.to]).sort(), [["2026-11-02", "2026-11-08"], ["2026-11-02", "2026-11-08"], ["2026-11-02", "2026-11-08"]], "each document's own schedule: all weekly");
+  assert.equal(json("make", "Acme", "invoice", "--period", "2026-11-03").made[0].document.number, docs.find((d) => d.number).number, "made again, same number");
+  failing(/needs Workstamp Professional/, "make", "Acme", "invoice", "--send", "me");
+  failing(/--send is me or client/, "make", "Acme", "invoice", "--send", "boss");
+  const help = ws("help").stdout;
+  for (const c of ["entries", "edit <", "add --date", "remove <", "documents", "client remove", "--send me|client"]) assert.ok(help.includes(c), c);
+});

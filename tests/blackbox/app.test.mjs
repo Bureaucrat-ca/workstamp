@@ -105,6 +105,7 @@ test("make: leave an entry out, totals follow; the invoice downloads", async () 
   await p.getByRole("button", { name: "Make" }).click();
   const file = await download;
   assert.match(file.suggestedFilename(), /\.pdf$/);
+  assert.equal(await p.getByRole("button", { name: /^Email to/ }).count(), 0, "this computer has no mail service");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(p.errors, []);
   await p.close();

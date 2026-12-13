@@ -52,9 +52,12 @@ function tools(server, run) {
     { ...range, exclude }, (a) => run("POST", "/v1/documents", {}, { ...a, preview: true }));
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstamp's proof. Invoices get the next number. Returns the summary and the files.",
-    annotations: WRITE,
-    inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three") },
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstamp's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first.",
+    annotations: { ...WRITE, openWorldHint: true },
+    inputSchema: {
+      ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),
+      send: z.enum(["me", "client"]).optional().describe("Also email them: \"me\" to the account's email; \"client\" to the client's email, copied to its cc list and the user, in the client's language"),
+    },
   }, async (a) => {
     const { document, files } = await run("POST", "/v1/documents", {}, a);
     return {

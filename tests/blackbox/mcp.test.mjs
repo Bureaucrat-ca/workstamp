@@ -164,6 +164,16 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const proof = await checkSeal(pdf, server.pub);
   assert.equal(proof.status, "valid");
   assert.ok(!(await checkSeal(pdf, "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0")).status.startsWith("valid"), "checked against this server's key");
+
+  // Made and emailed: to the account, not to a client without an email.
+  const noEmail = await mcp.callTool({ name: "make_documents", arguments: { client: "northwind", from: day, to: day, make: ["timesheet"], send: "client" } });
+  assert.ok(noEmail.isError);
+  assert.match(noEmail.content[0].text, /no email/);
+  const mailed = JSON.parse((await call("make_documents", { client: "northwind", from: day, to: day, make: ["timesheet"], send: "me" })).content[0].text);
+  assert.equal(mailed.sent.to, email);
+  const got = await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json();
+  assert.match(got.subject, /^Workstamp: northwind, timesheet/);
+  assert.match(got.attachments[0].name, /^timesheet-.*\.xlsx$/);
   await mcp.close();
 });
 

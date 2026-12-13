@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { closeBrowser, page, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -326,6 +326,91 @@ test("a French-speaking client: their own contact, copies, terms and notes, and 
   const text = execFileSync("pdftotext", ["-layout", json.replace(".json", ".pdf"), "-"]).toString().replace(/\s+/g, " ");
   for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "Bon de commande 4471", "TOTAL À PAYER, CAD", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
   assert.ok(!text.includes("?"), text);
+});
+
+test("signed in to Professional, the commands, the app and the API work on one book; documents are emailed from the app after confirming, and sends are limited per day", async () => {
+  await moveTo(3, 15);
+  const u = user(server);
+  u.record({ id: "e1", cwd: u.work("acme"), start: server.now().getTime() - 3 * HOUR, minutes: 60, files: ["a.ts"] });
+  u.ws("setup", "--from", "Rosa Diaz");
+  u.ws("client", "add", "acme", "--rate", "120");
+  u.ws("assign", "latest", "acme");
+  await signIn(server, u, "rosa@example.com");
+  await startPlan(server, u);
+  assert.equal(u.ws("sync").code, 0);
+  const { session, plan } = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8"));
+  const day = server.now().toLocaleDateString("en-CA");
+  const json = (...args) => { const r = u.ws(...args, "--json"); assert.equal(r.code, 0, r.out); return JSON.parse(r.out); };
+
+  // The commands change the account's book (the one the app and MCP server use), and see its changes.
+  const added = json("add", "--client", "acme", "--date", day, "--hours", "2", "--description", "Call with Acme");
+  const there = async () => (await server.api("GET", `/v1/entries?from=${day}&to=${day}&client=acme`, null, plan)).body.entries;
+  assert.ok((await there()).some((e) => e.key === added.key && e.hours === 2), "work added here is on the account");
+  const recorded = (await there()).find((e) => e.kind === "recorded");
+  assert.equal((await server.api("PATCH", `/v1/entries/${encodeURIComponent(recorded.key)}`, { description: "Shipped the export" }, plan)).status, 200);
+  assert.equal(json("entries", "--from", day, "--to", day).entries.find((e) => e.key === recorded.key).description, "Shipped the export", "a change made in the app is seen here");
+  assert.equal(json("edit", "latest", "--not-billable").billable, false);
+  assert.equal((await there()).find((e) => e.key === recorded.key).billable, false);
+  json("edit", "latest", "--billable");
+  assert.match(u.ws("entries", "--from", day, "--to", day).out, /Shipped the export/);
+
+  // The app: after making, email them to you, or to the client once it has an email, after confirming who gets them.
+  const p = await page();
+  await p.goto(server.url + "/account");
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), session);
+  const openMake = async () => {
+    await p.goto(server.url + "/app#make");
+    await p.reload();
+    await p.waitForSelector("#m-client option", { state: "attached" });
+    await p.fill("#m-to", day); // first: the server's clock is ahead of this month
+    await p.fill("#m-from", day);
+    await p.waitForSelector("#m-totals tr");
+    assert.equal(await p.getByRole("button", { name: /^Email to/ }).count(), 0, "nothing to email before making");
+    await p.getByRole("button", { name: "Make" }).click();
+    await p.getByRole("button", { name: "Email to me" }).waitFor();
+  };
+  let asked = [];
+  p.on("dialog", (d) => { asked.push(d.message()); asked.length === 2 ? d.dismiss() : d.accept(); });
+  await openMake();
+  assert.equal(await p.getByRole("button", { name: "Email to acme" }).count(), 0, "the client has no email yet");
+  await p.getByRole("button", { name: "Email to me" }).click();
+  await p.waitForSelector("#m-status:has-text('Emailed to rosa@example.com')");
+  assert.match(asked[0], /rosa@example\.com/);
+  assert.ok((await sent("rosa@example.com")).some((m) => /^Workstamp: acme, timesheet, report, invoice/.test(m.subject)));
+
+  assert.equal((await server.api("PUT", "/v1/clients/acme", { email: "billing@acme.test", cc: ["ap@acme.test"] }, plan)).status, 200);
+  await openMake();
+  await p.getByRole("button", { name: "Email to acme" }).click(); // dismissed: nothing goes
+  await p.getByRole("button", { name: "Email to acme" }).click();
+  await p.waitForSelector("#m-status:has-text('Emailed to billing@acme.test')");
+  for (const a of ["billing@acme\\.test", "ap@acme\\.test", "rosa@example\\.com"]) assert.match(asked[2], new RegExp(a));
+  const copies = await sent("billing@acme.test");
+  assert.equal(copies.length, 1, "the dismissed one wasn't sent");
+  assert.deepEqual(copies[0].cc, ["ap@acme.test", "rosa@example.com"]);
+  assert.equal(copies[0].replyTo, "rosa@example.com");
+  const docs = (await server.api("GET", "/v1/documents", null, plan)).body.documents;
+  assert.deepEqual(docs.slice(0, 2).map((d) => d.sent?.to), ["billing@acme.test", undefined]);
+  assert.deepEqual(docs[2].sent.to, "rosa@example.com");
+  assert.match(u.ws("documents").out, /sent to billing@acme\.test/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+
+  // The command line sends the same way.
+  const made = u.ws("make", "acme", "invoice", "--send", "client");
+  assert.equal(made.code, 0, made.out);
+  assert.match(made.out, /sent to billing@acme\.test, with you copied/);
+  assert.equal((await sent("billing@acme.test")).length, 2);
+  assert.equal(JSON.parse(u.ws("documents", "--json").out).documents[0].sent.to, "billing@acme.test", "made by the command, listed with the app's");
+
+  // At most 50 sends a day per account.
+  let ok = 0, last;
+  for (let i = 0; i < 60; i++) {
+    last = await server.api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"], send: "me" }, plan);
+    if (last.status !== 200) break;
+    ok++;
+  }
+  assert.equal(last.status, 429);
+  assert.equal(ok, 47, "two were sent from the app and one by the command");
 });
 
 test("sign-in: wrong codes are limited, sessions expire", async () => {

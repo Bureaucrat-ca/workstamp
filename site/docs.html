@@ -33,7 +33,7 @@ codex plugin add workstamp@workstamp</code></pre>
 <p>This downloads the binary for your system (macOS, Linux, or Windows with Git Bash) from the <a href="https://github.com/bureaucrat-ca/workstamp/releases">GitHub releases</a>, checks it against the release's <code>SHA256SUMS</code>, and puts it in <code>~/.local/bin</code>. You can also download it yourself from the releases page. Inside your agent, the plugin's skills run the same command for you.</p>
 
 <h2 id="start">Getting started</h2>
-<pre><code>workstamp setup --from "Your business"
+<pre><code>workstamp setup --name "Your business"
 workstamp client add acme --rate 110 --email billing@acme.example
 workstamp log
 workstamp make acme all</code></pre>
@@ -42,15 +42,19 @@ workstamp make acme all</code></pre>
 <h2 id="commands">Commands</h2>
 <div class="scroll"><table class="stack">
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>setup --from "Name" [--currency CAD] [--due-days 15]</code></td><td>Your name or business on invoices, currency and payment terms.</td></tr>
-<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, and <code>--send-to-client</code>.</td></tr>
-<tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules.</td></tr>
+<tr><td><code>setup --name "Name" [--email …] [--address …] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA]</code></td><td>Your business on invoices: contact details, currency, payment terms, taxes, notes and language. Alone, shows them.</td></tr>
+<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, <code>--send-to-client</code>, <code>--cc</code>, <code>--contact</code>, <code>--address</code>, <code>--tax</code> and <code>--locale</code>.</td></tr>
+<tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules; <code>client remove &lt;name&gt;</code> removes one, its work stays.</td></tr>
 <tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for; a new name adds the client. <code>--none</code>: not client work. <code>--clear</code>: forget your choice.</td></tr>
 <tr><td><code>log [--client name|none] [--since 2026-12-01]</code></td><td>Recorded sessions with who they are for, active time and summaries. <code>--client none</code>: the unassigned ones.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
 <tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
 <tr><td><code>hours &lt;client&gt; &lt;session&gt; &lt;date&gt; &lt;hours|reset&gt;</code></td><td>Changes the billable hours of one entry.</td></tr>
-<tr><td><code>make &lt;client&gt; &lt;timesheet|report|invoice|all&gt; [--period …]</code></td><td>Makes documents now. With Professional, <code>--email</code> sends them to you and <code>--to-client</code> to the client.</td></tr>
+<tr><td><code>entries [--from date] [--to date] [--client name|none]</code></td><td>Every entry (a session's work on one day, or work added by hand), this month by default.</td></tr>
+<tr><td><code>edit &lt;session|latest|key&gt; [--hours N|reset] [--description …] [--not-billable] [--client name]</code></td><td>Changes one entry: billed hours, description, billable or not (<code>--billable</code>), or who it's for (<code>--none</code>, <code>--clear</code>; the whole session moves).</td></tr>
+<tr><td><code>add --date date --hours N --description … [--client name]</code></td><td>Adds work by hand, like a call. <code>remove &lt;key&gt;</code> deletes it.</td></tr>
+<tr><td><code>make &lt;client&gt; &lt;timesheet|report|invoice|all&gt; [--period …] [--send me|client]</code></td><td>Makes documents now. With Professional, <code>--send me</code> emails them to you and <code>--send client</code> to the client, copied to its cc list and you.</td></tr>
+<tr><td><code>documents</code></td><td>What was made in the app or through the API, and to whom it was emailed.</td></tr>
 <tr><td><code>verify [invoice.json]</code></td><td>Checks your records, or an invoice against them.</td></tr>
 <tr><td><code>login [email]</code>, <code>logout</code></td><td>Signs in with a code sent by email; there's no password.</td></tr>
 <tr><td><code>plan [--start] [--manage]</code></td><td>Shows, starts or manages Workstamp Professional.</td></tr>

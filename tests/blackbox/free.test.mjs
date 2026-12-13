@@ -55,7 +55,7 @@ test("make and verify work offline; edits, deletions and reorders are caught", (
   // Invoices need a business name; the rest is made without one.
   const first = u.ws("make", "acme", "invoice", "--period", day);
   assert.equal(first.code, 1);
-  assert.match(first.out, /setup --from/);
+  assert.match(first.out, /setup --name/);
   assert.match(u.ws("setup", "--from", "Lena Ortiz").out, /Lena Ortiz/);
   const made = u.ws("make", "acme", "all", "--period", day);
   assert.equal(made.code, 0, made.out);

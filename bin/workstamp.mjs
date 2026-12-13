@@ -6,10 +6,10 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
 import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
-import { adjustments, assignFolders, assignments, clients, firstLine, profile, saveAdjustments, saveAssignments, saveClients, saveProfile, summaryOf, summaryPath } from "../lib/clients.mjs";
-import { Invalid, applyPatch, assign as choose, clientFor, clientName, learned, parseClient } from "../lib/book.mjs";
-import { DOCS, SCHEDULES, entries, entryKey, periodEnd, periodStart, workText } from "../lib/deliver.mjs";
-import { make, periodName, resolvePeriod } from "../lib/run.mjs";
+import { assignFolders, assignments, clients, firstLine, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
+import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
+import { DOCS, SCHEDULES, dayEntries, entryKey, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
+import { book, make, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
 import { sync as syncNow } from "../lib/sync.mjs";
 import { recordKey, useRecoveryCode } from "../lib/keys.mjs";
@@ -21,12 +21,17 @@ import { checkSeal } from "../site/seal.js";
 const HELP = `workstamp: your coding sessions, ready to invoice
 
 Set up once:
-  workstamp setup --from "Your business" [--currency CAD] [--due-days 15]
+  workstamp setup --name "Your business" [--email you@example.com] [--address "..."] [--phone ...]
+                  [--currency CAD] [--due-days 15] [--locale fr-CA] [--notes "Thank you"]
+                  [--tax GST:5[:number]]... [--tax-id "GST/HST:123456789 RT0001"]...
+                  your business on invoices; alone: shows it. "" clears a field.
   workstamp client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
                        [--timesheet week] [--report month] [--invoice month]   (week, 2weeks, month, off)
                        [--cc a@client.com,b@client.com] [--contact "Jane Roy"] [--due-days 30]
-                       [--notes "PO 4471"] [--locale fr-CA]   documents in en, fr or es; "" clears
+                       [--address "..."] [--tax-id ...] [--tax HST:13]... [--notes "PO 4471"]
+                       [--locale fr-CA]   documents in en, fr or es; "" clears
   workstamp client <name> [same options]      change a client
+  workstamp client remove <name>              its work stays in the record
   workstamp client                            list clients and their schedules
 
 Who a session is for: your coding agent asks when a session starts in a new folder. Sessions in a
@@ -44,11 +49,26 @@ Every day:
   workstamp hours <client> [--period current|last|2026-12-01]
   workstamp hours <client> <session> <date> <hours|reset>    change billable hours
 
+Your work, entry by entry (an entry is a session's work on one day, or work added by hand):
+  workstamp entries [--from 2026-12-01] [--to 2026-12-31] [--client name|none]   this month by default
+  workstamp edit <session|latest|key> [--date YYYY-MM-DD] [--hours N|reset] [--description "..."|reset]
+                 [--billable|--not-billable] [--client name|--none|--clear]
+                 --client moves the whole session; --date when it ran on more than one day
+  workstamp add --date YYYY-MM-DD --hours N --description "..." [--client name] [--not-billable]
+                                              work added by hand, like a call; --date: today if left out
+  workstamp remove <key>                      work added by hand (recorded work: edit --not-billable)
+
 Documents (by hand, any time):
   workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01]
-                 [--email] [--to-client]
+                 [--send me|client]           Professional: email them to you, or to the client
+                                              (copied to its cc list and you)
+  workstamp documents                         what was made in the app or through the API
   workstamp verify [invoice.json|file.pdf|file.xlsx]   check records, an invoice against them, or a
                                               Professional document's proof
+
+Add --json to log, hours, setup, client, entries, edit, add, remove, make and documents for
+scripts and agents. Signed in to Professional, the commands that change your book or make documents
+work on your account, the same as the app.
 
 Workstamp Professional (30 days free):
   workstamp login [email]                     sign in with a code sent by email
@@ -69,6 +89,11 @@ const flag = (name, fallback) => {
   return v;
 };
 const has = (name) => { const i = args.indexOf(`--${name}`); if (i === -1) return false; args.splice(i, 1); return true; };
+const flags = (name) => { const out = []; for (let v; (v = flag(name)) !== undefined;) out.push(v); return out; };
+const asJson = has("json");
+// The answer as JSON (--json), or as text for people.
+const out = (body, text) => console.log(asJson ? JSON.stringify(body, null, 2) : text(body));
+const enc = encodeURIComponent;
 const fail = (msg) => { process.stderr.write(`workstamp: ${msg}\n`); process.exit(1); };
 const fmtDur = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "2-digit" });
@@ -88,8 +113,9 @@ function pick({ client, since, until }) {
 
 function log() {
   const list = pick({ client: flag("client"), since: flag("since"), until: flag("until") });
-  if (!list.length) return console.log("No sessions recorded yet. Use your coding agent with the plugin installed, then run this again.");
   const who = whoFor();
+  if (asJson) return console.log(JSON.stringify({ sessions: list.map((s) => ({ session: shortId(s), id: s.id, agent: s.agent, start: s.start, end: s.end, active: Math.round((s.active / 36e5) * 100) / 100, ...who(s), intact: s.chain.ok, summary: summaryOf(s) || null, tools: s.tools, files: s.files.length })) }, null, 2));
+  if (!list.length) return console.log("No sessions recorded yet. Use your coding agent with the plugin installed, then run this again.");
   const rows = list.map((s) => [day(s.start), shortId(s), s.agent, fmtDur(s.active), label(who(s)), s.chain.ok ? "" : "BROKEN ", firstLine(summaryOf(s)) || `${s.tools} tool calls, ${s.files.length} files`]);
   const w = [6, 8, 11, 7, 17];
   console.log(["DATE", "SESSION", "AGENT", "ACTIVE", "CLIENT"].map((h, i) => h.padEnd(w[i])).join("  ") + "  SUMMARY");
@@ -98,73 +124,83 @@ function log() {
   console.log(`${list.length} sessions · ${fmtDur(total)} active · root ${rootOf(list).slice(0, 12)}`);
 }
 
-function setup() {
-  const p = profile();
-  const from = flag("from"), currency = flag("currency"), dueDays = flag("due-days");
-  const next = { ...p, ...(from ? { from } : {}), ...(currency ? { currency: currency.toUpperCase() } : {}), ...(dueDays ? { dueDays: Number(dueDays) } : {}) };
-  saveProfile(next);
-  console.log(`${next.from || "(no business name: workstamp setup --from \"Your business\")"} · ${next.currency || "CAD"} · invoices due in ${next.dueDays ?? 15} days`);
+// Fields as the API takes them: "" clears one (null).
+function fields(body) {
+  return (key, v, as = (x) => x) => { if (v !== undefined) body[key] = v === "" ? null : as(v); };
+}
+const upper = (v) => v.toUpperCase();
+// --tax NAME:RATE[:NUMBER], repeated; --tax "" clears.
+const taxList = (list) => (list.length === 1 && list[0] === "" ? null : list.length ? list.map((t) => { const [name, rate, ...n] = t.split(":"); return { name, rate: Number(rate), ...(n.length ? { number: n.join(":") } : {}) }; }) : undefined);
+
+async function setup() {
+  const body = {}, set = fields(body);
+  const name = flag("name"), from = flag("from");
+  set("name", name ?? from);
+  for (const k of ["address", "email", "phone", "notes", "locale"]) set(k, flag(k));
+  set("currency", flag("currency"), upper);
+  set("paymentTermsDays", flag("due-days"), Number);
+  const taxes = taxList(flags("tax"));
+  if (taxes !== undefined) body.taxes = taxes;
+  const ids = flags("tax-id");
+  if (ids.length) body.taxIds = ids.length === 1 && ids[0] === "" ? null : ids.map((t) => { const i = t.indexOf(":"); return { name: i < 0 ? t : t.slice(0, i), number: i < 0 ? "" : t.slice(i + 1) }; });
+  const call = await book();
+  const s = Object.keys(body).length ? await call("PATCH", "/v1/settings", {}, body) : await call("GET", "/v1/settings");
+  out(s, (s) => `${s.name || '(no business name: workstamp setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days`);
 }
 
-// The client's details checked like the API does (lib/book.mjs: parseClient); "" clears one.
-function clientDetails() {
-  const body = {};
-  const set = (key, v) => { if (v !== undefined) body[key] = v === "" ? null : v; };
-  set("email", flag("email"));
-  set("contact", flag("contact"));
-  set("notes", flag("notes"));
-  set("locale", flag("locale"));
-  const cc = flag("cc"), days = flag("due-days");
-  set("cc", cc && cc.split(",").map((e) => e.trim()).filter(Boolean));
-  set("paymentTermsDays", days && Number(days));
-  try { const { paymentTermsDays, ...p } = parseClient(body); return { ...p, ...(paymentTermsDays !== undefined ? { dueDays: paymentTermsDays } : {}) }; } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
-}
-
-function clientOptions(c) {
-  const rate = flag("rate"), currency = flag("currency");
-  const details = clientDetails();
-  const schedule = { ...c.schedule };
+// A client's details as the API takes them (PUT /v1/clients/<name>), from the options given.
+function clientBody(old) {
+  const body = {}, set = fields(body);
+  for (const k of ["email", "contact", "notes", "locale", "address"]) set(k, flag(k));
+  set("taxId", flag("tax-id"));
+  set("cc", flag("cc"), (v) => v.split(",").map((e) => e.trim()).filter(Boolean));
+  set("paymentTermsDays", flag("due-days"), Number);
+  set("rate", flag("rate"), (v) => Number(v) || null);
+  set("currency", flag("currency"), upper);
+  const taxes = taxList(flags("tax"));
+  if (taxes !== undefined) body.taxes = taxes;
+  const schedule = { ...old.schedule };
   for (const doc of DOCS) {
     const v = flag(doc);
     if (v === undefined) continue;
     if (!SCHEDULES.includes(v)) fail(`--${doc} is one of ${SCHEDULES.join(", ")}`);
-    schedule[doc] = v;
+    body.schedule = Object.assign(schedule, { [doc]: v });
   }
-  const out = applyPatch({ ...c, schedule }, details);
-  if (rate !== undefined) out.rate = Number(rate) || undefined;
-  if (currency) out.currency = currency.toUpperCase();
-  if (has("send-to-client")) out.sendToClient = true;
-  if (has("contractor-only")) out.sendToClient = false;
-  if (out.sendToClient && !out.email) fail("--send-to-client needs the client's email: --email billing@client.com");
-  return out;
+  if (has("send-to-client")) body.sendToClient = true;
+  if (has("contractor-only")) body.sendToClient = false;
+  if (body.sendToClient && !("email" in body ? body.email : old.email)) fail("--send-to-client needs the client's email: --email billing@client.com");
+  return body;
 }
 
-function describe(name, c) {
+function describe(c) {
   const s = scheduleOf(c);
   const when = DOCS.map((d) => `${d} ${s[d] === "2weeks" ? "every 2 weeks" : s[d] === "off" ? "off" : "every " + s[d]}`).join(", ");
-  const more = [c.contact && `attn ${c.contact}`, c.cc?.length && `cc ${c.cc.join(", ")}`, c.dueDays != null && `due in ${c.dueDays} days`, c.locale].filter(Boolean).join(" · ");
-  return `${name}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}${more ? `\n  ${more}` : ""}`;
+  const more = [c.contact && `attn ${c.contact}`, c.cc?.length && `cc ${c.cc.join(", ")}`, c.paymentTermsDays != null && `due in ${c.paymentTermsDays} days`, c.locale].filter(Boolean).join(" · ");
+  return `${c.name}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}${more ? `\n  ${more}` : ""}`;
 }
 
-function client() {
-  const all = clients();
+async function client() {
+  clients(); // moves clients from folders to choices, once
   const [sub, name, folder] = args.slice(1);
+  const call = await book();
+  const list = (await call("GET", "/v1/clients")).clients;
   if (sub === "add") {
     if (!name || name.startsWith("--")) fail("usage: workstamp client add <name> [--rate 110] [--email billing@client.com]");
-    all[name] = clientOptions(all[name] || { opened: new Date().toISOString() });
-    saveClients(all);
+    const c = await call("PUT", `/v1/clients/${enc(name)}`, {}, clientBody(list.find((x) => x.name === name) || {}));
     // Older versions took a folder: its sessions become this client's.
     if (folder && !folder.startsWith("--")) { const n = assignFolders([[name, resolve(folder)]]); console.log(`${n} session${n === 1 ? "" : "s"} in ${resolve(folder)} now for ${name}.`); }
-    return console.log(describe(name, all[name]));
+    return out(c, describe);
+  }
+  if (sub === "remove") {
+    if (!name) fail("usage: workstamp client remove <name>");
+    return out(await call("DELETE", `/v1/clients/${enc(name)}`), (r) => `Removed ${r.deleted}. Its work stays in the record.`);
   }
   if (sub && sub !== "list") {
-    if (!all[sub]) fail(`no client ${sub}: workstamp client add ${sub}`);
-    all[sub] = clientOptions(all[sub]);
-    saveClients(all);
-    return console.log(describe(sub, all[sub]));
+    const old = list.find((x) => x.name === sub);
+    if (!old) fail(`no client ${sub}: workstamp client add ${sub}`);
+    return out(await call("PUT", `/v1/clients/${enc(sub)}`, {}, clientBody(old)), describe);
   }
-  for (const [n, c] of Object.entries(all)) console.log(describe(n, c));
-  if (!Object.keys(all).length) console.log("No clients yet: workstamp client add <name>");
+  out({ clients: list }, ({ clients: l }) => (l.length ? l.map(describe).join("\n") : "No clients yet: workstamp client add <name>"));
 }
 
 // Who a session is for: a client (added if new), not client work (--none), or back to what was
@@ -253,39 +289,116 @@ function report() {
   console.log(`wrote ${out} and ${out.replace(/\.md$/, "")}.csv (${list.length} sessions, ${total} h)`);
 }
 
-function hours() {
+async function hours() {
   const spec = flag("period", "current");
   const [name, ref, date, value] = args.slice(1);
   const all = clients();
   if (!name || !all[name]) fail("usage: workstamp hours <client> [--period current|last|2026-12-01]");
-  const adj = adjustments();
   if (ref) {
     const s = sessions().find((x) => shortId(x) === ref || x.id === ref);
     if (!s || !/^\d{4}-\d\d-\d\d$/.test(date || "") || value === undefined) fail("usage: workstamp hours <client> <session> <YYYY-MM-DD> <hours|reset>");
-    const key = entryKey(s.id, date);
-    if (value === "reset") delete adj[key];
-    else { const h = Number(value); if (!(h >= 0 && h <= 24)) fail("hours must be between 0 and 24"); adj[key] = h; }
-    saveAdjustments(adj);
-    return console.log(`${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${adj[key]} billable hours`}`);
+    if (value !== "reset" && !(Number(value) >= 0 && Number(value) <= 24)) fail("hours must be between 0 and 24");
+    const e = await (await book())("PATCH", `/v1/entries/${enc(entryKey(s.id, date))}`, {}, { hours: value === "reset" ? null : Number(value) });
+    return out(e, (e) => `${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${e.hours} billable hours`}`);
   }
+  // The invoice period's entries as the API shows them (your changes applied), like the app.
   const period = resolvePeriod(all[name], "invoice", spec);
-  const who = whoFor();
-  const list = entries(sessions().filter((s) => who(s).client === name), period.from, period.until, adj, summaryOf);
-  console.log(`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`);
-  if (!list.length) return console.log("No work recorded in this period.");
-  console.log("DATE        SESSION   RECORDED  BILLABLE  WORK");
-  for (const e of list) console.log(`${e.date}  ${e.short}  ${fmtDur(e.recorded).padStart(8)}  ${e.billable.toFixed(2).padStart(8)}${e.adjusted ? "*" : " "} ${workText(e)}`);
-  const b = list.reduce((a, e) => a + e.billable, 0);
-  console.log(`${list.length} entries · ${b.toFixed(2)} billable hours${all[name].rate ? ` · ${(b * all[name].rate).toFixed(2)}` : ""}${list.some((e) => e.adjusted) ? " · * changed by you" : ""}`);
-  console.log("Change one: workstamp hours " + name + " <session> <date> <hours>");
+  const from = localDate(period.from), to = localDate(Date.parse(period.until) - 1);
+  const list = (await (await book())("GET", "/v1/entries", { from, to, client: name })).entries;
+  const billed = (e) => (e.billable ? e.hours : 0);
+  const billable = Math.round(list.reduce((a, e) => a + billed(e), 0) * 100) / 100;
+  const rate = all[name].rate;
+  out({ client: name, from, to, partial: !!period.partial, entries: list, billable, amount: rate ? Math.round(billable * rate * 100) / 100 : null }, () => {
+    const lines = [`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`];
+    if (!list.length) return [...lines, "No work recorded in this period."].join("\n");
+    lines.push("DATE        SESSION   RECORDED  BILLABLE  WORK");
+    for (const e of list) lines.push(`${e.date}  ${(e.short || "by hand").padEnd(8)}  ${(e.recorded == null ? "" : fmtDur(e.recorded * 36e5)).padStart(8)}  ${billed(e).toFixed(2).padStart(8)}${e.edited.length ? "*" : " "} ${firstLine(e.description)}`);
+    lines.push(`${list.length} entries · ${billable.toFixed(2)} billable hours${rate ? ` · ${(billable * rate).toFixed(2)}` : ""}${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`);
+    lines.push("Change one: workstamp edit <session> --hours <hours>");
+    return lines.join("\n");
+  });
 }
 
 async function makeCmd() {
+  // --send me|client; --email and --to-client are what older versions called them.
   const spec = flag("period", "current"), email = has("email"), toClient = has("to-client");
+  const send = flag("send") ?? (toClient ? "client" : email ? "me" : undefined);
+  if (send !== undefined && !["me", "client"].includes(send)) fail("--send is me or client");
   const [name, doc] = args.slice(1);
-  const all = clients();
-  if (!name || !all[name] || ![...DOCS, "all"].includes(doc)) fail("usage: workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01] [--email] [--to-client]");
-  for (const d of doc === "all" ? DOCS : [doc]) await make(name, d, spec, { email, toClient });
+  if (!name || !clients()[name] || ![...DOCS, "all"].includes(doc)) fail("usage: workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01] [--send me|client]");
+  const made = [];
+  for (const d of doc === "all" ? DOCS : [doc]) { const m = await make(name, d, spec, { send, log: asJson ? () => {} : console.log }); if (m) made.push(m); }
+  if (asJson) console.log(JSON.stringify({ made }, null, 2));
+}
+
+// --- Entries: the API's (lib/api.mjs), on the book the commands work on (lib/run.mjs: book) ---
+const ref = (e) => (e.kind === "manual" ? e.key : e.short || e.key);
+const entryLine = (e) => `${ref(e).padEnd(10)}  ${e.date}  ${label(e).padEnd(17)}  ${e.hours.toFixed(2).padStart(5)}${e.edited.length ? "*" : " "} ${e.billable ? "" : "(not billable) "}${firstLine(e.description)}`;
+
+// An entry's key from what the user has at hand: a key (m_..., <session>|<date>), or a session on
+// this computer (short id, id or latest) with --date when it ran on more than one day.
+function entryRef(given, date) {
+  if (!given) fail("which entry? A session (s_..., latest) or a key from: workstamp entries");
+  if (given.startsWith("m_")) return given;
+  const [sref, kdate] = given.split("|");
+  const s = findSession(sref);
+  if (!s) { if (kdate) return given; fail(`no session ${given} on this computer; use its key from: workstamp entries --json`); }
+  const days = dayEntries(s).map((e) => e.date);
+  const day = kdate || date || (days.length === 1 ? days[0] : null);
+  if (!day) fail(`${shortId(s)} has work on ${days.join(", ")}: add --date`);
+  if (!days.includes(day)) fail(`${shortId(s)} has no work on ${day} (it has ${days.join(", ")})`);
+  return entryKey(s.id, day);
+}
+
+async function entriesCmd() {
+  const now = new Date();
+  const from = flag("from", localDate(new Date(now.getFullYear(), now.getMonth(), 1))), to = flag("to", localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))), client = flag("client");
+  const r = await (await book())("GET", "/v1/entries", { from, to, ...(client ? { client } : {}) });
+  out(r, ({ entries: list }) => {
+    if (!list.length) return `No work from ${from} to ${to}.`;
+    const hours = list.filter((e) => e.billable).reduce((a, e) => a + e.hours, 0);
+    return ["ENTRY       DATE        CLIENT              HOURS  DESCRIPTION", ...list.map(entryLine), `${list.length} entries · ${hours.toFixed(2)} billable hours${list.some((e) => e.edited.length) ? " · * changed by you" : ""}`].join("\n");
+  });
+}
+
+async function edit() {
+  const hours = flag("hours"), description = flag("description"), client = flag("client"), date = flag("date");
+  const body = {};
+  if (hours !== undefined) body.hours = hours === "reset" ? null : Number(hours);
+  if (description !== undefined) body.description = description === "reset" ? null : description;
+  if (has("billable")) body.billable = true;
+  if (has("not-billable")) body.billable = false;
+  if (client !== undefined) body.client = client;
+  if (has("none")) body.client = false;
+  if (has("clear")) body.client = null;
+  const key = entryRef(args[1], date);
+  if (!Object.keys(body).length) fail("usage: workstamp edit <session|latest|key> [--hours N|reset] [--description \"...\"|reset] [--billable|--not-billable] [--client name|--none|--clear]");
+  out(await (await book())("PATCH", `/v1/entries/${enc(key)}`, {}, body), entryLine);
+}
+
+async function add() {
+  const date = flag("date", localDate(new Date())), hours = flag("hours"), description = flag("description", ""), billable = !has("not-billable");
+  let name = flag("client");
+  const call = await book();
+  if (!name) {
+    const list = (await call("GET", "/v1/clients")).clients;
+    if (list.length !== 1) fail("which client? --client <name>");
+    name = list[0].name;
+  }
+  if (hours === undefined) fail('usage: workstamp add --date YYYY-MM-DD --hours N --description "..." [--client name]');
+  out(await call("POST", "/v1/entries", {}, { client: name, date, hours: Number(hours), description, ...(billable ? {} : { billable: false }) }), (e) => `Added ${e.key}: ${e.date}, ${e.hours.toFixed(2)} h, ${e.client}: ${e.description}`);
+}
+
+async function remove() {
+  const key = entryRef(args[1]);
+  out(await (await book())("DELETE", `/v1/entries/${enc(key)}`), (r) => `Removed ${r.deleted}.`);
+}
+
+async function documents() {
+  const r = await (await book())("GET", "/v1/documents");
+  out(r, ({ documents: list }) => (list.length
+    ? list.map((d) => `${d.made.slice(0, 10)}  ${d.client}  ${d.from} to ${d.to}  ${d.files.filter((n) => !n.endsWith(".json")).join(", ")}${d.sent ? `\n            sent to ${d.sent.to}${d.sent.cc ? `, cc ${d.sent.cc.join(", ")}` : ""} at ${d.sent.at.slice(0, 16).replace("T", " ")}` : ""}`).join("\n")
+    : "No documents made in the app or through the API yet."));
 }
 
 async function sync() {
@@ -445,7 +558,7 @@ async function app() {
   await new Promise(() => {});
 }
 
-const commands = { log, client, assign: assignCmd, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
+const commands = { log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstamp.mjs") || process.argv[1]?.endsWith("/workstamp")) {
   const cmd = commands[args[0]];

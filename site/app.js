@@ -9,6 +9,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("local")) { store(sessionStorage).set("ws-local", hash.get("local")); history.replaceState(null, "", location.pathname + location.search); }
 const local = store(sessionStorage).get("ws-local");
 let token = local;
+let accountEmail = null; // on workstamp.dev: who "Email to me" goes to
 
 async function call(method, path, body, bearer = token) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer }, body: body ? JSON.stringify(body) : undefined });
@@ -181,7 +182,7 @@ $("m-range").addEventListener("submit", (e) => e.preventDefault());
 const range = () => ({ client: $("m-client").value, from: $("m-from").value, to: $("m-to").value, exclude: [...excluded] });
 
 async function loadMake() {
-  showErr($("m-err")); $("m-status").textContent = "";
+  showErr($("m-err")); $("m-status").textContent = ""; $("m-send").hidden = true;
   const r = range();
   if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); $("m-totals").replaceChildren(); return; }
   try {
@@ -224,12 +225,32 @@ $("m-make").addEventListener("submit", async (ev) => {
   if (!make.length) return showErr($("m-err"), "Choose at least one document.");
   $("m-go").disabled = true;
   try {
-    const { files } = await call("POST", "/v1/documents", { ...range(), make });
+    const made = { ...range(), make };
+    const { files } = await call("POST", "/v1/documents", made);
     files.forEach(download);
     $("m-status").textContent = files.map((f) => f.name).join(", ");
+    offerSend(made);
   } catch (e) { showErr($("m-err"), e); }
   $("m-go").disabled = false;
 });
+
+// After making, on workstamp.dev (this computer has no mail service): email the same documents to
+// you, or to the client if it has an email, once the recipients are confirmed.
+function offerSend(made) {
+  if (local) return;
+  const c = clients.find((x) => x.name === made.client);
+  const button = (text, send, [to, ...cc]) => {
+    const b = el("button", { type: "button", textContent: text });
+    b.addEventListener("click", async () => {
+      if (!confirm(`Email the documents to ${to}${cc.length ? `, copied to ${cc.join(", ")}` : ""}?`)) return;
+      showErr($("m-err")); $("m-status").textContent = "";
+      try { const { document: d } = await call("POST", "/v1/documents", { ...made, send }); $("m-status").textContent = `Emailed to ${d.sent.to}`; } catch (e) { showErr($("m-err"), e); }
+    });
+    return b;
+  };
+  $("m-send").replaceChildren(button("Email to me", "me", [accountEmail]), ...(c?.email ? [button(`Email to ${c.name}`, "client", [c.email, ...(c.cc || []), accountEmail])] : []));
+  $("m-send").hidden = false;
+}
 
 // --- Settings ---------------------------------------------------------------------------------------
 // A list of small records edited as rows of inputs: tax registrations and taxes.
@@ -384,6 +405,7 @@ async function start() {
       const p = await call("GET", "/api/plan", null, session);
       if (!p.token) return gate("", "Start Workstamp Professional");
       token = p.token;
+      accountEmail = p.email;
     } catch { return gate("", "Sign in"); }
   }
   $("ui").hidden = false;

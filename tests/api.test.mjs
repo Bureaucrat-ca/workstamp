@@ -233,3 +233,60 @@ for (const [where, open] of Object.entries(books)) {
     });
   });
 }
+
+describe("sending documents by email", () => {
+  const range = { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" };
+  const now = () => new Date("2026-12-14T15:00:00Z");
+
+  test("this computer has no mail service: sending is refused with what to do, and nothing is made", async () => {
+    recordWork();
+    const call = await chooseAlderbrook(api(localBook(), { now }));
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    const r = await call("POST", "/v1/documents", {}, { ...range, send: "me" });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /^Sending email needs Workstamp's server \(sign in with workstamp plan\)/);
+    assert.equal((await call("GET", "/v1/documents")).body.documents.length, 0);
+  });
+
+  test("on the account: to you, or the client's copy in its language to its cc list and you; what was sent is in the list of documents", async () => {
+    recordWork();
+    const store = memoryStore(), email = "maya@example.com", mails = [];
+    const mail = async (to, subject, text, attachments = [], opts = {}) => { mails.push({ to, subject, text, attachments: attachments.map((a) => a.name), ...opts }); };
+    const rec = records({ store, blobs: memoryBlobs(), mail, now: () => now().getTime(), sign: () => "x", signBytes: () => "x", stamp: async () => null, bad: (m) => new Error(m) });
+    const raw = await localBook().recorded("2026-12-01", "2026-12-31");
+    await store.put(`entries#${createHash("sha256").update(email).digest("hex")}#2026-12`, Object.fromEntries(raw.map((e) => [e.key, e])));
+    const call = await chooseAlderbrook(api(rec.book(email), { now, send: (m) => rec.sendDocuments(email, m) }));
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+
+    const noEmail = await call("POST", "/v1/documents", {}, { ...range, send: "client" });
+    assert.equal(noEmail.status, 409);
+    assert.match(noEmail.body.error, /Alderbrook has no email/);
+    for (const bad of [{ send: "everyone" }, { send: "me", preview: true }]) assert.equal((await call("POST", "/v1/documents", {}, { ...range, ...bad })).status, 400, JSON.stringify(bad));
+    assert.equal(mails.length, 0);
+
+    const me = await call("POST", "/v1/documents", {}, { ...range, send: "me" });
+    assert.equal(me.status, 200, JSON.stringify(me.body));
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, email);
+    assert.equal(mails[0].cc, undefined);
+    assert.match(mails[0].subject, /Alderbrook/);
+    assert.ok(mails[0].attachments.length === 3 && !mails[0].attachments.some((n) => n.endsWith(".json")), mails[0].attachments.join());
+    assert.deepEqual(me.body.document.sent, { to: email, at: now().toISOString() });
+
+    await call("PUT", "/v1/clients/Alderbrook", {}, { email: "billing@alder.example", cc: ["ops@alder.example"], contact: "Claire Dubé", locale: "fr-CA" });
+    const copy = await call("POST", "/v1/documents", {}, { ...range, make: ["invoice"], send: "client" });
+    assert.equal(copy.status, 200, JSON.stringify(copy.body));
+    const m = mails[1];
+    assert.equal(m.to, "billing@alder.example");
+    assert.deepEqual(m.cc, ["ops@alder.example", email]);
+    assert.equal(m.replyTo, email);
+    assert.match(m.subject, /^Maya Lindqvist : facture/);
+    assert.match(m.text, /^Bonjour Claire Dubé,/);
+    assert.deepEqual(m.attachments, [`invoice-${copy.body.document.number}.pdf`]);
+
+    const listed = (await call("GET", "/v1/documents")).body.documents;
+    assert.deepEqual(listed.map((d) => d.sent?.to), ["billing@alder.example", email]);
+    assert.deepEqual(listed[0].sent.cc, ["ops@alder.example", email]);
+  });
+});

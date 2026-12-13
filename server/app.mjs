@@ -20,7 +20,6 @@
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
 //   GET  /api/sync/config                                    -> {config, keyfp}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
-//   POST /api/make            {client, doc, period, email?, toClient?} -> {period, files}
 //   GET  /api/status                                          -> {config, ledger}
 //   Your data, Bearer session (signed in on the site):
 //   GET  /api/account/export                     -> everything readable we hold, as JSON
@@ -271,14 +270,16 @@ export function api(deps) {
   }
 
   // The API (lib/api.mjs) on the account's book: Professional, in the account's time zone.
-  // Documents made here carry the proof (Workstamp's signature and an independent timestamp).
+  // Documents made here carry the proof (Workstamp's signature and an independent timestamp), and
+  // can be emailed (send: to the account, or the client's copy), at most 50 a day per account.
   async function v1(method, path, query, headers, body) {
     return onBook(await apiUser(headers), method, path, query, body);
   }
   async function onBook(email, method, path, query = {}, body = {}) {
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
-    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf) });
+    const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
+    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send });
     const out = await rec.inZone(tz, () => call(method, path, query, body));
     if (out.status !== 200) throw new HttpError(out.status, out.body.error);
     return out.body;
@@ -313,7 +314,6 @@ export function api(deps) {
     if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
     if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
-    if (method === "POST" && path === "/api/make") return rec.make(await paid(headers), body);
     if (method === "GET" && path === "/api/status") return rec.status(await paid(headers));
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
