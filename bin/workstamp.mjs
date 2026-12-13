@@ -15,6 +15,7 @@ import { recordKey, useRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
+import { checkSeal } from "../site/seal.js";
 
 const HELP = `workstamp: your coding sessions, ready to invoice
 
@@ -34,7 +35,8 @@ Every day:
 Documents (by hand, any time):
   workstamp make <client> <timesheet|report|invoice|all> [--period current|last|2026-12-01]
                  [--email] [--to-client]
-  workstamp verify [invoice.json]             check records, or an invoice against them
+  workstamp verify [invoice.json|file.pdf|file.xlsx]   check records, an invoice against them, or a
+                                              Professional document's proof
 
 Workstamp Professional (30 days free):
   workstamp login [email]                     sign in with a code sent by email
@@ -302,8 +304,19 @@ async function verifyInvoice(inv) {
   if (r.stamped) console.log(`✓ stamped by Workstamp at ${r.stamped}`);
 }
 
+// A timesheet, work report or invoice from Workstamp Professional: checks its hidden proof.
+export async function verifyDocument(file) {
+  const r = await checkSeal(readFileSync(file), process.env.WORKSTAMP_PUBLIC_KEY || PUBLIC_KEY);
+  if (r.status === "none") { console.log("✗ no Workstamp proof in this file (made with the free tool, or saved again by another program)"); process.exit(1); }
+  if (r.status === "changed") { console.log("✗ this file was changed after Workstamp made it"); process.exit(1); }
+  const p = r.proof;
+  console.log(`✓ made by Workstamp on ${p.made.slice(0, 10)}, unchanged since: ${p.doc}${p.number ? ` ${p.number}` : ""} for ${p.client}`);
+  for (const l of p.lines) console.log(`  ${l.date}  ${l.session}  ${l.hours.toFixed(2)} h  recorded ${l.minutes} min${l.received ? `, record received ${l.received.slice(0, 16).replace("T", " ")} UTC` : ""}`);
+}
+
 function verify() {
   const file = args[1];
+  if (file && /\.(pdf|xlsx)$/i.test(file)) return verifyDocument(file);
   if (file && /\.json$/.test(file)) return verifyInvoice(JSON.parse(readFileSync(file, "utf8")));
   if (file) {
     const r = verifyReport(readFileSync(file, "utf8"));

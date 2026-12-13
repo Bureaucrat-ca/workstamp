@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { DOCS, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, due, letter, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
+import { seal } from "../site/seal.js";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
@@ -30,7 +31,7 @@ const months = (from, until) => {
   return out;
 };
 
-export function records({ store, blobs, mail, now, sign, bad }) {
+export function records({ store, blobs, mail, now, sign, signBytes, bad }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   const saveAccount = (a) => { const { expires, ...rest } = a; return store.put(acctKey(a.email), rest); };
 
@@ -114,8 +115,10 @@ export function records({ store, blobs, mail, now, sign, bad }) {
     const c = a.config.clients[name];
     const me = a.config.profile;
     const all = await entriesFor(a.email, name, period.from, period.until);
-    const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, all, adjustments: a.config.adjustments, number, now: new Date(now()) });
+    const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, all, adjustments: a.config.adjustments, number, now: new Date(now()), proof: true });
     a.numbers = { seq: me.seq, numbers: me.numbers };
+    // Sign each document's proof, so anyone can check it at workstamp.dev/verify.
+    out.files = await Promise.all(out.files.map(async ([n, data]) => [n, n.endsWith(".json") ? data : Buffer.from(await seal(data, signBytes))]));
     return out;
   }
 

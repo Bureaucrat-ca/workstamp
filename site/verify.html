@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify a document · Workstamp</title>
+<meta name="description" content="Check that a timesheet, work report or invoice from Workstamp is unchanged since it was made.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<style>
+.drop{display:block;border:1px dashed var(--border);border-radius:6px;padding:36px 16px;text-align:center;background:var(--subtle);cursor:pointer;margin:20px 0}
+.drop.over{border-color:var(--accent)}
+.drop input{display:block;margin:12px auto 0}
+.verdict{border:1px solid var(--border);border-radius:6px;padding:14px 16px;margin:20px 0 12px;font-weight:600}
+.verdict.valid{border-color:var(--accent);color:var(--accent)}
+.verdict.bad{border-color:#b42318;color:#b42318}
+.verdict small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+#lines{width:100%;border-collapse:collapse;font-size:14px}
+#lines th,#lines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+#lines td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+  <nav aria-label="Main"><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1>Verify a document</h1>
+<p>A timesheet, work report or invoice from Workstamp Professional. The file is checked in your browser and never uploaded.</p>
+<label class="drop" id="drop">Drop the file here, or choose it<input type="file" id="file" accept=".pdf,.xlsx"></label>
+<div id="result" aria-live="polite"></div>
+</main>
+<footer class="site-f"><div class="wrap">
+  <span>Workstamp is open source (MIT), published by Bureaucrat Inc.</span>
+  <nav aria-label="Site"><a href="/docs">Documentation</a><a href="/verify">Verify</a><a href="/account">Account</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
+<script type="module">
+import { checkSeal } from "/seal.js";
+const result = document.getElementById("result"), drop = document.getElementById("drop");
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const day = (d) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+const when = (iso) => new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function show(name, r) {
+  result.replaceChildren();
+  const p = r.proof;
+  if (r.status === "none") return result.append(el("div", { className: "verdict bad" }, `${name}: no Workstamp proof`, el("small", { textContent: "It was made with the free tool, or saved again by a program that removed the proof. Ask for the file as it was emailed." })));
+  const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} for ${p.client}, ${day(p.period.first)} to ${day(p.period.last)}`;
+  result.append(r.status === "valid"
+    ? el("div", { className: "verdict valid" }, `Made by Workstamp on ${day(p.made)}, unchanged since`, el("small", { textContent: what }))
+    : el("div", { className: "verdict bad" }, "Changed after Workstamp made it", el("small", { textContent: `This file no longer matches what Workstamp made. What Workstamp made (${what}), which may also have been altered:` })));
+  const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
+  result.append(el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstamp"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows)));
+}
+
+async function open(f) {
+  if (!f) return;
+  try { show(f.name, await checkSeal(new Uint8Array(await f.arrayBuffer()))); }
+  catch { result.replaceChildren(el("div", { className: "verdict bad", textContent: "This browser can't check signatures. Try a current Chrome, Firefox or Safari." })); }
+}
+document.getElementById("file").addEventListener("change", (e) => open(e.target.files[0]));
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); open(e.dataTransfer.files[0]); });
+</script>
+<script src="/analytics.js" defer></script>
+</body>
+</html>

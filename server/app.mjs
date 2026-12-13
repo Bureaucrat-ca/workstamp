@@ -26,7 +26,7 @@
 //   POST /api/make            {client, doc, period, email?, toClient?} -> {period, files}
 //   GET  /api/status                                          -> {config, ledger}
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge).
-import { createHash, createPublicKey, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 import { records } from "./records.mjs";
 
@@ -190,7 +190,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), bad });
+  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), bad });
   const paid = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);

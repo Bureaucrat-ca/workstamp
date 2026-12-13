@@ -141,6 +141,22 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   writeFileSync(edited, JSON.stringify({ ...inv, sessions: inv.sessions.slice(1) }));
   assert.equal(u.ws("verify", edited).code, 1);
 
+  // The PDF itself carries Workstamp's proof: it reads normally, checks out with no records at
+  // hand, and any edit to the file is caught.
+  const pdfFile = file.replace(".json", ".pdf");
+  assert.match(execFileSync("pdftotext", [pdfFile, "-"]).toString(), /Fixed duplicate charges on retry/);
+  const proof = u.ws("verify", pdfFile);
+  assert.equal(proof.code, 0, proof.out);
+  assert.match(proof.out, /made by Workstamp .* unchanged since: invoice/);
+  assert.match(proof.out, new RegExp(`${id}  3\\.00 h .*record received`));
+  const bytes = readFileSync(pdfFile);
+  const at = bytes.indexOf("412.5") >= 0 ? bytes.indexOf("412.5") : bytes.length - 40;
+  bytes[at] = bytes[at] === 0x31 ? 0x32 : 0x31;
+  writeFileSync(pdfFile.replace(".pdf", "-edited.pdf"), bytes);
+  const caught = u.ws("verify", pdfFile.replace(".pdf", "-edited.pdf"));
+  assert.equal(caught.code, 1);
+  assert.match(caught.out, /changed after Workstamp made it/);
+
   // A second computer on the same account, with work of its own in that week.
   const laptop = user(server);
   laptop.record({ id: "l1", cwd: laptop.work("northwind"), start: t - 6 * HOUR, minutes: 30, files: ["src/laptop.ts"] });
@@ -173,6 +189,10 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   for (const s of [id, other, mine]) assert.match(xml, new RegExp(s));
   assert.match(xml, /Fixed duplicate charges on retry/);
   assert.match(xml, /<v>3<\/v>/);
+  const sheetProof = laptop.ws("verify", files(laptop, "northwind", "timesheet").find((f) => f.endsWith(".xlsx")));
+  assert.equal(sheetProof.code, 0, sheetProof.out);
+  assert.match(sheetProof.out, /unchanged since: timesheet/);
+  execFileSync("unzip", ["-tq", files(laptop, "northwind", "timesheet").find((f) => f.endsWith(".xlsx"))]);
 
   // The first computer takes the newer settings and keeps its own folder.
   assert.match(u.ws("sync").out, /Settings updated from your account/);
