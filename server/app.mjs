@@ -19,8 +19,16 @@
 //                             emails a delivery (timesheet, report, invoice) to the account's own address,
 //                             or to the client's address with the account copied and as the reply-to
 //   GET  /api/keys                                -> {ed25519}
+//   Workstamp Professional records (server/records.mjs), all Bearer plan:
+//   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
+//   GET  /api/sync/config                                    -> {config, keyfp}
+//   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
+//   POST /api/make            {client, doc, period, email?, toClient?} -> {period, files}
+//   GET  /api/status                                          -> {config, ledger}
+// handle.schedule() delivers what's due for every paying account (daily, from EventBridge).
 import { createHash, createPublicKey, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
+import { records } from "./records.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -39,7 +47,7 @@ const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, now = () => Date.now(), key, site = "https://workstamp.dev" } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, site = "https://workstamp.dev" } = deps;
   const pub = createPublicKey(key); // tokens are checked against the key this server signs with
   const sign = (p) => signToken(p, key);
   const read = (t, kind) => readToken(t, kind, now(), pub);
@@ -182,8 +190,20 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  return async function handle({ method, path, headers = {}, body = {}, ip = "?" }) {
+  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), bad });
+  const paid = async (headers) => {
+    const p = bearer(headers, "plan");
+    await limit(`records#${sha(p.email)}`, 2000, DAY);
+    return p.email;
+  };
+
+  async function handle({ method, path, headers = {}, body = {}, ip = "?" }) {
     const link = /^\/api\/links\/([^/]+)$/.exec(path);
+    if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
+    if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
+    if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
+    if (method === "POST" && path === "/api/make") return rec.make(await paid(headers), body);
+    if (method === "GET" && path === "/api/status") return rec.status(await paid(headers));
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
     if (method === "GET" && path === "/api/plan") return plan(headers);
@@ -196,7 +216,22 @@ export function api(deps) {
     if (method === "POST" && path === "/api/deliver") return deliverMail(headers, body);
     if (method === "GET" && path === "/api/keys") return { ed25519: rawPublicKey(key) };
     throw new HttpError(404, "Not found.");
+  }
+
+  // Every account with settings and a live plan gets what's due. One failing account doesn't
+  // stop the others; it is tried again on the next run.
+  handle.schedule = async (log = console.log) => {
+    let done = 0, failed = 0;
+    for (const email of await rec.accounts()) {
+      try {
+        if (!(await subscriptionOf(email))) continue;
+        await rec.deliver(email, (m) => log(`${sha(email).slice(0, 8)} ${m}`));
+        done++;
+      } catch (e) { failed++; console.error(`delivery failed for ${sha(email).slice(0, 8)}:`, e); }
+    }
+    return { done, failed };
   };
+  return handle;
 }
 
 // The node:http glue used by dev.mjs and lambda.mjs: parse, call, answer JSON with CORS for the site.

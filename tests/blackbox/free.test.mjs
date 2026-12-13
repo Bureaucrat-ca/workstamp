@@ -58,7 +58,7 @@ test("make and verify work offline; edits, deletions and reorders are caught", (
   assert.match(u.ws("setup", "--from", "Lena Ortiz").out, /Lena Ortiz/);
   const made = u.ws("make", "acme", "all", "--period", day);
   assert.equal(made.code, 0, made.out);
-  assert.match(made.out, /Not stamped/);
+  assert.doesNotMatch(made.out, /stamp/i);
   const docs = (d) => readdirSync(join(u.out, "acme", d));
   assert.ok(docs("timesheet").some((f) => f.endsWith(".xlsx")));
   assert.ok(docs("report").some((f) => f.endsWith(".pdf")));
@@ -106,17 +106,33 @@ test("paid commands explain themselves offline instead of crashing", () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /Couldn't reach/);
   noStack(r);
-  for (const args of [["plan"], ["plan", "--start"], ["deliver"]]) {
+  for (const args of [["plan"], ["plan", "--start"], ["sync"], ["sync", "--quiet"], ["status"]]) {
     const out = u.ws(...args);
     assert.equal(out.code, 1, args.join(" "));
     assert.match(out.out, /Sign in first/);
     noStack(out);
   }
-  const email = u.ws("make", "acme", "timesheet", "--email");
-  assert.equal(email.code, 1);
-  assert.match(email.out, /needs Workstamp Professional/);
-  noStack(email);
-  assert.match(u.ws("status").out, /timesheet: every week/);
+  for (const flag of ["--email", "--to-client"]) {
+    const out = u.ws("make", "acme", "timesheet", flag);
+    assert.equal(out.code, 1);
+    assert.match(out.out, /needs Workstamp Professional/);
+    noStack(out);
+  }
+  assert.equal(u.ws("make", "acme", "timesheet").code, 0, "making documents by hand stays free and offline");
+
+  // No record key until the first sync; the command says how to get one.
+  const key = u.ws("key");
+  assert.equal(key.code, 0);
+  assert.match(key.out, /No record key yet/);
+  assert.match(key.out, /workstamp sync/);
+  assert.match(key.out, /key --use/);
+  const short = u.ws("key", "--use", "ABCD-EFGH");
+  assert.equal(short.code, 1);
+  assert.match(short.out, /recovery code isn't complete/);
+  noStack(short);
+  assert.match(u.ws("key").out, /No record key yet/, "a bad code isn't saved");
+
   assert.equal(u.ws("nonsense").code, 1);
+  assert.equal(u.ws("deliver").code, 1, "delivery is the server's job now");
   assert.match(u.ws("help").out, /workstamp make <client>/);
 });

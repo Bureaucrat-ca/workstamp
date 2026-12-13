@@ -39,7 +39,6 @@ test("a client's sessions become a timesheet, report and invoice that verify, an
   assert.ok(files.some((f) => /report-northwind-.*\.pdf$/.test(f)));
   const json = files.find((f) => /invoice-.*\.json$/.test(f));
   assert.ok(files.some((f) => /invoice-.*\.pdf$/.test(f)));
-  assert.match(made.stdout, /Not stamped/);
   const report = spawnSync("pdftotext", ["-layout", files.find((f) => f.endsWith(".pdf") && f.includes("report")), "-"], { encoding: "utf8" }).stdout;
   assert.match(report, /Fixed duplicate charges/);
 

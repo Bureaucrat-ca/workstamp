@@ -4,6 +4,8 @@
 // Test-only routes (GET, fake mode only):
 //   /fake/mail?to=          the last email sent to that address (JSON)
 //   /fake/sent?to=          every email sent to that address: subjects and attachment names
+//   /fake/schedule          runs the daily delivery now (served by dev.mjs)
+//   /fake/blobs             the stored encrypted records: keys and sizes
 //   /fake/checkout?id=      completes a fake Stripe Checkout and redirects to its success URL
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
@@ -23,7 +25,14 @@ export function memoryStore(now = () => Date.now()) {
     async put(pk, value, expires) { const { expires: _, ...v } = value; m.set(pk, { value: v, expires }); },
     async del(pk) { m.delete(pk); },
     async incr(pk, expires) { const r = live(pk); const n = (r?.value.n ?? 0) + 1; m.set(pk, { value: { n }, expires }); return n; },
+    async addToSet(pk, item) { const r = live(pk); const set = new Set(r?.value.set || []); set.add(item); m.set(pk, { value: { set: [...set] } }); },
+    async members(pk) { return live(pk)?.value.set || []; },
   };
+}
+
+export function memoryBlobs() {
+  const m = new Map();
+  return { m, async put(k, data) { m.set(k, Buffer.from(data)); }, async get(k) { return m.get(k) || null; } };
 }
 
 export function fakeStripe(base, now) {
@@ -63,7 +72,7 @@ export function installFakes() {
   const store = memoryStore(now);
   const stripe = fakeStripe(() => base, now);
   const deps = {
-    store, stripe, now, key: privateKey,
+    store, stripe, now, key: privateKey, blobs: memoryBlobs(),
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(cc ? { cc, replyTo } : {}) });
@@ -92,6 +101,7 @@ export function installFakes() {
       r.value.data = d.slice(0, i) + (d[i] === "A" ? "B" : "A") + d.slice(i + 1);
       return json({ tampered: true });
     }
+    if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
     return false;
   }

@@ -12,6 +12,9 @@
   workstamp.dev and write its own logs (kept 14 days). At most 20 run at once.
 - Settings from .env: WORKSTAMP_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
   live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
+- Bucket "workstamp-records-<account>": the encrypted session records Professional computers
+  upload (encrypted again at rest, private, versioned so an overwritten record can be recovered).
+- Schedule "workstamp-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
 - Budget: $10 a month for everything tagged project=workstamp, alerts to ALERT_EMAIL.
 Writes aws/names.json (no secrets).
 """
@@ -31,7 +34,8 @@ REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstamp-api", "workstamp", "wor
 TAGS = {"project": "workstamp"}
 session = boto3.Session(region_name=REGION)
 ACCOUNT = session.client("sts").get_caller_identity()["Account"]
-db, iam, lam, logs, ses, budgets = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets"))
+db, iam, lam, logs, ses, budgets, s3, events = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events"))
+BUCKET = f"workstamp-records-{ACCOUNT}"
 
 
 def env() -> dict:
@@ -53,6 +57,28 @@ def table():
     db.update_continuous_backups(TableName=TABLE, PointInTimeRecoverySpecification={"PointInTimeRecoveryEnabled": True})
 
 
+def bucket():
+    try:
+        s3.head_bucket(Bucket=BUCKET)
+    except s3.exceptions.ClientError:
+        s3.create_bucket(Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": REGION})
+    s3.put_public_access_block(Bucket=BUCKET, PublicAccessBlockConfiguration={k: True for k in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")})
+    s3.put_bucket_encryption(Bucket=BUCKET, ServerSideEncryptionConfiguration={"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]})
+    s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
+    s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
+
+
+def schedule():
+    rule = "workstamp-daily"
+    arn = events.put_rule(Name=rule, ScheduleExpression="cron(0 13 * * ? *)", State="ENABLED", Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])["RuleArn"]
+    fn = lam.get_function(FunctionName=NAME)["Configuration"]["FunctionArn"]
+    events.put_targets(Rule=rule, Targets=[{"Id": "api", "Arn": fn, "Input": json.dumps({"workstamp": "schedule"})}])
+    try:
+        lam.add_permission(FunctionName=NAME, StatementId="daily", Action="lambda:InvokeFunction", Principal="events.amazonaws.com", SourceArn=arn)
+    except lam.exceptions.ResourceConflictException:
+        pass
+
+
 def mail():
     try:
         ses.get_email_identity(EmailIdentity=DOMAIN)
@@ -67,8 +93,9 @@ def build() -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", '{"type":"module"}')
         z.writestr("index.mjs", 'export { handler } from "./server/lambda.mjs";\n')
-        for f in ["server/lambda.mjs", "server/app.mjs", "server/outside.mjs", "lib/tokens.mjs", "lib/store.mjs"]:
-            z.write(ROOT / f, f)
+        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), ROOT / "site/invoice-view.js"]:
+            if f.name not in ("dev.mjs", "fakes.mjs"):
+                z.write(f, f.relative_to(ROOT))
     return buf.getvalue()
 
 
@@ -82,6 +109,7 @@ def role() -> str:
     policy = {"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Resource": f"arn:aws:dynamodb:{REGION}:{ACCOUNT}:table/{TABLE}",
          "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]},
+        {"Effect": "Allow", "Resource": f"arn:aws:s3:::{BUCKET}/*", "Action": ["s3:GetObject", "s3:PutObject"]},
         {"Effect": "Allow", "Resource": f"arn:aws:ses:{REGION}:{ACCOUNT}:identity/{DOMAIN}", "Action": ["ses:SendEmail"]},
         {"Effect": "Allow", "Resource": f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/aws/lambda/{NAME}:*", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"]},
     ]}
@@ -97,14 +125,14 @@ def function(role_arn: str, code: bytes):
     stripe_key = e.get("STRIPE_LIVE_SECRET_KEY") or e["STRIPE_SECRET_KEY"]
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
     variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTAMP_SIGNING_KEY": e["WORKSTAMP_SIGNING_KEY"],
-                 "WORKSTAMP_TABLE": TABLE, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on")}
+                 "WORKSTAMP_TABLE": TABLE, "WORKSTAMP_BUCKET": BUCKET, "MAIL_FROM": f"Workstamp <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on")}
     group = f"/aws/lambda/{NAME}"
     try:
         logs.create_log_group(logGroupName=group, tags=TAGS)
     except logs.exceptions.ResourceAlreadyExistsException:
         pass
     logs.put_retention_policy(logGroupName=group, retentionInDays=14)
-    config = dict(Role=role_arn, Runtime="nodejs22.x", Handler="index.handler", MemorySize=512, Timeout=20,
+    config = dict(Role=role_arn, Runtime="nodejs22.x", Handler="index.handler", MemorySize=1024, Timeout=300,
                   Environment={"Variables": variables}, LoggingConfig={"LogFormat": "Text", "LogGroup": group})
     try:
         lam.get_function(FunctionName=NAME)
@@ -168,8 +196,10 @@ if __name__ == "__main__":
         update_code(build())
         sys.exit(print("code updated"))
     table()
+    bucket()
     mail()
     function(role(), build())
+    schedule()
     api = url()
     budget()
     (ROOT / "aws" / "names.json").write_text(json.dumps({"region": REGION, "account": ACCOUNT, "table": TABLE, "api": api}, indent=2) + "\n")

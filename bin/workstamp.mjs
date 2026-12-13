@@ -6,9 +6,12 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
 import { rootOf, sessions, shortId } from "../lib/sessions.mjs";
-import { adjustments, clientOf, clients, firstLine, ledger, profile, saveAdjustments, saveClients, saveProfile, summaryOf, summaryPath, workOf } from "../lib/clients.mjs";
-import { DOCS, SCHEDULES, duePeriods, entries, entryKey, periodStart } from "../lib/deliver.mjs";
-import { deliverDue, make, periodName, resolvePeriod, scheduleOf } from "../lib/run.mjs";
+import { adjustments, clientOf, clients, firstLine, profile, saveAdjustments, saveClients, saveProfile, summaryOf, summaryPath, workOf } from "../lib/clients.mjs";
+import { DOCS, SCHEDULES, entries, entryKey, periodEnd, periodStart, workText } from "../lib/deliver.mjs";
+import { make, periodName, resolvePeriod } from "../lib/run.mjs";
+import { scheduleOf } from "../lib/paperwork.mjs";
+import { sync as syncNow } from "../lib/sync.mjs";
+import { recordKey, useRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
@@ -36,8 +39,9 @@ Documents (by hand, any time):
 Workstamp Professional (30 days free):
   workstamp login [email]                     sign in with a code sent by email
   workstamp plan [--start] [--manage]
-  workstamp status                            what's scheduled and what's waiting to send
-  workstamp deliver                           send what's due now (runs by itself when a session starts)
+  workstamp status                            what's been delivered and what's next
+  workstamp sync                              send new work to your account (runs by itself)
+  workstamp key [--use <recovery code>]       your record key's recovery code, or use it here
   workstamp logout
 
 Records: ${home()}`;
@@ -208,7 +212,7 @@ function hours() {
     saveAdjustments(adj);
     return console.log(`${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${adj[key]} billable hours`}`);
   }
-  const period = resolvePeriod(name, "invoice", spec);
+  const period = resolvePeriod(all[name], "invoice", spec);
   const list = entries(sessions().filter((s) => clientOf(s.cwd, all) === name), period.from, period.until, adj, summaryOf);
   console.log(`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`);
   if (!list.length) return console.log("No work recorded in this period.");
@@ -227,25 +231,38 @@ async function makeCmd() {
   for (const d of doc === "all" ? DOCS : [doc]) await make(name, d, spec, { email, toClient });
 }
 
-async function deliver() {
-  try { await deliverDue({ log: has("quiet") ? () => {} : console.log }); }
-  catch (e) { if (e instanceof AccountError) fail(e.message); throw e; }
+async function sync() {
+  const quiet = has("quiet");
+  const { sent } = await syncNow({ log: quiet ? () => {} : console.log });
+  if (!quiet) console.log(sent ? `Sent ${sent} session${sent === 1 ? "" : "s"} to your account.` : "Your account is up to date.");
 }
 
-function status() {
-  const all = clients(), l = ledger(), now = new Date();
-  if (!Object.keys(all).length) return console.log("No clients yet: workstamp client add <name> <folder>");
-  for (const [name, c] of Object.entries(all)) {
-    console.log(name);
+function key() {
+  const code = flag("use");
+  if (code) {
+    try { useRecoveryCode(code); } catch (e) { fail(e.message); }
+    return console.log("Record key saved. Run: workstamp sync");
+  }
+  const k = recordKey();
+  if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstamp sync), or entered with: workstamp key --use <code>");
+  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstamp, can read your synced records.`);
+}
+
+async function status() {
+  const { token } = await planToken();
+  const { config, ledger } = await call("GET", "/api/status", null, token);
+  if (!config || !Object.keys(config.clients).length) return console.log("No clients on your account yet: workstamp client add <name> <folder>, then workstamp sync");
+  for (const [name, c] of Object.entries(config.clients)) {
+    console.log(`${name}${c.sendToClient && c.email ? ` (copies to ${c.email})` : ""}`);
     for (const doc of DOCS) {
-      const t = l[name]?.[doc], kind = scheduleOf(c)[doc];
+      const kind = scheduleOf(c)[doc];
       if (kind === "off") { console.log(`  ${doc}: off`); continue; }
-      // Before the first delivery the ledger has no entry yet: the schedule starts when the client was added.
-      const next = t?.next ?? periodStart(kind, c.opened || now, c.opened).toISOString();
-      const due = duePeriods(kind, next, now, c.opened).length;
-      const waiting = (t?.periods || []).filter((p) => p.files.length && !p.emailed).length;
-      const last = (t?.periods || []).filter((p) => p.files.length).at(-1);
-      console.log(`  ${doc}: every ${kind === "2weeks" ? "2 weeks" : kind}${last ? `, last ${periodName(last)}` : ""}${due ? `, ${due} due now` : ""}${waiting ? `, ${waiting} waiting to email` : ""}`);
+      const t = ledger[name]?.[doc];
+      const sent = (t?.periods || []).filter((p) => p.emailed && p.emailed !== "nothing");
+      // Before the first delivery run the account has no ledger yet: the first period starts when the client was added.
+      const from = t?.next || c.opened;
+      const next = from ? new Date(Date.parse(periodEnd(kind, periodStart(kind, new Date(from), c.opened)))) : null;
+      console.log(`  ${doc}: every ${kind === "2weeks" ? "2 weeks" : kind}${sent.length ? `, last sent for ${periodName(sent.at(-1))}` : ""}${next ? `, next after ${next.toISOString().slice(0, 10)}` : ""}`);
     }
   }
 }
@@ -344,7 +361,7 @@ async function plan() {
   }
 }
 
-const commands = { log, client, setup, summary, hours, make: makeCmd, deliver, status, verify, login, logout, plan };
+const commands = { log, client, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstamp.mjs") || process.argv[1]?.endsWith("/workstamp")) {
   const cmd = commands[args[0]];

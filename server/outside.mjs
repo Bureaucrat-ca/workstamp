@@ -105,5 +105,25 @@ export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
       }));
       return Number(r.Attributes.n.N);
     },
+    async addToSet(pk, item) {
+      await db.send(new UpdateItemCommand({ TableName: table, Key: { pk: { S: pk } }, UpdateExpression: "ADD members :m", ExpressionAttributeValues: { ":m": { SS: [item] } } }));
+    },
+    async members(pk) {
+      const r = await db.send(new GetItemCommand({ TableName: table, Key: { pk: { S: pk } }, ConsistentRead: true }));
+      return r.Item?.members?.SS || [];
+    },
+  };
+}
+
+// S3: the encrypted session records (bucket from WORKSTAMP_BUCKET, encrypted at rest).
+export async function s3Blobs(bucket = process.env.WORKSTAMP_BUCKET) {
+  const { S3Client, PutObjectCommand, GetObjectCommand } = await import("@aws-sdk/client-s3");
+  const s3 = new S3Client({ region: process.env.AWS_REGION || "ca-central-1" });
+  return {
+    async put(key, data) { await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: data, ServerSideEncryption: "AES256" })); },
+    async get(key) {
+      try { return Buffer.from(await (await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body.transformToByteArray()); }
+      catch (e) { if (e.name === "NoSuchKey") return null; throw e; }
+    },
   };
 }

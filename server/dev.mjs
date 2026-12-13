@@ -18,8 +18,8 @@ if (fake) {
   ({ deps, page, setBase } = (await import("./fakes.mjs")).installFakes());
 } else {
   const { realStripe, sesMail } = await import("./outside.mjs");
-  const { memoryStore } = await import("./fakes.mjs");
-  deps = { store: memoryStore(), stripe: realStripe(), mail: await sesMail(), key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY) };
+  const { memoryStore, memoryBlobs } = await import("./fakes.mjs");
+  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), key: privateKeyObject(process.env.WORKSTAMP_SIGNING_KEY) };
 }
 const pub = rawPublicKey(deps.key);
 let handle, site; // set once the port is known (port 0 picks a free one)
@@ -42,6 +42,7 @@ const server = createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
+    if (fake && req.url === "/fake/schedule") { const out = await handle.schedule(() => {}); res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(out)); }
     if (fake && req.url.startsWith("/fake/") && page(req.url, res) !== false) return;
     if (req.url.startsWith("/api/")) {
       const out = await respond(handle, { method: req.method, url: req.url, headers: req.headers, rawBody: Buffer.concat(chunks).toString(), ip: req.socket.remoteAddress }, site);
