@@ -86,6 +86,8 @@ card required) delivers the paperwork for you:
 - the app at [workstamp.dev/app](https://workstamp.dev/app), an MCP server for your agent at
   `https://workstamp.dev/mcp` (browser sign-in; the plugins include it) and the
   [/v1 API](lib/api.mjs) with keys from your account page, all on your work from every computer;
+- client sign-off: a Review and approve link in each client copy, with the approval stamped;
+- optionally, your agent chats kept encrypted (`workstamp setup --keep-chats on`);
 - an invisible proof in each document, with an independent timestamp, that anyone can check at
   [workstamp.dev/verify](https://workstamp.dev/verify).
 

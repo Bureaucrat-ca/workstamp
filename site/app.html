@@ -122,6 +122,13 @@ details>form{padding:0 12px 12px}
       <div class="actions" id="m-send" hidden></div>
     </form>
     <p class="err" id="m-err" role="alert"></p>
+    <h2>Documents</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Made</th><th>Client</th><th>Dates</th><th>Files</th><th>Sent</th><th>Approved</th></tr></thead>
+        <tbody id="d-rows"></tbody>
+      </table>
+    </div>
   </section>
 
   <section role="tabpanel" id="settings" aria-labelledby="tab-settings" hidden>
@@ -139,6 +146,10 @@ details>form{padding:0 12px 12px}
       <fieldset><legend>Tax registrations</legend><div class="rows" data-rows="taxIds"></div></fieldset>
       <fieldset><legend>Taxes</legend><div class="rows" data-rows="taxes"></div></fieldset>
       <div class="grid"><div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div></div>
+      <fieldset><legend>Chats</legend>
+        <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
+        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them with <code>workstamp setup --keep-chats off --delete-chats</code>.</p>
+      </fieldset>
       <div class="actions"><button class="btn-primary">Save</button><span class="status" role="status"></span></div>
       <p class="err" role="alert"></p>
     </form>

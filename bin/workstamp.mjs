@@ -11,7 +11,7 @@ import { Invalid, assign as choose, clientFor, clientName, learned } from "../li
 import { DOCS, SCHEDULES, dayEntries, entryKey, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
 import { book, make, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
-import { sync as syncNow } from "../lib/sync.mjs";
+import { forgetChats, sync as syncNow } from "../lib/sync.mjs";
 import { recordKey, useRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, call, finishLogin, planToken, saveAccount, startLogin } from "../lib/account.mjs";
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
@@ -25,6 +25,9 @@ Set up once:
                   [--currency CAD] [--due-days 15] [--locale fr-CA] [--notes "Thank you"]
                   [--tax GST:5[:number]]... [--tax-id "GST/HST:123456789 RT0001"]...
                   your business on invoices; alone: shows it. "" clears a field.
+                  [--keep-chats on|off] [--delete-chats]   Professional: also keep each session's
+                  chat (the agent's transcript), encrypted with your record key; off by default.
+                  off stops new uploads and keeps past ones; --delete-chats deletes those.
   workstamp client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
                        [--timesheet week] [--report month] [--invoice month]   (week, 2weeks, month, off)
                        [--cc a@client.com,b@client.com] [--contact "Jane Roy"] [--due-days 30]
@@ -143,9 +146,18 @@ async function setup() {
   if (taxes !== undefined) body.taxes = taxes;
   const ids = flags("tax-id");
   if (ids.length) body.taxIds = ids.length === 1 && ids[0] === "" ? null : ids.map((t) => { const i = t.indexOf(":"); return { name: i < 0 ? t : t.slice(0, i), number: i < 0 ? "" : t.slice(i + 1) }; });
-  const call = await book();
-  const s = Object.keys(body).length ? await call("PATCH", "/v1/settings", {}, body) : await call("GET", "/v1/settings");
-  out(s, (s) => `${s.name || '(no business name: workstamp setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days`);
+  const keep = flag("keep-chats"), drop = has("delete-chats");
+  if (keep !== undefined && !["on", "off"].includes(keep)) fail("--keep-chats is on or off");
+  if (keep) body.keepChats = keep === "on";
+  const api = await book();
+  const s = Object.keys(body).length ? await api("PATCH", "/v1/settings", {}, body) : await api("GET", "/v1/settings");
+  if (drop) {
+    const { token } = await planToken();
+    s.deletedChats = (await call("DELETE", "/api/sync/chats", null, token)).deleted;
+    forgetChats();
+  }
+  out(s, (s) => `${s.name || '(no business name: workstamp setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}` +
+    (s.deletedChats != null ? `\nDeleted ${s.deletedChats} uploaded chat${s.deletedChats === 1 ? "" : "s"}.` : ""));
 }
 
 // A client's details as the API takes them (PUT /v1/clients/<name>), from the options given.
@@ -397,14 +409,14 @@ async function remove() {
 async function documents() {
   const r = await (await book())("GET", "/v1/documents");
   out(r, ({ documents: list }) => (list.length
-    ? list.map((d) => `${d.made.slice(0, 10)}  ${d.client}  ${d.from} to ${d.to}  ${d.files.filter((n) => !n.endsWith(".json")).join(", ")}${d.sent ? `\n            sent to ${d.sent.to}${d.sent.cc ? `, cc ${d.sent.cc.join(", ")}` : ""} at ${d.sent.at.slice(0, 16).replace("T", " ")}` : ""}`).join("\n")
+    ? list.map((d) => `${d.made.slice(0, 10)}  ${d.client}  ${d.from} to ${d.to}  ${d.files.filter((n) => !n.endsWith(".json")).join(", ")}${d.sent ? `\n            sent to ${d.sent.to}${d.sent.cc ? `, cc ${d.sent.cc.join(", ")}` : ""} at ${d.sent.at.slice(0, 16).replace("T", " ")}` : ""}${d.approved ? `\n            approved on ${d.approved.at.slice(0, 10)}${d.approved.by ? ` by ${d.approved.by}` : ""}` : ""}`).join("\n")
     : "No documents made in the app or through the API yet."));
 }
 
 async function sync() {
   const quiet = has("quiet");
-  const { sent } = await syncNow({ log: quiet ? () => {} : console.log });
-  if (!quiet) console.log(sent ? `Sent ${sent} session${sent === 1 ? "" : "s"} to your account.` : "Your account is up to date.");
+  const { sent, chats } = await syncNow({ log: quiet ? () => {} : console.log });
+  if (!quiet) console.log(sent || chats ? [sent && `Sent ${sent} session${sent === 1 ? "" : "s"} to your account.`, chats && `Kept ${chats} chat${chats === 1 ? "" : "s"}, encrypted.`].filter(Boolean).join(" ") : "Your account is up to date.");
 }
 
 function key() {

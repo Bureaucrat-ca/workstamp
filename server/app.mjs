@@ -16,10 +16,15 @@
 //                             emails a delivery (timesheet, report, invoice) to the account's own address,
 //                             or to the client's address with the account copied and as the reply-to
 //   GET  /api/keys                                -> {ed25519}
+//   POST /api/approval        {token, action?: "approve"|"question", by?, message?}   the client's
+//                             link to approve documents (site/approve.html): what was sent and
+//                             whether it is approved; approve it, or email the contractor a question
 //   Workstamp Professional records (server/records.mjs), all Bearer plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
 //   GET  /api/sync/config                                    -> {config, keyfp}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
+//   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on)
+//   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
 //   GET  /api/status                                          -> {config, ledger}
 //   Your data, Bearer session (signed in on the site):
 //   GET  /api/account/export                     -> everything readable we hold, as JSON
@@ -29,6 +34,7 @@
 // deletes the data of accounts whose plan ended 90 days ago.
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
+import { t } from "../lib/i18n.mjs";
 import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
 import { seal } from "../site/seal.js";
@@ -174,7 +180,21 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad });
+  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, site });
+
+  // A client's link to approve documents. Anyone holding it may use it (it went to the client's
+  // address); each link is limited, questions more so. Refusals are in the client's language.
+  async function approval({ token, action, by, message }) {
+    const p = read(token, "approve");
+    if (!p) {
+      const old = readToken(token, "approve", 0, pub); // signed by us, but past its time
+      let hint; try { hint = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url")).locale; } catch {}
+      throw bad(old ? t(old.locale, "approve.expired", { from: old.from || t(old.locale, "yourContractor") }) : t(hint || "en-CA", "approve.invalid"));
+    }
+    await limit(`approval#${sha(token)}`, 30, 3600e3);
+    if (action === "question") await limit(`approval-q#${sha(token)}`, 5, DAY);
+    return rec.approval(p, { action, by, message });
+  }
   const paid = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
@@ -315,6 +335,9 @@ export function api(deps) {
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
     if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
     if (method === "GET" && path === "/api/status") return rec.status(await paid(headers));
+    if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await paid(headers), body);
+    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats(await paid(headers));
+    if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
     if (method === "GET" && path === "/api/plan") return plan(headers);

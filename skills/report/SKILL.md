@@ -8,13 +8,13 @@ Run Workstamp's CLI as `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstamp" <command>`. On 
 - `log [--client name|none] [--since YYYY-MM-DD]`: recorded sessions (`s_...`) with who they are for (`auto`: learned from the user's choices in that folder; `unassigned`: not chosen yet), active time and summaries. `--client none` lists the unassigned ones.
 - `client`: lists clients and their schedules. `client add <name> [--rate N] [--email billing@client.com] [--cc a@x.com,b@x.com]` adds one; `client <name> [same options]` changes one; `client remove <name>` removes one (its work stays).
 - `assign <session|latest> <client>`: who a session is for; a new name adds the client. `--none`: not client work. `--clear`: forget the choice.
-- `setup [--name "Business name"] [--email ...] [--address ...] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA]`: the user's business on invoices; alone it shows them. A name is needed before an invoice.
+- `setup [--name "Business name"] [--email ...] [--address ...] [--currency CAD] [--due-days 15] [--tax GST:5] [--tax-id "GST/HST:123"] [--locale fr-CA] [--keep-chats on|off [--delete-chats]]`: the user's business on invoices; alone it shows them. A name is needed before an invoice. `--keep-chats on` (Professional, off by default) also keeps each session's chat, encrypted with the user's key.
 - `hours <client> [--period current|last|YYYY-MM-DD]`: billable hours per session and day.
 - `entries [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--client name|none]`: every entry (a session's work on one day, or work added by hand, `m_...`), this month by default.
 - `edit <session|latest|key> [--date YYYY-MM-DD] [--hours N|reset] [--description "..."|reset] [--billable|--not-billable] [--client name|--none|--clear]`: changes one entry. `--client` moves the whole session. `--date` picks the day when a session ran on more than one.
 - `add --date YYYY-MM-DD --hours N --description "..." --client <name>`: work added by hand, like a call. `remove <m_key>` deletes it; recorded work can't be removed, only made not billable.
 - `make <client> <timesheet|report|invoice|all> [--period current|last|YYYY-MM-DD] [--send me|client]`: writes the documents to ~/Workstamp/<client>/ and prints their paths. `--period` takes any date in the period (for an invoice, the client's invoice schedule: monthly unless set). `--send` emails them (Professional): `me` to the user, `client` to the client's email, copied to its cc list and the user.
-- `documents`: what was made in the app or through the API, and to whom it was emailed.
+- `documents`: what was made and to whom it was emailed, and "approved on <date>" once the client approved it from the link in their copy.
 - `verify [invoice.json|file.pdf|file.xlsx]`: checks that records are intact, that an invoice matches them, or a Professional document's proof (also at workstamp.dev/verify).
 - `app`: opens the app in the browser, to see and change work and make documents.
 

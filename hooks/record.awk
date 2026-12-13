@@ -341,6 +341,9 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   if (ev == "start" && str("source") != "") json = json "," Q "source" Q ":" enc(cut(str("source"), 20))
   json = json "," Q "t" Q ":" enc(now)
   if (ev == "tool") json = json "," Q "tool" Q ":" enc(cut(first("tool_name", "toolName", "") == "" ? "tool" : first("tool_name", "toolName", ""), 60))
+  # Where the agent keeps its own transcript of the session (its path, never its contents), so
+  # `workstamp sync` can keep the chat when you turned that on (workstamp setup --keep-chats on).
+  if ((ev == "start" || ev == "end") && str("transcript_path") != "") json = json "," Q "transcript" Q ":" enc(cut(redact(str("transcript_path")), 500))
   print safe(agent) "-" safe(session) ".jsonl"
   print json "}"
   if (ev == "start" && str("source") != "compact" && cwd != "" && index(redact(cwd), "\n") == 0) print redact(cwd)

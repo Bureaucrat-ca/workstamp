@@ -39,6 +39,17 @@ test("a Claude Code session is recorded as a chained file without prompts or con
   for (const leak of ["SECRET", "fix the bug", "sk_test", "old_string"]) assert.ok(!raw.includes(leak), `stored ${leak}`);
 });
 
+test("where the agent keeps the session's transcript is recorded at start and end, never its contents", () => {
+  const base = { session_id: "tp1", cwd: "/w", transcript_path: "/home/dev/.claude/projects/-w/tp1.jsonl" };
+  hook("claude-code", { ...base, hook_event_name: "SessionStart", source: "startup" });
+  hook("claude-code", { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "a.ts" } });
+  hook("claude-code", { ...base, hook_event_name: "SessionEnd", reason: "exit" });
+  const [s] = sessions();
+  assert.ok(s.chain.ok, s.chain.why);
+  assert.equal(s.transcript, base.transcript_path);
+  assert.equal(readLines(s.path).filter((l) => l.transcript).length, 2);
+});
+
 test("a Codex apply_patch records the patched files", () => {
   const patch = "*** Begin Patch\n*** Update File: api/export.py\n@@\n-x\n+y\n*** Add File: api/csv.py\n+z\n*** End Patch";
   hook("codex", { session_id: "cx1", cwd: "/w", hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { input: patch } });

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Workstamp</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<style>
+#doc dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:20px 0}
+#doc dt{color:var(--muted)}
+#doc dd{margin:0}
+#doc ul{margin:0;padding-left:18px}
+#done{font-weight:600;color:var(--accent)}
+.form[hidden]{display:none}
+</style>
+</head>
+<body>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstamp, home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="none" stroke="#17633f" stroke-width="2"/><path d="M5.5 7.5 8.3 17 12 10.2 15.7 17l2.8-9.5" fill="none" stroke="#17633f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Workstamp</a>
+</div></header>
+<main class="wrap doc">
+<h1 id="title"></h1>
+<div id="doc" hidden>
+  <p id="intro"></p>
+  <dl>
+    <dt id="l-from"></dt><dd id="from"></dd>
+    <dt id="l-client"></dt><dd id="client"></dd>
+    <dt id="l-docs"></dt><dd><ul id="docs"></ul></dd>
+    <dt id="l-hours" hidden></dt><dd id="hours" hidden></dd>
+    <dt id="l-amount" hidden></dt><dd id="amount" hidden></dd>
+  </dl>
+  <form class="form" id="approve">
+    <label for="by" id="l-by"></label>
+    <input id="by" maxlength="80" autocomplete="name">
+    <button type="submit" class="btn-primary" id="b-approve"></button>
+    <p class="small muted" id="note"></p>
+  </form>
+  <p><button type="button" id="b-ask"></button></p>
+  <form class="form" id="ask" hidden>
+    <label for="message" id="l-message"></label>
+    <textarea id="message" rows="4" maxlength="2000" required></textarea>
+    <button type="submit" id="b-send"></button>
+  </form>
+</div>
+<p id="done" role="status"></p>
+<p class="err" id="err" role="alert"></p>
+</main>
+<script>
+{
+  // The client's link to approve documents: the token is in the address's fragment (or ?t=), which
+  // browsers never send to a server; this page sends it in a POST body only.
+  const $ = (id) => document.getElementById(id);
+  const token = location.hash.slice(1) || new URLSearchParams(location.search).get("t") || "";
+  let text = {};
+  async function api(body) {
+    const res = await fetch("/api/approval", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...body }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || "Something went wrong.");
+    return out;
+  }
+  const fail = (e) => { $("err").textContent = e.message; };
+  function render(v) {
+    text = v.text;
+    document.documentElement.lang = v.locale.split("-")[0];
+    document.title = `${text.title} · Workstamp`;
+    $("title").textContent = text.title;
+    $("intro").textContent = text.intro;
+    for (const [id, k] of [["l-from", "from"], ["l-client", "client"], ["l-docs", "documents"], ["l-hours", "hours"], ["l-amount", "amount"], ["l-by", "by"], ["b-approve", "approve"], ["note", "note"], ["b-ask", "question"], ["l-message", "message"], ["b-send", "send"]]) $(id).textContent = text[k];
+    $("from").textContent = v.from;
+    $("client").textContent = v.client;
+    $("docs").replaceChildren(...v.docs.map((d) => Object.assign(document.createElement("li"), { textContent: `${d.name}, ${d.period}` })));
+    for (const k of ["hours", "amount"]) { $(k).textContent = v[k] || ""; $(k).hidden = $(`l-${k}`).hidden = !v[k]; }
+    $("approve").hidden = !!v.approved;
+    if (v.approved) $("done").textContent = v.approved.text;
+    if (v.asked) { $("ask").hidden = true; $("done").textContent = text.asked; }
+    $("doc").hidden = false;
+  }
+  $("approve").addEventListener("submit", (e) => { e.preventDefault(); $("err").textContent = ""; api({ action: "approve", by: $("by").value }).then(render, fail); });
+  $("b-ask").addEventListener("click", () => { $("ask").hidden = false; $("message").focus(); });
+  $("ask").addEventListener("submit", (e) => { e.preventDefault(); $("err").textContent = ""; api({ action: "question", message: $("message").value }).then(render, fail); });
+  api({}).then(render, fail);
+}
+</script>
+</body>
+</html>

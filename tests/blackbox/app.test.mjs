@@ -106,6 +106,8 @@ test("make: leave an entry out, totals follow; the invoice downloads", async () 
   const file = await download;
   assert.match(file.suggestedFilename(), /\.pdf$/);
   assert.equal(await p.getByRole("button", { name: /^Email to/ }).count(), 0, "this computer has no mail service");
+  await p.waitForSelector("#d-rows tr:has-text('Alderbrook')");
+  assert.match(await p.textContent("#d-rows tr"), /invoice-.*\.pdf/, "what was made is listed");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(p.errors, []);
   await p.close();
@@ -117,11 +119,14 @@ test("settings: change the business name", async () => {
   await p.click("#tab-settings");
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Maya Lindqvist");
   await p.fill("#s-name", "Lindqvist Studio");
+  assert.equal(await p.getByRole("checkbox", { name: "Keep each session's chat" }).isChecked(), false, "off by default");
+  await p.getByRole("checkbox", { name: "Keep each session's chat" }).check();
   await p.getByRole("button", { name: "Save" }).first().click();
   await p.waitForSelector("#s-biz .status:has-text('Saved')");
   await p.reload();
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Lindqvist Studio");
-  assert.match(u.ws("setup").out, /Lindqvist Studio/);
+  assert.equal(await p.getByRole("checkbox", { name: "Keep each session's chat" }).isChecked(), true);
+  assert.match(u.ws("setup").out, /Lindqvist Studio · .* · chats kept/);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

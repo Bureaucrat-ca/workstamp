@@ -103,6 +103,8 @@ workstamp plan --start
 workstamp client acme --invoice month --send-to-client
 workstamp sync
 workstamp status</code></pre>
+<p><strong>Client sign-off.</strong> Every copy sent to your client has a Review and approve link. Your client approves the documents, or asks you a question that comes to you by email. Approvals are signed and independently timestamped, and show in the app and <code>workstamp documents</code>. Links work for 120 days.</p>
+<p><strong>Keep chats</strong> (off by default): <code>workstamp setup --keep-chats on</code>. Sync also keeps each session's chat, the transcript your coding agent writes, encrypted on your computer with your record key, so Workstamp can't read it. Up to 20 MB per chat. <code>--keep-chats off</code> stops new uploads; add <code>--delete-chats</code> to delete the ones already kept.</p>
 <p>The first sync makes your record key. Save its recovery code (<code>workstamp key</code>) somewhere safe: without it, nobody can read the backed-up records, us included. On another computer, sign in and run <code>workstamp key --use &lt;code&gt;</code>. Sync then runs by itself while you work.</p>
 
 <h2 id="mcp">MCP server</h2>

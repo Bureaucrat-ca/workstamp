@@ -49,7 +49,8 @@ proof in every document (Workstamp signature + RFC 3161 timestamp), checked at /
 ## Promises
 
 - Records live in `~/.workstamp` as plain JSONL. No code, prompts or file contents leave the
-  machine. Professional syncs settings, clients and one entry per session and day (times, hours,
+  machine, except chats a Professional user opts to keep (`--keep-chats`), encrypted with their
+  record key so we can't read them. Professional syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder, never the folder); full records go encrypted with a key
   only the user holds.
 - What the account keeps, and nothing more: email (and Stripe's billing), business details,

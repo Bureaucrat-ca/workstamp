@@ -79,7 +79,7 @@ export async function sesMail() {
   return (to, subject, text, attachments = [], { cc, replyTo } = {}) =>
     ses.send(new SendEmailCommand(attachments.length
       ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
-      : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+      : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
 }
 
 // DynamoDB: one table, key "pk", TTL attribute "expires" (seconds).

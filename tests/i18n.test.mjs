@@ -81,4 +81,17 @@ test("the client's email: subject and letter in their language, addressed to the
   assert.match(letter({ name: "Northwind", c: fr, me, items }), /^Your Workstamp delivery for Northwind:/, "your own email stays in English");
 });
 
+test("the client's email links to the approval page; the page's words come in each language", () => {
+  const items = [{ doc: "invoice", period }];
+  const url = "https://workstamp.dev/approve#tok";
+  assert.match(letter({ name: "Northwind", c: client("fr-CA"), me, items, forClient: true, approve: url }), /\n\nVérifier et approuver : https:\/\/workstamp\.dev\/approve#tok\n/);
+  assert.match(letter({ name: "Northwind", c: client("es-MX"), me, items, forClient: true, approve: url }), /Revisar y aprobar: https/);
+  assert.match(letter({ name: "Northwind", c: {}, me, items, forClient: true, approve: url }), /Review and approve: https/);
+  assert.doesNotMatch(letter({ name: "Northwind", c: {}, me, items, forClient: true }), /approve/);
+  for (const k of ["approve.title", "approve.approve", "approve.question", "approve.approvedOn", "approve.expired"]) {
+    const [en, fr, es] = ["en-CA", "fr-CA", "es-ES"].map((l) => t(l, k, { date: "x", from: "y", by: "" }));
+    assert.ok(en && fr && es && en !== fr && fr !== es, k);
+  }
+});
+
 test.after(() => rmSync(dir, { recursive: true, force: true }));

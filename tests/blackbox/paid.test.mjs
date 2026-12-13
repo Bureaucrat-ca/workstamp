@@ -131,6 +131,8 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.deepEqual([...toClient[0].attachments].sort(), [...names].sort(), "same documents, same invoice number");
   assert.ok((await sent("lena@example.com")).some((m) => m.copyOf === "billing@northwind.test"));
   assert.equal((await ours()).length, 1, "the contractor isn't sent the period again");
+  assert.match((await lastMail("billing@northwind.test")).text, /Review and approve: \S+\/approve#\S+/, "the client copy links to the approval page");
+  assert.match(u.ws("documents").out, /northwind .* sent to billing@northwind\.test/s, "the scheduled client copy is listed with the documents");
 
   // The invoice the server makes for that period now (what the client got) carries the change,
   // keeps the delivered number, and checks out against this computer's records.

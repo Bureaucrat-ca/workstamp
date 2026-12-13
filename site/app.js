@@ -196,6 +196,19 @@ async function loadMake() {
     $("m-none").hidden = entries.length > 0;
     await preview();
   } catch (e) { showErr($("m-err"), e); }
+  loadDocuments();
+}
+
+// What was made, newest first, with who it was sent to and when the client approved it.
+async function loadDocuments() {
+  try {
+    const { documents } = await call("GET", "/v1/documents");
+    const day = (iso) => iso.slice(0, 10);
+    $("d-rows").replaceChildren(...documents.map((d) => el("tr", {},
+      el("td", { className: "nw", textContent: day(d.made) }), el("td", { textContent: d.client }), el("td", { className: "nw", textContent: `${d.from} to ${d.to}` }),
+      el("td", { textContent: d.files.filter((n) => !n.endsWith(".json")).join(", ") }), el("td", { textContent: d.sent ? `${d.sent.to}, ${day(d.sent.at)}` : "" }),
+      el("td", { textContent: d.approved ? `approved on ${day(d.approved.at)}${d.approved.by ? ` by ${d.approved.by}` : ""}` : "" }))));
+  } catch (e) { showErr($("m-err"), e); }
 }
 
 async function preview() {
@@ -230,6 +243,7 @@ $("m-make").addEventListener("submit", async (ev) => {
     files.forEach(download);
     $("m-status").textContent = files.map((f) => f.name).join(", ");
     offerSend(made);
+    loadDocuments();
   } catch (e) { showErr($("m-err"), e); }
   $("m-go").disabled = false;
 });
@@ -244,7 +258,7 @@ function offerSend(made) {
     b.addEventListener("click", async () => {
       if (!confirm(`Email the documents to ${to}${cc.length ? `, copied to ${cc.join(", ")}` : ""}?`)) return;
       showErr($("m-err")); $("m-status").textContent = "";
-      try { const { document: d } = await call("POST", "/v1/documents", { ...made, send }); $("m-status").textContent = `Emailed to ${d.sent.to}`; } catch (e) { showErr($("m-err"), e); }
+      try { const { document: d } = await call("POST", "/v1/documents", { ...made, send }); $("m-status").textContent = `Emailed to ${d.sent.to}`; loadDocuments(); } catch (e) { showErr($("m-err"), e); }
     });
     return b;
   };
@@ -301,6 +315,7 @@ async function loadSettings() {
     defaultCurrency = s.currency || "CAD";
     for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
     defaultLocale = s.locale || "";
+    f.elements.keepChats.checked = !!s.keepChats;
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     await loadClients();
@@ -312,7 +327,7 @@ $("s-biz").addEventListener("submit", async (ev) => {
   const f = ev.target, out = f.querySelector(".err"), status = f.querySelector(".status");
   showErr(out); status.textContent = "";
   const v = (k) => blankNull(f.elements[k].value.trim());
-  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale") };
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale"), keepChats: f.elements.keepChats.checked };
   for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
   try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; } catch (e) { showErr(out, e); }
 });
