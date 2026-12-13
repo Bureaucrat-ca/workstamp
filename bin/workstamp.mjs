@@ -209,11 +209,11 @@ function hours() {
     return console.log(`${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${adj[key]} billable hours`}`);
   }
   const period = resolvePeriod(name, "invoice", spec);
-  const list = entries(sessions().filter((s) => clientOf(s.cwd, all) === name), period.from, period.until, adj);
+  const list = entries(sessions().filter((s) => clientOf(s.cwd, all) === name), period.from, period.until, adj, summaryOf);
   console.log(`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`);
   if (!list.length) return console.log("No work recorded in this period.");
   console.log("DATE        SESSION   RECORDED  BILLABLE  WORK");
-  for (const e of list) console.log(`${e.date}  ${shortId(e.s)}  ${fmtDur(e.recorded).padStart(8)}  ${e.billable.toFixed(2).padStart(8)}${e.adjusted ? "*" : " "} ${workOf(e.s)}`);
+  for (const e of list) console.log(`${e.date}  ${e.short}  ${fmtDur(e.recorded).padStart(8)}  ${e.billable.toFixed(2).padStart(8)}${e.adjusted ? "*" : " "} ${workText(e)}`);
   const b = list.reduce((a, e) => a + e.billable, 0);
   console.log(`${list.length} entries · ${b.toFixed(2)} billable hours${all[name].rate ? ` · ${(b * all[name].rate).toFixed(2)}` : ""}${list.some((e) => e.adjusted) ? " · * changed by you" : ""}`);
   console.log("Change one: workstamp hours " + name + " <session> <date> <hours>");

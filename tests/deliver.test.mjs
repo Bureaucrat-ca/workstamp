@@ -24,7 +24,7 @@ test("due periods are whole, back to back, and only once they've ended", () => {
 test("a session crossing a period's end is split between periods, never counted twice", () => {
   const times = [];
   for (let m = 0; m <= 120; m += 5) times.push(new Date(at("2026-12-06T23:00").getTime() + m * 60e3).toISOString());
-  const s = { id: "claude-code-x", times, files: [], cwd: "/w" };
+  const s = { id: "claude-code-x", agent: "claude-code", times, files: [], tools: 0, chain: { head: "h" }, cwd: "/w" };
   const week1 = entries([s], periodStart("week", at("2026-12-06")).toISOString(), at("2026-12-07T00:00").toISOString());
   const week2 = entries([s], at("2026-12-07T00:00").toISOString(), at("2026-12-14T00:00").toISOString());
   assert.equal(week1.length, 1);
@@ -37,7 +37,7 @@ test("a session crossing a period's end is split between periods, never counted 
 
 test("billable hours default to recorded time and can be changed per entry", () => {
   const times = Array.from({ length: 13 }, (_, i) => new Date(at("2026-12-08T10:00").getTime() + i * 5 * 60e3).toISOString());
-  const s = { id: "codex-y", times, files: [], cwd: "/w" };
+  const s = { id: "codex-y", agent: "codex", times, files: [], tools: 0, chain: { head: "h" }, cwd: "/w" };
   const range = [at("2026-12-07").toISOString(), at("2026-12-14").toISOString()];
   const [e] = entries([s], ...range);
   assert.equal(e.billable, 1);
