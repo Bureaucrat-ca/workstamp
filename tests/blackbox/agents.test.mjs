@@ -17,7 +17,7 @@ const CODEX = [process.env.CODEX_BIN, join(homedir(), ".local/codex/bin/codex")]
 function expectRecorded(u, agent, file) {
   const log = u.ws("log");
   assert.match(log.out, new RegExp(agent), log.out);
-  const report = u.ws("client", "add", "t", join(u.dir, "work"));
+  const report = u.ws("assign", "latest", "t");
   assert.equal(report.code, 0, report.out);
   const out = u.ws("report", "--client", "t", "--out", "r.md");
   assert.equal(out.code, 0, out.out);

@@ -149,24 +149,25 @@ Checksum OK
 Installed ~/.local/bin/workstamp
 Run: workstamp help</span>
 
-<span class="tstep" id="demo-2" data-step="Set up"><span class="dim"># Your name for invoices, and a client: work under this folder is theirs</span>
+<span class="tstep" id="demo-2" data-step="Set up"><span class="dim"># Your name for invoices, and a client</span>
 <span class="ps">$</span> <span class="cm">workstamp setup --from "Maya Lindqvist"</span>
 Maya Lindqvist · CAD · invoices due in 15 days
 
-<span class="ps">$</span> <span class="cm">workstamp client add Alderbrook ~/work/alderbrook --rate 120 --email ap@alderbrook.example</span>
-Alderbrook  ~/work/alderbrook  120/h
+<span class="ps">$</span> <span class="cm">workstamp client add Alderbrook --rate 120 --email ap@alderbrook.example</span>
+Alderbrook  120/h
   timesheet every week, report every month, invoice every month
   to you (client: ap@alderbrook.example)</span>
 
-<span class="tstep" id="demo-3" data-step="Activity"><span class="dim"># A week later: sessions the plugin recorded in Claude Code and Codex</span>
+<span class="tstep" id="demo-3" data-step="Activity"><span class="dim"># A week later: sessions the plugin recorded in Claude Code and Codex. Your agent asked who the
+# first one was for; the rest, from the same folder, followed.</span>
 <span class="ps">$</span> <span class="cm">workstamp log</span>
-DATE    SESSION   AGENT        ACTIVE   CLIENT      SUMMARY
-Dec 07  s_2a3cac  claude-code  1h 52m   Alderbrook  Fixed cart totals rounding wrong for items sold by weight
-Dec 07  s_9e368d  codex        1h 14m   Alderbrook  Added a CSV export of daily orders for the bookkeeper
-Dec 08  s_bb7e66  claude-code  1h 36m   Alderbrook  Product pages load about twice as fast on phones
-Dec 09  s_846341  claude-code  2h 18m   Alderbrook  34 tool calls, 3 files
-Dec 10  s_c1bf78  codex        1h 01m   Alderbrook  Customers can choose a pickup time at checkout
-Dec 11  s_96421a  claude-code  1h 23m   Alderbrook  Partial refunds no longer refund the shipping twice
+DATE    SESSION   AGENT        ACTIVE   CLIENT             SUMMARY
+Dec 07  s_2a3cac  claude-code  1h 52m   Alderbrook         Fixed cart totals rounding wrong for items sold by weight
+Dec 07  s_9e368d  codex        1h 14m   Alderbrook (auto)  Added a CSV export of daily orders for the bookkeeper
+Dec 08  s_bb7e66  claude-code  1h 36m   Alderbrook (auto)  Product pages load about twice as fast on phones
+Dec 09  s_846341  claude-code  2h 18m   Alderbrook (auto)  34 tool calls, 3 files
+Dec 10  s_c1bf78  codex        1h 01m   Alderbrook (auto)  Customers can choose a pickup time at checkout
+Dec 11  s_96421a  claude-code  1h 23m   Alderbrook (auto)  Partial refunds no longer refund the shipping twice
 6 sessions · 9h 24m active · root 7ef95bad15ff
 
 <span class="ps">$</span> <span class="cm">workstamp summary s_846341 "Stock levels sync from the warehouse every 15 minutes"</span>
@@ -244,7 +245,7 @@ Alderbrook (copies to ap@alderbrook.example)
   <div class="scroll"><table class="cmds">
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><div class="cmd"><code>workstamp client add &lt;name&gt; &lt;folder&gt; --rate 120</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Sessions in that folder count for that client.</td></tr>
+      <tr><td><div class="cmd"><code>workstamp client add &lt;name&gt; --rate 120</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Adds a client. Your agent asks who a session is for when it can't tell from your earlier choices.</td></tr>
       <tr><td><div class="cmd"><code>workstamp log</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Lists recorded sessions with active time and summaries.</td></tr>
       <tr><td><div class="cmd"><code>workstamp summary latest "&lt;text&gt;"</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Describes a session in your words. In your agent, <code>/workstamp:summary</code> writes it for you.</td></tr>
       <tr><td><div class="cmd"><code>workstamp hours &lt;client&gt;</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg></button></div></td><td>Shows billable hours for the period. Change any entry before you bill.</td></tr>
@@ -264,7 +265,7 @@ Alderbrook (copies to ap@alderbrook.example)
     <div>
       <p>With Workstamp Professional, each of your computers syncs its work to your account. When a period ends (weekly, every two weeks or monthly, set per client), Workstamp makes the timesheet, work report and invoice from all your computers' work and emails them to you, even if your computers are off.</p>
       <p>If you choose, the client gets their copy 48 hours later, with you copied, so you have time to check the hours first.</p>
-      <p>What syncs: your settings and one entry per session and day (times, hours, summary). The full session records are backed up encrypted with a key only you hold. Sessions outside a client's folder never leave your computer.</p>
+      <p>What syncs: your settings and one entry per session and day (times, hours, summary). The full session records are backed up encrypted with a key only you hold. Folder names never leave your computer.</p>
       <p>The first 30 days are free. A card is required to start; it's charged US$29 a month after the trial unless you cancel. Cancel any time.</p>
     </div>
     <figure class="mail" style="margin:0" aria-label="Example delivery email">

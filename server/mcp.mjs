@@ -26,11 +26,12 @@ function tools(server, run) {
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     taxIds: z.array(z.object({ name: z.string(), number: z.string() })).max(5).nullable().optional(),
   }, (a) => run("PATCH", "/v1/settings", {}, a));
-  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry.", READ,
-    { from: date, to: date, client: z.string().optional().describe("Only this client") },
+  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\", \"auto\" (learned from the user's choices for that place) or null.", READ,
+    { from: date, to: date, client: z.string().optional().describe("Only this client, or \"none\" for unassigned work (ask the user who it is for)") },
     (a) => run("GET", "/v1/entries", a));
-  tool("update_entry", "Change an entry's billed hours, description or billable flag. For recorded work, null goes back to what was recorded.", WRITE, {
+  tool("update_entry", "Change an entry's billed hours, description, billable flag or client. For recorded work, null goes back to what was recorded, and client applies to the whole session.", WRITE, {
     key: z.string(), hours: z.number().min(0).max(24).nullable().optional(), description: text(2000), billable: z.boolean().nullable().optional(),
+    client: z.union([z.string(), z.literal(false)]).nullable().optional().describe("Recorded work: a client's name, false for not client work, null to forget the choice. Manual work: a client's name"),
   }, ({ key, ...edit }) => run("PATCH", `/v1/entries/${encodeURIComponent(key)}`, {}, edit));
   tool("add_entry", "Add work by hand for a client.", WRITE,
     { client: z.string(), date, hours: z.number().min(0).max(24), description: z.string().max(2000) },

@@ -1,9 +1,11 @@
 // Workstamp Professional on the server: what computers upload, and the paperwork made from it.
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
-//   acct#<h>             { email, config: { clients (no folders), profile, adjustments, updated },
-//                          devices: { id: { public, added } }, keyfp, ledger }
-//   entries#<h>#<month>  { "<session>|<date>": entry + { client, device, sig, receipt } }
+//   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
+//                          updated }, devices: { id: { public, added } }, keyfp, ledger }
+//   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
+// No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
+// assignments (lib/book.mjs: withClients).
 // Kept encrypted with the user's record key, which we never see (S3):
 //   records/<h>/<session>  the session's full record
 // <h> is a hash of the account email.
@@ -11,6 +13,7 @@ import { createHash } from "node:crypto";
 import { DOCS, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, due, letter, listFor, makeDoc, periodName, resolvePeriod, NeedsSetup } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
+import { mergeAssignments } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -48,7 +51,8 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     if (a.keyfp !== keyfp) throw bad("This computer uses a different record key than your account. Enter your recovery code: workstamp key --use <code>");
   }
 
-  // The settings every computer shares. The newest copy wins; folders stay on each computer.
+  // The settings every computer shares. The newest copy wins; who each session is for is merged
+  // per session, the newest choice winning.
   async function saveConfig(email, { config, device, keyfp }) {
     const a = await account(email);
     checkDevice(a, device);
@@ -57,10 +61,11 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(config.updated))) {
       const clients = {};
       for (const [name, c] of Object.entries(config.clients || {})) { const { paths, ...rest } = c; clients[name] = rest; }
-      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, manual: config.manual || {}, updated: config.updated || new Date(now()).toISOString() };
+      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, manual: config.manual || {}, assignments: a.config?.assignments, updated: config.updated || new Date(now()).toISOString() };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }
+    a.config.assignments = mergeAssignments(a.config.assignments, config.assignments);
     await saveAccount(a);
     await store.addToSet("accounts", email);
     return { config: a.config };
@@ -82,7 +87,8 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     if (!Array.isArray(entries) || entries.length > 400) throw bad("Too many entries.");
     const pub = a.devices[device.id].public;
     for (const { entry, sig } of entries) {
-      if (!entry || entry.session !== session.id || !DATE.test(entry.date || "") || typeof entry.client !== "string") throw bad("An entry doesn't belong to this session.");
+      if (!entry || entry.session !== session.id || !DATE.test(entry.date || "")) throw bad("An entry doesn't belong to this session.");
+      if (entry.place != null && !/^[0-9a-f]{16}$/.test(entry.place)) throw bad("An entry's place must be a hash, not a folder.");
       if (!verifyEntry(entry, String(sig || ""), pub)) throw bad("An entry's signature doesn't match this computer's key.");
     }
     const data = Buffer.from(blob, "base64");
@@ -99,11 +105,12 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
     return { receipt };
   }
 
-  async function entriesFor(email, client, from, until) {
+  // Every recorded entry in these months, whoever it is for (listFor picks the client's).
+  async function entriesFor(email, from, until) {
     const out = [];
     for (const m of months(from, until)) {
       const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
-      for (const [k, e] of Object.entries(items)) if (k !== "expires" && e.client === client) out.push(e);
+      for (const [k, e] of Object.entries(items)) if (k !== "expires") out.push(e);
     }
     return out;
   }
@@ -114,8 +121,8 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
   async function build(a, name, doc, period, number) {
     const c = a.config.clients[name];
     const me = a.config.profile;
-    const all = await entriesFor(a.email, name, period.from, period.until);
-    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, name, period });
+    const all = await entriesFor(a.email, period.from, period.until);
+    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, name, period });
     const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
     a.numbers = { seq: me.seq, numbers: me.numbers };
     // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
@@ -202,7 +209,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
       async read() {
         const a = await account(email);
         const cfg = a.config || {};
-        return { settings: { ...cfg.profile, ...(a.numbers || {}) }, clients: cfg.clients || {}, edits: cfg.adjustments || {}, manual: cfg.manual || {}, documents: a.documents || [] };
+        return { settings: { ...cfg.profile, ...(a.numbers || {}) }, clients: cfg.clients || {}, edits: cfg.adjustments || {}, manual: cfg.manual || {}, assignments: cfg.assignments || {}, documents: a.documents || [] };
       },
       async write(changes) {
         const a = await account(email);
@@ -211,8 +218,9 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad }
         if (changes.clients) a.config.clients = Object.fromEntries(Object.entries(changes.clients).map(([n, c]) => { const { paths, ...rest } = c; return [n, rest]; }));
         if (changes.edits) a.config.adjustments = changes.edits;
         if (changes.manual) a.config.manual = changes.manual;
+        if (changes.assignments) a.config.assignments = changes.assignments;
         if (changes.documents) a.documents = changes.documents;
-        if (changes.settings || changes.clients || changes.edits || changes.manual) a.config.updated = new Date(now()).toISOString();
+        if (changes.settings || changes.clients || changes.edits || changes.manual || changes.assignments) a.config.updated = new Date(now()).toISOString();
         if (JSON.stringify(a).length > 350_000) throw bad("This account's settings are too large.");
         await saveAccount(a);
         await store.addToSet("accounts", email);

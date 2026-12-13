@@ -39,13 +39,15 @@ Recording starts with your next session.
 
 ```sh
 workstamp setup --from "Your business"
-workstamp client add northwind ~/clients/northwind --rate 110
+workstamp client add northwind --rate 110
 workstamp log --client northwind
 workstamp hours northwind
 workstamp make northwind all
 ```
 
-Sessions belong to a client by folder. `make` writes a timesheet (`.xlsx`), a work report (PDF)
+When a session starts in a folder where Workstamp can't tell who it is for, your agent asks
+(a client, a new client, or not client work). Sessions in a folder where you always chose the
+same client get it automatically; change any with `workstamp assign`. `make` writes a timesheet (`.xlsx`), a work report (PDF)
 and an invoice (PDF) for the current period to `~/Workstamp/<client>/`. Hours are active time,
 with gaps over ten minutes left out, rounded to the quarter hour; change any entry's billable
 hours with `workstamp hours`. Run `workstamp help` for every command.

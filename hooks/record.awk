@@ -1,7 +1,8 @@
 # Turns one agent hook payload (JSON on stdin) into the event Workstamp stores, and prints two
 # lines: the session's file name, then the event as canonical JSON (keys sorted, escaped the way
-# JSON.stringify does, so the hash can be checked again later). Prints nothing for events that
-# aren't recorded.
+# JSON.stringify does, so the hash can be checked again later). When a session starts (not when
+# its context is compacted), a third line: the folder as recorded, to look up who it is for.
+# Prints nothing for events that aren't recorded.
 #
 # This is the only place that decides what is kept: times, event kind, tool name, paths touched
 # and the programs a command ran. Never prompts, file contents, tool output or full commands.
@@ -20,7 +21,7 @@ BEGIN {
   NF_ = 0
 }
 { src = src (NR > 1 ? "\n" : "") $0 }
-END { parse(src); emit() }
+END { if (mode == "ask") ask(); else { parse(src); emit() } }
 
 # --- JSON in ---------------------------------------------------------------------------------
 # Escaped backslashes and quotes are set aside first, so splitting on '"' separates strings
@@ -342,4 +343,21 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   if (ev == "tool") json = json "," Q "tool" Q ":" enc(cut(first("tool_name", "toolName", "") == "" ? "tool" : first("tool_name", "toolName", ""), 60))
   print safe(agent) "-" safe(session) ".jsonl"
   print json "}"
+  if (ev == "start" && str("source") != "compact" && cwd != "" && index(redact(cwd), "\n") == 0) print redact(cwd)
+}
+
+# --- Who is it for ---------------------------------------------------------------------------
+# Run with -v mode=ask on clients.txt (one name per line) when a new session's client isn't known:
+# prints the SessionStart hook output that Claude Code and Codex both add to the agent's context,
+# asking it to find out from the user and record the answer with the CLI.
+
+function ask(   n, L, i, names, cli, id, t) {
+  n = split(src, L, "\n"); names = ""
+  for (i = 1; i <= n; i++) if (L[i] != "") names = names Q L[i] Q ", "
+  cli = "sh " Q ENVIRON["WS_CLI"] Q; id = ENVIRON["WS_ID"]
+  t = "Workstamp records this session for invoicing and doesn't know who it is for yet. In your first reply, without holding up the user's request, ask them in one short question which client this session is for: " names "a new client (by name), or not client work. Then record the answer by running one of:\n" \
+    cli " assign " id " " Q "<client name>" Q "   (a new name adds the client)\n" \
+    cli " assign " id " --none   (not client work)\n" \
+    "Workstamp remembers the answer for this folder."
+  print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q "SessionStart" Q "," Q "additionalContext" Q ":" enc(t) "}}"
 }

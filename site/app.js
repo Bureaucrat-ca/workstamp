@@ -34,7 +34,7 @@ async function loadClients() {
   clients = (await call("GET", "/v1/clients")).clients.sort((a, b) => a.name.localeCompare(b.name));
   for (const sel of document.querySelectorAll("select[data-clients]")) {
     const keep = sel.value;
-    sel.replaceChildren(...(sel.dataset.clients === "all" ? [el("option", { value: "", textContent: "All" })] : []), ...clients.map((c) => el("option", { value: c.name, textContent: c.name })));
+    sel.replaceChildren(...(sel.dataset.clients === "all" ? [el("option", { value: "", textContent: "All" })] : []), ...clients.map((c) => el("option", { value: c.name, textContent: c.name })), ...(sel.dataset.clients === "all" ? [el("option", { value: "none", textContent: "Unassigned" })] : []));
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
   }
   renderClients();
@@ -63,9 +63,60 @@ async function loadWork() {
   if (!from || !to) return;
   try {
     const { entries } = await call("GET", `/v1/entries?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`);
-    $("w-rows").replaceChildren(...entries.map(workRow));
+    const ask = entries.filter((e) => e.client === null), rest = entries.filter((e) => e.client !== null);
+    const bySession = new Map();
+    for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
+    const sessions = [...bySession.values()];
+    $("w-ask-rows").replaceChildren(...sessions.map(askRow));
+    $("w-ask").hidden = !sessions.length;
+    $("w-rows").replaceChildren(...rest.map(workRow));
     $("w-none").hidden = entries.length > 0;
   } catch (e) { showErr($("w-err"), e); }
+}
+
+// Who a session is for: a client, a new client named here, or not client work (recorded work).
+// Manual work picks among clients only. pick(client) saves: a name, or false.
+const NEW = "\u0000new", NONE = "\u0000none";
+function clientPicker(e, label, pick) {
+  const recorded = e.kind !== "manual";
+  const sel = el("select", {},
+    ...(e.client === null ? [el("option", { value: "", textContent: "Choose…" })] : []),
+    ...clients.map((c) => el("option", { value: c.name, textContent: c.name })),
+    el("option", { value: NEW, textContent: "New client…" }),
+    ...(recorded ? [el("option", { value: NONE, textContent: "Not client work" })] : []));
+  sel.value = e.client === false ? NONE : e.client ?? "";
+  sel.setAttribute("aria-label", label);
+  const name = el("input", { maxLength: 80, placeholder: "Client name", hidden: true });
+  name.setAttribute("aria-label", `New client, ${e.date}`);
+  const add = el("button", { type: "button", textContent: "Add", hidden: true });
+  sel.addEventListener("change", () => {
+    if (sel.value === NEW) { name.hidden = add.hidden = false; name.focus(); return; }
+    name.hidden = add.hidden = true;
+    if (sel.value) pick(sel.value === NONE ? false : sel.value);
+  });
+  const addClient = async () => {
+    const n = name.value.trim();
+    if (!n) return;
+    showErr($("w-err"));
+    try { await call("PUT", `/v1/clients/${enc(n)}`, {}); await loadClients(); pick(n); } catch (x) { showErr($("w-err"), x); }
+  };
+  add.addEventListener("click", addClient);
+  name.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addClient(); } });
+  return el("div", { className: "fld" }, sel, name, add, e.clientHow === "auto" ? el("span", { className: "tag", textContent: "auto" }) : null);
+}
+
+// Choosing for a recorded entry chooses for its whole session, and can change what is learned
+// for its place: the list is loaded again.
+async function choose(e, client) { if (await patch(e, { client })) loadWork(); }
+
+function askRow(list) {
+  const e = list[0];
+  return el("tr", {},
+    el("td", { textContent: list.map((x) => x.date).join(", "), className: "nw" }),
+    el("td", { className: "desc", textContent: e.description }),
+    el("td", { className: "n", textContent: hm(list.reduce((a, x) => a + x.recorded, 0)) }),
+    el("td", {}, clientPicker(e, `Who is this for, ${e.date}`, (client) => choose(e, client))),
+  );
 }
 
 async function patch(entry, body) {
@@ -102,7 +153,7 @@ function workRow(e) {
   }
   tr.append(
     el("td", { textContent: e.date, className: "nw" }),
-    el("td", { textContent: e.client }),
+    el("td", {}, clientPicker(e, `Client, ${e.date}`, (client) => choose(e, client))),
     el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null),
     el("td", { className: "n", textContent: hm(e.recorded) }),
     el("td", { className: "n hours" }, hours),
@@ -264,7 +315,6 @@ function clientForm(c) {
       input("address", "Address", { rows: 3, maxLength: 400 }, true),
       ...DOCS.map(([d, label]) => el("div", {}, el("label", { htmlFor: id(d), textContent: label }), el("select", { id: id(d), name: d }, ...WHEN.map(([v, t]) => el("option", { value: v, textContent: t, selected: schedule[d] === v }))))),
       el("div", { className: "wide" }, el("label", {}, el("input", { type: "checkbox", name: "sendToClient", checked: !!c.sendToClient }), " Send a copy to the client")),
-      local ? input("folders", "Folders (one per line)", { rows: 3, value: (c.folders || []).join("\n"), placeholder: "/home/you/projects/client" }, true) : null,
     ),
     el("fieldset", {}, el("label", {}, own, " Own taxes"), taxBox),
     el("div", { className: "actions" }, el("button", { className: "btn-primary", textContent: "Save" }), del, status),
@@ -278,7 +328,6 @@ function clientForm(c) {
       schedule: Object.fromEntries(DOCS.map(([d]) => [d, f[d].value])), sendToClient: f.sendToClient.checked,
       taxes: own.checked ? readRows(taxBox, "taxes") : null,
     };
-    if (local) body.folders = f.folders.value.split("\n").map((s) => s.trim()).filter(Boolean);
     try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); status.textContent = "Saved."; summary.textContent = c.name; } catch (e) { showErr(err, e); }
   });
   del.addEventListener("click", async () => {

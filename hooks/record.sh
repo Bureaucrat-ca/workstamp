@@ -53,11 +53,23 @@ h=$(printf '%s%s' "$prev" "$event" | sha)
 case $h in [0-9a-f]*) printf '%s,"prev":"%s","h":"%s"}\n' "${event%\}}" "$prev" "$h" >> "$file" ;; esac
 rm -f "$lock"
 
+# A new session whose client isn't known yet (neither it nor its folder is in places.tsv, which
+# the CLI keeps): ask the agent to find out from the user. The folder is looked up by the same
+# short hash the entries carry (lib/sessions.mjs: placeOf).
+cwd=$(printf '%s\n' "$out" | sed -n 3p)
+if [ -n "$cwd" ]; then
+  id=${name%.jsonl}
+  place=$(printf '%s' "$cwd" | sha | cut -c1-16)
+  if ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
+    { cat "$home/clients.txt" 2>/dev/null; } | WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstamp LC_ALL=C awk -v mode=ask -f "$dir/record.awk" 2>/dev/null
+  fi
+fi
+
 # Workstamp Professional: when a session starts or ends, or at most every 15 minutes while it
 # runs, new work is sent to the account in the background (workstamp sync), so documents can be
 # made on schedule. Only for signed-in accounts with a plan; the agent never waits for it.
 case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
-  if grep -q '"plan"' "$home/account.json" 2>/dev/null && [ -f "$home/clients.json" ]; then
+  if grep -q '"plan"' "$home/account.json" 2>/dev/null; then
     case $event in *'"ev":"stop"'*) [ -n "$(find "$home/sync.log" -mmin -15 2>/dev/null)" ] && exit 0 ;; esac
     (nohup sh "$dir/../bin/workstamp" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
     touch "$home/sync.log" 2>/dev/null

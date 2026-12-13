@@ -46,7 +46,8 @@ test("make and verify work offline; edits, deletions and reorders are caught", (
   const start = Date.now() - 3 * 3600e3;
   u.record({ id: "r1", cwd: dir, start, minutes: 60, files: ["index.html"] });
   u.record({ id: "r2", cwd: dir, start: start + 70 * 60e3, minutes: 45, files: ["style.css"] });
-  assert.match(u.ws("client", "add", "acme", join(u.dir, "work/acme"), "--rate", "90").out, /90\/h/);
+  assert.match(u.ws("client", "add", "acme", "--rate", "90").out, /90\/h/);
+  assert.match(u.ws("assign", "claude-code-r1", "acme").out, /: acme$/m); // r2, in the same folder, follows
   // The period of the work, whatever day the test runs.
   const day = new Date(start).toLocaleDateString("en-CA");
   assert.match(u.ws("hours", "acme", "--period", day).out, /billable hours · \d/);
@@ -99,7 +100,7 @@ test("paid commands explain themselves offline instead of crashing", () => {
   const u = user();
   const dir = u.work("acme");
   u.record({ id: "p1", cwd: dir, start: Date.now() - 2 * 3600e3, minutes: 30, files: ["a.ts"] });
-  u.ws("client", "add", "acme", dir);
+  assert.match(u.ws("assign", "latest", "acme").out, /Added client acme/);
   const noStack = (r) => assert.doesNotMatch(r.out, /at .*\.mjs:\d+/);
 
   const r = u.ws("login", "a@b.co");

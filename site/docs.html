@@ -34,18 +34,19 @@ codex plugin add workstamp@workstamp</code></pre>
 
 <h2 id="start">Getting started</h2>
 <pre><code>workstamp setup --from "Your business"
-workstamp client add acme ~/work/acme --rate 110 --email billing@acme.example
+workstamp client add acme --rate 110 --email billing@acme.example
 workstamp log
 workstamp make acme all</code></pre>
-<p>Sessions belong to a client by folder: everything recorded under that path counts for them. In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
+<p>When a session starts in a folder where Workstamp can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>); change any session's client with <code>assign</code> or in the app. In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> shows your hours and makes documents. Documents are written to <code>~/Workstamp/&lt;client&gt;/</code>.</p>
 
 <h2 id="commands">Commands</h2>
 <div class="scroll"><table class="stack">
 <tr><th>Command</th><th>What it does</th></tr>
 <tr><td><code>setup --from "Name" [--currency CAD] [--due-days 15]</code></td><td>Your name or business on invoices, currency and payment terms.</td></tr>
-<tr><td><code>client add &lt;name&gt; &lt;folder&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, and <code>--send-to-client</code>.</td></tr>
+<tr><td><code>client add &lt;name&gt; [--rate 110] [--email …]</code></td><td>Adds a client. Also <code>--timesheet</code>, <code>--report</code>, <code>--invoice</code> with <code>week</code>, <code>2weeks</code>, <code>month</code> or <code>off</code>, and <code>--send-to-client</code>.</td></tr>
 <tr><td><code>client &lt;name&gt; [options]</code></td><td>Changes a client. <code>client</code> alone lists them and their schedules.</td></tr>
-<tr><td><code>log [--client name] [--since 2026-12-01]</code></td><td>Recorded sessions with active time and summaries.</td></tr>
+<tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for; a new name adds the client. <code>--none</code>: not client work. <code>--clear</code>: forget your choice.</td></tr>
+<tr><td><code>log [--client name|none] [--since 2026-12-01]</code></td><td>Recorded sessions with who they are for, active time and summaries. <code>--client none</code>: the unassigned ones.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Shows or saves what a session was about, in your words.</td></tr>
 <tr><td><code>hours &lt;client&gt; [--period current|last|date]</code></td><td>Billable hours in a period.</td></tr>
 <tr><td><code>hours &lt;client&gt; &lt;session&gt; &lt;date&gt; &lt;hours|reset&gt;</code></td><td>Changes the billable hours of one entry.</td></tr>
@@ -79,7 +80,7 @@ workstamp make acme all</code></pre>
 
 <h2 id="professional">Workstamp Professional</h2>
 <p>US$29 a month, first 30 days free; a card is required to start, and you can cancel any time.</p>
-<p>Each computer syncs its work to your account: your settings, and one readable entry per session and day (times, hours, summary). The full session record is sent too, encrypted with a record key only you hold. Sessions outside a client's folder never leave the computer. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied.</p>
+<p>Each computer syncs its work to your account: your settings, and one readable entry per session and day (times, hours, summary, and who it is for). The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. When a period ends, the server makes the timesheet, work report and invoice from all your computers' work and emails them to you on each client's schedule, even when your computers are off. With <code>--send-to-client</code>, the client gets a copy 48 hours later, with you copied.</p>
 <pre><code>workstamp login you@example.com
 workstamp plan --start
 workstamp client acme --invoice month --send-to-client

@@ -16,7 +16,8 @@ import { createHash } from "node:crypto";
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-// Two sessions in Alderbrook's folder: Dec 8 (50 min) and Dec 9 (95 min), one elsewhere.
+// Two sessions in Alderbrook's folder: Dec 8 (50 min) and Dec 9 (95 min), one elsewhere, and one
+// more in Alderbrook's folder in January.
 function recordWork() {
   const home = mkdtempSync(join(tmpdir(), "ws-api-"));
   dirs.push(home);
@@ -24,16 +25,26 @@ function recordWork() {
   recordSession({ id: "alpha", cwd: "/work/alder/app", start: "2026-12-08T10:00:00-05:00", minutes: 50, files: ["src/cart.ts"] });
   recordSession({ id: "beta", cwd: "/work/alder/app", start: "2026-12-09T13:00:00-05:00", minutes: 95, files: ["src/api.ts"] });
   recordSession({ id: "gamma", cwd: "/work/other", start: "2026-12-09T09:00:00-05:00", minutes: 30 });
+  recordSession({ id: "delta", cwd: "/work/alder/app", start: "2027-01-05T10:00:00-05:00", minutes: 20 });
   return home;
+}
+
+const key = (e) => encodeURIComponent(e.key);
+const find = async (call, id, from = "2026-12-01", to = "2027-01-31") => (await call("GET", "/v1/entries", { from, to })).body.entries.find((e) => e.session.endsWith(id));
+
+// Alpha is chosen for Alderbrook; the other sessions in its folder follow it.
+async function chooseAlderbrook(call) {
+  assert.equal((await call("PUT", "/v1/clients/Alderbrook", {}, {})).status, 200);
+  const r = await call("PATCH", `/v1/entries/${key(await find(call, "alpha"))}`, {}, { client: "Alderbrook" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.client, r.body.clientHow], ["Alderbrook", "you"]);
+  return call;
 }
 
 const books = {
   async local() {
     recordWork();
-    const call = api(localBook(), { now: () => new Date("2026-12-14T15:00:00Z") });
-    const r = await call("PUT", "/v1/clients/Alderbrook", {}, { folders: ["/work/alder"] });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    return call;
+    return chooseAlderbrook(api(localBook(), { now: () => new Date("2026-12-14T15:00:00Z") }));
   },
   async account() {
     // The server keeps the entries each computer synced; take them from a recorded computer.
@@ -41,14 +52,12 @@ const books = {
     const store = memoryStore();
     const email = "maya@example.com";
     const rec = records({ store, blobs: memoryBlobs(), mail: async () => {}, now: () => Date.parse("2026-12-14T15:00:00Z"), sign: () => "x", signBytes: () => "x", stamp: async () => null, bad: (m) => new Error(m) });
-    await api(localBook())("PUT", "/v1/clients/Alderbrook", {}, { folders: ["/work/alder"] });
-    const raw = await localBook().recorded("2026-12-01", "2026-12-31");
-    assert.equal(raw.length, 2);
+    const raw = await localBook().recorded("2026-12-01", "2027-01-31");
+    assert.equal(raw.length, 4);
+    assert.ok(raw.every((e) => /^[0-9a-f]{16}$/.test(e.place) && !JSON.stringify(e).includes("/work")), "entries carry a hash of the folder, never the folder");
     const h = createHash("sha256").update(email).digest("hex");
-    await store.put(`entries#${h}#2026-12`, Object.fromEntries(raw.map((e) => [e.key, e])));
-    const call = api(rec.book(email), { now: () => new Date("2026-12-14T15:00:00Z") });
-    assert.equal((await call("PUT", "/v1/clients/Alderbrook", {}, {})).status, 200);
-    return call;
+    for (const m of ["2026-12", "2027-01"]) await store.put(`entries#${h}#${m}`, Object.fromEntries(raw.filter((e) => e.date.startsWith(m)).map((e) => [e.key, e])));
+    return chooseAlderbrook(api(rec.book(email), { now: () => new Date("2026-12-14T15:00:00Z") }));
   },
 };
 
@@ -128,7 +137,7 @@ for (const [where, open] of Object.entries(books)) {
       const call = await open();
       await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist", taxIds: [{ name: "GST/HST", number: "123456789 RT0001" }], taxes: [{ name: "GST", rate: 5 }, { name: "QST", rate: 9.975 }] });
       await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100, address: "1 Main St\nToronto ON", taxId: "987654321" });
-      const [a, b] = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2026-12-31" })).body.entries;
+      const [a, b] = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2026-12-31", client: "Alderbrook" })).body.entries;
       const extra = (await call("POST", "/v1/entries", {}, { client: "Alderbrook", date: "2026-12-10", hours: 0.5, description: "Call about the launch" })).body;
 
       const all = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", preview: true });
@@ -167,6 +176,46 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-11-01", to: "2026-11-30" })).status, 409);
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["poster"] })).status, 400);
       void extra;
+    });
+
+    test("who it is for: learned from your choices per place, unassigned when new or ambiguous, changeable", async () => {
+      const call = await open();
+      const who = async (id) => { const e = await find(call, id); return [e.client, e.clientHow]; };
+      assert.deepEqual(await who("beta"), ["Alderbrook", "auto"], "the same place as a session you chose");
+      assert.deepEqual(await who("delta"), ["Alderbrook", "auto"]);
+      assert.deepEqual(await who("gamma"), [null, null], "a new place stays unassigned");
+      const none = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2027-01-31", client: "none" })).body.entries;
+      assert.deepEqual(none.map((e) => e.session.split("-").pop()), ["gamma"]);
+
+      // Two clients chosen in one place: the rest of it is unassigned, until one choice is forgotten.
+      await call("PUT", "/v1/clients/Northwind", {}, {});
+      const beta = await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: "Northwind" });
+      assert.deepEqual([beta.body.client, beta.body.clientHow], ["Northwind", "you"]);
+      assert.deepEqual(await who("delta"), [null, null]);
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: null })).status, 200);
+      assert.deepEqual(await who("delta"), ["Alderbrook", "auto"]);
+
+      // Not client work, remembered as a choice.
+      const g = await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: false });
+      assert.deepEqual([g.body.client, g.body.clientHow], [false, "you"]);
+      assert.deepEqual(await who("gamma"), [false, "you"]);
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: "Nobody" })).status, 404);
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: 7 })).status, 400);
+    });
+
+    test("reassigning a session moves all its work, and documents follow", async () => {
+      const call = await open();
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      await call("PUT", "/v1/clients/Northwind", {}, { rate: 100 });
+      const hours = async (client) => (await call("POST", "/v1/documents", {}, { client, from: "2026-12-07", to: "2026-12-13", preview: true })).body.hours;
+      assert.equal(await hours("Alderbrook"), 2.25);
+      assert.equal(await hours("Northwind"), 0);
+      await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: "Northwind" });
+      assert.equal(await hours("Alderbrook"), 0.75);
+      assert.equal(await hours("Northwind"), 1.5);
+      const made = await call("POST", "/v1/documents", {}, { client: "Northwind", from: "2026-12-07", to: "2026-12-13", make: ["timesheet"] });
+      assert.equal(made.status, 200, JSON.stringify(made.body));
+      assert.equal(made.body.document.entries.length, 1);
     });
   });
 }

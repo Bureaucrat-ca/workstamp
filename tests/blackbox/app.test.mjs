@@ -20,7 +20,9 @@ before(async () => {
   u.record({ id: "alpha", cwd: folder, start: day(1), minutes: 50, files: ["src/cart.ts"] });
   u.record({ id: "beta", cwd: folder, start: day(2), minutes: 95, files: ["src/api.ts"] });
   assert.equal(u.ws("setup", "--from", "Maya Lindqvist").code, 0);
-  assert.equal(u.ws("client", "add", "Alderbrook", folder, "--rate", "100").code, 0);
+  assert.equal(u.ws("client", "add", "Alderbrook", "--rate", "100").code, 0);
+  assert.equal(u.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
+  u.record({ id: "gamma", cwd: u.work("elsewhere"), start: day(3), minutes: 30, files: ["notes.md"] });
   const port = await freePort();
   proc = spawn("node", [join(ROOT, "bin/workstamp.mjs"), "app", "--no-open", "--port", String(port)], { env: u.env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -119,6 +121,35 @@ test("settings: change the business name", async () => {
   await p.reload();
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Lindqvist Studio");
   assert.match(u.ws("setup").out, /Lindqvist Studio/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("who is this for: unassigned work comes first; a new client is named there; any entry's client can change", async () => {
+  const p = await page();
+  await p.goto(url);
+  const ask = p.locator("#w-ask-rows tr");
+  await ask.first().waitFor();
+  assert.equal(await ask.count(), 1, "only the session from a folder with no choice yet");
+  assert.equal(await p.locator("#w-rows tr").count(), 3, "beta followed alpha automatically");
+  assert.equal(await p.locator("#w-rows .tag:text-is('auto')").count(), 1);
+
+  await ask.first().getByLabel(/^Who is this for/).selectOption({ label: "New client…" });
+  await ask.first().getByLabel(/^New client,/).fill("Birchwood");
+  let r = saved(p, "PATCH");
+  await ask.first().getByRole("button", { name: "Add", exact: true }).click();
+  await r;
+  await p.waitForFunction(() => document.querySelector("#w-ask").hidden);
+  assert.equal(await p.locator("#w-rows tr").count(), 4);
+  assert.ok((await p.locator("#a-client option").allTextContents()).includes("Birchwood"), "the new client is everywhere");
+
+  // Its entry's client can change again: not client work.
+  const row = p.locator("#w-rows tr", { has: p.locator("option:checked", { hasText: "Birchwood" }) });
+  r = saved(p, "PATCH");
+  await row.getByLabel(/^Client,/).selectOption({ label: "Not client work" });
+  await r;
+  await p.waitForFunction(() => [...document.querySelectorAll("#w-rows select")].some((s) => s.selectedOptions[0]?.textContent === "Not client work"));
+  assert.match(u.ws("log").out, /not client/);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

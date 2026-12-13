@@ -34,8 +34,11 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   const t = server.now().getTime();
   u.record({ id: "s1", cwd: app, start: t - 4 * HOUR, minutes: 60, files: ["src/secret-pricing.ts"] });
   u.record({ id: "s2", cwd: app, start: t - 2.5 * HOUR, minutes: 45 }); // runs `npm test`
-  const added = u.ws("client", "add", "northwind", join(u.dir, "work/northwind"), "--rate", "110", "--email", "billing@northwind.test", "--send-to-client", "--timesheet", "week", "--report", "week", "--invoice", "week");
+  const personal = u.work("dotfiles");
+  u.record({ id: "s3", cwd: personal, start: t - 1 * HOUR, minutes: 20, files: ["zshrc"] }); // never assigned
+  const added = u.ws("client", "add", "northwind", "--rate", "110", "--email", "billing@northwind.test", "--send-to-client", "--timesheet", "week", "--report", "week", "--invoice", "week");
   assert.equal(added.code, 0, added.out);
+  assert.match(u.ws("assign", "claude-code-s1", "northwind").out, /: northwind$/m); // s2, in the same folder, follows
   assert.match(added.out, /110\/h/);
   assert.match(added.out, /to you and to billing@northwind\.test after 48 hours/);
   assert.match(u.ws("setup", "--from", "Lena Ortiz").out, /Lena Ortiz/);
@@ -56,23 +59,30 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   await startPlan(server, u);
   assert.match(u.ws("plan").out, /Workstamp Professional, free until \d{4}-\d\d-\d\d/);
 
-  // The first sync makes the record key and sends both sessions; the next has nothing new.
+  // The first sync makes the record key and sends every session, the unassigned one too; the next
+  // has nothing new.
   const first = u.ws("sync");
   assert.equal(first.code, 0, first.out);
   assert.match(first.out, /Made your record key/);
-  assert.match(first.out, /Sent 2 sessions/);
+  assert.match(first.out, /Sent 3 sessions/);
   assert.match(u.ws("sync").out, /up to date/);
   const code = recoveryCode(u.ws("key").out);
   assert.ok(code, "workstamp key shows the recovery code");
 
   // The server holds the records encrypted: no folder, file or command can be read in them.
   const blobs = await (await server.fake("/fake/blobs")).json();
-  assert.equal(blobs.length, 2);
+  assert.equal(blobs.length, 3);
   for (const b of blobs) {
     const bytes = Buffer.from(b.data, "base64");
     assert.ok(bytes.length > 100);
-    for (const leak of ["secret-pricing", "npm test", app, "northwind", "claude-code", '"ev"']) assert.ok(!bytes.includes(leak), "readable in the stored record: " + leak);
+    for (const leak of ["secret-pricing", "npm test", app, personal, "northwind", "claude-code", '"ev"']) assert.ok(!bytes.includes(leak), "readable in the stored record: " + leak);
   }
+  // What the server keeps readable has no folder: entries carry a hash of it, and who they are for
+  // comes from the choices synced with the settings.
+  const kept = JSON.stringify(await (await server.fake("/fake/store")).json());
+  for (const leak of [u.dir, "/work/", "dotfiles", "secret-pricing", "zshrc"]) assert.ok(!kept.includes(leak), "readable on the server: " + leak);
+  assert.match(kept, /"place":"[0-9a-f]{16}"/);
+  assert.match(kept, /"claude-code-s1":\{"client":"northwind"/);
   // The day entries did arrive: the account knows the client and its schedule.
   const st = u.ws("status");
   assert.equal(st.code, 0, st.out);
@@ -200,7 +210,7 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.equal(locked.code, 1);
   assert.match(locked.out, /recovery code/);
   assert.match(locked.out, /workstamp key --use/);
-  assert.equal((await (await server.fake("/fake/blobs")).json()).length, 2, "nothing sent without the key");
+  assert.equal((await (await server.fake("/fake/blobs")).json()).length, 3, "nothing sent without the key");
   laptop.ws("key", "--use", "0".repeat(52));
   assert.match(laptop.ws("sync").out, /isn't your account's/);
   assert.match(laptop.ws("key", "--use", code.toLowerCase()).out, /Record key saved/);
@@ -208,12 +218,15 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   const joined = laptop.ws("sync");
   assert.equal(joined.code, 0, joined.out);
   assert.match(joined.out, /Settings updated from your account/);
-  // The settings came over; the folder is this computer's own.
-  const here = laptop.ws("client", "add", "northwind", join(laptop.dir, "work/northwind"));
+  assert.match(joined.out, /Sent 1 session/);
+  assert.equal((await (await server.fake("/fake/blobs")).json()).length, 4);
+  // The settings came over; this computer's session is chosen for the client here.
+  const here = laptop.ws("client");
   assert.match(here.out, /110\/h/);
   assert.match(here.out, /billing@northwind\.test after 48 hours/);
-  assert.match(laptop.ws("sync").out, /Sent 1 session/);
-  assert.equal((await (await server.fake("/fake/blobs")).json()).length, 3);
+  assert.match(laptop.ws("log").out, /unassigned/);
+  assert.doesNotMatch(laptop.ws("assign", "latest", "northwind").out, /Added client/);
+  assert.match(laptop.ws("sync").out, /up to date/);
 
   // One timesheet, made by the server from both computers' work, with the changed hours.
   const sheet = laptop.ws("make", "northwind", "timesheet", "--period", firstWeek);
@@ -228,9 +241,10 @@ test("a freelancer records work, starts Professional, gets scheduled documents, 
   assert.match(sheetProof.out, /unchanged since: timesheet/);
   execFileSync("unzip", ["-tq", files(laptop, "northwind", "timesheet").find((f) => f.endsWith(".xlsx"))]);
 
-  // The first computer takes the newer settings and keeps its own folder.
+  // The first computer takes the newer settings: both computers' choices are kept.
   assert.match(u.ws("sync").out, /Settings updated from your account/);
-  assert.match(u.ws("client").out, new RegExp(join(u.dir, "work/northwind")));
+  const chosen = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "assignments.json"), "utf8"));
+  assert.deepEqual(Object.keys(chosen).sort(), ["claude-code-l1", "claude-code-s1"]);
 });
 
 test("plans end: cancel in the portal, and once the plan lapses nothing is delivered and paid commands stop; a second start has no free month", async () => {
@@ -238,7 +252,8 @@ test("plans end: cancel in the portal, and once the plan lapses nothing is deliv
   const u = user(server);
   const dir = u.work("acme");
   u.record({ id: "t1", cwd: dir, start: server.now().getTime() - 2 * HOUR, minutes: 40, files: ["a.ts"] });
-  u.ws("client", "add", "acme", dir, "--timesheet", "week");
+  u.ws("client", "add", "acme", "--timesheet", "week");
+  u.ws("assign", "latest", "acme");
   u.ws("setup", "--from", "Sam");
   await signIn(server, u, "sam@example.com");
   await startPlan(server, u);

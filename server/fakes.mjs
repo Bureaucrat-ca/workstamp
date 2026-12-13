@@ -6,6 +6,7 @@
 //   /fake/sent?to=          every email sent to that address: subjects and attachment names
 //   /fake/schedule          runs the daily delivery now (served by dev.mjs)
 //   /fake/blobs             the stored encrypted records: keys and sizes
+//   /fake/store             everything kept readable (accounts, entries), as stored
 //   /fake/checkout?id=      completes a fake Stripe Checkout and redirects to its success URL
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
@@ -102,6 +103,7 @@ export function installFakes() {
       r.value.data = d.slice(0, i) + (d[i] === "A" ? "B" : "A") + d.slice(i + 1);
       return json({ tampered: true });
     }
+    if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
     return false;

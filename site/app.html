@@ -17,7 +17,8 @@
 .app table input:not([type=checkbox]){padding:4px 8px;font-size:15px}
 .app td{vertical-align:middle}
 .app input:not([type=checkbox]),.app select{height:38px}
-.app table input:not([type=checkbox]){height:32px}
+.app table input:not([type=checkbox]),.app table select{height:32px}
+.app table select{padding:0 6px;font-size:15px}
 td.n,th.n{text-align:right;white-space:nowrap}
 .nw{white-space:nowrap}
 .desc{min-width:240px}
@@ -69,6 +70,15 @@ details>form{padding:0 12px 12px}
       <div><label for="w-client">Client</label><select id="w-client" data-clients="all"></select></div>
     </form>
     <p class="err" id="w-err" role="alert"></p>
+    <div id="w-ask" hidden>
+      <h2>Who is this for?</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th></tr></thead>
+          <tbody id="w-ask-rows"></tbody>
+        </table>
+      </div>
+    </div>
     <div class="scroll">
       <table>
         <thead><tr><th>Date</th><th>Client</th><th>Description</th><th class="n">Recorded</th><th class="n">Billed</th><th>Billable</th><th><span class="trap">Actions</span></th></tr></thead>

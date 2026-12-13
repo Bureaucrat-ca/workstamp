@@ -5,8 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
-import { rootOf, sessions, shortId } from "../lib/sessions.mjs";
-import { adjustments, clientOf, clients, firstLine, profile, saveAdjustments, saveClients, saveProfile, summaryOf, summaryPath, workOf } from "../lib/clients.mjs";
+import { placeOf, rootOf, sessions, shortId } from "../lib/sessions.mjs";
+import { adjustments, assignFolders, assignments, clients, firstLine, profile, saveAdjustments, saveAssignments, saveClients, saveProfile, summaryOf, summaryPath } from "../lib/clients.mjs";
+import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
 import { DOCS, SCHEDULES, entries, entryKey, periodEnd, periodStart, workText } from "../lib/deliver.mjs";
 import { make, periodName, resolvePeriod } from "../lib/run.mjs";
 import { scheduleOf } from "../lib/paperwork.mjs";
@@ -21,16 +22,22 @@ const HELP = `workstamp: your coding sessions, ready to invoice
 
 Set up once:
   workstamp setup --from "Your business" [--currency CAD] [--due-days 15]
-  workstamp client add <name> <folder> [--rate 110] [--email billing@client.com] [--send-to-client]
+  workstamp client add <name> [--rate 110] [--email billing@client.com] [--send-to-client]
                        [--timesheet week] [--report month] [--invoice month]   (week, 2weeks, month, off)
   workstamp client <name> [same options]      change a client
   workstamp client                            list clients and their schedules
+
+Who a session is for: your coding agent asks when a session starts in a new folder. Sessions in a
+folder where you always chose the same client get that client automatically (auto).
+  workstamp assign <session|latest> <client>  a new name adds the client
+  workstamp assign <session|latest> --none    not client work
+  workstamp assign <session|latest> --clear   forget your choice
 
 See and change your work in the browser:
   workstamp app [--port 8080] [--no-open]
 
 Every day:
-  workstamp log [--client name] [--since 2026-12-01]
+  workstamp log [--client name|none] [--since 2026-12-01]   none: unassigned
   workstamp summary <session|latest> [text]   what a session was about, in your words
   workstamp hours <client> [--period current|last|2026-12-01]
   workstamp hours <client> <session> <date> <hours|reset>    change billable hours
@@ -64,17 +71,25 @@ const fail = (msg) => { process.stderr.write(`workstamp: ${msg}\n`); process.exi
 const fmtDur = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "2-digit" });
 
+// Who each session is for (lib/book.mjs: clientFor): { client: name | false | null, clientHow }.
+function whoFor() {
+  clients(); // moves clients from folders to choices, once
+  const chosen = assignments(), known = learned(chosen);
+  return (s) => clientFor(s.id, placeOf(s.cwd), chosen, known);
+}
+const label = ({ client, clientHow }) => (client ? client : client === false ? "not client" : "unassigned") + (clientHow === "auto" ? " (auto)" : "");
+
 function pick({ client, since, until }) {
-  const all = clients();
-  return sessions({ since, until }).filter((s) => !client || clientOf(s.cwd, all) === client);
+  const who = whoFor();
+  return sessions({ since, until }).filter((s) => !client || who(s).client === (client === "none" ? null : client));
 }
 
 function log() {
   const list = pick({ client: flag("client"), since: flag("since"), until: flag("until") });
   if (!list.length) return console.log("No sessions recorded yet. Use your coding agent with the plugin installed, then run this again.");
-  const all = clients();
-  const rows = list.map((s) => [day(s.start), shortId(s), s.agent, fmtDur(s.active), clientOf(s.cwd, all) || "-", s.chain.ok ? "" : "BROKEN ", firstLine(summaryOf(s)) || `${s.tools} tool calls, ${s.files.length} files`]);
-  const w = [6, 8, 11, 7, 10];
+  const who = whoFor();
+  const rows = list.map((s) => [day(s.start), shortId(s), s.agent, fmtDur(s.active), label(who(s)), s.chain.ok ? "" : "BROKEN ", firstLine(summaryOf(s)) || `${s.tools} tool calls, ${s.files.length} files`]);
+  const w = [6, 8, 11, 7, 17];
   console.log(["DATE", "SESSION", "AGENT", "ACTIVE", "CLIENT"].map((h, i) => h.padEnd(w[i])).join("  ") + "  SUMMARY");
   for (const r of rows) console.log(r.slice(0, 5).map((c, i) => String(c).padEnd(w[i])).join("  ") + "  " + r[5] + r[6]);
   const total = list.reduce((a, s) => a + s.active, 0);
@@ -111,27 +126,46 @@ function clientOptions(c) {
 function describe(name, c) {
   const s = scheduleOf(c);
   const when = DOCS.map((d) => `${d} ${s[d] === "2weeks" ? "every 2 weeks" : s[d] === "off" ? "off" : "every " + s[d]}`).join(", ");
-  return `${name}  ${c.paths.join(", ")}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}`;
+  return `${name}${c.rate ? `  ${c.rate}/h` : ""}\n  ${when}\n  to you${c.sendToClient ? ` and to ${c.email} after 48 hours` : c.email ? ` (client: ${c.email})` : ""}`;
 }
 
 function client() {
   const all = clients();
-  const [sub, name, path] = args.slice(1);
+  const [sub, name, folder] = args.slice(1);
   if (sub === "add") {
-    if (!name || !path) fail("usage: workstamp client add <name> <folder> [--rate 110] [--email billing@client.com]");
-    const c = all[name] || { paths: [], opened: new Date().toISOString() };
-    all[name] = clientOptions({ ...c, paths: [...new Set([...c.paths, resolve(path)])] });
+    if (!name || name.startsWith("--")) fail("usage: workstamp client add <name> [--rate 110] [--email billing@client.com]");
+    all[name] = clientOptions(all[name] || { opened: new Date().toISOString() });
     saveClients(all);
+    // Older versions took a folder: its sessions become this client's.
+    if (folder && !folder.startsWith("--")) { const n = assignFolders([[name, resolve(folder)]]); console.log(`${n} session${n === 1 ? "" : "s"} in ${resolve(folder)} now for ${name}.`); }
     return console.log(describe(name, all[name]));
   }
   if (sub && sub !== "list") {
-    if (!all[sub]) fail(`no client ${sub}: workstamp client add ${sub} <folder>`);
+    if (!all[sub]) fail(`no client ${sub}: workstamp client add ${sub}`);
     all[sub] = clientOptions(all[sub]);
     saveClients(all);
     return console.log(describe(sub, all[sub]));
   }
   for (const [n, c] of Object.entries(all)) console.log(describe(n, c));
-  if (!Object.keys(all).length) console.log("No clients yet: workstamp client add <name> <folder>");
+  if (!Object.keys(all).length) console.log("No clients yet: workstamp client add <name>");
+}
+
+// Who a session is for: a client (added if new), not client work (--none), or back to what was
+// learned for its folder (--clear).
+function assignCmd() {
+  const none = has("none"), clear = has("clear");
+  const ref = args[1], name = args.slice(2).join(" ").trim();
+  if (!ref || (!none && !clear && !name)) fail("usage: workstamp assign <session|latest> <client> | --none | --clear");
+  const s = findSession(ref);
+  if (!s) fail(`no session ${ref}`);
+  const all = clients();
+  let client = clear ? undefined : null;
+  if (!none && !clear) {
+    try { client = clientName(name); } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
+    if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
+  }
+  saveAssignments(choose(assignments(), s.id, placeOf(s.cwd), client, new Date().toISOString()));
+  console.log(`${shortId(s)}: ${label(whoFor()(s))}`);
 }
 
 function findSession(ref) {
@@ -218,7 +252,8 @@ function hours() {
     return console.log(`${shortId(s)} on ${date}: ${value === "reset" ? "back to recorded time" : `${adj[key]} billable hours`}`);
   }
   const period = resolvePeriod(all[name], "invoice", spec);
-  const list = entries(sessions().filter((s) => clientOf(s.cwd, all) === name), period.from, period.until, adj, summaryOf);
+  const who = whoFor();
+  const list = entries(sessions().filter((s) => who(s).client === name), period.from, period.until, adj, summaryOf);
   console.log(`${name}, ${periodName(period)}${period.partial ? " (so far)" : ""}`);
   if (!list.length) return console.log("No work recorded in this period.");
   console.log("DATE        SESSION   RECORDED  BILLABLE  WORK");
@@ -256,7 +291,7 @@ function key() {
 async function status() {
   const { token } = await planToken();
   const { config, ledger } = await call("GET", "/api/status", null, token);
-  if (!config || !Object.keys(config.clients).length) return console.log("No clients on your account yet: workstamp client add <name> <folder>, then workstamp sync");
+  if (!config || !Object.keys(config.clients).length) return console.log("No clients on your account yet: workstamp client add <name>, then workstamp sync");
   for (const [name, c] of Object.entries(config.clients)) {
     console.log(`${name}${c.sendToClient && c.email ? ` (copies to ${c.email})` : ""}`);
     for (const doc of DOCS) {
@@ -393,7 +428,7 @@ async function app() {
   await new Promise(() => {});
 }
 
-const commands = { log, client, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
+const commands = { log, client, assign: assignCmd, setup, summary, hours, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstamp.mjs") || process.argv[1]?.endsWith("/workstamp")) {
   const cmd = commands[args[0]];
