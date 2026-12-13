@@ -118,7 +118,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   async function getConfig(email) {
     const a = await account(email);
-    // The documents made on the account, without who they went to: workstub earnings counts the
+    // The documents made on the account, without who they went to: earnings counts the
     // invoices on each computer, offline.
     const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }));
     return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [], documents };
@@ -327,7 +327,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
         doc.approved = { at, ...(by ? { by } : {}), receipt };
         await saveAccount(a);
         await mail(a.email, `${p.client} approved ${what}`, [`${p.client} approved ${what} (${when})${by ? `, as ${by}` : ""}, on ${at.slice(0, 16).replace("T", " ")} UTC.`, "",
-          "Workstub signed the approval with the hashes of the files you sent and had it timestamped independently. It is listed with your documents: workstub documents", "", "Workstub · workstub.dev"].join("\n"));
+          "Workstub signed the approval with the hashes of the files you sent and had it timestamped independently. It is listed with your documents in the app.", "", "Workstub · workstub.dev"].join("\n"));
       }
       return view();
     }

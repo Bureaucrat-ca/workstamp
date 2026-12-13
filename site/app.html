@@ -70,8 +70,8 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
   <nav aria-label="Main"><a href="/app" aria-current="page">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
-  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
-  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Get Professional</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Get Professional</a></div></details>
 </div></header>
 <main id="main" class="wrap app">
 <div id="gate" class="gate" hidden>
@@ -82,8 +82,8 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
     <p class="muted">All your computers' work, from anywhere: make and send documents, manage clients and schedules.</p>
     <a class="btn btn-primary" id="gate-link" href="/account">Sign in</a>
   </div>
-  <p class="muted">Free, without the app: <code>workstub log</code>, <code>workstub entries</code>, <code>workstub earnings</code> and your agent through the plugin.</p>
-  <p class="muted">Not installed yet? <a href="/#install">Install Workstub</a>, or <a href="/#demo">see what it does with sample data</a>.</p>
+  <p class="muted">Free, without the app: ask your agent for your hours, earnings and clients through the Workstub plugin, and preview your documents. <span data-price="19" data-currency="USD">US$19</span> a month, cancel anytime; your records stay yours.</p>
+  <p class="muted">Not installed yet? <a href="/docs#install">Install the plugin</a>, or <a href="/#demo">see what it does with sample data</a>.</p>
 </div>
 <div id="ui" hidden>
   <section id="earn" class="earn" aria-label="Earnings" hidden></section>
@@ -179,11 +179,11 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
       <div class="grid"><div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div></div>
       <fieldset><legend>Amounts</legend>
         <label><input type="checkbox" id="s-hide" name="hideAmounts"> Hide amounts</label>
-        <p class="small muted">Money shows as •••• at the top of the app, in <code>workstub earnings</code> and in the status line, for when others can see your screen.</p>
+        <p class="small muted">Money shows as •••• at the top of the app, in your agent's earnings and in the status line, for when others can see your screen.</p>
       </fieldset>
       <fieldset><legend>Chats</legend>
         <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
-        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them with <code>workstub setup --keep-chats off --delete-chats</code>.</p>
+        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them; write to <a href="mailto:support@workstub.dev">support@workstub.dev</a> or delete your account to remove them.</p>
       </fieldset>
       <div class="actions"><button class="btn-primary">Save</button><span class="status" role="status"></span></div>
       <p class="err" role="alert"></p>
@@ -191,7 +191,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
 
     <h2>Recovery code</h2>
     <div id="s-recovery">
-      <p class="small muted">Your record key's recovery code is kept only on your computers; Workstub never has it. See it on a computer that syncs with <code>workstub key</code>. Lost it, with no computer still syncing? <code>workstub key --new</code> starts over with a new key; backups made with the old one are deleted.</p>
+      <p class="small muted">Your record key's recovery code is kept only on your computers; Workstub never has it. Ask your agent on a computer that syncs to show it (the plugin runs <code>workstub key</code>). Lost it, with no computer still syncing? <code>workstub key --new</code>, run the same way, starts over with a new key; backups made with the old one are deleted.</p>
     </div>
 
     <h2>Clients</h2>

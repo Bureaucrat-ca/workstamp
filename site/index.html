@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workstub: timesheets and invoices from your coding sessions</title>
-<meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions on your computer, and a command line tool and app that turn them into timesheets, work reports and invoices.">
+<meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions, with a free account for your hours and earnings, and Workstub Professional to make and send your timesheets, work reports and invoices.">
 <meta property="og:title" content="Workstub">
 <meta property="og:description" content="Timesheets and invoices from your coding sessions.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -33,7 +33,9 @@
 .how b{display:block;color:var(--ink);font-size:17px}
 .how b::before{counter-increment:how;content:"0" counter(how) "  ";color:var(--accent);font-variant-numeric:tabular-nums}
 .how span{color:var(--muted);font-size:15px}
-.how .pro-tag{font-size:12px;font-weight:600;background:var(--mint);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.how .pro-tag,.how .free-tag{font-size:12px;font-weight:600;background:var(--mint);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.how .free-tag{background:#eef1ef;color:var(--ink)}
+.demo .tool{margin-top:8px}
 
 /* Demo */
 .band{background:var(--subtle);border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-top:72px;padding:64px 0}
@@ -177,27 +179,27 @@ section.block.band{padding:64px 0}
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
   <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
-  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
-  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Get Professional</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Get Professional</a></div></details>
 </div></header>
 
 <main id="main">
 <div class="wrap hero">
   <div>
-    <h1>Timesheets and invoices from your coding sessions.</h1>
-    <p class="lead">Record your Claude Code and Codex work. Turn it into client-ready paperwork.</p>
+    <h1>Track your work for free. Put your paperwork on autopilot.</h1>
+    <p class="lead">Workstub records your Claude Code and Codex sessions. Your agent shows your hours and earnings; Professional turns them into timesheets, work reports and invoices.</p>
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="#install">Install for free</a>
       <a class="btn btn-outline btn-lg" href="#demo">View demo</a>
-      <p class="note">Free and open source, no account needed. <a href="https://github.com/bureaucrat-ca/workstub"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg> View on GitHub</a></p>
+      <p class="note">Free account, no card. Open-source recorder. <a href="https://github.com/bureaucrat-ca/workstub"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg> View on GitHub</a></p>
     </div>
   </div>
-  <img class="hero-art" src="/art/hero.svg" width="640" height="440" fetchpriority="high" alt="A laptop showing workstub log with three recorded pieces of work, and arrows from it to a timesheet (XLSX), a work report (PDF) and an invoice (PDF).">
+  <img class="hero-art" src="/art/hero.svg" width="640" height="440" fetchpriority="high" alt="A laptop showing three recorded pieces of work, and arrows from it to a timesheet (XLSX), a work report (PDF) and an invoice (PDF).">
 </div>
 
 <section class="block" id="install" aria-labelledby="install-h"><div class="wrap">
   <h2 id="install-h">Install for free</h2>
-  <p class="intro">Two parts: a plugin that records your sessions, and the <code>workstub</code> command that turns them into documents. Neither needs Node.js.</p>
+  <p class="intro">Add the plugin, then sign in. Nothing else to install, and no Node.js.</p>
   <div class="setup">
     <div class="step">
       <h3><span class="num" aria-hidden="true">1</span>Add the plugin to your agent</h3>
@@ -218,12 +220,12 @@ section.block.band{padding:64px 0}
       </div>
       <p class="small muted">Recording starts with your next session.</p>
     </div>
-    <div class="step" data-agent="cli">
-      <h3><span class="num" aria-hidden="true">2</span>Install the command</h3>
-      <p class="small muted">In a terminal:</p>
-      <div class="cmd"><code>curl -fsSL https://workstub.dev/install.sh | sh</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
-      <p class="small muted">It downloads the binary for your system from GitHub, checks it against the release's <code>SHA256SUMS</code> and puts it in <code>~/.local/bin</code>.</p>
-      <p class="req"><span>macOS, Linux, Windows with Git Bash</span><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="/docs#install">Install guide</a></p>
+    <div class="step">
+      <h3><span class="num" aria-hidden="true">2</span>Sign in</h3>
+      <p class="small muted">Ask your agent:</p>
+      <div class="cmd"><code>Sign Workstub in on this computer.</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
+      <p class="small muted">Your browser opens; sign in with Google or a code by email. A free account, no card. Your sessions then sync to it from every computer you sign in.</p>
+      <p class="req"><span>macOS, Linux, Windows</span><a href="/docs#install">Install guide</a></p>
     </div>
   </div>
 </div></section>
@@ -231,79 +233,43 @@ section.block.band{padding:64px 0}
 <section class="block" aria-labelledby="how-h"><div class="wrap">
   <h2 id="how-h" class="vh">How it works</h2>
   <ol class="how">
-    <li><b>Record</b><span>The plugin logs each session on your computer.</span></li>
-    <li><b>Organize</b><span>Say who it was for. Check and change the hours.</span></li>
-    <li><b>Generate</b><span>Timesheet, work report and invoice, free.</span></li>
+    <li><b>Record</b><span class="free-tag">Free</span><span>The plugin logs each session on your computer.</span></li>
+    <li><b>Organize</b><span class="free-tag">Free</span><span>Say who it was for. Check the hours and what you've earned.</span></li>
+    <li><b>Generate</b><span class="pro-tag">Professional</span><span>Timesheet, work report and invoice, with a proof.</span></li>
     <li><b>Deliver</b><span class="pro-tag">Professional</span><span>Emailed on each client's schedule.</span></li>
   </ol>
 </div></section>
 
 <section class="block band" id="demo" aria-labelledby="demo-h"><div class="wrap">
   <h2 id="demo-h">Ask your agent. See the result.</h2>
-  <p class="intro">Your agent runs the <code>workstub</code> command for you, or you type it yourself.</p>
+  <p class="intro">Your agent works on your Workstub account through its MCP server. Each answer below names the tool it used.</p>
   <p class="sample-label">Sample data from a real run of the current release. The freelancer and client are made up.</p>
-  <!-- demo:start (made by demo.py from real command output) -->
-  <div class="tabs pills" role="tablist" aria-label="Example"><button type="button" role="tab" id="dt-assign" aria-controls="demo-assign" aria-selected="true">Assign a client</button><button type="button" role="tab" id="dt-add" aria-controls="demo-add" aria-selected="false">Add a meeting</button><button type="button" role="tab" id="dt-edit" aria-controls="demo-edit" aria-selected="false">Change hours</button><button type="button" role="tab" id="dt-make" aria-controls="demo-make" aria-selected="false">Make documents</button></div>
+  <!-- demo:start (tables made by tools/samples/demo.py from the sample dataset) -->
+  <div class="tabs pills" role="tablist" aria-label="Example"><button type="button" role="tab" id="dt-assign" aria-controls="demo-assign" aria-selected="true">Assign a client</button><button type="button" role="tab" id="dt-add" aria-controls="demo-add" aria-selected="false">Add a meeting</button><button type="button" role="tab" id="dt-edit" aria-controls="demo-edit" aria-selected="false">Change hours</button><button type="button" role="tab" id="dt-make" aria-controls="demo-make" aria-selected="false">Make documents</button><button type="button" role="tab" id="dt-earn" aria-controls="demo-earn" aria-selected="false">Earnings</button></div>
   <div class="demo">
     <div role="tabpanel" id="demo-assign" aria-labelledby="dt-assign" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>That session was for Alderbrook.</q></div>
-      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>s_cca514 is for Alderbrook. Later sessions in the same folder follow it (<i>auto</i>).</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th class="n opt">Active</th><th>Client</th></tr></thead><tbody><tr><td class="nw">Nov 2</td><td>Fixed cart totals rounding wrong for items sold by weight</td><td class="n opt">1h 44m</td><td class="nw">Alderbrook</td></tr><tr><td class="nw">Nov 3</td><td>Added a CSV export of daily orders for the bookkeeper</td><td class="n opt">1h 16m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 5</td><td>Product pages load about twice as fast on phones</td><td class="n opt">1h 32m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 9</td><td>Stock levels sync from the warehouse every 15 minutes</td><td class="n opt">2h 13m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 10</td><td>Tidied the README after the export change</td><td class="n opt">0h 46m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr></tbody></table></div><p class="foot">4 more sessions, all <i>auto</i>. 9 sessions · 12h 57m active.</p></div>
-      <details class="raw"><summary>Show the command and its output</summary><pre class="term" tabindex="0" aria-label="Terminal: assign a client"><span class="ps">$</span> <span class="cm">workstub assign s_cca514 Alderbrook</span>
-s_cca514: Alderbrook
-
-<span class="ps">$</span> <span class="cm">workstub log --since 2026-11-01</span>
-DATE    SESSION   AGENT        ACTIVE   CLIENT             SUMMARY
-Nov 02  s_cca514  claude-code  1h 44m   Alderbrook         Fixed cart totals rounding wrong for items sold by weight
-Nov 03  s_700e39  claude-code  1h 16m   Alderbrook (auto)  Added a CSV export of daily orders for the bookkeeper
-Nov 05  s_e99f56  claude-code  1h 32m   Alderbrook (auto)  Product pages load about twice as fast on phones
-Nov 09  s_e89746  claude-code  2h 13m   Alderbrook (auto)  Stock levels sync from the warehouse every 15 minutes
-Nov 10  s_85b4d2  claude-code  0h 46m   Alderbrook (auto)  Tidied the README after the export change
-Nov 12  s_4bbf47  claude-code  1h 01m   Alderbrook (auto)  Customers can choose a pickup time at checkout
-Nov 17  s_ec14e2  claude-code  1h 28m   Alderbrook (auto)  Partial refunds no longer refund the shipping twice
-Nov 19  s_7b597a  claude-code  1h 59m   Alderbrook (auto)  Gift cards can be used together with discount codes
-Nov 24  s_24e56b  claude-code  0h 58m   Alderbrook (auto)  Fixed order emails showing the wrong store hours
-9 sessions · 12h 57m active · root 6f7dce1795ef</pre></details>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>s_cca514 is for Alderbrook. Later sessions in the same folder follow it (<i>auto</i>).</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th class="n opt">Active</th><th>Client</th></tr></thead><tbody><tr><td class="nw">Nov 2</td><td>Fixed cart totals rounding wrong for items sold by weight</td><td class="n opt">1h 44m</td><td class="nw">Alderbrook</td></tr><tr><td class="nw">Nov 3</td><td>Added a CSV export of daily orders for the bookkeeper</td><td class="n opt">1h 16m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 5</td><td>Product pages load about twice as fast on phones</td><td class="n opt">1h 32m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 9</td><td>Stock levels sync from the warehouse every 15 minutes</td><td class="n opt">2h 13m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr><tr><td class="nw">Nov 10</td><td>Tidied the README after the export change</td><td class="n opt">0h 46m</td><td class="nw">Alderbrook <span class=tag>auto</span></td></tr></tbody></table></div><p class="foot">4 more sessions, all <i>auto</i>. 9 sessions · 12h 57m active.</p><p class="foot tool">Tool: <code>update_entry</code></p></div>
     </div>
     <div role="tabpanel" id="demo-add" aria-labelledby="dt-add" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>Add a one-hour planning call with Alderbrook on November 20, about the holiday sale.</q></div>
-      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Added to Alderbrook's November.</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th>Client</th><th class="n">Billed</th></tr></thead><tbody><tr class="hl"><td class="nw">Nov 20</td><td>Planning call for the holiday sale <span class="tag">added by hand</span></td><td>Alderbrook</td><td class="n">1.00</td></tr></tbody></table></div></div>
-      <details class="raw"><summary>Show the command and its output</summary><pre class="term" tabindex="0" aria-label="Terminal: add a meeting"><span class="ps">$</span> <span class="cm">workstub add --date 2026-11-20 --hours 1 --description &quot;Planning call for the holiday sale&quot; --client Alderbrook</span>
-Added m_30e1cf9f1c93: 2026-11-20, 1.00 h, Alderbrook: Planning call for the holiday sale</pre></details>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Added to Alderbrook's November.</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th>Client</th><th class="n">Billed</th></tr></thead><tbody><tr class="hl"><td class="nw">Nov 20</td><td>Planning call for the holiday sale <span class="tag">added by hand</span></td><td>Alderbrook</td><td class="n">1.00</td></tr></tbody></table></div><p class="foot tool">Tool: <code>add_entry</code></p></div>
     </div>
     <div role="tabpanel" id="demo-edit" aria-labelledby="dt-edit" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>Don't bill the README tidy-up.</q></div>
-      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Left off the bill. Recorded time kept.</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th class="n opt">Recorded</th><th class="n">Billed</th></tr></thead><tbody><tr><td class="nw">Nov 2</td><td>Fixed cart totals rounding wrong for items sold by weight</td><td class="n opt">1h 44m</td><td class="n">1.75</td></tr><tr><td class="nw">Nov 3</td><td>Added a CSV export of daily orders for the bookkeeper</td><td class="n opt">1h 16m</td><td class="n">1.25</td></tr><tr><td class="nw">Nov 5</td><td>Product pages load about twice as fast on phones</td><td class="n opt">1h 32m</td><td class="n">1.50</td></tr><tr><td class="nw">Nov 9</td><td>Stock levels sync from the warehouse every 15 minutes</td><td class="n opt">2h 13m</td><td class="n">2.25</td></tr><tr class=hl><td class="nw">Nov 10</td><td>Tidied the README after the export change <span class=tag>not billed, changed by you</span></td><td class="n opt">0h 46m</td><td class="n">0.00</td></tr><tr><td class="nw">Nov 12</td><td>Customers can choose a pickup time at checkout</td><td class="n opt">1h 01m</td><td class="n">1.00</td></tr><tr><td class="nw">Nov 17</td><td>Partial refunds no longer refund the shipping twice</td><td class="n opt">1h 28m</td><td class="n">1.50</td></tr><tr><td class="nw">Nov 19</td><td>Gift cards can be used together with discount codes</td><td class="n opt">1h 59m</td><td class="n">2.00</td></tr><tr><td class="nw">Nov 20</td><td>Planning call for the holiday sale</td><td class="n opt">by hand</td><td class="n">1.00</td></tr><tr><td class="nw">Nov 24</td><td>Fixed order emails showing the wrong store hours</td><td class="n opt">0h 58m</td><td class="n">1.00</td></tr></tbody><tfoot><tr><td></td><td>10 entries, at CAD 120.00 an hour</td><td class="opt"></td><td class="n">13.25 h</td></tr></tfoot></table></div><p class="foot">CAD 1,590.00 before tax. The recorded time is kept; only what&#8217;s billed changes.</p></div>
-      <details class="raw"><summary>Show the command and its output</summary><pre class="term" tabindex="0" aria-label="Terminal: change billed hours"><span class="ps">$</span> <span class="cm">workstub edit s_85b4d2 --not-billable</span>
-s_85b4d2    2026-11-10  Alderbrook (auto)   0.75* (not billable) Tidied the README after the export change
-
-<span class="ps">$</span> <span class="cm">workstub hours Alderbrook --period last</span>
-Alderbrook, Nov 1, 2026 to Nov 30, 2026
-DATE        SESSION   RECORDED  BILLABLE  WORK
-2026-11-02  s_cca514    1h 44m      1.75  Fixed cart totals rounding wrong for items sold by weight
-2026-11-03  s_700e39    1h 16m      1.25  Added a CSV export of daily orders for the bookkeeper
-2026-11-05  s_e99f56    1h 32m      1.50  Product pages load about twice as fast on phones
-2026-11-09  s_e89746    2h 13m      2.25  Stock levels sync from the warehouse every 15 minutes
-2026-11-10  s_85b4d2    0h 46m      0.00* Tidied the README after the export change
-2026-11-12  s_4bbf47    1h 01m      1.00  Customers can choose a pickup time at checkout
-2026-11-17  s_ec14e2    1h 28m      1.50  Partial refunds no longer refund the shipping twice
-2026-11-19  s_7b597a    1h 59m      2.00  Gift cards can be used together with discount codes
-2026-11-20  by hand                 1.00  Planning call for the holiday sale
-2026-11-24  s_24e56b    0h 58m      1.00  Fixed order emails showing the wrong store hours
-10 entries · 13.25 billable hours · 1590.00 · * changed by you
-Change one: workstub edit &lt;session&gt; --hours &lt;hours&gt;</pre></details>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Left off the bill. Recorded time kept.</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Date</th><th>Work</th><th class="n opt">Recorded</th><th class="n">Billed</th></tr></thead><tbody><tr><td class="nw">Nov 2</td><td>Fixed cart totals rounding wrong for items sold by weight</td><td class="n opt">1h 44m</td><td class="n">1.75</td></tr><tr><td class="nw">Nov 3</td><td>Added a CSV export of daily orders for the bookkeeper</td><td class="n opt">1h 16m</td><td class="n">1.25</td></tr><tr><td class="nw">Nov 5</td><td>Product pages load about twice as fast on phones</td><td class="n opt">1h 32m</td><td class="n">1.50</td></tr><tr><td class="nw">Nov 9</td><td>Stock levels sync from the warehouse every 15 minutes</td><td class="n opt">2h 13m</td><td class="n">2.25</td></tr><tr class=hl><td class="nw">Nov 10</td><td>Tidied the README after the export change <span class=tag>not billed, changed by you</span></td><td class="n opt">0h 46m</td><td class="n">0.00</td></tr><tr><td class="nw">Nov 12</td><td>Customers can choose a pickup time at checkout</td><td class="n opt">1h 01m</td><td class="n">1.00</td></tr><tr><td class="nw">Nov 17</td><td>Partial refunds no longer refund the shipping twice</td><td class="n opt">1h 28m</td><td class="n">1.50</td></tr><tr><td class="nw">Nov 19</td><td>Gift cards can be used together with discount codes</td><td class="n opt">1h 59m</td><td class="n">2.00</td></tr><tr><td class="nw">Nov 20</td><td>Planning call for the holiday sale</td><td class="n opt">by hand</td><td class="n">1.00</td></tr><tr><td class="nw">Nov 24</td><td>Fixed order emails showing the wrong store hours</td><td class="n opt">0h 58m</td><td class="n">1.00</td></tr></tbody><tfoot><tr><td></td><td>10 entries, at CAD 120.00 an hour</td><td class="opt"></td><td class="n">13.25 h</td></tr></tfoot></table></div><p class="foot">CAD 1,590.00 before tax. The recorded time is kept; only what&#8217;s billed changes.</p><p class="foot tool">Tool: <code>update_entry</code></p></div>
     </div>
     <div role="tabpanel" id="demo-make" aria-labelledby="dt-make" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>Make Alderbrook's timesheet, report and invoice for November.</q></div>
-      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Three documents, written to <code>~/Workstub/Alderbrook/</code>.</span></p><ul class="made"><li><span class="t x" aria-hidden="true">XLSX</span><a href="/samples/timesheet.xlsx">timesheet-Alderbrook-2026-11-01.xlsx</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/work-report.pdf">report-Alderbrook-2026-11-01.pdf</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/invoice.pdf">invoice-2026-0001.pdf</a></li><li><span class="t j" aria-hidden="true">JSON</span><span>invoice-2026-0001.json</span><span class="muted small">for <code>workstub verify</code></span></li></ul><p class="foot">With Professional, add <code>--send me</code> or <code>--send client</code> to email them.</p></div>
-      <details class="raw"><summary>Show the command and its output</summary><pre class="term" tabindex="0" aria-label="Terminal: make documents"><span class="ps">$</span> <span class="cm">workstub make Alderbrook all --period last</span>
-~/Workstub/Alderbrook/timesheet/timesheet-Alderbrook-2026-11-01.xlsx
-~/Workstub/Alderbrook/report/report-Alderbrook-2026-11-01.pdf
-~/Workstub/Alderbrook/invoice/invoice-2026-0001.pdf
-~/Workstub/Alderbrook/invoice/invoice-2026-0001.json</pre></details>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Three documents, made on your account and downloaded.</span></p><ul class="made"><li><span class="t x" aria-hidden="true">XLSX</span><a href="/samples/timesheet.xlsx">timesheet-Alderbrook-2026-11-01.xlsx</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/work-report.pdf">report-Alderbrook-2026-11-01.pdf</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/invoice.pdf">invoice-2026-0001.pdf</a></li></ul><p class="foot">Professional. Ask to email them to you or the client. Without Professional, you get the same documents to look at, marked PREVIEW, and a link to upgrade.</p><p class="foot tool">Tool: <code>make_documents</code></p></div>
+    </div>
+    <div role="tabpanel" id="demo-earn" aria-labelledby="dt-earn" class="demo-panel">
+      <div class="ask"><span class="eyebrow">You ask your agent</span><q>How much have I made this month?</q></div>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>November so far, on Nov 24.</span></p><div class="scroll"><table class="sheet"><thead><tr><th>Client</th><th class="n">Today</th><th class="n">November</th><th class="n">Unbilled</th></tr></thead><tbody><tr><td>Alderbrook</td><td class="n">1.00 h</td><td class="n">13.25 h</td><td class="n">CAD 1,590.00</td></tr></tbody></table></div><p class="foot">Free. In Claude Code&#8217;s status line too: <code>Today 1 h · $120.00 │ Nov 13.25 h · $1,590.00 unbilled</code></p><p class="foot tool">Tool: <code>earnings</code></p></div>
     </div>
   </div>
   <!-- demo:end -->
-  <p class="also">The command line, the app at workstub.dev/app, your agent through the <a href="/docs#mcp">MCP server</a> and the <a href="/docs#api">API</a> all work on the same records. <a href="/docs#commands">All commands</a></p>
+  <p class="also">Your agent through the <a href="/docs#mcp">MCP server</a>, the <a href="/docs#api">API</a> and, with Professional, the app at workstub.dev/app all work on the same account. <a href="/docs#ask">What to ask</a></p>
 </div></section>
 
 <section class="block" id="documents" aria-labelledby="docs-h"><div class="wrap">
@@ -338,7 +304,7 @@ Change one: workstub edit &lt;session&gt; --hours &lt;hours&gt;</pre></details>
   <ul class="doc-facts">
     <li><b>You decide what's billed.</b>Recorded hours are a starting point. Change any entry, add work by hand, or leave it off.</li>
     <li><b>Checkable by anyone.</b>Professional documents carry a hidden proof anyone can check at <a href="/verify">workstub.dev/verify</a>: made by Workstub, unchanged since.</li>
-    <li><b>Not a judgment of the work.</b>A proof doesn't show the hours are right. These samples come from the free tool, so they carry none.</li>
+    <li><b>Not a judgment of the work.</b>A proof doesn't show the hours are right. These samples are made up, so they carry none.</li>
   </ul>
 </div></section>
 
@@ -354,7 +320,7 @@ Change one: workstub edit &lt;session&gt; --hours &lt;hours&gt;</pre></details>
         <dt>Every</dt><dd><div class="opts"><span>week</span><span>two weeks</span><span class="on">month</span></div></dd>
         <dt>Sent to</dt><dd>You, when the period ends</dd>
         <dt>Client copy</dt><dd>48 hours later, after you've checked it, with a Review and approve link</dd>
-        <dt>Any time</dt><dd>Send to you or the client from the command line, the app or your agent</dd>
+        <dt>Any time</dt><dd>Send to you or the client from the app or your agent</dd>
       </dl>
       <div class="mail">
         <p class="hdr"><b>Workstub: Alderbrook, timesheet, report, invoice for Nov 1, 2026 to Nov 30, 2026</b></p>
@@ -364,7 +330,7 @@ Change one: workstub edit &lt;session&gt; --hours &lt;hours&gt;</pre></details>
 - Report, Nov 1, 2026 to Nov 30, 2026
 - Invoice, Nov 1, 2026 to Nov 30, 2026
 
-Check the hours, change any with: workstub hours Alderbrook
+Check the hours, and change any in the app (workstub.dev/app) or by asking your agent.
 Then forward these to your client, or let Workstub send them to billing@alderbrook.example in 48 hours.</pre>
         <div class="chips" aria-label="Attachments"><span>timesheet-Alderbrook-2026-11-01.xlsx</span><span>report-Alderbrook-2026-11-01.pdf</span><span>invoice-2026-0001.pdf</span></div>
       </div>
@@ -378,29 +344,31 @@ Then forward these to your client, or let Workstub send them to billing@alderbro
     <div class="plan">
       <h3>Free</h3>
       <p class="amount">$0</p>
-      <p class="terms">Open source. No account.</p>
+      <p class="terms">A free account. No card.</p>
       <ul>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Records Claude Code and Codex sessions on your computer</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Timesheets, work reports and invoices with <code>workstub make</code></span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>English, French or Spanish; your taxes and terms</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Works offline</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Syncs every computer you sign in to your account</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Your hours and earnings through your agent, the API and Claude Code&#8217;s status line</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Previews of your timesheet, report and invoice, marked PREVIEW</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Export or delete everything any time</span></li>
       </ul>
       <a class="btn btn-outline btn-lg" href="#install">Install for free</a>
     </div>
     <div class="plan paid">
       <h3>Professional</h3>
       <p class="amount"><span data-price="19" data-currency="USD">US$19</span><small> / month</small></p>
-      <p class="terms">First 30 days free. Card required to start; cancel any time.</p>
+      <p class="terms">Charged monthly from the day you start. Cancel anytime; your records stay yours.</p>
       <ul>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Everything in Free</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Sync from all your computers</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Timesheets, work reports and invoices, in English, French or Spanish, with your taxes and terms</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>A proof in each document that anyone can check</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Scheduled email delivery, per client: every week, two weeks or month</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Send documents any time; optional client copy after a 48-hour review</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Client sign-off with a Review and approve link</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The app at workstub.dev, the MCP server and the API</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>A proof in each document that anyone can check</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The app at workstub.dev/app</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Optional encrypted backup of each session&#8217;s chat</span></li>
       </ul>
-      <a class="btn btn-primary btn-lg" href="/account" data-track="trial_click">Start free trial</a>
+      <a class="btn btn-primary btn-lg" href="/account" data-track="trial_click">Get Professional</a>
     </div>
   </div>
 </div></section>
@@ -408,8 +376,8 @@ Then forward these to your client, or let Workstub send them to billing@alderbro
 <section class="block" aria-labelledby="trust-h"><div class="wrap">
   <h2 id="trust-h">Built for your work, not your data.</h2>
   <div class="trust">
-    <div><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg><b>MIT open source</b><p>Read every line of the recorder and the command.</p><a href="https://github.com/bureaucrat-ca/workstub">Source on GitHub</a></div>
-    <div><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg><b>Recorded on your computer</b><p>Plain files in <code>~/.workstub</code>. No prompts, code or file contents. With Professional, entries sync; full records go encrypted with a key only you hold.</p><a href="/privacy">Privacy</a></div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg><b>MIT open source</b><p>Read every line of the recorder and the plugin.</p><a href="https://github.com/bureaucrat-ca/workstub">Source on GitHub</a></div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg><b>Recorded on your computer</b><p>Plain files in <code>~/.workstub</code>. No prompts, code or file contents. Signed in, they sync to your account: full records encrypted with a key only you hold, and the day entries your hours are counted from.</p><a href="/privacy">Privacy</a></div>
     <div><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><b>Independently timestamped</b><p>Professional documents are signed by Workstub and timestamped by an outside authority.</p><a href="/verify">Verify a document</a></div>
   </div>
 </div></section>
@@ -418,10 +386,11 @@ Then forward these to your client, or let Workstub send them to billing@alderbro
   <h2 id="faq-h">Questions</h2>
   <div class="faq">
     <details><summary>What does it record?</summary><p>When each event happened, which tool ran, the paths of files touched, program names (like <code>npm test</code>) and the session's folder. Never your prompts, replies, code, file contents or command output. <a href="/docs#recorded">What's recorded</a></p></details>
-    <details><summary>Does it work offline?</summary><p>Yes. Recording and making documents happen on your computer, with no account. Professional syncs when you're online.</p></details>
+    <details><summary>Does it work offline?</summary><p>Recording does. Your sessions sync to your account when you're back online; your hours, earnings and documents are on the account.</p></details>
+    <details><summary>What does a free account keep on your server?</summary><p>Each session's record, encrypted with a key only you hold, and one entry per session and day (its times, hours, client and a hash of the folder) so your account can count your hours. Never code, prompts or chats. Up to 1 GB, kept while the account exists; export or delete it any time. <a href="/privacy">Privacy</a></p></details>
     <details><summary>Can I change the hours before I bill?</summary><p>Yes. Change any entry's billed hours, description or client, leave it off the bill, or add work by hand. The recorded time is kept beside what you bill. <a href="/docs#hours">How hours are counted</a></p></details>
-    <details><summary>Which coding agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows with Git Bash.</p></details>
-    <details><summary>How do I cancel Professional?</summary><p>Any time, from your <a href="/account">account page</a>. The trial is free if you cancel before it ends; after that, your plan runs to the end of the period you paid for. The free tools keep working.</p></details>
+    <details><summary>Which coding agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows.</p></details>
+    <details><summary>How do I cancel Professional?</summary><p>Any time, from your <a href="/account">account page</a>. Your plan runs to the end of the period you paid for. Recording, sync, your hours and earnings, the MCP server, the API, export and delete stay free. Documents kept on our server are deleted 90 days after the plan ends; the ones you downloaded are yours.</p></details>
   </div>
 </div></section>
 </main>

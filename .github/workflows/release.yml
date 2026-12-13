@@ -1,3 +1,6 @@
+# The plugin's helper (bin/workstub.mjs) as standalone binaries, attached to the release that
+# matches the plugin's version: bin/workstub and bin/workstub.ps1 download the one for the
+# computer and check it against SHA256SUMS. They aren't meant to be installed by hand.
 name: Release
 on:
   push:

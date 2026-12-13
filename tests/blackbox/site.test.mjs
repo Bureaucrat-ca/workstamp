@@ -39,7 +39,8 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   await p.click("[data-plan=pro]");
   await p.waitForURL(/\/account\?paid=1/);
   await p.waitForSelector("#plan-title:has-text('Professional')");
-  assert.match(await p.textContent("#plan-text"), /Free until/);
+  assert.match(await p.textContent("#plan-text"), /Active until/);
+  assert.doesNotMatch(await p.textContent("main"), /trial|free until|days free/i);
   await p.click("#manage");
   await p.waitForFunction(() => /Choose a plan|Start Workstub Professional/.test(document.querySelector("#plan-title")?.textContent || ""));
   await p.click("#out");
@@ -49,14 +50,15 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   await p.close();
 });
 
-test("the homepage offers the install commands before the demo, the install script and sample files", async () => {
+test("the homepage offers the plugin and sign-in before the demo, and the sample files; no installer", async () => {
   const p = await page({ width: 390 });
   await p.goto(server.url + "/");
   const top = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top + scrollY);
-  assert.ok(await top("#install") < await top(".term"), "install comes first on a phone");
-  assert.match(await p.textContent("#install"), /curl -fsSL https:\/\/workstub\.dev\/install\.sh \| sh/);
-  const script = await (await fetch(server.url + "/install.sh")).text();
-  assert.match(script, /^#!\/bin\/sh/);
+  assert.ok(await top("#install") < await top("#demo"), "install comes first on a phone");
+  assert.match(await p.textContent("#install"), /\/plugin install workstub@workstub/);
+  assert.match(await p.textContent("#install"), /Sign Workstub in/);
+  assert.doesNotMatch(await p.textContent("body"), /curl|install\.sh|trial/i);
+  assert.equal((await fetch(server.url + "/install.sh")).status, 404, "no install script");
   for (const f of ["timesheet.xlsx", "work-report.pdf", "invoice.pdf"]) {
     assert.ok(await p.$(`a[href='/samples/${f}'][download]`), f);
     const res = await fetch(server.url + "/samples/" + f);
@@ -80,7 +82,7 @@ test("one price: every page that names the price says what the pricing section s
   }
 });
 
-test("the demo's tabs work with the keyboard, and a phone reaches GitHub and the trial from the menu", async () => {
+test("the demo's tabs work with the keyboard, and a phone reaches GitHub and Professional from the menu", async () => {
   const p = await page({ width: 390 });
   await p.goto(server.url + "/");
   const tab = (name) => p.getByRole("tab", { name });
@@ -89,10 +91,12 @@ test("the demo's tabs work with the keyboard, and a phone reaches GitHub and the
   assert.equal(await tab("Add a meeting").getAttribute("aria-selected"), "true");
   assert.ok(await p.isVisible("#demo-add") && !(await p.isVisible("#demo-assign")));
   await p.keyboard.press("End");
-  assert.equal(await tab("Make documents").getAttribute("aria-selected"), "true");
+  assert.equal(await tab("Earnings").getAttribute("aria-selected"), "true");
+  assert.match(await p.textContent("#demo-earn"), /CAD 1,590\.00/);
+  await p.keyboard.press("ArrowLeft");
   assert.match(await p.textContent("#demo-make"), /invoice-2026-0001\.pdf/);
   await p.getByLabel("More links").click();
-  assert.ok(await p.getByRole("link", { name: "Start free trial" }).first().isVisible());
+  assert.ok(await p.getByRole("link", { name: "Get Professional" }).first().isVisible());
   await p.keyboard.press("Escape");
   assert.deepEqual(p.errors, []);
   await p.close();

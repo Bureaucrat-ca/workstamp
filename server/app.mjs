@@ -87,7 +87,7 @@ export function api(deps) {
   function bearer(headers, kind) {
     const m = /^Bearer (.+)$/.exec(headers.authorization || "");
     const t = m && (read(m[1], kind) || (kind === "session" ? read(m[1], "mcp") : null));
-    if (!t) throw new HttpError(401, kind === "plan" ? "This needs Workstub Professional." : "Sign in first. Run: workstub login");
+    if (!t) throw new HttpError(401, kind === "plan" ? "This needs Workstub Professional." : "Sign in first: ask your agent to sign Workstub in.");
     return t;
   }
 
@@ -229,7 +229,7 @@ export function api(deps) {
   const member = async (headers) => {
     const m = /^Bearer (.+)$/.exec(headers.authorization || "");
     const p = m && (read(m[1], "session") || read(m[1], "plan") || read(m[1], "mcp"));
-    if (!p) throw new HttpError(401, "Sign in first. Run: workstub login");
+    if (!p) throw new HttpError(401, "Sign in first: ask your agent to sign Workstub in.");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
     await notDeleted(p);
     return p.email;
@@ -245,7 +245,7 @@ export function api(deps) {
   // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
   const deletedSince = async (email, at) => { const gone = await store.get(`deleted#${sha(email)}`); return !!gone && !(at > gone.at); };
   async function notDeleted({ email, iat }) {
-    if (await deletedSince(email, iat)) throw new HttpError(401, "This account was deleted. Sign in again: workstub login");
+    if (await deletedSince(email, iat)) throw new HttpError(401, "This account was deleted. Sign in again: ask your agent to sign Workstub in.");
   }
 
   // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed

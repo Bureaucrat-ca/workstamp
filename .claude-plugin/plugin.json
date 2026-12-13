@@ -1,7 +1,7 @@
 {
   "name": "workstub",
   "version": "0.5.0",
-  "description": "Record coding sessions locally, write client-ready work summaries and invoices backed by verifiable activity records.",
+  "description": "Records coding sessions locally and syncs them to your Workstub account: hours, clients and earnings through your agent, and timesheets, work reports and invoices backed by verifiable records.",
   "author": {
     "name": "Bureaucrat Inc.",
     "url": "https://workstub.dev"

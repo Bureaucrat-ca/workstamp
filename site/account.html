@@ -15,8 +15,8 @@
 <header class="site-h"><div class="wrap">
   <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
   <nav aria-label="Main"><a href="/app">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
-  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Start free trial</a>
-  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Start free trial</a></div></details>
+  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Get Professional</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Get Professional</a></div></details>
 </div></header>
 <main id="main" class="wrap narrow">
 <div class="panel">
@@ -30,7 +30,7 @@
     <input id="email" type="email" autocomplete="email" required aria-describedby="err">
     <button type="submit" class="btn-primary">Send code</button>
   </form>
-  <p class="hint">New here? Signing in makes your account. Professional starts with 30 days free.</p>
+  <p class="hint">New here? Signing in makes your free account. No card needed.</p>
 </div>
 
 <form class="step form" id="s-code" hidden novalidate>
@@ -42,11 +42,11 @@
 </form>
 
 <section class="step" id="s-plan" hidden>
-  <h2 id="plan-title">Choose a plan</h2>
-  <p class="muted" id="plan-text">The first 30 days are free. Your card is charged after, unless you cancel.</p>
+  <h2 id="plan-title">Start Workstub Professional</h2>
+  <p class="muted" id="plan-text">Your account is free: your computers sync to it, and your agent can use it through the MCP server and the API. Professional makes, proves and delivers your documents.</p>
   <div id="buy">
-    <button type="button" class="btn-primary btn-lg" data-plan="pro">Start 30 free days of Workstub Professional</button>
-    <p class="small muted" style="margin-top:8px"><span data-price="19" data-currency="USD">US$19</span> a month after the trial. Card required; cancel any time.</p>
+    <button type="button" class="btn-primary btn-lg" data-plan="pro">Start Workstub Professional</button>
+    <p class="small muted" style="margin-top:8px"><span data-price="19" data-currency="USD">US$19</span> a month, charged when you start. Cancel anytime; your records stay yours.</p>
   </div>
   <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
   <div id="keys">
@@ -55,7 +55,7 @@
     <form id="key-new" class="row"><label>Name <input id="key-name" maxlength="60" placeholder="Script"></label><button>Make a key</button></form>
     <p id="key-made" hidden><code id="key-value"></code> Copy it now; it won't be shown again.</p>
   </div>
-  <p class="muted">In your terminal, sign in the same way with <code>workstub login</code>.</p>
+  <p class="muted">To sync a computer, ask your agent to sign it in to Workstub: it opens this sign-in in your browser.</p>
   <h2>Your data</h2>
   <p class="row"><button type="button" id="export">Download your data</button><button type="button" id="del">Delete account</button></p>
   <form class="form" id="del-form" hidden>
@@ -67,7 +67,7 @@
 </section>
 <p class="err" id="err" role="alert"></p>
 </div>
-<p class="small muted aside">Workstub works without an account: recording and documents are free on your computer. <a href="/docs#install">Install it</a>.</p>
+<p class="small muted aside">Recording works without an account, on your computer only. <a href="/docs#install">Install the plugin</a>.</p>
 </main>
 <footer class="site-f"><div class="wrap">
   <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
@@ -103,8 +103,8 @@
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
       listKeys();
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
-      $("plan-title").textContent = p.plan ? "Workstub Professional" : "Choose a plan";
-      $("plan-text").textContent = p.plan ? (p.trial ? "Free until " : "Active until ") + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstub plan in your terminal to pick it up there." : "The first 30 days are free. Your card is charged after, unless you cancel.";
+      $("plan-title").textContent = p.plan ? "Workstub Professional" : "Start Workstub Professional";
+      $("plan-text").textContent = p.plan ? "Active until " + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + "." : "Your account is free: your computers sync to it, and your agent can use it through the MCP server and the API. Professional makes, proves and delivers your documents.";
     } catch (e) { store.set("ws-session", null); show("s-email"); err(e.message); }
   }
   const signedIn = (session) => { store.set("ws-session", session); window.wsTrack?.("sign_in"); refresh(); };
