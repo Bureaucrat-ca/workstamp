@@ -21,7 +21,7 @@ Free (MIT), no account, offline: recording, secret stripping, hash chains, summa
 
 Workstamp Professional, US$29/month, 30 days free with card upfront (Stripe lookup key
 `pro_month`): scheduled delivery by email to the contractor, optional client copy after a
-48-hour review, stamped invoices, encrypted client links.
+48-hour review, stamped invoices.
 
 ## Layout
 
@@ -42,7 +42,7 @@ Workstamp Professional, US$29/month, 30 days free with card upfront (Stripe look
 - Records live in `~/.workstamp` as plain JSONL. No code, prompts or file contents leave the
   machine. What Professional sends is the documents themselves, by email, and invoices the user
   shares, encrypted on the device.
-- We keep no customer data we would have to secure: account email (Stripe), encrypted links,
+- We keep no customer data we would have to secure: account email (Stripe),
   rate counters. Delivery emails are sent and not kept.
 - No tracking without consent (GA4 after Accept only).
 - The free utility is never crippled to sell the paid service.

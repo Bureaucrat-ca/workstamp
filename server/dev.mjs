@@ -29,7 +29,6 @@ function serveFile(path, res) {
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
   if (p.endsWith("/")) p += "index.html";
   if (!existsSync(p) && existsSync(p + ".html")) p += ".html";
-  if (/^\/v\/[A-Za-z0-9_-]+$/.test(path)) p = join(root, "v.html");
   if (!existsSync(p) || !statSync(p).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
   let body = readFileSync(p);
   // The pages trust the production key; a local server signs with its own.

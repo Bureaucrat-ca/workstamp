@@ -12,9 +12,6 @@
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (30 days free, card upfront)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
-//   POST /api/links           Bearer plan, {data}  -> {id}       (data is ciphertext, base64url)
-//   GET  /api/links/<id>                          -> {data}
-//   DELETE /api/links/<id>    Bearer plan
 //   POST /api/deliver         Bearer plan, {subject, text, attachments:[{name, data}], to?}
 //                             emails a delivery (timesheet, report, invoice) to the account's own address,
 //                             or to the client's address with the account copied and as the reply-to
@@ -145,29 +142,6 @@ export function api(deps) {
     return { receipt: sign({ kind: "stamp", root, doc, n: Math.max(0, Number(count) | 0), t: new Date(now()).toISOString() }) };
   }
 
-  async function createLink(headers, { data }) {
-    const p = bearer(headers, "plan");
-    if (typeof data !== "string" || !/^[A-Za-z0-9_-]+$/.test(data)) throw bad("data must be base64url ciphertext.");
-    if (data.length > MAX_LINK) throw new HttpError(413, "That invoice is too large to share.");
-    await limit(`links#${sha(p.email)}`, 200, DAY);
-    const id = randomBytes(9).toString("base64url");
-    await store.put(`link#${id}`, { data, owner: sha(p.email), created: now() }, Math.floor(now() / 1000) + 400 * 86400);
-    return { id };
-  }
-
-  async function getLink(id) {
-    const rec = /^[A-Za-z0-9_-]{8,32}$/.test(id) && (await store.get(`link#${id}`));
-    if (!rec) throw new HttpError(404, "This link doesn't exist or was deleted.");
-    return { data: rec.data, created: new Date(rec.created).toISOString() };
-  }
-
-  async function deleteLink(headers, id) {
-    const p = bearer(headers, "plan");
-    const rec = await store.get(`link#${id}`);
-    if (!rec || rec.owner !== sha(p.email)) throw new HttpError(404, "No such link.");
-    await store.del(`link#${id}`);
-    return { deleted: true };
-  }
 
   // A delivery goes to the paying account's own address, or to one client address with the account
   // copied and set as the reply-to, so the contractor sees everything sent in their name. It needs
@@ -205,11 +179,14 @@ export function api(deps) {
   const paid = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);
-    // A deleted account's computers may still hold a plan token; it must not bring the data back.
-    const gone = await store.get(`deleted#${sha(p.email)}`);
-    if (gone && !(p.iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstamp plan");
+    await notDeleted(p);
     return p.email;
   };
+  // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
+  async function notDeleted({ email, iat }) {
+    const gone = await store.get(`deleted#${sha(email)}`);
+    if (gone && !(iat > gone.at)) throw new HttpError(401, "A paid plan is needed for this. Run: workstamp plan");
+  }
 
   // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed
   // in on the site; the secret is shown once and only its hash is kept. A key works while the
@@ -260,7 +237,7 @@ export function api(deps) {
 
   // Everything Workstamp holds for an account, deleted: what records.mjs keeps and the API keys.
   // Not here: the account's Stripe customer and subscriptions (Stripe's records of billing),
-  // encrypted client links (found by id only; they expire in 400 days or when deleted), and OAuth
+  // and OAuth
   // refresh tokens (kept by hash only; they stop working without a plan and expire in 90 days).
   async function forget(email) {
     const a = (await store.get(`keys#${sha(email)}`)) || { ids: [] };
@@ -313,8 +290,9 @@ export function api(deps) {
   async function web(req, ip = "?") {
     try {
       if (new URL(req.url).pathname !== "/mcp") return (await auth.handle(req, ip)) || new Response("Not found", { status: 404 });
-      const { email, deny } = auth.user(req);
+      const { email, iat, deny } = auth.user(req);
       if (deny) return deny;
+      await notDeleted({ email, iat });
       return await mcpResponse(req, async (method, path, query, body) => {
         await limit(`records#${sha(email)}`, 2000, DAY);
         return onBook(email, method, path, query, body);
@@ -332,7 +310,6 @@ export function api(deps) {
     if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
     if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
-    const link = /^\/api\/links\/([^/]+)$/.exec(path);
     if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
     if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
@@ -346,9 +323,6 @@ export function api(deps) {
     if (method === "GET" && path === "/api/account/export") return exportAccount(headers);
     if (method === "POST" && path === "/api/account/delete") return deleteAccount(headers, body);
     if (method === "POST" && path === "/api/stamp") return stamp(headers, body);
-    if (method === "POST" && path === "/api/links") return createLink(headers, body);
-    if (method === "GET" && link) return getLink(link[1]);
-    if (method === "DELETE" && link) return deleteLink(headers, link[1]);
     if (method === "POST" && path === "/api/deliver") return deliverMail(headers, body);
     if (method === "GET" && path === "/api/keys") return { ed25519: rawPublicKey(key) };
     throw new HttpError(404, "Not found.");

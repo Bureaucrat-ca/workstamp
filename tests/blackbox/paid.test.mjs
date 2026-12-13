@@ -350,7 +350,6 @@ test("the API refuses what it should", async () => {
   assert.equal((await api("POST", "/api/login", { email: "not-an-email" })).status, 400);
   assert.equal((await api("GET", "/api/plan", null, "forged.token")).status, 401);
   assert.equal((await api("POST", "/api/stamp", { root: "0".repeat(64) }, "x.y")).status, 401);
-  assert.equal((await api("GET", "/api/links/doesnotexist1")).status, 404);
   assert.equal((await api("GET", "/api/nothing")).status, 404);
   for (let i = 0; i < 5; i++) await api("POST", "/api/login", { email: "flood@example.com" });
   assert.equal((await api("POST", "/api/login", { email: "flood@example.com" })).status, 429);
@@ -360,7 +359,6 @@ test("the API refuses what it should", async () => {
   await signIn(server, u, "lee@example.com");
   const session = JSON.parse(readFileSync(join(u.env.WORKSTAMP_HOME, "account.json"), "utf8")).session;
   assert.equal((await api("POST", "/api/stamp", { root: "a".repeat(64) }, session)).status, 401);
-  assert.equal((await api("POST", "/api/links", { data: "abc" }, session)).status, 401);
   assert.equal((await api("GET", "/v1/settings")).status, 401);
   assert.equal((await api("GET", "/v1/settings", null, session)).status, 401, "the API is for Professional");
 });

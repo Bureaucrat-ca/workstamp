@@ -1,5 +1,5 @@
-// One invoice renderer and checker, shared by the CLI (which writes invoice files) and the
-// browser (workstamp.dev/v/<id>). Plain JavaScript with Web Crypto only: no Node, no DOM.
+// The invoice renderer and checker used by the CLI (which writes invoice files).
+// Plain JavaScript with Web Crypto only: no Node, no DOM.
 //
 // An invoice payload:
 //   { v: 1, number, issued, due, currency, from: { name, email }, to: { name }, period,

@@ -60,6 +60,7 @@ async function professional(email) {
   assert.equal((await fetch(url, { redirect: "manual" })).status, 303);
   const plan = (await server.api("GET", "/api/plan", null, session)).body.token;
   assert.equal((await server.api("PUT", "/v1/clients/northwind", { rate: 110 }, plan)).status, 200);
+  return session;
 }
 
 test("an MCP client signs in through the browser, refreshes its token, and uses the tools on a Professional account", async () => {
@@ -173,4 +174,16 @@ test("an account without Workstamp Professional is told so and gets no code", as
   const html = await res.text();
   assert.match(html, /Workstamp Professional needed/);
   assert.match(html, /href="[^"]*\/account"/);
+});
+
+test("deleting the account stops an MCP token at once", async () => {
+  const email = "gone@example.com";
+  const session = await professional(email);
+  const client = await (await register()).json();
+  const { code: c, verifier } = await authorize(client.client_id, email);
+  const { access_token } = (await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier })).body;
+  const list = () => post("/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), "application/json", { Authorization: `Bearer ${access_token}`, Accept: "application/json, text/event-stream" });
+  assert.equal((await list()).status, 200);
+  assert.equal((await server.api("POST", "/api/account/delete", { confirm: email }, session)).status, 200);
+  assert.equal((await list()).status, 401);
 });

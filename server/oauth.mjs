@@ -233,7 +233,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
   async function issue(clientId, email) {
     const refresh = token(32);
     await put("oauth-refresh", sha(refresh), { client_id: clientId, email }, REFRESH_S);
-    return json({ access_token: sign({ kind: "mcp", email, client: clientId, exp: now() + ACCESS_MS }), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh });
+    return json({ access_token: sign({ kind: "mcp", email, client: clientId, iat: now(), exp: now() + ACCESS_MS }), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh });
   }
 
   async function tokenEndpoint(req) {
@@ -262,7 +262,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") || "");
     if (!m) return deny(`Sign in to Workstamp: connect ${mcpUrl} from an MCP client that supports OAuth.`);
     const t = read(m[1], "mcp");
-    return t ? { email: t.email } : deny("This token isn't valid or has expired. Sign in again.", "invalid_token");
+    return t ? { email: t.email, iat: t.iat } : deny("This token isn't valid or has expired. Sign in again.", "invalid_token");
   }
 
   async function handle(req, ip) {

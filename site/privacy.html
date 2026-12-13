@@ -27,14 +27,13 @@
 <p><strong>Timestamps.</strong> When you make an invoice, your computer sends us two hashes: one of the session records behind it and one of the invoice itself. We sign them with the time and send them back. Hashes reveal nothing about the work, and we don't keep them.</p>
 <p><strong>What Professional stores.</strong> To make and send your documents on schedule, each of your computers syncs to your account. Readable by us: your client names, rates, emails and schedules, your business details, one entry per session and day (times, hours and the summary you wrote), which client each session is for, and invoice numbers. Encrypted with a key only you hold: the full session records. Every session syncs, whether or not it is for a client; folder names don't: each entry carries a short hash of its folder instead. We delete all of it 90 days after you cancel. You can also download or delete it any time from your <a href="/account">account page</a>; deleting is immediate.</p>
 <p><strong>Delivery emails.</strong> Timesheets, work reports and invoices are emailed to you, and to a client if you chose that, through Amazon SES. The emails and attachments pass through our server and Amazon SES to be sent and aren't kept.</p>
-<p><strong>Client links.</strong> If you share an invoice by link, it's encrypted on your computer first. We store only the encrypted copy, for up to 400 days or until you delete the link. The key is in the part of the link browsers never send to us, so we can't read it.</p>
 
 <h2 id="analytics">The website</h2>
 <p>workstamp.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). The site asks before using Google Analytics. If you say yes, it loads Google Analytics to count visits, which pages were seen and which ad or site brought you; if you say no, or your browser sends Global Privacy Control or Do Not Track, it doesn't load and nothing is sent. You can change your answer with the Analytics link at the bottom of every page. The site remembers your answer and, on the account page, your sign-in, in your browser's storage.</p>
 <p>Messages sent through the contact form are delivered to us by Formspree.</p>
 
 <h2>Where it's kept</h2>
-<p>What Professional stores, encrypted client links and short-lived sign-in codes are kept by Amazon Web Services in Canada. Stripe, Amazon SES and Google (if you accept analytics) keep what they need for their part.</p>
+<p>What Professional stores and short-lived sign-in codes are kept by Amazon Web Services in Canada. Stripe, Amazon SES and Google (if you accept analytics) keep what they need for their part.</p>
 
 <h2>Your choices</h2>
 <p>Delete <code>~/.workstamp</code> to remove local records. Run <code>workstamp logout</code> to forget your sign-in on a computer. Write to <a href="mailto:support@workstamp.dev">support@workstamp.dev</a> to see, correct or delete what we hold about you. We answer within 30 days.</p>

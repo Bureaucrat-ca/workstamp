@@ -5,7 +5,7 @@
 
 - Table "workstamp" (ca-central-1): key pk, pay per request, entries expire by "expires",
   point-in-time recovery and deletion protection on. Holds sign-in codes, rate counters and
-  encrypted client links, nothing else.
+  Professional accounts, nothing else.
 - Mail: workstamp.dev verified for SES with DKIM (then: python scripts/namecheap.py dkim).
 - Lambda "workstamp-api" (server/lambda.mjs): Node 22, arm64, function URL. workstamp.dev/api/*
   is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as

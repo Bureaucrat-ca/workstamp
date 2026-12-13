@@ -33,10 +33,6 @@
     {
       "source": "/.well-known/oauth-authorization-server/:path*",
       "destination": "https://y3sz67a7ohsphihcsxr7ihseqy0fmhfg.lambda-url.ca-central-1.on.aws/.well-known/oauth-authorization-server/:path*"
-    },
-    {
-      "source": "/v/:id",
-      "destination": "/v"
     }
   ],
   "headers": [
