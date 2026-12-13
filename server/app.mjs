@@ -29,6 +29,7 @@
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
 import { records } from "./records.mjs";
+import { timestamp } from "../site/tsa.js";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -47,7 +48,7 @@ const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, site = "https://workstamp.dev" } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, site = "https://workstamp.dev", timestampOf = (hash) => timestamp(hash) } = deps;
   const pub = createPublicKey(key); // tokens are checked against the key this server signs with
   const sign = (p) => signToken(p, key);
   const read = (t, kind) => readToken(t, kind, now(), pub);
@@ -190,7 +191,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), bad });
+  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad });
   const paid = async (headers) => {
     const p = bearer(headers, "plan");
     await limit(`records#${sha(p.email)}`, 2000, DAY);

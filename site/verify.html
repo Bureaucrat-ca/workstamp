@@ -50,6 +50,8 @@ function show(name, r) {
   result.append(r.status === "valid"
     ? el("div", { className: "verdict valid" }, `Made by Workstamp on ${day(p.made)}, unchanged since`, el("small", { textContent: what }))
     : el("div", { className: "verdict bad" }, "Changed after Workstamp made it", el("small", { textContent: `This file no longer matches what Workstamp made. What Workstamp made (${what}), which may also have been altered:` })));
+  const t = r.timestamp;
+  if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
   const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
   result.append(el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstamp"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows)));
 }

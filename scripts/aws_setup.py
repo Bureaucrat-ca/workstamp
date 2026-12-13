@@ -93,7 +93,7 @@ def build() -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", '{"type":"module"}')
         z.writestr("index.mjs", 'export { handler } from "./server/lambda.mjs";\n')
-        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), ROOT / "site/invoice-view.js", ROOT / "site/seal.js"]:
+        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), *sorted((ROOT / "site").glob("*.js"))]:
             if f.name not in ("dev.mjs", "fakes.mjs"):
                 z.write(f, f.relative_to(ROOT))
     check(buf.getvalue())

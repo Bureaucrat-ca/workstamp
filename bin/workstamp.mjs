@@ -311,6 +311,9 @@ export async function verifyDocument(file) {
   if (r.status === "changed") { console.log("✗ this file was changed after Workstamp made it"); process.exit(1); }
   const p = r.proof;
   console.log(`✓ made by Workstamp on ${p.made.slice(0, 10)}, unchanged since: ${p.doc}${p.number ? ` ${p.number}` : ""} for ${p.client}`);
+  const t = r.timestamp;
+  if (t?.ok) console.log(`✓ independently timestamped by ${t.authority} at ${t.time.slice(0, 16).replace("T", " ")} UTC`);
+  else console.log(`· no independent timestamp${t ? `: ${t.problem}` : ""}`);
   for (const l of p.lines) console.log(`  ${l.date}  ${l.session}  ${l.hours.toFixed(2)} h  recorded ${l.minutes} min${l.received ? `, record received ${l.received.slice(0, 16).replace("T", " ")} UTC` : ""}`);
 }
 
