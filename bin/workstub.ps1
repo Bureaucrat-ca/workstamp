@@ -1,0 +1,87 @@
+# Runs workstub on Windows without Node or sh: bin/workstub for PowerShell. On first use,
+# downloads the standalone binary from the GitHub release matching .claude-plugin/plugin.json,
+# checks its sha256, keeps it in $env:WORKSTUB_HOME or %USERPROFILE%\.workstub\bin and runs it.
+#   powershell -NoProfile -ExecutionPolicy Bypass -File workstub.ps1 <command> [options]
+#   WORKSTUB_BIN=C:\path\to\binary   run that binary instead (tests, dev)
+#   WORKSTUB_DEV=1                   run bin/workstub.mjs with node, if node is installed
+# Keep this file ASCII: Windows PowerShell reads scripts without a BOM as the ANSI code page.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+function Die([string]$msg) { [Console]::Error.WriteLine("workstub: $msg"); exit 1 }
+
+# One argument as Windows programs read it (CommandLineToArgvW): quoted, with backslashes
+# before quotes doubled.
+function Quote([string]$a) {
+  if ($a.Length -and $a -notmatch '[\s"]') { return $a }
+  $out = '"'; $bs = 0
+  foreach ($c in $a.ToCharArray()) {
+    if ($c -eq '\') { $bs++; continue }
+    if ($c -eq '"') { $out += ('\' * (2 * $bs + 1)) + '"' } else { $out += ('\' * $bs) + $c }
+    $bs = 0
+  }
+  return $out + ('\' * (2 * $bs)) + '"'
+}
+
+# Runs a program with this console's own input and output (so its UTF-8 output reaches the
+# caller byte for byte) and ends with its exit code.
+function Run([string]$exe, [string[]]$pre, [string[]]$rest) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $exe
+  $psi.Arguments = (@(@($pre) + @($rest)) | ForEach-Object { Quote $_ }) -join ' '
+  $psi.UseShellExecute = $false
+  $p = [Diagnostics.Process]::Start($psi)
+  $p.WaitForExit()
+  exit $p.ExitCode
+}
+
+$here = $PSScriptRoot
+$argv = [string[]]@($args)
+
+if ($env:WORKSTUB_BIN) { Run $env:WORKSTUB_BIN @() $argv }
+if ($env:WORKSTUB_DEV -eq '1') {
+  $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($node) { Run $node.Source @((Join-Path $here 'workstub.mjs')) $argv }
+}
+
+$manifest = Join-Path (Split-Path $here -Parent) '.claude-plugin\plugin.json'
+$version = $null
+if (Test-Path -LiteralPath $manifest) {
+  $m = [regex]::Match([IO.File]::ReadAllText($manifest), '"version"\s*:\s*"([^"]*)"')
+  if ($m.Success) { $version = $m.Groups[1].Value }
+}
+if (-not $version) { Die "can't read the version from $manifest" }
+
+# 64-bit Intel/AMD; Windows on Arm runs it too, emulated.
+$cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+if ($cpu -ne 'AMD64' -and $cpu -ne 'ARM64') { Die "only 64-bit Windows is supported (this is $cpu)" }
+
+$root = if ($env:WORKSTUB_HOME) { $env:WORKSTUB_HOME } else { Join-Path $env:USERPROFILE '.workstub' }
+$dir = Join-Path $root 'bin'
+$bin = Join-Path $dir "workstub-$version.exe"
+
+if (-not (Test-Path -LiteralPath $bin)) {
+  $name = 'workstub-windows-x64.exe'
+  $base = "https://github.com/bureaucrat-ca/workstub/releases/download/v$version"
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  [void](New-Item -ItemType Directory -Force -Path $dir)
+  $tmp = Join-Path $dir ".$name.$PID"
+  try {
+    $web = New-Object System.Net.WebClient
+    try { $web.DownloadFile("$base/$name", $tmp) } catch { Die "couldn't download $base/$name" }
+    try { $sums = $web.DownloadString("$base/SHA256SUMS") } catch { Die "couldn't download $base/SHA256SUMS" }
+    $want = $null
+    foreach ($line in $sums -split "`n") {
+      $f = $line.Trim() -split '\s+'
+      if ($f.Count -ge 2 -and ($f[1] -ceq $name -or $f[1] -ceq "*$name")) { $want = $f[0].ToLowerInvariant(); break }
+    }
+    if (-not $want) { Die "no checksum for $name in $base/SHA256SUMS" }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $s = [IO.File]::OpenRead($tmp)
+    try { $got = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '').ToLowerInvariant() } finally { $s.Close() }
+    if ($got -cne $want) { Die "checksum mismatch for $base/$name; not running it" }
+    Move-Item -Force -LiteralPath $tmp -Destination $bin
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -Force -LiteralPath $tmp } }
+}
+
+Run $bin @() $argv
