@@ -39,7 +39,7 @@ Options considered:
 3. **A per-platform standalone binary (chosen).** The helper's JavaScript (lib/sync, keys,
    import, statusline) compiled with `bun build --compile` for linux-x64/arm64, darwin-x64/arm64
    and windows-x64, attached to the GitHub release matching the plugin's version. The plugin's
-   launchers (`bin/workstub` for sh, `bin/workstub.ps1` from the Windows branch) download the
+   launchers (`bin/workstub` for sh, `bin/workstub.ps1` on Windows, merged from main) download the
    binary on first use, check it against the release's `SHA256SUMS` and keep it in
    `~/.workstub/bin`. This is what the CLI already did, and what the Windows branch reuses, so
    the encryption design stays as it is (no change needed to what leaves the computer).
@@ -73,3 +73,7 @@ replaced by •••• when hidden), so a status line refresh never waits on t
 Recording never needs the network. Without a connection, `sync` fails quietly and runs again
 after the next session; the status line shows the last cached figures. The 7-day offline
 entitlement is dropped: no documents are made on the computer.
+
+The status line script is plain sh on macOS and Linux and Windows PowerShell 5.1 on Windows
+(`statusline.ps1`, run as `powershell -NoProfile -ExecutionPolicy Bypass -File ...`; the user's own
+status line is run with `cmd /c`). Both read only the cache files.

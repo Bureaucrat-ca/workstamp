@@ -6,7 +6,7 @@ description: The user's Workstub hours, clients, earnings, timesheets, work repo
 Workstub has two parts:
 
 - **The account**, through the `workstub` MCP server's tools: clients (`list_clients`, `update_client`), business details (`get_settings`, `update_settings`), work (`list_entries`, `update_entry`, `add_entry`, `delete_entry`), `earnings`, and documents (`preview_documents`, `make_documents`). Use these for everything about hours, clients, money and documents. They work on every account, free or Professional, once the user has connected the MCP server (it opens a browser sign-in the first time).
-- **This computer**, through the plugin's helper: `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`. On first use it downloads its binary from the GitHub release and checks its checksum; that can take a few seconds. Commands:
+- **This computer**, through the plugin's helper: `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`; on Windows without `sh` (PowerShell), `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" <command>`. On first use it downloads its binary from the GitHub release and checks its checksum; that can take a few seconds. Commands:
   - `status [--json]`: is it recording, is this computer signed in, is it syncing, are the records intact, how many sessions have no client yet.
   - `login`: signs this computer in, in the browser, so its sessions sync to the account. Without it, nothing recorded here reaches the account. `logout` stops it.
   - `sync`: sends new sessions now (it runs by itself after each session).

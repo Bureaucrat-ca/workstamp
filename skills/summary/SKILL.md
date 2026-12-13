@@ -16,4 +16,10 @@ Show the summary to the user and save it with:
 sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" summary latest --cwd "$PWD" "<the summary>"
 ```
 
+On Windows without `sh` (PowerShell):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" summary latest --cwd "$PWD" "<the summary>"
+```
+
 If the user asked for changes, save the revised text the same way; the latest save wins.

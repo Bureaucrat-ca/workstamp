@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { home } from "../lib/store.mjs";
-import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
+import { placeOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
@@ -80,7 +80,7 @@ function findSession(ref) {
   const list = sessions();
   if (ref === "latest") {
     const cwd = flag("cwd");
-    const mine = cwd ? list.filter((s) => s.cwd === cwd) : list;
+    const mine = cwd ? list.filter((s) => sameFolder(s.cwd, cwd)) : list;
     return mine.sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   }
   return list.find((s) => shortId(s) === ref || s.session === ref || s.id === ref);

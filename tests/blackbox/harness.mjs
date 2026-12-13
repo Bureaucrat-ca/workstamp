@@ -63,7 +63,10 @@ export function user(server) {
   // crashed then (tests/blackbox/crash.mjs).
   const crashAfter = (path, ...args) => run({ env: { NODE_OPTIONS: `${clocked().NODE_OPTIONS || ""} --import ${CRASH}`.trim(), WORKSTUB_TEST_CRASH_AFTER: path } }, ...args);
   // A command answering its questions as if typed in a terminal (WORKSTUB_TTY=1), one line each.
-  const typed = (lines, ...args) => run({ input: lines.map((l) => l + "\n").join(""), env: { WORKSTUB_TTY: "1" } }, ...args);
+  const typed = (lines, ...args) => {
+    const r = spawnSync(join(ROOT, "bin/workstub"), args, { cwd: dir, env: { ...clocked(), WORKSTUB_TTY: "1" }, input: lines.map((l) => l + "\n").join(""), encoding: "utf8", timeout: 30_000 });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
   // A session with real duration (billable time), its events at the given times.
   const record = ({ id, cwd, start, minutes, files = [] }) => {
     const r = spawnSync("node", [join(ROOT, "tests/sample.mjs"), id, cwd, new Date(start).toISOString(), String(minutes), ...files], { env, encoding: "utf8" });

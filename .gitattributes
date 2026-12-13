@@ -1,0 +1,3 @@
+# LF everywhere, Windows checkouts included (core.autocrlf): sh and awk break on CRLF, and
+# the recorders are held to byte-identical golden files.
+* text=auto eol=lf

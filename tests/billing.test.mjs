@@ -3,13 +3,14 @@
 // idle time, work added by hand, midnight and period boundaries, time zones and rounding.
 process.env.TZ = "America/Toronto";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { offsetAt, recordSession } from "./sample.mjs";
+import { hook, systemOffset, workstub } from "./recorders.mjs";
+import { unzipText } from "./unzip.mjs";
 import { api } from "../lib/api.mjs";
 import { localBook } from "../lib/book-local.mjs";
 import { dayEntries } from "../lib/deliver.mjs";
@@ -18,8 +19,6 @@ import { sessions } from "../lib/sessions.mjs";
 import { records } from "../server/records.mjs";
 import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 
-const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
-const BIN = new URL("../bin/workstub", import.meta.url).pathname;
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 const fresh = () => { const d = mkdtempSync(join(tmpdir(), "ws-bill-")); dirs.push(d); process.env.WORKSTUB_HOME = d; return d; };
@@ -29,14 +28,14 @@ const NOW = () => new Date("2027-04-01T15:00:00Z");
 
 // A session with events at exactly these times (ISO), through the real hook.
 function recordAt(id, cwd, times) {
-  times.forEach((t, i) => spawnSync("sh", [HOOK, "claude-code"], {
-    input: JSON.stringify(i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
-    env: { ...process.env, WORKSTUB_NOW: new Date(t).toISOString(), WORKSTUB_OFFSET: offsetAt(t) },
-  }));
+  times.forEach((t, i) => hook("claude-code",
+    i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } },
+    { ...process.env, WORKSTUB_NOW: new Date(t).toISOString(), WORKSTUB_OFFSET: offsetAt(t) },
+  ));
 }
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
 
-const xlsxSheet = (b64) => { const f = join(dirs[0] || tmpdir(), `${Math.random()}.xlsx`); writeFileSync(f, Buffer.from(b64, "base64")); return execFileSync("unzip", ["-p", f, "xl/worksheets/sheet1.xml"], { encoding: "utf8" }); };
+const xlsxSheet = (b64) => unzipText(Buffer.from(b64, "base64"), "xl/worksheets/sheet1.xml");
 const column = (sheet, col) => [...sheet.matchAll(new RegExp(`<c r="${col}\\d+"[^>]*><v>([-\\d.]+)</v>`, "g"))].map((m) => Number(m[1]));
 
 // The two books, like tests/api.test.mjs: entries made on this computer, or the same entries
@@ -188,10 +187,10 @@ describe("time zones between this computer and the account", () => {
 
   test("the hook records the computer's UTC offset with each event; it stays on the computer", async () => {
     const home = fresh();
-    spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify({ session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }), env: { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" } });
+    hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }, { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" });
     const [s] = sessions();
-    const line = JSON.parse(execFileSync("cat", [s.path], { encoding: "utf8" }));
-    assert.equal(line.z, execFileSync("date", ["+%z"], { encoding: "utf8" }).trim());
+    const line = JSON.parse(readFileSync(s.path, "utf8"));
+    assert.equal(line.z, systemOffset());
     assert.ok(s.chain.ok);
     const [entry] = dayEntries(s);
     assert.ok(!JSON.stringify(entry).includes(line.z) && !("z" in entry), "entries (what syncs) carry the day, not the offset");
@@ -229,7 +228,7 @@ describe("time zones between this computer and the account", () => {
   test("sessions recorded before the offset was kept follow the computer's zone, as before", async () => {
     fresh();
     recordSession({ id: "old", cwd: "/work/a", start: "2026-11-30T21:30:00-05:00", minutes: 120, zone: false });
-    assert.ok(!("z" in JSON.parse(execFileSync("head", ["-1", sessions()[0].path], { encoding: "utf8" }))));
+    assert.ok(!("z" in JSON.parse(readFileSync(sessions()[0].path, "utf8").split("\n")[0])));
     assert.deepEqual(dayEntries(sessions()[0]).map((e) => e.date), ["2026-11-30"]);
     process.env.TZ = "Europe/Paris";
     try { assert.deepEqual(dayEntries(sessions()[0]).map((e) => e.date), ["2026-12-01"]); } finally { process.env.TZ = "America/Toronto"; }
@@ -308,7 +307,7 @@ test("the hours' amount is the invoice's subtotal, each line rounded; sessions a
   const dir = fresh();
   for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
   recordSession({ id: "other", cwd: "/work/b", start: "2026-12-14T10:05:00-05:00", minutes: 8 });
-  const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_OUT: join(dir, "out") }, encoding: "utf8" });
+  const ws = (...a) => workstub(a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_OUT: join(dir, "out") } });
   for (const id of ["a1", "a2", "a3"]) assert.equal(ws("assign", `claude-code-${id}`, "Alder").status, 0);
   const call = api(localBook(), { now: () => new Date("2026-12-16T15:00:00Z") });
   assert.equal((await call("PUT", "/v1/clients/Alder", {}, { rate: 85.5 })).status, 200);

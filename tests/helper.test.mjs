@@ -5,13 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { recordSession } from "./sample.mjs";
+import { hook as record, workstub } from "./recorders.mjs";
 
-const BIN = new URL("../bin/workstub", import.meta.url).pathname;
-const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
 let dir;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_OUT = join(dir, "out"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
-const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: process.env, encoding: "utf8" });
-const hook = (p) => spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify(p), env: process.env });
+const ws = (...a) => workstub(a, { cwd: dir });
+const hook = (p) => record("claude-code", p);
 
 function session(id, cwd, files) {
   hook({ session_id: id, cwd, hook_event_name: "SessionStart" });
@@ -39,7 +38,7 @@ test("a new session is asked who it is for only when Workstub can't tell; answer
   const ask = start("a", "/work/acme");
   assert.equal(ask.hookEventName, "SessionStart");
   assert.match(ask.additionalContext, /which client/);
-  assert.match(ask.additionalContext, /bin\/workstub" assign claude-code-a "<client name>"/);
+  assert.match(ask.additionalContext, /bin[\\/]workstub(\.ps1)?" assign claude-code-a "<client name>"/);
   assert.match(ask.additionalContext, /assign claude-code-a --none/);
   assert.match(ws("assign", "claude-code-a", "Acme").stdout, /Added client Acme\.[\s\S]*: Acme$/m);
 
@@ -81,4 +80,27 @@ test("clients set up with folders by older versions keep their history", () => {
   assert.equal(Object.keys(JSON.parse(readFileSync(join(home, "assignments.json"), "utf8"))).length, 2);
   assert.equal(start("next", "/work/northwind/app"), null, "learned from the history");
   assert.ok(existsSync(join(home, "places.tsv")));
+});
+
+test("Windows: a folder is the same folder in any case or slashes, and as Git Bash writes it", async () => {
+  const { sameFolder } = await import("../lib/sessions.mjs");
+  for (const p of ["C:\\Work\\Acme", "c:/work/acme/", "/c/work/acme", "/cygdrive/c/Work/Acme"]) assert.ok(sameFolder("C:\\Work\\Acme", p, true), p);
+  assert.ok(!sameFolder("C:\\Work\\Acme", "C:\\Work\\Acme2", true));
+  assert.ok(!sameFolder("/work/Acme", "/work/acme", false), "case matters elsewhere");
+  // summary latest --cwd finds the session from the folder the agent recorded.
+  const cwd = process.platform === "win32" ? "C:\\Users\\Zoë\\acme" : "/home/zoë/acme";
+  hook({ session_id: "w1", cwd, hook_event_name: "SessionStart" });
+  hook({ session_id: "w2", cwd: cwd + "2", hook_event_name: "SessionStart" });
+  assert.match(ws("summary", "latest", "--cwd", process.platform === "win32" ? "/c/users/zoë/acme" : cwd, "Did", "it").stdout, /summary saved/);
+  const { summaryOf } = await import("../lib/clients.mjs");
+  assert.equal(summaryOf({ id: "claude-code-w1" }), "Did it");
+});
+
+test("folders kept by older versions, with Windows backslashes, still move their sessions", () => {
+  recordSession({ id: "wa", cwd: "C:\\work\\northwind\\app", start: "2026-11-03T09:00", minutes: 30 });
+  recordSession({ id: "wb", cwd: "C:\\work\\northwind2", start: "2026-11-03T11:00", minutes: 30 });
+  mkdirSync(process.env.WORKSTUB_HOME, { recursive: true });
+  writeFileSync(join(process.env.WORKSTUB_HOME, "clients.json"), JSON.stringify({ northwind: { paths: ["C:\\work\\northwind"], rate: 110, opened: "2026-11-01T00:00:00.000Z" } }));
+  assert.equal(status().recording.unassigned, 1, "northwind2 isn't inside northwind");
+  assert.match(ws("assign", "claude-code-wa", "--clear").stdout, /unassigned|northwind/);
 });

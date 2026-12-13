@@ -37,9 +37,11 @@ approvals and ledger are deleted after 90 days.
 ## Layout
 
 - `hooks/record.sh` + `hooks/record.awk`: the recorder, POSIX sh and awk only. The only place
-  that decides what is kept. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
+  that decides what is kept. `hooks/record.ps1` is the same recorder for native Windows (Windows
+  PowerShell 5.1+, no Git Bash or WSL), held to the same bytes by `tests/recorder-golden.test.mjs`
+  (cases in `tests/fixtures/recorder/`): change both together. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
   `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`.
-- `bin/workstub`: sh launcher that downloads the release binary; `bin/workstub.mjs`: the
+- `bin/workstub`: sh launcher that downloads the release binary (`bin/workstub.ps1` on Windows); `bin/workstub.mjs`: the
   plugin's helper (status, login, logout, sync, import, statusline, key, assign, summary), run by
   the hooks and skills, never installed on PATH. It imports no document code. See
   `docs/helper-design.md`.

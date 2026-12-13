@@ -47,7 +47,7 @@ function pdftotext(buf, ...args) {
   try {
     const file = join(dir, "out.pdf");
     writeFileSync(file, buf);
-    return execFileSync("/usr/bin/pdftotext", [...args, file, "-"], { encoding: "utf8" });
+    return execFileSync("pdftotext", [...args, file, "-"], { encoding: "utf8" });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -107,7 +107,7 @@ test("pdftotext reads the document", () => {
   // Layout mode splits rotated text across rows; raw mode keeps it in one piece.
   assert.ok(pdftotext(buf, "-raw").includes("PAID"));
 
-  const info = execFileSync("/usr/bin/pdfinfo", ["-"], { input: buf, encoding: "utf8" });
+  const info = execFileSync("pdfinfo", ["-"], { input: buf, encoding: "utf8" });
   assert.match(info, /Title:\s+Invoice 0042/);
   assert.match(info, /Author:\s+Café Dev/);
   assert.match(info, /Pages:\s+2/);
