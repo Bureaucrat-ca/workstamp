@@ -22,23 +22,24 @@
 <p>These files are plain text you can read, change or delete. The open-source plugin makes no network requests. You can check this in its source on GitHub.</p>
 
 <h2>The paid service</h2>
-<p>You only need an account for the paid plans. We keep your email address, your plan, and when you signed in. Sign-in links are emailed through our email provider. Payments are handled by Stripe, which also handles sales tax as the seller of record; we never see your card.</p>
-<p><strong>Sync.</strong> If you turn it on, your records are encrypted on your computer before they're uploaded, to keys held by you and by the clients you choose. We store only the encrypted copy and can't read it. We also store each session's chain head (a hash that reveals nothing about the work) and the time we received it, signed, so reports can show when records existed.</p>
-<p><strong>Invoices and client links.</strong> Invoices are made on your computer. If you share a verify link with a client, we keep the encrypted report and its chain heads until you delete the link; the key is in the part of the link browsers don't send to us.</p>
+<p>You only need an account for the paid plans. You sign in with a one-time code we email you (through Amazon SES); there's no password. We don't keep an account database: Stripe holds your email, plan and billing, and handles sales tax as the seller of record. We never see your card.</p>
+<p><strong>Timestamps.</strong> When you make an invoice, your computer sends us two hashes: one of the session records behind it and one of the invoice itself. We sign them with the time and send them back. Hashes reveal nothing about the work, and we don't keep them.</p>
+<p><strong>Client links.</strong> If you share an invoice by link, it's encrypted on your computer first. We store only the encrypted copy, for up to 400 days or until you delete the link. The key is in the part of the link browsers never send to us, so we can't read it.</p>
 
-<h2>The website</h2>
-<p>workstamp.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). If you accept analytics, the site loads Google Analytics to count visits and where they came from; if you don't, it doesn't load. The site sets no other cookies.</p>
+<h2 id="analytics">The website</h2>
+<p>workstamp.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). The site asks before using Google Analytics. If you say yes, it loads Google Analytics to count visits, which pages were seen and which ad or site brought you; if you say no, or your browser sends Global Privacy Control or Do Not Track, it doesn't load and nothing is sent. You can change your answer with the Analytics link at the bottom of every page. The site remembers your answer and, on the account page, your sign-in, in your browser's storage.</p>
 <p>Messages sent through the contact form are delivered to us by Formspree.</p>
 
 <h2>Where it's kept</h2>
-<p>Account, billing state, encrypted sync data and chain heads are kept by Amazon Web Services in Canada. Stripe and our email provider keep what they need to process payments and send email.</p>
+<p>Encrypted client links and short-lived sign-in codes are kept by Amazon Web Services in Canada. Stripe, Amazon SES and Google (if you accept analytics) keep what they need for their part.</p>
 
 <h2>Your choices</h2>
-<p>Delete <code>~/.workstamp</code> to remove local records. You can delete your account and everything we hold from the app, or write to <a href="mailto:support@workstamp.dev">support@workstamp.dev</a> to see, correct or delete what we hold about you. We answer within 30 days.</p>
+<p>Delete <code>~/.workstamp</code> to remove local records. Run <code>workstamp logout</code> to forget your sign-in on a computer. Write to <a href="mailto:support@workstamp.dev">support@workstamp.dev</a> to see, correct or delete what we hold about you. We answer within 30 days.</p>
 
 <h2>Who we are</h2>
 <p>Workstamp is operated by Bureaucrat Inc., a Canadian corporation. Contact: <a href="mailto:support@workstamp.dev">support@workstamp.dev</a>.</p>
-<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a> · <a href="#" data-consent>Analytics</a></p>
 </main>
+<script src="/analytics.js" defer></script>
 </body>
 </html>

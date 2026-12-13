@@ -45,7 +45,7 @@
   <p class="muted">In your terminal, sign in the same way with <code>npx workstamp login</code>.</p>
 </section>
 <p class="err" id="err" role="alert"></p>
-<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a> · <a href="#" data-consent>Analytics</a></p>
 </main>
 <script>
 {
@@ -69,6 +69,7 @@
       $("who").textContent = "Signed in as " + p.email + ".";
       show("s-plan");
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
+      if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
       $("plan-title").textContent = p.plan ? (p.plan === "team" ? "Team, " + p.seats + " seat" + (p.seats > 1 ? "s" : "") : "Solo") : "Choose a plan";
       $("plan-text").textContent = p.plan ? "Active until " + new Date(p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + ". Run workstamp plan in your terminal to pick it up there." : "The recorder stays free. A plan adds invoices, client links and timestamps.";
     } catch (e) { store.set("ws-session", null); show("s-email"); err(e.message); }
@@ -79,16 +80,17 @@
   });
   $("s-code").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
-    try { const { session } = await api("POST", "/api/login/verify", { email: $("email").value, code: $("code").value }); store.set("ws-session", session); refresh(); } catch (x) { err(x.message); }
+    try { const { session } = await api("POST", "/api/login/verify", { email: $("email").value, code: $("code").value }); store.set("ws-session", session); window.wsTrack?.("sign_in"); refresh(); } catch (x) { err(x.message); }
   });
   for (const b of document.querySelectorAll("[data-plan]")) b.addEventListener("click", async () => {
     err();
-    try { const { url } = await api("POST", "/api/checkout", { plan: b.dataset.plan, interval: $("yearly").checked ? "year" : "month", variant: v }); location.href = url; } catch (x) { err(x.message); }
+    try { window.wsTrack?.("checkout_start", { plan: b.dataset.plan }); const { url } = await api("POST", "/api/checkout", { plan: b.dataset.plan, interval: $("yearly").checked ? "year" : "month", variant: v }); location.href = url; } catch (x) { err(x.message); }
   });
   $("manage").addEventListener("click", async () => { err(); try { location.href = (await api("POST", "/api/portal")).url; } catch (x) { err(x.message); } });
   $("out").addEventListener("click", () => { store.set("ws-session", null); $("who").textContent = "Signed out."; show("s-email"); });
   refresh();
 }
 </script>
+<script src="/analytics.js" defer></script>
 </body>
 </html>

@@ -232,7 +232,7 @@ footer a{text-decoration:none;margin-left:18px}footer a:hover{color:var(--ink)}
     <a class="link" href="https://github.com/bureaucrat-ca/workstamp">Read the source →</a>
   </div>
   <div>
-    <p>The paid plans add what runs a business: invoices, client links and encrypted sync. We store only encrypted copies, which we can't read.</p>
+    <p>The paid plans turn those records into client-ready invoices, stamped so clients can check them. Shared invoices are encrypted on your computer; we can't read them.</p>
     <a class="link" href="/docs">Read the docs →</a>
   </div>
   </div>
@@ -245,10 +245,10 @@ footer a{text-decoration:none;margin-left:18px}footer a:hover{color:var(--ink)}
       <ul><li>Session recording</li><li>Summaries</li><li>Markdown and CSV reports</li></ul>
       <a class="btn" href="/docs#install">Install</a></div>
     <div class="plan pick"><b>Solo</b><div class="p"><span data-p="solo"></span><small> /month</small></div><p>For independent developers.</p>
-      <ul><li>Invoices and payment links</li><li>Client verify links</li><li>Encrypted sync</li></ul>
+      <ul><li>Client-ready invoices</li><li>Links clients can check</li><li>Signed timestamps</li></ul>
       <a class="btn" href="/account">Start with Solo</a></div>
     <div class="plan"><b>Team</b><div class="p"><span data-p="team"></span><small> /seat/month</small></div><p>For studios and small agencies.</p>
-      <ul><li>Everything in Solo</li><li>Shared clients</li><li>Accounting integrations</li></ul>
+      <ul><li>Everything in Solo</li><li>A seat for each developer</li><li>One bill for the studio</li></ul>
       <a class="btn" href="/account">Start with Team</a></div>
   </div>
   <p class="yearly">Yearly plans get two months free.</p>
@@ -257,7 +257,7 @@ footer a{text-decoration:none;margin-left:18px}footer a:hover{color:var(--ink)}
 
 <footer><div class="w">
   <span class="mark" style="font-size:18px"><svg width="22" height="22" class="green"><use href="#logo"/></svg>workstamp</span>
-  <span>Bureaucrat Inc.<a href="/docs">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></span>
+  <span>Bureaucrat Inc.<a href="/docs">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="#" data-consent>Analytics</a></span>
 </div></footer>
 
 <script>
@@ -270,5 +270,6 @@ footer a{text-decoration:none;margin-left:18px}footer a:hover{color:var(--ink)}
   document.documentElement.dataset.variant = v;
 }
 </script>
+<script src="/analytics.js" defer></script>
 </body>
 </html>

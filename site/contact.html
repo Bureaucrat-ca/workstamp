@@ -26,7 +26,7 @@
   <p class="status muted" role="status" aria-live="polite"></p>
 </form>
 <p class="muted">Or email <a href="mailto:support@workstamp.dev">support@workstamp.dev</a>.</p>
-<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a> · <a href="#" data-consent>Analytics</a></p>
 </main>
 <script>
 document.querySelector("form.contact").addEventListener("submit", async (e) => {
@@ -46,5 +46,6 @@ document.querySelector("form.contact").addEventListener("submit", async (e) => {
   }
 });
 </script>
+<script src="/analytics.js" defer></script>
 </body>
 </html>

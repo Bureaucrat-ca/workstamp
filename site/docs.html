@@ -55,13 +55,14 @@ npx workstamp verify northwind-2026-12.md</code></pre>
 <li>the records haven't been changed, removed or reordered since the report was written;</li>
 <li>the report lists exactly those sessions.</li>
 </ul>
-<p>With a paid plan, chain hashes are also timestamped and signed by our server when they sync, which shows the records existed by that time, and clients can check a report from a link.</p>
+<p>With a paid plan, each invoice is stamped: our server signs the hash of its records and of the invoice itself, with the time. That shows neither changed after that time. Clients can check it from the link you send.</p>
 <p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded. Work done outside a recorded session isn't in the chain.</p>
 
 <h2 id="plans">Open source and paid</h2>
 <p>The recorder, summaries, reports and local verification are MIT-licensed and free. They work without an account and make no network requests.</p>
-<p>Paid plans add invoices with payment links, client verify links, signed timestamps, encrypted sync, and for teams, shared clients and integrations. Synced records are encrypted on your computer; we store only encrypted copies. See <a href="/privacy">Privacy</a>.</p>
-<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+<p>Paid plans add stamped invoices (<code>workstamp invoice --client acme --link</code>) and links clients can open and check. Shared invoices are encrypted on your computer; we store only the encrypted copy. Sign in with <code>workstamp login</code>, pick a plan with <code>workstamp plan</code>. See <a href="/privacy">Privacy</a>.</p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a> · <a href="#" data-consent>Analytics</a></p>
 </main>
+<script src="/analytics.js" defer></script>
 </body>
 </html>
