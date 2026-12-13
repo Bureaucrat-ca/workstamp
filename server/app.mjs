@@ -23,7 +23,9 @@
 //                             whether it is approved; approve it, or email the contractor a question
 //   Workstub Professional records (server/records.mjs), all Bearer plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
-//   GET  /api/sync/config                                    -> {config, keyfp}
+//   GET  /api/sync/config                                    -> {config, keyfp, oldKeys}
+//   POST /api/sync/key        {keyfp}                        starts over with a new record key:
+//                             deletes the records and chats made with the old one -> {keyfp, deleted}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
 //   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on)
 //   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
@@ -346,6 +348,7 @@ export function api(deps) {
     if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
     if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await paid(headers), body);
     if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await paid(headers));
+    if (method === "POST" && path === "/api/sync/key") { const email = await paid(headers); await limit(`keyreset#${sha(email)}`, 5, DAY); return rec.resetKey(email, body); }
     if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await paid(headers), body);
     if (method === "GET" && path === "/api/status") return rec.status(await paid(headers));
     if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await paid(headers), body);

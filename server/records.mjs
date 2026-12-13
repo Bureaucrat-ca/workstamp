@@ -3,6 +3,7 @@
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
 //   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
 //                          updated }, devices: { id: { public, added } }, keyfp, ledger,
+//                          oldKeys: record keys replaced (workstub key --new), keyReset: { at, pending },
 //                          months: months with entries, lapsed: when the plan was first seen ended }
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
@@ -57,7 +58,30 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   function checkKey(a, keyfp) {
     if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("This computer has no record key yet. Run: workstub sync");
     a.keyfp ??= keyfp;
-    if (a.keyfp !== keyfp) throw bad("This computer uses a different record key than your account. Enter your recovery code: workstub key --use <code>");
+    if (a.keyfp === keyfp) return;
+    if (a.oldKeys?.includes(keyfp)) throw bad("Your account has a new record key, made on another computer. Enter its recovery code: workstub key --use <code>");
+    throw bad("This computer uses a different record key than your account. Enter your recovery code: workstub key --use <code>");
+  }
+
+  // Starting over with a new record key (workstub key --new), for someone who lost the recovery
+  // code: what was encrypted with the old key (records and chats) can't be read by anyone any
+  // more, so it is deleted, and the account takes the new key's fingerprint. The readable entries,
+  // settings and documents stay. The old fingerprint is remembered so computers still using it
+  // are told what happened. Safe to repeat: keyReset.pending marks a deletion not yet finished, and
+  // asking again for the key the account already has changes nothing.
+  async function resetKey(email, { keyfp }) {
+    if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
+    const a = await account(email);
+    if (a.keyfp === keyfp && !a.keyReset?.pending) return { keyfp, deleted: 0 };
+    if (a.keyfp && a.keyfp !== keyfp) a.oldKeys = [...(a.oldKeys || []).filter((k) => k !== a.keyfp), a.keyfp].slice(-20);
+    a.oldKeys = a.oldKeys?.filter((k) => k !== keyfp);
+    const at = new Date(now()).toISOString();
+    Object.assign(a, { keyfp, keyReset: { at, pending: true } });
+    await saveAccount(a);
+    const deleted = await blobs.removeAll(`records/${sha(email)}/`);
+    a.keyReset = { at };
+    await saveAccount(a);
+    return { keyfp, deleted };
   }
 
   // The settings every computer shares. The newest copy wins; who each session is for is merged
@@ -82,7 +106,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   async function getConfig(email) {
     const a = await account(email);
-    return { config: a.config || null, keyfp: a.keyfp || null };
+    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [] };
   }
 
   // One session: its encrypted record and its readable entries, each signed by the computer.
@@ -393,5 +417,5 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     return { records };
   }
 
-  return { saveConfig, getConfig, saveSession, saveChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, accounts: () => store.members("accounts") };
 }
