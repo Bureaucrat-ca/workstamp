@@ -53,6 +53,14 @@ export async function check(inv, publicKey) {
   return out;
 }
 
+// The green ink impression shown on a verified, stamped invoice: the date and record it vouches for.
+function impression(inv, stamped) {
+  const d = new Date(stamped);
+  const mon = d.toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" }).toUpperCase();
+  const n = inv.sessions.length;
+  return `<svg class="stamp" viewBox="0 0 220 220" aria-hidden="true"><defs><filter id="ws-ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="11" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.95" result="m"/><feComposite in="d" in2="m" operator="in"/></filter><path id="ws-ring" d="M110,110 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs><g filter="url(#ws-ink)" fill="#0c6b4c" stroke="#0c6b4c" opacity=".92"><circle cx="110" cy="110" r="101" fill="none" stroke-width="5"/><circle cx="110" cy="110" r="93" fill="none" stroke-width="1.4"/><circle cx="110" cy="110" r="64" fill="none" stroke-width="1.4"/><text font-family="IBM Plex Mono, monospace" font-weight="600" font-size="14.5" letter-spacing="4.6" stroke="none"><textPath href="#ws-ring">WORKSTAMP · VERIFIED · ${n} SESSION${n === 1 ? "" : "S"} ·</textPath></text><text x="110" y="100" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="12" letter-spacing="3" stroke="none">${esc(mon)}</text><text x="110" y="132" text-anchor="middle" font-family="Newsreader, Georgia, serif" font-size="34" stroke="none">${d.getUTCFullYear()}</text><text x="110" y="152" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" letter-spacing="2" stroke="none">${esc(inv.root.slice(0, 6))}</text></g></svg>`;
+}
+
 export function render(inv, result) {
   const lines = inv.lines.map((l) => `
       <tr><td><div class="w">${esc(l.text)}</div>${l.detail ? `<div class="d">${esc(l.detail)}</div>` : ""}<div class="s">${esc(day(l.date))} · ${esc(l.session)}</div></td>
@@ -60,8 +68,8 @@ export function render(inv, result) {
   const seal = result
     ? result.problems.length
       ? `<div class="seal bad"><b>Could not verify.</b> ${result.problems.map(esc).join(" ")}</div>`
-      : `<div class="seal ok"><b>Records verified.</b> ${inv.sessions.length} recorded sessions back this invoice${result.stamped ? `, and Workstamp stamped it on ${esc(day(result.stamped.slice(0, 10)))}; neither has changed since` : ""}. This doesn't show the work was correct or that all work was recorded.</div>`
-    : `<div class="seal">Backed by ${inv.sessions.length} recorded sessions · record <code>${esc(inv.root.slice(0, 12))}</code></div>`;
+      : `${result.stamped ? impression(inv, result.stamped) : ""}<div class="seal ok"><b>Records verified.</b> ${inv.sessions.length} recorded session${inv.sessions.length === 1 ? "" : "s"} back${inv.sessions.length === 1 ? "s" : ""} this invoice${result.stamped ? `, and Workstamp stamped it on ${esc(day(result.stamped.slice(0, 10)))}; neither has changed since` : ""}. This doesn't show the work was correct or that all work was recorded.</div>`
+    : `<div class="seal">Backed by ${inv.sessions.length} recorded session${inv.sessions.length === 1 ? "" : "s"} · record <code>${esc(inv.root.slice(0, 12))}</code></div>`;
   return `<article class="invoice">
   <header><div class="from">${esc(inv.from?.name || "")}${inv.from?.email ? `<div class="m">${esc(inv.from.email)}</div>` : ""}</div>
   <div class="meta">Invoice ${esc(inv.number)}<br>Issued ${esc(day(inv.issued))}${inv.due ? `<br>Due ${esc(day(inv.due))}` : ""}</div></header>
@@ -74,20 +82,24 @@ export function render(inv, result) {
 }
 
 export const STYLE = `
-.invoice{max-width:760px;margin:0 auto;background:#fff;color:#1b1f1c;border-radius:18px;padding:clamp(22px,5vw,48px);font:15px/1.55 Inter,system-ui,sans-serif;box-shadow:0 30px 60px -30px rgba(20,40,30,.35)}
-.invoice header{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:30px}
-.invoice .from{font:900 22px 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.03em}
-.invoice .m,.invoice .meta,.invoice .s,.invoice .d{color:#5f665f;font-size:13.5px;font-weight:400;letter-spacing:0;font-family:Inter,system-ui,sans-serif}
+.invoice{position:relative;overflow:hidden;max-width:820px;margin:0 auto;background:#fff;color:#161616;padding:clamp(22px,5vw,52px);font:15px/1.55 'IBM Plex Sans',system-ui,sans-serif;border:1px solid #dddcd5}
+.invoice header{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:34px}
+.invoice .from{font:500 24px/1.2 Newsreader,Georgia,serif}
+.invoice .m,.invoice .meta,.invoice .s{color:#6a6a64;font:12.5px/1.6 'IBM Plex Mono',monospace}
+.invoice .d{color:#4a4a45;font-size:14px}
 .invoice .meta{text-align:right}
-.invoice h1{font:800 30px 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.03em;margin:0 0 2px}
-.invoice table{width:100%;border-collapse:collapse;margin-top:22px}
-.invoice th{text-align:left;font-weight:500;font-size:12.5px;color:#5f665f;padding:6px 0}
-.invoice td{padding:13px 0;border-top:1px solid #ecebe6;vertical-align:top}
+.invoice h1{font:400 clamp(30px,5vw,40px)/1.1 Newsreader,Georgia,serif;letter-spacing:-.01em;margin:0 0 4px}
+.invoice table{width:100%;border-collapse:collapse;margin-top:26px}
+.invoice th{text-align:left;font:500 11px/1.4 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#6a6a64;padding:0 0 8px;border-bottom:1px solid #161616}
+.invoice td{padding:13px 0;border-bottom:1px solid #dddcd5;vertical-align:top}
 .invoice .n{text-align:right;white-space:nowrap;padding-left:14px;font-variant-numeric:tabular-nums}
-.invoice .s{font-size:12px;margin-top:3px}
-.invoice .total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid #1b1f1c;padding-top:16px;margin-top:2px}
-.invoice .total b{font:900 30px 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.03em}
-.invoice .seal{margin-top:26px;font-size:13.5px;color:#5f665f;border-radius:12px;padding:12px 14px;background:#f4f3ef}
-.invoice .seal.ok{background:#e5f3ec;color:#0a5c3e}.invoice .seal.bad{background:#fbe9e7;color:#8a1c12}
-.invoice code{font:12.5px ui-monospace,monospace}
-@media print{.invoice{box-shadow:none;border-radius:0;padding:0}}`;
+.invoice .s{font-size:11.5px;margin-top:3px}
+.invoice .total{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid #161616;padding-top:16px;margin-top:-1px}
+.invoice .total span{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase}
+.invoice .total b{font:400 clamp(34px,6vw,46px)/1 Newsreader,Georgia,serif;letter-spacing:-.02em}
+.invoice .seal{margin-top:30px;font-size:14px;color:#4a4a45;padding:14px 0 0 16px;border-left:3px solid #dddcd5}
+.invoice .seal.ok{border-color:#0c6b4c;color:#0c4d37}.invoice .seal.bad{border-color:#a3261b;color:#8a1c12}
+.invoice code{font:12.5px 'IBM Plex Mono',monospace}
+
+.invoice .stamp{position:absolute;width:clamp(120px,22vw,170px);right:calc(50% - 150px);top:28px;transform:rotate(-11deg);mix-blend-mode:multiply;pointer-events:none}
+@media print{.invoice{border:0;padding:0}}`;
