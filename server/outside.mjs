@@ -1,0 +1,89 @@
+// The outside world in production: Stripe over HTTPS, email through Amazon SES, storage in
+// DynamoDB. server/fakes.mjs has the same shapes for tests.
+const STRIPE = "https://api.stripe.com/v1";
+
+export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
+  async function call(path, form, method = form ? "POST" : "GET") {
+    const res = await fetch(STRIPE + path, {
+      method,
+      headers: { Authorization: "Bearer " + key, ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+      body: form ? new URLSearchParams(form).toString() : undefined,
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error("Stripe " + path + ": " + (body.error?.message ?? res.status));
+    return body;
+  }
+  const customersFor = async (email) => (await call("/customers?limit=10&email=" + encodeURIComponent(email))).data;
+  const managed = () => (process.env.STRIPE_MANAGED_PAYMENTS === "on" ? { "managed_payments[enabled]": "true" } : {});
+  return {
+    async subscriptionsFor(email) {
+      const out = [];
+      for (const c of await customersFor(email)) {
+        const subs = (await call(`/subscriptions?customer=${c.id}&status=all&limit=20&expand[]=data.items.data.price.product`)).data;
+        for (const s of subs) {
+          const item = s.items.data[0];
+          out.push({ id: s.id, status: s.status, plan: item?.price?.product?.metadata?.plan ?? null, seats: item?.quantity ?? 1, periodEnd: (s.current_period_end ?? item?.current_period_end ?? 0) * 1000 });
+        }
+      }
+      return out;
+    },
+    async checkout({ email, lookupKey, seats, success, cancel }) {
+      const price = (await call("/prices?active=true&lookup_keys[]=" + lookupKey)).data[0];
+      if (!price) throw new Error("No Stripe price " + lookupKey + ": run scripts/stripe_setup.mjs");
+      const [customer] = await customersFor(email);
+      const session = await call("/checkout/sessions", {
+        mode: "subscription",
+        ...(customer ? { customer: customer.id } : { customer_email: email }),
+        "line_items[0][price]": price.id,
+        "line_items[0][quantity]": String(seats),
+        "subscription_data[metadata][account]": email,
+        "subscription_data[metadata][app]": "workstamp",
+        ...managed(),
+        success_url: success,
+        cancel_url: cancel,
+      });
+      return session.url;
+    },
+    async portal(email, back) {
+      const [customer] = await customersFor(email);
+      if (!customer) return null;
+      return (await call("/billing_portal/sessions", { customer: customer.id, return_url: back })).url;
+    },
+  };
+}
+
+export async function sesMail() {
+  const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
+  const ses = new SESv2Client({ region: process.env.AWS_REGION || "ca-central-1" });
+  const from = process.env.MAIL_FROM || "Workstamp <hello@workstamp.dev>";
+  return (to, subject, text) =>
+    ses.send(new SendEmailCommand({ FromEmailAddress: from, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+}
+
+// DynamoDB: one table, key "pk", TTL attribute "expires" (seconds).
+export async function dynamoStore(table = process.env.WORKSTAMP_TABLE) {
+  const { DynamoDBClient, GetItemCommand, PutItemCommand, DeleteItemCommand, UpdateItemCommand } = await import("@aws-sdk/client-dynamodb");
+  const db = new DynamoDBClient({ region: process.env.AWS_REGION || "ca-central-1" });
+  return {
+    async get(pk) {
+      const r = await db.send(new GetItemCommand({ TableName: table, Key: { pk: { S: pk } }, ConsistentRead: true }));
+      if (!r.Item) return null;
+      const expires = Number(r.Item.expires?.N ?? 0);
+      if (expires && expires * 1000 < Date.now()) return null;
+      return { ...JSON.parse(r.Item.v.S), expires };
+    },
+    async put(pk, value, expires) {
+      await db.send(new PutItemCommand({ TableName: table, Item: { pk: { S: pk }, v: { S: JSON.stringify(value) }, ...(expires ? { expires: { N: String(expires) } } : {}) } }));
+    },
+    async del(pk) {
+      await db.send(new DeleteItemCommand({ TableName: table, Key: { pk: { S: pk } } }));
+    },
+    async incr(pk, expires) {
+      const r = await db.send(new UpdateItemCommand({
+        TableName: table, Key: { pk: { S: pk } },
+        UpdateExpression: "ADD n :one SET expires = :e", ExpressionAttributeValues: { ":one": { N: "1" }, ":e": { N: String(expires) } }, ReturnValues: "UPDATED_NEW",
+      }));
+      return Number(r.Attributes.n.N);
+    },
+  };
+}

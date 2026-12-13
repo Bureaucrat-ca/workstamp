@@ -1,6 +1,7 @@
+dist/
 .env
+.env.meta.json
 .mcp.json
 node_modules/
-dist/
-.vercel/
 __pycache__/
+.vercel/

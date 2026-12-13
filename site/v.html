@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice · Workstamp</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="What Workstamp keeps on your computer, and the little that reaches us.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+</head>
+<style>body{margin:0;background:#f4f3ef;color:#1b1f1c;font:15px/1.55 Inter,system-ui,sans-serif;padding:24px 16px 48px}.top{max-width:760px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.top a{color:#1b1f1c;text-decoration:none;display:inline-flex;gap:8px;align-items:center;font:900 18px 'Schibsted Grotesk',sans-serif;letter-spacing:-.04em}.top button{font:500 14px Inter,sans-serif;border:0;background:#fff;border-radius:10px;padding:0 14px;min-height:40px;cursor:pointer}.msg{max-width:760px;margin:40px auto;text-align:center;color:#5f665f}@media print{.top{display:none}body{background:#fff;padding:0}}</style>
+<style id="inv"></style>
+</head>
+<body>
+<div class="top"><a href="/"><img src="/favicon.svg" width="24" height="24" alt="">workstamp</a><button type="button" id="print">Print or save as PDF</button></div>
+<main id="out"><p class="msg">Opening the invoice</p></main>
+<script type="module">
+import { check, render, STYLE } from "/invoice-view.js";
+const PUBLIC_KEY = "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0";
+const out = document.getElementById("out");
+const fail = (t) => { out.innerHTML = ""; const p = document.createElement("p"); p.className = "msg"; p.textContent = t; out.append(p); };
+document.getElementById("print").addEventListener("click", () => print());
+document.getElementById("inv").textContent = STYLE;
+const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+try {
+  const id = location.pathname.split("/").pop();
+  const keyText = location.hash.slice(1);
+  if (!keyText) throw new Error("This link is missing its key (the part after #). Ask for the full link.");
+  const res = await fetch("/api/links/" + encodeURIComponent(id));
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || "This link couldn't be opened.");
+  const buf = b64u(body.data);
+  const key = await crypto.subtle.importKey("raw", b64u(keyText), "AES-GCM", false, ["decrypt"]);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12)); }
+  catch { throw new Error("This invoice couldn't be decrypted: the link is incomplete, or the stored copy was changed."); }
+  const inv = JSON.parse(new TextDecoder().decode(plain));
+  const result = await check(inv, PUBLIC_KEY);
+  out.innerHTML = render(inv, result);
+  out.dataset.state = result.problems.length ? "bad" : "ok";
+  document.title = "Invoice " + inv.number + " · Workstamp";
+} catch (e) {
+  fail(e.message);
+  out.dataset.state = "error";
+}
+</script>
+</body>
+</html>

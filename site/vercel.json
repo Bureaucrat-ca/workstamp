@@ -1,1 +1,5 @@
-{ "cleanUrls": true, "trailingSlash": false }
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [{ "source": "/v/:id", "destination": "/v.html" }]
+}
