@@ -62,7 +62,14 @@ export function memoryStore(now = () => Date.now()) {
   return {
     m,
     async get(pk) { const r = live(pk); return r ? { ...r.value, expires: r.expires } : null; },
-    async put(pk, value, expires) { const { expires: _, ...v } = value; m.set(pk, { value: v, expires }); },
+    // guard: { field, expect }: written only if the stored item has no such field, or (expect
+    // given) it equals expect, like the DynamoDB store's condition. Returns false when refused.
+    async put(pk, value, expires, guard) {
+      const { expires: _, ...v } = value;
+      if (guard) { const now = live(pk)?.value[guard.field]; if (now !== undefined && (guard.expect == null || now !== guard.expect)) return false; }
+      m.set(pk, { value: v, expires });
+      return true;
+    },
     async del(pk) { m.delete(pk); },
     async take(pk) { const r = live(pk); m.delete(pk); return r ? { ...r.value, expires: r.expires } : null; },
     async incr(pk, expires) { const r = live(pk); const n = (r?.value.n ?? 0) + 1; m.set(pk, { value: { n }, expires }); return n; },

@@ -46,7 +46,12 @@ const months = (from, until) => {
 
 export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
-  const saveAccount = (a) => { const { expires, ...rest } = a; return store.put(acctKey(a.email), rest); };
+  // Every write expects the record key the account had when read, so a write that started before
+  // workstub key --new can't put the old key back. expect: the key it may replace (resetKey only).
+  async function saveAccount(a, expect = a.keyfp) {
+    const { expires, ...rest } = a;
+    if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keyfp", expect }))) throw bad("Your account's record key just changed. Run: workstub sync");
+  }
 
   function checkDevice(a, device) {
     if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstub sync");
@@ -67,18 +72,22 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // code: what was encrypted with the old key (records and chats) can't be read by anyone any
   // more, so it is deleted, and the account takes the new key's fingerprint. The readable entries,
   // settings and documents stay. The old fingerprint is remembered so computers still using it
-  // are told what happened. Safe to repeat: keyReset.pending marks a deletion not yet finished, and
-  // asking again for the key the account already has changes nothing.
+  // are told what happened, and the owner is emailed. Safe to repeat: keyReset.pending marks a
+  // deletion and email not yet done, and asking again for the key it already has changes nothing.
   async function resetKey(email, { keyfp }) {
     if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
     const a = await account(email);
     if (a.keyfp === keyfp && !a.keyReset?.pending) return { keyfp, deleted: 0 };
     if (a.keyfp && a.keyfp !== keyfp) a.oldKeys = [...(a.oldKeys || []).filter((k) => k !== a.keyfp), a.keyfp].slice(-20);
     a.oldKeys = a.oldKeys?.filter((k) => k !== keyfp);
-    const at = new Date(now()).toISOString();
+    const at = a.keyReset?.pending ? a.keyReset.at : new Date(now()).toISOString(), was = a.keyfp;
     Object.assign(a, { keyfp, keyReset: { at, pending: true } });
-    await saveAccount(a);
+    await saveAccount(a, was);
     const deleted = await blobs.removeAll(`records/${sha(email)}/`);
+    await mail(email, "Your Workstub record key was replaced", [
+      `On ${at.slice(0, 16).replace("T", " ")} UTC, your Workstub account started over with a new record key (workstub key --new).`,
+      "The encrypted records and chats made with the old key were deleted. Your hours, clients, settings and documents are unchanged. Your other computers ask for the new recovery code before they sync again.",
+      "", "If this wasn't you, sign in at workstub.dev/account and contact support: support@workstub.dev", "", "Workstub · workstub.dev"].join("\n"));
     a.keyReset = { at };
     await saveAccount(a);
     return { keyfp, deleted };

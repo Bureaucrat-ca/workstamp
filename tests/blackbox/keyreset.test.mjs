@@ -79,6 +79,8 @@ test("start over with a new key: old backups go, this computer sends everything 
   const crashed = desk.crashAfter("/api/sync/key", "key", "--new", "--yes");
   assert.notEqual(crashed.code, 0, crashed.out);
   assert.deepEqual((await blobs()).filter((b) => b.key.startsWith(mine)), [], "the old key's records and chats are gone");
+  const told1 = (await (await server.fake("/fake/sent?to=" + encodeURIComponent(email))).json()).filter((m) => /record key was replaced/.test(m.subject));
+  assert.equal(told1.length, 1, "the owner is emailed when the key is replaced");
   const stuck = desk.ws("sync");
   assert.equal(stuck.code, 1);
   assert.match(stuck.out, /workstub key --new/, "sync says how to finish");

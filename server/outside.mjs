@@ -94,8 +94,22 @@ export async function dynamoStore(table = process.env.WORKSTUB_TABLE) {
       if (expires && expires * 1000 < Date.now()) return null;
       return { ...JSON.parse(r.Item.v.S), expires };
     },
-    async put(pk, value, expires) {
-      await db.send(new PutItemCommand({ TableName: table, Item: { pk: { S: pk }, v: { S: JSON.stringify(value) }, ...(expires ? { expires: { N: String(expires) } } : {}) } }));
+    // guard: { field, expect }: the field is also kept as its own attribute, and the write only
+    // happens if the stored item has none, or (expect given) it equals expect. Returns false when refused.
+    async put(pk, value, expires, guard) {
+      const Item = { pk: { S: pk }, v: { S: JSON.stringify(value) }, ...(expires ? { expires: { N: String(expires) } } : {}) };
+      const cond = {};
+      if (guard) {
+        if (value[guard.field] != null) Item[guard.field] = { S: String(value[guard.field]) };
+        Object.assign(cond, {
+          ConditionExpression: guard.expect == null ? "attribute_not_exists(#g)" : "attribute_not_exists(#g) OR #g = :e",
+          ExpressionAttributeNames: { "#g": guard.field },
+          ...(guard.expect == null ? {} : { ExpressionAttributeValues: { ":e": { S: String(guard.expect) } } }),
+        });
+      }
+      try { await db.send(new PutItemCommand({ TableName: table, Item, ...cond })); }
+      catch (e) { if (e.name === "ConditionalCheckFailedException") return false; throw e; }
+      return true;
     },
     async del(pk) {
       await db.send(new DeleteItemCommand({ TableName: table, Key: { pk: { S: pk } } }));
