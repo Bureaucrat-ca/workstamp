@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, page as newPage, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page as newPage, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let u, server, url;
 
@@ -17,11 +17,12 @@ before(async () => {
   const folder = u.work("alder");
   u.record({ id: "alpha", cwd: folder, start: day(1), minutes: 50, files: ["src/cart.ts"] });
   u.record({ id: "beta", cwd: folder, start: day(2), minutes: 95, files: ["src/api.ts"] });
-  assert.equal(u.ws("setup", "--from", "Maya Lindqvist").code, 0);
-  assert.equal(u.ws("client", "add", "Alderbrook", "--rate", "100").code, 0);
   assert.equal(u.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
   u.record({ id: "gamma", cwd: u.work("elsewhere"), start: day(3), minutes: 30, files: ["notes.md"] });
   await signIn(server, u, "maya@example.com");
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist" })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Alderbrook", { rate: 100 })).status, 200);
   await startPlan(server, u);
   assert.equal(u.ws("sync").code, 0);
   url = server.url + "/app";
@@ -32,7 +33,7 @@ after(async () => { server.stop(); await closeBrowser(); });
 async function page(opts) {
   const p = await newPage(opts);
   await p.goto(server.url + "/account");
-  await p.evaluate((s) => localStorage.setItem("ws-session", s), JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session);
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
   return p;
 }
 
@@ -137,7 +138,9 @@ test("settings: change the business name", async () => {
   await p.reload();
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Lindqvist Studio");
   assert.equal(await p.getByRole("checkbox", { name: "Keep each session's chat" }).isChecked(), true);
-  assert.match(u.ws("setup").out, /Lindqvist Studio · .* · chats kept/);
+  assert.equal(u.ws("sync").code, 0);
+  const here = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "profile.json"), "utf8"));
+  assert.deepEqual([here.from, here.keepChats], ["Lindqvist Studio", true], "the computer takes the settings on sync");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
@@ -167,7 +170,7 @@ test("who is this for: unassigned work comes first; a new client is named there;
   await r;
   await p.waitForFunction(() => [...document.querySelectorAll("#w-rows select")].some((s) => s.selectedOptions[0]?.textContent === "Not client work"));
   assert.equal(u.ws("sync").code, 0);
-  assert.match(u.ws("log").out, /not client/);
+  assert.equal(JSON.parse(u.ws("status", "--json").out).recording.unassigned, 0, "the choice came back to the computer");
   assert.deepEqual(p.errors, []);
   await p.close();
 });

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, test } from "node:test";
+import { recordSession } from "./sample.mjs";
+
+const BIN = new URL("../bin/workstub", import.meta.url).pathname;
+const HOOK = new URL("../hooks/record.sh", import.meta.url).pathname;
+let dir;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_OUT = join(dir, "out"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
+const ws = (...a) => spawnSync(BIN, a, { cwd: dir, env: process.env, encoding: "utf8" });
+const hook = (p) => spawnSync("sh", [HOOK, "claude-code"], { input: JSON.stringify(p), env: process.env });
+
+function session(id, cwd, files) {
+  hook({ session_id: id, cwd, hook_event_name: "SessionStart" });
+  for (const f of files) hook({ session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: f } });
+  hook({ session_id: id, cwd, hook_event_name: "SessionEnd" });
+}
+
+const status = () => JSON.parse(ws("status", "--json").stdout);
+
+test("an empty install explains what to do", () => {
+  assert.match(ws("status").stdout, /Recording: nothing yet/);
+  assert.match(ws("status").stdout, /not signed in.*workstub login/);
+  assert.equal(ws("nonsense").status, 1);
+  assert.match(ws("help").stdout, /Ask your agent/);
+  for (const gone of ["log", "make", "client", "setup", "app", "earnings", "verify"]) assert.equal(ws(gone).status, 1, `${gone} is the account's now`);
+});
+
+// What the agent is told when a session starts (Claude Code and Codex both read this JSON).
+const start = (id, cwd, source = "startup") => {
+  const out = hook({ session_id: id, cwd, hook_event_name: "SessionStart", source }).stdout.toString();
+  return out ? JSON.parse(out).hookSpecificOutput : null;
+};
+
+test("a new session is asked who it is for only when Workstub can't tell; answers are learned per place", () => {
+  const ask = start("a", "/work/acme");
+  assert.equal(ask.hookEventName, "SessionStart");
+  assert.match(ask.additionalContext, /which client/);
+  assert.match(ask.additionalContext, /bin\/workstub" assign claude-code-a "<client name>"/);
+  assert.match(ask.additionalContext, /assign claude-code-a --none/);
+  assert.match(ws("assign", "claude-code-a", "Acme").stdout, /Added client Acme\.[\s\S]*: Acme$/m);
+
+  // The same folder again: Acme, automatically, and nothing to ask.
+  assert.equal(start("b", "/work/acme"), null);
+  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme \(auto\)$/m);
+
+  // Another folder: asked, with the clients to choose from. Not client work is remembered there too.
+  assert.match(start("c", "/work/home").additionalContext, /"Acme", a new client/);
+  assert.match(ws("assign", "claude-code-c", "--none").stdout, /: not client$/m);
+  assert.equal(start("d", "/work/home"), null);
+  assert.equal(status().recording.unassigned, 0);
+  assert.match(ws("assign", "claude-code-d", "--clear").stdout, /: not client \(auto\)$/m);
+
+  // Two clients chosen in one folder: new sessions there are asked again; a session already
+  // chosen for, or one only compacted, isn't.
+  assert.match(ws("assign", "claude-code-b", "Beta").stdout, /: Beta$/m);
+  assert.ok(start("e", "/work/acme"));
+  assert.equal(start("b", "/work/acme", "resume"), null);
+  assert.equal(start("e", "/work/acme", "compact"), null);
+  assert.equal(status().recording.unassigned, 1);
+  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme \(auto\)$/m);
+  assert.equal(start("f", "/work/acme"), null);
+  assert.ok(!readFileSync(join(process.env.WORKSTUB_HOME, "places.tsv"), "utf8").includes("/work"), "the cache keeps hashes, not folders");
+});
+
+test("clients set up with folders by older versions keep their history", () => {
+  recordSession({ id: "old1", cwd: "/work/northwind/app", start: "2026-11-03T09:00", minutes: 30 });
+  recordSession({ id: "old2", cwd: "/work/northwind/api", start: "2026-11-04T09:00", minutes: 30 });
+  recordSession({ id: "mine", cwd: "/work/personal", start: "2026-11-04T11:00", minutes: 30 });
+  recordSession({ id: "acme", cwd: "/work/acme", start: "2026-11-05T11:00", minutes: 30 });
+  const home = process.env.WORKSTUB_HOME;
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, "clients.json"), JSON.stringify({ northwind: { paths: ["/work/northwind"], rate: 110, opened: "2026-11-01T00:00:00.000Z" } }));
+
+  assert.equal(status().recording.unassigned, 2, "the two outside northwind's folders");
+  assert.ok(!("paths" in JSON.parse(readFileSync(join(home, "clients.json"), "utf8")).northwind), "folders are gone");
+  assert.equal(JSON.parse(readFileSync(join(home, "clients.json"), "utf8")).northwind.rate, 110);
+  assert.equal(Object.keys(JSON.parse(readFileSync(join(home, "assignments.json"), "utf8"))).length, 2);
+  assert.equal(start("next", "/work/northwind/app"), null, "learned from the history");
+  assert.ok(existsSync(join(home, "places.tsv")));
+});

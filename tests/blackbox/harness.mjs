@@ -1,5 +1,5 @@
 // Black-box harness: runs Workstub the way a user does. A real server process (server/dev.mjs
-// --fake: Stripe, email and storage faked), the real CLI and hook as subprocesses, each with its
+// --fake: Stripe, email and storage faked), the real helper and hook as subprocesses, each with its
 // own ~/.workstub, and a real browser for the site. Tests see only what a user could see:
 // command output, files, emails in the fake mailbox, HTTP answers and rendered pages.
 //
@@ -7,7 +7,7 @@
 // into every CLI run, the clock of every user of that server, so schedules come due and plans
 // and sign-ins lapse the way they would days later.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAKE_GSI } from "../../server/fakes.mjs";
@@ -80,26 +80,53 @@ export function user(server) {
     hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
   };
-  return { dir, env, out: join(dir, "out"), ws, run, crashAfter, typed, hook, hookAt, session, record, work };
+  return { dir, env, clocked, out: join(dir, "out"), ws, run, crashAfter, typed, hook, hookAt, session, record, work };
 }
 
-// Signs a user in through the CLI, reading the code from the fake mailbox.
+// Signs a user's computer in the way the helper does it: `workstub login` prints the browser
+// sign-in page; the "browser" here enters the email, then the code from the fake mailbox, and
+// follows the redirect back to the helper on 127.0.0.1. Returns the helper's { code, out }.
 export async function signIn(server, u, email) {
-  const start = u.ws("login", email);
-  if (start.code !== 0) throw new Error(start.out);
+  const proc = spawn(join(ROOT, "bin/workstub"), ["login", "--no-browser"], { cwd: u.dir, env: u.clocked(), stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  proc.stdout.on("data", (d) => (out += d));
+  proc.stderr.on("data", (d) => (out += d));
+  const exited = new Promise((ok) => proc.on("exit", (code) => ok(code)));
+  const url = await new Promise((ok, fail) => {
+    const t = setInterval(() => { const m = /https?:\/\/\S+\/oauth\/authorize\S+/.exec(out); if (m) { clearInterval(t); ok(m[0]); } }, 20);
+    exited.then(() => { clearInterval(t); fail(new Error(out)); });
+  });
+  const page = await fetch(url, { redirect: "manual" });
+  const html = await page.text();
+  const nonce = /name="nonce" value="([^"]+)"/.exec(html)?.[1];
+  if (!nonce) throw new Error(html);
+  const cookie = page.headers.get("set-cookie").split(";")[0];
+  const post = (body) => fetch(server.url + "/oauth/authorize", { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body: new URLSearchParams(body).toString() });
+  await post({ nonce, email });
   const mail = await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json();
-  return u.ws("login", "--code", mail.code);
+  const back = await post({ nonce, email, code: mail.code });
+  if (back.status !== 302) throw new Error(await back.text());
+  await fetch(back.headers.get("location"));
+  return { code: await exited, out };
 }
 
-// Starts Workstub Professional through the CLI and completes the fake Stripe Checkout.
+// The account's session token, as the helper keeps it after signing in.
+export const sessionOf = (u) => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).session;
+// The account's API, called with that session (what the MCP server and scripts do).
+export const accountApi = (server, u) => async (method, path, body) => {
+  const r = await server.api(method, path, body, sessionOf(u));
+  return r;
+};
+
+// Starts Workstub Professional on the account (checkout, then the fake Stripe completes it).
 export async function startPlan(server, u) {
-  const r = u.ws("plan", "--start");
-  const url = /https?:\/\/\S+/.exec(r.out)?.[0];
-  if (!url) throw new Error(r.out);
-  const done = await fetch(url, { redirect: "manual" });
+  const r = await server.api("POST", "/api/checkout", { plan: "pro" }, sessionOf(u));
+  if (r.status !== 200) throw new Error(JSON.stringify(r.body));
+  const done = await fetch(r.body.url, { redirect: "manual" });
   if (done.status !== 303) throw new Error("checkout failed " + done.status);
-  return url;
+  return r.body.url;
 }
+export const planTokenOf = async (server, u) => (await server.api("GET", "/api/plan", null, sessionOf(u))).body.token;
 
 let browser;
 export async function page({ width = 1280, height = 900 } = {}) {
