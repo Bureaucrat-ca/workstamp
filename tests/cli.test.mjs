@@ -132,7 +132,7 @@ test("clients set up with folders by older versions keep their history", () => {
 
   // The old folder argument still works, once, the same way.
   // (On Windows the folder given is resolved to C:\work\acme; real sessions there record it so.)
-  const acme = resolve("/work/acme");
+  const acme = resolve(dir, "/work/acme"); // the CLI runs in dir, which may be on another drive
   if (acme !== "/work/acme") recordSession({ id: "acme2", cwd: acme, start: "2026-11-05T13:00", minutes: 30 });
   assert.match(ws("client", "add", "acme", "/work/acme").stdout, new RegExp(`1 session in ${acme.replace(/\\/g, "\\\\")} now for acme`));
   assert.match(ws("log", "--client", "acme").stdout, /1 sessions/);
