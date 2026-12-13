@@ -93,10 +93,21 @@ def build() -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", '{"type":"module"}')
         z.writestr("index.mjs", 'export { handler } from "./server/lambda.mjs";\n')
-        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), ROOT / "site/invoice-view.js"]:
+        for f in [*sorted((ROOT / "server").glob("*.mjs")), *sorted((ROOT / "lib").glob("*.mjs")), ROOT / "site/invoice-view.js", ROOT / "site/seal.js"]:
             if f.name not in ("dev.mjs", "fakes.mjs"):
                 z.write(f, f.relative_to(ROOT))
+    check(buf.getvalue())
     return buf.getvalue()
+
+
+def check(code: bytes):
+    """Refuse to ship a package that can't load: every file the handler imports must be in it."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        zipfile.ZipFile(io.BytesIO(code)).extractall(d)
+        r = subprocess.run(["node", "-e", "import('./index.mjs').then(m => { if (!m.handler) process.exit(1) })"], cwd=d, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("Lambda package doesn't load:\n" + r.stderr[-2000:])
 
 
 def role() -> str:
