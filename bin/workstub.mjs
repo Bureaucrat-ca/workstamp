@@ -17,6 +17,7 @@ import { AccountError, account, call, finishLogin, planToken, saveAccount, start
 import { PUBLIC_KEY } from "../lib/tokens.mjs";
 import { check } from "../site/invoice-view.js";
 import { checkSeal } from "../site/seal.js";
+import { AGENTS, importHint, importSessions } from "../lib/import.mjs";
 
 const HELP = `workstub: your coding sessions, ready to invoice
 
@@ -42,6 +43,10 @@ folder where you always chose the same client get that client automatically (aut
   workstub assign <session|latest> <client>  a new name adds the client
   workstub assign <session|latest> --none    not client work
   workstub assign <session|latest> --clear   forget your choice
+
+Work from before Workstub was installed, from the transcripts Claude Code and Codex keep (about 30 days):
+  workstub import [--since 2026-11-01] [--agent claude-code|codex] [--dry-run]
+                  marked as imported; then asks once per folder who the work is for
 
 See and change your work in the browser:
   workstub app [--port 8080] [--no-open]
@@ -121,14 +126,15 @@ function pick({ client, since, until }) {
 function log() {
   const list = pick({ client: flag("client"), since: flag("since"), until: flag("until") });
   const who = whoFor();
-  if (asJson) return console.log(JSON.stringify({ sessions: list.map((s) => ({ session: shortId(s), id: s.id, agent: s.agent, start: s.start, end: s.end, active: Math.round((s.active / 36e5) * 100) / 100, ...who(s), intact: s.chain.ok, summary: summaryOf(s) || null, tools: s.tools, files: s.files.length })) }, null, 2));
-  if (!list.length) return console.log("No sessions recorded yet. Use your coding agent with the plugin installed, then run this again.");
-  const rows = list.map((s) => [day(s.start), shortId(s), s.agent, fmtDur(s.active), label(who(s)), s.chain.ok ? "" : "BROKEN ", firstLine(summaryOf(s)) || `${s.tools} tool calls, ${s.files.length} files`]);
+  if (asJson) return console.log(JSON.stringify({ sessions: list.map((s) => ({ session: shortId(s), id: s.id, agent: s.agent, start: s.start, end: s.end, active: Math.round((s.active / 36e5) * 100) / 100, ...who(s), intact: s.chain.ok, imported: s.imported, summary: summaryOf(s) || null, tools: s.tools, files: s.files.length })) }, null, 2));
+  if (!list.length) { const hint = importHint(); return console.log("No sessions recorded yet. Use your coding agent with the plugin installed, then run this again." + (hint ? `\n${hint}` : "")); }
+  const rows = list.map((s) => [day(s.start), shortId(s), s.agent, fmtDur(s.active), label(who(s)), (s.chain.ok ? "" : "BROKEN ") + (s.imported ? "(imported) " : ""), firstLine(summaryOf(s)) || `${s.tools} tool calls, ${s.files.length} files`]);
   const w = [6, 8, 11, 7, 17];
   console.log(["DATE", "SESSION", "AGENT", "ACTIVE", "CLIENT"].map((h, i) => h.padEnd(w[i])).join("  ") + "  SUMMARY");
   for (const r of rows) console.log(r.slice(0, 5).map((c, i) => String(c).padEnd(w[i])).join("  ") + "  " + r[5] + r[6]);
   const total = list.reduce((a, s) => a + s.active, 0);
-  console.log(`${list.length} sessions · ${fmtDur(total)} active · root ${rootOf(list).slice(0, 12)}`);
+  const imported = list.filter((s) => s.imported).length;
+  console.log(`${list.length} sessions${imported ? ` (${imported} imported)` : ""} · ${fmtDur(total)} active · root ${rootOf(list).slice(0, 12)}`);
 }
 
 // Fields as the API takes them: "" clears one (null).
@@ -162,6 +168,7 @@ async function setup() {
   }
   out(s, (s) => `${s.name || '(no business name: workstub setup --name "Your business")'} · ${s.currency || "CAD"} · invoices due in ${s.paymentTermsDays ?? 15} days${s.keepChats ? " · chats kept" : ""}` +
     (s.deletedChats != null ? `\nDeleted ${s.deletedChats} uploaded chat${s.deletedChats === 1 ? "" : "s"}.` : ""));
+  if (!asJson) { const hint = importHint(); if (hint) console.log(hint); }
 }
 
 // A client's details as the API takes them (PUT /v1/clients/<name>), from the options given.
@@ -620,7 +627,71 @@ async function app() {
   await new Promise(() => {});
 }
 
-const commands = { log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
+// --- Import ------------------------------------------------------------------------------------
+const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
+// Questions are asked in a terminal (or with WORKSTUB_TTY=1, answers piped one per line).
+const interactive = () => process.stdin.isTTY || process.env.WORKSTUB_TTY === "1";
+const tilde = (p) => { const h = process.env.HOME; return h && (p === h || p.startsWith(h + "/")) ? "~" + p.slice(h.length) : p; };
+
+async function importCmd() {
+  const since = flag("since"), agent = flag("agent"), dryRun = has("dry-run");
+  if (agent !== undefined && !AGENTS.includes(agent)) fail(`--agent is ${AGENTS.join(" or ")}`);
+  if (since !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(since) || isNaN(Date.parse(since)))) fail("--since takes a date like 2026-11-01");
+  const tty = process.stderr.isTTY;
+  const r = await importSessions({ since, agent, dryRun, progress: (i, n) => tty && n > 1 && process.stderr.write(`\rReading transcripts ${i + 1}/${n}...`) });
+  if (tty) process.stderr.write("\r\x1b[K");
+  const { imported: got, skipped, failed } = r;
+  const why = [skipped.recorded && `${skipped.recorded} already recorded`, skipped.recent && `${skipped.recent} still in progress (run this again once ${skipped.recent === 1 ? "it's" : "they're"} done)`, skipped.before && `${skipped.before} before ${since}`, skipped.empty && `${skipped.empty} with no work in ${skipped.empty === 1 ? "it" : "them"}`].filter(Boolean);
+  if (asJson) return console.log(JSON.stringify({ dryRun, imported: got.map(({ cwd, ...s }) => ({ ...s, active: Math.round((s.active / 36e5) * 100) / 100 })), skipped, failed: failed.length }, null, 2));
+  if (got.length) {
+    const by = AGENTS.map((a) => [a, got.filter((s) => s.agent === a).length]).filter(([, n]) => n).map(([a, n]) => `${a} ${n}`).join(", ");
+    const sorted = [...got].sort((a, b) => a.start.localeCompare(b.start));
+    const total = got.reduce((a, s) => a + s.active, 0);
+    console.log(`${dryRun ? "Would import" : "Imported"} ${plural(got.length, "session")} (${by}), ${day(sorted[0].start)} to ${day(sorted.at(-1).end)}, ${fmtDur(total)} active.${dryRun ? "" : " They show as imported in workstub log and the app."}`);
+    if (dryRun) for (const s of sorted) console.log(`  ${day(s.start)}  ${s.agent.padEnd(11)}  ${fmtDur(s.active).padStart(7)}  ${plural(s.tools, "tool call")}, ${plural(s.files, "file")}`);
+  } else console.log("Nothing to import.");
+  if (why.length) console.log(`Skipped: ${why.join(", ")}.`);
+  // Transcript paths name folders: shown in a terminal, not to an agent running this.
+  if (failed.length) console.log(`Couldn't read ${plural(failed.length, "transcript")}${tty ? `:\n${failed.map((f) => `  ${f.path} (${f.why})`).join("\n")}` : "."}`);
+  if (!dryRun) await askFolders();
+}
+
+// Who the imported work is for, once per folder: the imported sessions nobody chose for yet, and
+// that no earlier choice in their folder covers. Folders are shown only in a terminal.
+async function askFolders() {
+  const who = whoFor();
+  const open = sessions().filter((s) => s.imported && s.cwd && who(s).client === null);
+  if (!open.length) return;
+  const folders = new Map();
+  for (const s of open) folders.set(s.cwd, [...(folders.get(s.cwd) || []), s]);
+  if (!interactive()) {
+    const n = open.length;
+    return console.log(`${plural(n, "imported session")} in ${plural(folders.size, "folder")} ${n === 1 ? "isn't" : "aren't"} assigned to a client yet. To choose once per folder, run workstub import in a terminal, or use workstub app.`);
+  }
+  const rl = createInterface({ input: process.stdin, terminal: false });
+  const lines = rl[Symbol.asyncIterator]();
+  const all = clients();
+  let chosen = assignments();
+  try {
+    for (const [cwd, list] of [...folders].sort(([a], [b]) => a.localeCompare(b))) {
+      const names = Object.keys(all);
+      process.stdout.write(`${tilde(cwd)}: ${plural(list.length, "session")}, ${fmtDur(list.reduce((a, s) => a + s.active, 0))}. Who is it for? ${names.length ? names.join(", ") + ", or a" : "A"} new name (Enter: leave unassigned): `);
+      const { value, done } = await lines.next();
+      if (!done && !process.stdin.isTTY) process.stdout.write("\n");
+      const answer = (value || "").trim();
+      if (done || !answer) { if (done) break; continue; }
+      let client;
+      try { client = clientName(answer); } catch (e) { if (e instanceof Invalid) { console.log(e.message); continue; } throw e; }
+      if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
+      const at = new Date().toISOString();
+      for (const s of list) chosen = choose(chosen, s.id, placeOf(s.cwd), client, at);
+      saveAssignments(chosen);
+      console.log(`${plural(list.length, "session")} for ${client}.`);
+    }
+  } finally { rl.close(); }
+}
+
+const commands = { import: importCmd, log, client, assign: assignCmd, setup, summary, hours, entries: entriesCmd, edit, add, remove, documents, make: makeCmd, sync, key, status, verify, login, logout, plan, app };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

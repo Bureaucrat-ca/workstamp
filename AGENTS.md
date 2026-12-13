@@ -17,7 +17,8 @@ was recorded. It shows records unchanged since a time, and that an invoice refer
 
 ## Free and paid
 
-Free (MIT), no account, offline: recording, secret stripping, hash chains, summaries, clients
+Free (MIT), no account, offline: recording, `import` (past sessions rebuilt from the agents'
+transcripts, marked as imported), secret stripping, hash chains, summaries, clients
 and assignments, `log`, `hours`, `entries`/`edit`/`add` (manual entries), `make` (timesheet .xlsx,
 report and invoice PDFs, in en/fr/es, with taxes and per-client terms), `verify`, and
 `workstub app` (the app on 127.0.0.1).
