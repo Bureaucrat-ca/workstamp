@@ -3,9 +3,10 @@
 // finds what's there by metadata and lookup key, and only fills gaps.
 //   node --env-file=.env scripts/stripe_setup.mjs
 // Prints what it did, never the key.
-// --live sets up the live account with STRIPE_LIVE_SECRET_KEY; otherwise the sandbox key.
+// --live sets up the live account with STRIPE_LIVE_SETUP_KEY (a one-time key that may write products,
+// prices and the portal; delete it after); otherwise the sandbox key.
 const LIVE = process.argv.includes("--live");
-const KEY = LIVE ? process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
+const KEY = LIVE ? process.env.STRIPE_LIVE_SETUP_KEY || process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
 if (!KEY) throw new Error((LIVE ? "STRIPE_LIVE_SECRET_KEY" : "STRIPE_SECRET_KEY") + " is not set");
 if (LIVE !== /_live_/.test(KEY)) throw new Error(LIVE ? "that isn't a live key" : "STRIPE_SECRET_KEY must be a test key; use --live for live");
 const SITE = "https://workstamp.dev";
