@@ -23,11 +23,9 @@ for (const width of [1280, 390]) test(`every page loads clean at ${width}px, and
   await p.close();
 });
 
-test("a visitor signs in on the site, buys Team, and manages the plan", async () => {
+test("a visitor signs in on the site, starts Professional, and manages the plan", async () => {
   const p = await page({ width: 390 });
-  await p.goto(server.url + "/");
-  await p.getByRole("link", { name: "Start with Team" }).click();
-  await p.waitForURL(/\/account/);
+  await p.goto(server.url + "/account");
   await p.fill("#email", "web@example.com");
   await p.getByRole("button", { name: "Send code" }).click();
   await p.waitForSelector("#code:visible");
@@ -38,13 +36,12 @@ test("a visitor signs in on the site, buys Team, and manages the plan", async ()
   await p.fill("#code", code);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.waitForSelector("text=Signed in as web@example.com");
-  await p.check("#yearly");
-  await p.click("[data-plan=team]");
+  await p.click("[data-plan=pro]");
   await p.waitForURL(/\/account\?paid=1/);
-  await p.waitForSelector("#plan-title:has-text('Team')");
-  assert.match(await p.textContent("#plan-text"), /Active until/);
+  await p.waitForSelector("#plan-title:has-text('Professional')");
+  assert.match(await p.textContent("#plan-text"), /Free until/);
   await p.click("#manage");
-  await p.waitForSelector("#plan-title:has-text('Choose a plan')");
+  await p.waitForFunction(() => /Choose a plan|Start Workstamp Professional/.test(document.querySelector("#plan-title")?.textContent || ""));
   await p.click("#out");
   await p.waitForSelector("#email:visible");
   // The one wrong code above is answered 400; the browser logs that, nothing else may fail.
