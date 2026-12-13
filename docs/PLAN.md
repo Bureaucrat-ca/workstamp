@@ -35,4 +35,6 @@ record after one session, read a verifiable report, and pay for invoices, all wo
 ## 4. Launch checks
 - End-to-end: install from the marketplace in Claude Code and Codex, run a session, see the record.
 - Purchase in sandbox, then one real purchase and refund (owner).
+- Publish `workstamp` to npm (name is free) so `npx workstamp` works; the docs use it.
+- Make the repo public (owner approves).
 - Experiment file for the Reddit campaign with its decision rule.

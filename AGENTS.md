@@ -14,9 +14,10 @@ coding agents for client work. Practical, credible, developer-native. AI is not 
 - Never claim the seal proves the work was correct, the hours justified, or that everything was
   recorded. It proves: records unchanged since the stamped time, existed by then, and the invoice
   references exactly them.
-- Look: GitHub / Raycast / Tailscale. White, light grey, charcoal, one cobalt accent. Inter;
-  monospace only for commands, identifiers and technical values. Thin borders, small radii,
-  compact. Same identity in light and dark. Nothing from Orbitless (no retro, paper, manuals,
+- Look (revised 2026-12-13): light first, warm off-white, ledger-green ink (#0a7a52) and a rubber-stamp
+  mark (double ring and tick). Schibsted Grotesk for headings and the wordmark, Inter for body;
+  monospace only for commands. No terminal look, nested cards, badges or extra borders. The
+  signature: messy session notes stamped into a clean invoice. Nothing from Orbitless (no retro, manuals,
   dry jokes about AI).
 
 ## What is free and what is paid

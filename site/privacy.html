@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy · Workstamp</title>
+<meta name="description" content="What Workstamp keeps on your computer, and the little that reaches us.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+<main>
+<a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="">workstamp</a>
+<h1>Privacy</h1>
+<p class="muted">Last updated December 13, 2026.</p>
+<p>Workstamp records your coding sessions on your own computer. The open-source plugin sends nothing to us. This page says exactly what stays with you and what reaches us if you use the paid service.</p>
+
+<h2>What the plugin records, on your computer</h2>
+<p>When your coding agent runs a session, the plugin writes to <code>~/.workstamp</code>: when each event happened, which tool ran, the paths of files it touched, the names of programs it ran (for example <code>npm test</code>, not the full command), the session's folder, and a hash linking each line to the one before. It never records your prompts, your code, file contents, command output or full commands, and it removes anything that looks like a key, token or password before writing. Summaries you save and the clients you set up are stored there too.</p>
+<p>These files are plain text you can read, change or delete. The open-source plugin makes no network requests. You can check this in its source on GitHub.</p>
+
+<h2>The paid service</h2>
+<p>You only need an account for the paid plans. We keep your email address, your plan, and when you signed in. Sign-in links are emailed through our email provider. Payments are handled by Stripe, which also handles sales tax as the seller of record; we never see your card.</p>
+<p><strong>Sync.</strong> If you turn it on, your records are encrypted on your computer before they're uploaded, to keys held by you and by the clients you choose. We store only the encrypted copy and can't read it. We also store each session's chain head (a hash that reveals nothing about the work) and the time we received it, signed, so reports can show when records existed.</p>
+<p><strong>Invoices and client links.</strong> Invoices are made on your computer. If you share a verify link with a client, we keep the encrypted report and its chain heads until you delete the link; the key is in the part of the link browsers don't send to us.</p>
+
+<h2>The website</h2>
+<p>workstamp.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). If you accept analytics, the site loads Google Analytics to count visits and where they came from; if you don't, it doesn't load. The site sets no other cookies.</p>
+<p>Messages sent through the contact form are delivered to us by Formspree.</p>
+
+<h2>Where it's kept</h2>
+<p>Account, billing state, encrypted sync data and chain heads are kept by Amazon Web Services in Canada. Stripe and our email provider keep what they need to process payments and send email.</p>
+
+<h2>Your choices</h2>
+<p>Delete <code>~/.workstamp</code> to remove local records. You can delete your account and everything we hold from the app, or write to <a href="mailto:support@workstamp.dev">support@workstamp.dev</a> to see, correct or delete what we hold about you. We answer within 30 days.</p>
+
+<h2>Who we are</h2>
+<p>Workstamp is operated by Bureaucrat Inc., a Canadian corporation. Contact: <a href="mailto:support@workstamp.dev">support@workstamp.dev</a>.</p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+</main>
+</body>
+</html>

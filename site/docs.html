@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docs · Workstamp</title>
+<meta name="description" content="Install Workstamp, record sessions, write reports and check them.">
+<meta name="description" content="What Workstamp keeps on your computer, and the little that reaches us.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/legal.css">
+</head>
+</head>
+<body>
+<main>
+<a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="">workstamp</a>
+<h1>Docs</h1>
+<p class="muted">Install the plugin, record sessions, and turn them into reports your clients can check.</p>
+<p class="toc"><a href="#install">Install</a><a href="#use">Use</a><a href="#recorded">What's recorded</a><a href="#verify">Verification</a><a href="#plans">Open source and paid</a></p>
+
+<h2 id="install">Install</h2>
+<p>Workstamp needs Node.js 20 or later on your PATH.</p>
+<p><strong>Claude Code</strong>: send these as two separate messages.</p>
+<pre><code>/plugin marketplace add bureaucrat-ca/workstamp
+/plugin install workstamp@workstamp</code></pre>
+<p><strong>Codex</strong>: in a terminal, then open Codex, type <code>/hooks</code> and trust Workstamp's hooks.</p>
+<pre><code>codex plugin marketplace add bureaucrat-ca/workstamp
+codex plugin add workstamp@workstamp</code></pre>
+<p>Recording starts with your next session.</p>
+
+<h2 id="use">Use</h2>
+<p>In your agent, <code>/workstamp:summary</code> writes a client-facing summary of the current session, and <code>/workstamp:report</code> lists sessions and writes reports. In a terminal, the same commands run with <code>npx workstamp</code>:</p>
+<pre><code>npx workstamp log --since 2026-12-01
+npx workstamp client add northwind ~/clients/northwind --rate 110
+npx workstamp report --client northwind --since 2026-12-01
+npx workstamp verify northwind-2026-12.md</code></pre>
+<p>Sessions belong to a client by folder: everything recorded under that path counts for them. Reports are written as Markdown and CSV. Hours are active time, with gaps of more than ten minutes left out, rounded to the quarter hour.</p>
+
+<h2 id="recorded">What's recorded</h2>
+<p>Everything stays in <code>~/.workstamp</code> on your computer, as plain JSON lines you can read.</p>
+<div class="scroll"><table>
+<tr><th>Recorded</th><th>Never recorded</th></tr>
+<tr><td>When each event happened</td><td>Prompts and replies</td></tr>
+<tr><td>Which tool ran</td><td>Code and file contents</td></tr>
+<tr><td>Paths of files touched</td><td>Command output</td></tr>
+<tr><td>Program names, such as <code>npm test</code></td><td>Full commands and arguments</td></tr>
+<tr><td>The session's folder</td><td>Anything that looks like a key, token or password</td></tr>
+</table></div>
+
+<h2 id="verify">Verification</h2>
+<p>Each line of a session's record includes a hash of the line before it, so the record is a chain. A report lists each session with the hash at the end of its chain, and one root hash over all of them.</p>
+<p><code>npx workstamp verify report.md</code> checks the report against your records. It confirms:</p>
+<ul>
+<li>the records haven't been changed, removed or reordered since the report was written;</li>
+<li>the report lists exactly those sessions.</li>
+</ul>
+<p>With a paid plan, chain hashes are also timestamped and signed by our server when they sync, which shows the records existed by that time, and clients can check a report from a link.</p>
+<p>Verification does <strong>not</strong> show that the work was correct, that the hours billed were reasonable, or that all work was recorded. Work done outside a recorded session isn't in the chain.</p>
+
+<h2 id="plans">Open source and paid</h2>
+<p>The recorder, summaries, reports and local verification are MIT-licensed and free. They work without an account and make no network requests.</p>
+<p>Paid plans add invoices with payment links, client verify links, signed timestamps, encrypted sync, and for teams, shared clients and integrations. Synced records are encrypted on your computer; we store only encrypted copies. See <a href="/privacy">Privacy</a>.</p>
+<p class="foot"><a href="/">Home</a> · <a href="/docs">Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="https://github.com/bureaucrat-ca/workstamp">GitHub</a></p>
+</main>
+</body>
+</html>
