@@ -250,7 +250,8 @@ a longer one answers `400`.
 | Field | Meaning |
 |---|---|
 | `client` | a name, `false` (not client work) or `null` (unassigned) |
-| `clientHow` | `"you"` (your choice), `"auto"` (the one choice made for its place) or `null` |
+| `clientHow` | `"you"` (chosen for the session), `"auto"` (its folder's rule), `"computer"` (the answer of the computer that recorded it) or `null` |
+| `device` | the computer that recorded it |
 | `place` | a hash of the folder it ran in, never the folder |
 | `recorded` | hours recorded (active time); `null` for manual entries |
 | `hours` | hours billed: your edit, else `recorded` rounded to the quarter hour |
@@ -282,10 +283,26 @@ Recorded entries:
 | `description` | string or `null` | up to 2000; `null` goes back to the recorded summary |
 | `billable` | boolean or `null` | `false` keeps it off invoices |
 | `client` | string, `false` or `null` | for the whole session, every day of it; `null` forgets your choice |
+| `folder` | `true` | with `client`: also the rule for every session in its folder |
 
 Manual entries: any of `client`, `date`, `hours`, `description`, `billable`.
 
 Returns the entry. `404` if the entry or client doesn't exist.
+
+### Who an entry is for
+
+The first that has an answer: the session's own choice, its folder's rule (only rules you made),
+the answer of the computer that recorded it, else unassigned.
+
+### GET /v1/computers
+
+`{ "computers": [{ "id": "6f1c…", "client": "Northwind" }] }`. `client`: a name, `false` (not
+client work), `"several"` (each session is asked) or `null`.
+
+### PUT /v1/computers/&lt;id&gt;
+
+`{ "client": "Northwind" | false | "several" | null }`. The computer's sessions without a choice of
+their own, or a folder rule, follow it. `404` if the client doesn't exist.
 
 ### DELETE /v1/entries/&lt;key&gt;
 

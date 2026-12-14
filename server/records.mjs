@@ -2,7 +2,7 @@
 // the paperwork Professional makes from it.
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
-//   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
+//   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments, computers,
 //                          updated }, devices: { id: { public, added, keyfp, keyReset: { at, pending } } },
 //                          keys: a digest of the devices' key fingerprints (the write guard), ledger,
 //                          keyfp, oldKeys: before 2026-12-14 the account's one record key, and the
@@ -93,7 +93,15 @@ export function cleanConfig(config) {
     if ("client" in a && a.client !== null && (typeof a.client !== "string" || NAME_CHARS.test(a.client))) throw new Invalid("client must be a name or null");
     assignments[session] = { ...("client" in a ? { client: a.client === null ? null : clientName(a.client) } : {}), ...(a.place ? { place: a.place } : {}), at: a.at };
   });
-  return { clients, profile, adjustments, manual, assignments, updated: config.updated };
+  // Who each computer's work is for: { "<device id>": { client: name | null } | { several: true } | {}, at }.
+  const computers = {};
+  for (const [id, c] of Object.entries(obj(config.computers, "computers"))) within(`who computer ${id.slice(0, 64)} is for`, () => {
+    if (!/^[\w-]{8,64}$/.test(id) || !ISO(c?.at)) throw new Invalid("not a computer's answer");
+    if ("client" in c && c.client !== null && (typeof c.client !== "string" || NAME_CHARS.test(c.client))) throw new Invalid("client must be a name or null");
+    if ("several" in c && c.several !== true) throw new Invalid("several must be true");
+    computers[id] = { ...(c.several ? { several: true } : "client" in c ? { client: c.client === null ? null : clientName(c.client) } : {}), at: c.at };
+  });
+  return { clients, profile, adjustments, manual, assignments, computers, updated: config.updated };
 }
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
@@ -205,8 +213,8 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { keyfp, deleted };
   }
 
-  // The settings every computer shares. The newest copy wins; who each session is for is merged
-  // per session, the newest choice winning.
+  // The settings every computer shares. The newest copy wins; who each session (and each
+  // computer's work) is for is merged per session (and computer), the newest choice winning.
   async function saveConfig(email, { config, device, keyfp }, { register = true } = {}) {
     const a = await account(email);
     const { resend } = deviceKey(a, device, keyfp, register);
@@ -219,11 +227,12 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     try { clean = cleanConfig(config); } catch (e) { if (e instanceof Invalid) throw bad(`Your settings can't be synced: ${e.message}`); throw e; }
     const updated = new Date(Math.min(Date.parse(config.updated) || now(), now())).toISOString();
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(updated))) {
-      a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, updated };
+      a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, computers: a.config?.computers, updated };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }
     a.config.assignments = mergeAssignments(a.config.assignments, clean.assignments);
+    a.config.computers = mergeAssignments(a.config.computers, clean.computers);
     await saveAccount(a);
     await store.addToSet("accounts", email);
     return { config: a.config, ...(resend ? { resend } : {}) };
@@ -355,7 +364,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       for (const [k, e] of Object.entries(items)) if (k !== "expires" && ids.has(e?.session)) found.push(e);
     }
     const bySession = new Map();
-    for (const e of withClients(found, a.config?.assignments || {})) {
+    for (const e of withClients(found, a.config?.assignments || {}, a.config?.computers || {})) {
       const seen = bySession.get(e.session);
       if (!seen || e.date < seen.date) bySession.set(e.session, { date: e.date, client: typeof e.client === "string" ? e.client : null });
     }
@@ -417,7 +426,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const me = a.config.profile;
     const { first, last } = daysOf(period);
     const all = await entriesFor(a.email, first, last);
-    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, name, period });
+    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, name, period });
     const files = [];
     let invoice = null;
     for (const doc of DOCS) {
@@ -481,7 +490,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       async read() {
         const a = await account(email);
         const cfg = a.config || {};
-        return { settings: { ...cfg.profile, ...(a.numbers || {}) }, clients: cfg.clients || {}, edits: cfg.adjustments || {}, manual: cfg.manual || {}, assignments: cfg.assignments || {}, documents: a.documents || [] };
+        return { settings: { ...cfg.profile, ...(a.numbers || {}) }, clients: cfg.clients || {}, edits: cfg.adjustments || {}, manual: cfg.manual || {}, assignments: cfg.assignments || {}, computers: cfg.computers || {}, documents: a.documents || [] };
       },
       async write(changes) {
         const a = await account(email);
@@ -491,8 +500,9 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
         if (changes.edits) a.config.adjustments = changes.edits;
         if (changes.manual) a.config.manual = changes.manual;
         if (changes.assignments) a.config.assignments = changes.assignments;
+        if (changes.computers) a.config.computers = changes.computers;
         if (changes.documents) a.documents = changes.documents;
-        if (changes.settings || changes.clients || changes.edits || changes.manual || changes.assignments) a.config.updated = new Date(now()).toISOString();
+        if (changes.settings || changes.clients || changes.edits || changes.manual || changes.assignments || changes.computers) a.config.updated = new Date(now()).toISOString();
         if (JSON.stringify(a).length > 350_000) throw bad("This account's settings are too large.");
         await saveAccount(a);
         await store.addToSet("accounts", email);
@@ -536,7 +546,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const approvals = [];
     for (const d of a.documents || []) if (d.approved) approvals.push({ document: d.id, ...(await store.get(`approval#${sha(email)}#${d.id}`)) });
     return {
-      settings: { ...(cfg.profile || {}), ...(a.numbers || {}) }, clients: cfg.clients || {}, assignments: cfg.assignments || {},
+      settings: { ...(cfg.profile || {}), ...(a.numbers || {}) }, clients: cfg.clients || {}, assignments: cfg.assignments || {}, computers: cfg.computers || {},
       edits: cfg.adjustments || {}, manual: cfg.manual || {}, entries, documents: a.documents || [], ledger: a.ledger || {},
       devices: Object.fromEntries(Object.entries(a.devices || {}).map(([id, d]) => [id, { public: d.public, added: d.added }])),
       records: {

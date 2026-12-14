@@ -12,6 +12,7 @@ import { localBook } from "../lib/book-local.mjs";
 import { records } from "../server/records.mjs";
 import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 import { createHash } from "node:crypto";
+import { device } from "../lib/keys.mjs";
 
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -26,16 +27,17 @@ function recordWork() {
   recordSession({ id: "beta", cwd: "/work/alder/app", start: "2026-12-09T13:00:00-05:00", minutes: 95, files: ["src/api.ts"] });
   recordSession({ id: "gamma", cwd: "/work/other", start: "2026-12-09T09:00:00-05:00", minutes: 30 });
   recordSession({ id: "delta", cwd: "/work/alder/app", start: "2027-01-05T10:00:00-05:00", minutes: 20 });
+  device(); // this computer's id, which its entries carry
   return home;
 }
 
 const key = (e) => encodeURIComponent(e.key);
 const find = async (call, id, from = "2026-12-01", to = "2027-01-31") => (await call("GET", "/v1/entries", { from, to })).body.entries.find((e) => e.session.endsWith(id));
 
-// Alpha is chosen for Alderbrook; the other sessions in its folder follow it.
+// Alpha is chosen for Alderbrook, with its folder: the other sessions in its folder follow it.
 async function chooseAlderbrook(call) {
   assert.equal((await call("PUT", "/v1/clients/Alderbrook", {}, {})).status, 200);
-  const r = await call("PATCH", `/v1/entries/${key(await find(call, "alpha"))}`, {}, { client: "Alderbrook" });
+  const r = await call("PATCH", `/v1/entries/${key(await find(call, "alpha"))}`, {}, { client: "Alderbrook", folder: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual([r.body.client, r.body.clientHow], ["Alderbrook", "you"]);
   return call;
@@ -193,22 +195,40 @@ for (const [where, open] of Object.entries(books)) {
       void extra;
     });
 
-    test("who it is for: learned from your choices per place, unassigned when new or ambiguous, changeable", async () => {
+    test("who it is for: the session's choice, else its folder's rule, else its computer's answer, else unassigned", async () => {
       const call = await open();
       const who = async (id) => { const e = await find(call, id); return [e.client, e.clientHow]; };
-      assert.deepEqual(await who("beta"), ["Alderbrook", "auto"], "the same place as a session you chose");
+      assert.deepEqual(await who("beta"), ["Alderbrook", "auto"], "the folder's rule");
       assert.deepEqual(await who("delta"), ["Alderbrook", "auto"]);
-      assert.deepEqual(await who("gamma"), [null, null], "a new place stays unassigned");
+      assert.deepEqual(await who("gamma"), [null, null], "no rule, no answer: unassigned");
       const none = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2027-01-31", client: "none" })).body.entries;
       assert.deepEqual(none.map((e) => e.session.split("-").pop()), ["gamma"]);
 
-      // Two clients chosen in one place: the rest of it is unassigned, until one choice is forgotten.
+      // A choice for one session makes no rule: the rest of the folder keeps its rule.
       await call("PUT", "/v1/clients/Northwind", {}, {});
       const beta = await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: "Northwind" });
       assert.deepEqual([beta.body.client, beta.body.clientHow], ["Northwind", "you"]);
-      assert.deepEqual(await who("delta"), [null, null]);
-      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: null })).status, 200);
       assert.deepEqual(await who("delta"), ["Alderbrook", "auto"]);
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "beta"))}`, {}, { client: null })).status, 200);
+      assert.deepEqual(await who("beta"), ["Alderbrook", "auto"]);
+
+      // The computer's answer covers what has no choice or rule.
+      const id = (await find(call, "gamma")).device;
+      assert.ok(id, "entries name the computer that recorded them");
+      const set = await call("PUT", `/v1/computers/${id}`, {}, { client: "Northwind" });
+      assert.deepEqual(set.body, { id, client: "Northwind" });
+      assert.deepEqual(await who("gamma"), ["Northwind", "computer"]);
+      assert.deepEqual(await who("delta"), ["Alderbrook", "auto"], "the folder's rule wins");
+      assert.deepEqual((await call("GET", "/v1/computers")).body.computers, [{ id, client: "Northwind" }]);
+      await call("PUT", `/v1/computers/${id}`, {}, { client: "several" });
+      assert.deepEqual(await who("gamma"), [null, null], "several: each session is asked");
+      await call("PUT", `/v1/computers/${id}`, {}, { client: false });
+      assert.deepEqual(await who("gamma"), [false, "computer"]);
+      assert.equal((await call("PUT", `/v1/computers/${id}`, {}, { client: "Nobody" })).status, 404);
+      assert.equal((await call("PUT", "/v1/computers/x", {}, { client: false })).status, 400);
+      assert.equal((await call("PUT", `/v1/computers/${id}`, {}, {})).status, 400);
+      await call("PUT", `/v1/computers/${id}`, {}, { client: null });
+      assert.deepEqual(await who("gamma"), [null, null]);
 
       // Not client work, remembered as a choice.
       const g = await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: false });
@@ -216,6 +236,12 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(await who("gamma"), [false, "you"]);
       assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: "Nobody" })).status, 404);
       assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { client: 7 })).status, 400);
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "gamma"))}`, {}, { folder: true })).status, 400);
+
+      // A new rule for the folder decides it; the sessions' own choices stay.
+      await call("PATCH", `/v1/entries/${key(await find(call, "delta", "2027-01-01"))}`, {}, { client: "Northwind", folder: true });
+      assert.deepEqual(await who("beta"), ["Northwind", "auto"]);
+      assert.deepEqual(await who("alpha"), ["Alderbrook", "you"]);
     });
 
     test("reassigning a session moves all its work, and documents follow", async () => {

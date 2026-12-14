@@ -38,13 +38,17 @@ function tools(server, run) {
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     taxIds: z.array(z.object({ name: z.string(), number: z.string() })).max(5).nullable().optional(),
   }, (a) => run("PATCH", "/v1/settings", {}, a));
-  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\", \"auto\" (learned from the user's choices for that place) or null.", READ,
+  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\" (chosen for the session), \"auto\" (its folder's rule), \"computer\" (the answer of the computer that recorded it) or null. device: the computer that recorded it.", READ,
     { from: date, to: date, client: z.string().optional().describe("Only this client, or \"none\" for unassigned work (ask the user who it is for)") },
     (a) => run("GET", "/v1/entries", a));
   tool("update_entry", "Change an entry's billed hours, description, billable flag or client. For recorded work, null goes back to what was recorded, and client applies to the whole session.", WRITE, {
     key: z.string(), hours: z.number().min(0).max(24).nullable().optional(), description: text(2000), billable: z.boolean().nullable().optional(),
     client: z.union([z.string(), z.literal(false)]).nullable().optional().describe("Recorded work: a client's name, false for not client work, null to forget the choice. Manual work: a client's name"),
+    folder: z.literal(true).optional().describe("With client, for recorded work: also a rule for every session in its folder. Only when the user asks for one"),
   }, ({ key, ...edit }) => run("PATCH", `/v1/entries/${encodeURIComponent(key)}`, {}, edit));
+  tool("set_computer", "Who a computer's work is for: its sessions without a choice of their own (or a folder rule) follow it. The computer's id is an entry's device.", WRITE, {
+    id: z.string(), client: z.union([z.string(), z.literal(false)]).nullable().describe("A client's name, \"several\" (each session is asked), false for not client work, null for no answer"),
+  }, ({ id, client }) => run("PUT", `/v1/computers/${encodeURIComponent(id)}`, {}, { client }));
   tool("add_entry", "Add work by hand for a client.", WRITE,
     { client: z.string(), date, hours: z.number().min(0).max(24), description: z.string().max(2000) },
     (a) => run("POST", "/v1/entries", {}, a));
