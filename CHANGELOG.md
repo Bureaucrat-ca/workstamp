@@ -5,6 +5,16 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Every session that did billable work gets a one-line description of what it did, written by your
+  own agent from the session's chat on this computer, instead of "N tool calls across M files".
+  After an import the agent describes the imported sessions; a session that ends without one is
+  described quietly by your next session's agent. Only the line leaves the computer, as summaries
+  always have. A description already written is never replaced.
+- `describe` (the next sessions to describe, each with its chat in short), `describe --save` (one
+  line per session on stdin) and the describe skill (`/workstub:describe`).
+
 ### Changed
 
 - Each computer has its own record key, made at its first sync. A second computer syncs at once,

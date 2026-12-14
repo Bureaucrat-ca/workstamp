@@ -37,6 +37,7 @@ helper's binary and checks it; that can take a few seconds.
    sessions without a client, one line per folder (its name, how many sessions, dates, hours).
    Ask about each folder (the same choices and near-duplicate check as step 2) and record it with
    the `assign` the line shows; one assignment covers the whole folder.
+   Last, without asking, give the imported sessions their descriptions with the describe skill (`describe --imported`).
 
 4. **Status line (optional).** Offer today's hours and this cycle's unbilled amount in the status
    line:

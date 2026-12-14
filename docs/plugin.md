@@ -1,6 +1,6 @@
 # The Workstub plugin
 
-The plugin for Claude Code and Codex: a recorder (hooks), a small helper, four skills and the
+The plugin for Claude Code and Codex: a recorder (hooks), a small helper, five skills and the
 hosted connection to your Workstub account (the MCP server comes with the plugin; there is
 nothing else to add). You use it by talking to your agent.
 
@@ -45,7 +45,8 @@ nothing else to add). You use it by talking to your agent.
 
 Slash commands: `/workstub:setup` sets Workstub up on this computer. `/workstub:summary` writes a
 client-facing summary of the current session and saves it with the record. `/workstub:review`
-looks back at a past session to check what was done. `/workstub:report` covers everything else.
+looks back at a past session to check what was done. `/workstub:describe` gives sessions without a
+description one line each. `/workstub:report` covers everything else.
 
 ## Clients and sessions
 
@@ -55,6 +56,18 @@ looks back at a past session to check what was done. `/workstub:report` covers e
   or not client work.
 - A folder where you always chose the same client gets it automatically (shown as `auto`).
 - Change any session's client later by asking.
+
+## Descriptions
+
+Each session that did billable work says what it did, in one line for the client ("Fixed the
+deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
+
+- The summary skill writes it for the session you're in, when you ask.
+- After an import, your agent describes the imported sessions, from their chats on this computer.
+- A session that ends without one is described by your next session's agent, quietly.
+- Your agent writes them on your computer; only the line is synced, like any summary. A
+  description you or your agent already wrote is never replaced. Sessions whose chat is no longer
+  on the computer keep the count of tool calls and files.
 
 ## Hours
 
@@ -142,6 +155,8 @@ releases for your system and checked against the checksums that ship with the pl
 | `import [--since YYYY-MM-DD] [--agent claude-code\|codex] [--dry-run]` | Import past sessions |
 | `assign <session\|latest> <client>` (`--none`, `--clear`) | Who a session is for |
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
+| `describe [--imported] [--limit N] [--json]` | The next sessions without a description, each with its chat in short |
+| `describe --save` | Save descriptions from stdin, one line per session (`<id> <description>`); never over one already written |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
 | `key [--use <code>] [--save [file]] [--new]` | Show, restore, save or replace this computer's record key |
 | `sessions [--from --to --client --agent --grep TEXT [--chats] --json]` | Past sessions (30 days by default) with their short ids |
