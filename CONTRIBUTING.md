@@ -61,10 +61,9 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 
 - Small commits. The message says why, what changed, and how it was proven (tests, real runs).
 - Add a test for each fix and feature.
-- Changes reach `main` through a pull request whose CI is green; nothing is pushed to `main`
-  directly. Before pushing the branch, `npm run precheck` must end "all green": unit tests, the
-  black-box suite three times (a test that fails once is a race: fix its cause), CI's Linux copy,
-  and real agents when plugin files changed.
+- No flaky tests. Before pushing, `npm run precheck` must end "all green": unit tests, the
+  black-box suite three times, CI's Linux copy, and real agents when plugin files changed. A test
+  that fails once is a race: fix its cause, never rerun it until it passes.
 - A release takes what is on `main`; changes that come later wait for the next one.
 - Note user-visible changes in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
