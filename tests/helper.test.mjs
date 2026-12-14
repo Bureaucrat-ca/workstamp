@@ -223,3 +223,21 @@ test("logout revokes the session on the account, and signs out here even offline
   assert.match(offline.out, /Signed out/);
   assert.deepEqual(JSON.parse(readFileSync(join(home, "account.json"), "utf8")), {});
 });
+
+// A sync reads this computer's settings, talks to the account, then writes them back: a choice
+// made in between would be lost. So assign waits for a running sync.
+test("assign waits for a sync running on this computer, so the sync can't write over the choice", async () => {
+  const { spawn } = await import("node:child_process");
+  const lock = join(process.env.WORKSTUB_HOME, "sync.lock");
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, host: (await import("node:os")).hostname(), token: "t" }));
+  const child = spawn(process.execPath, [join(import.meta.dirname, "..", "bin", "workstub.mjs"), "assign", "--computer", "Acme"], { cwd: dir, env: { ...process.env, WORKSTUB_DEV: "1" } });
+  let out = "";
+  child.stdout.on("data", (d) => { out += d; });
+  const done = new Promise((r) => child.on("exit", r));
+  // Any wait shows it: while the lock is held, nothing is written.
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(existsSync(join(process.env.WORKSTUB_HOME, "computers.json")), false, "written while a sync held the lock");
+  (await import("node:fs")).rmSync(lock);
+  assert.equal(await done, 0);
+  assert.match(out, /This computer: Acme$/m);
+});

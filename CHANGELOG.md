@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- A client chosen with `assign` while a sync was running could be lost: the sync wrote back the
+  settings it had read before. `assign` now waits for the sync.
+
 ### Changed
 
 - Verify page: each check (Workstub's signature, the independent timestamp, the timestamp sealed by

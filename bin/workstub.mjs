@@ -13,7 +13,7 @@ import { nearNames, sameName } from "../lib/names.mjs";
 import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, computers, saveAssignments, saveClients, saveComputers, saveSummary, summaryOf, thisComputer } from "../lib/clients.mjs";
 import { Invalid, answerOf, assign as choose, clientFor, clientName, folderRule, learned, parseComputer, setComputer, validClientName } from "../lib/book.mjs";
-import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
+import { betweenSyncs, newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { device, pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { netFetch } from "../lib/net.mjs";
@@ -527,7 +527,7 @@ async function updateCheck() {
   if (!has("quiet")) console.log(latest ? `Latest Workstub release: ${latest}` : "Latest Workstub release: unknown");
 }
 
-const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, task, describe, sessions: sessionsCmd, session: sessionCmd, chat: chatCmd, setup, token, autoupdate, "update-check": updateCheck };
+const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: () => betweenSyncs(assignCmd), summary, task, describe, sessions: sessionsCmd, session: sessionCmd, chat: chatCmd, setup, token, autoupdate, "update-check": updateCheck };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const help = args.slice(1).some((a) => a === "-h" || a === "--help");
