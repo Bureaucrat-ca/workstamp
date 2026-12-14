@@ -1,0 +1,119 @@
+# Changelog
+
+All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
+follow [Semantic Versioning](https://semver.org/). The product was called Workstamp before 0.5.0.
+
+## [Unreleased]
+
+### Added
+
+- Codex status line: today's and this cycle's hours and earnings in Codex's footer.
+- Chat backups: list and delete one or all, through your agent, the account page, the dashboard
+  and `/v1`, with or without a plan. Deleting asks for confirmation.
+
+### Changed
+
+- `npm test` runs in about 6 seconds and before every push.
+
+### Fixed
+
+- Recorder: hook payloads spread over several lines work with macOS's awk.
+
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- Free accounts: sync, hours, clients and earnings through your agent and the API, for every
+  account.
+- Earnings: today and this billing cycle, per client and currency.
+- Status line for Claude Code, read from a local cache; never uses the network.
+- Import of past sessions from Claude Code and Codex transcripts, marked as imported.
+- Native Windows recording and helper, without Git Bash or WSL (Windows PowerShell 5.1+).
+- Watermarked document previews on every account; a summary of the work and an upgrade link
+  instead of a bare refusal.
+- Sign in with Google.
+- Record key reset (`key --new`) and saving the recovery code (`key --save`).
+- macOS and Windows CI jobs; golden tests holding both recorders to the same bytes.
+
+### Changed
+
+- The plugin's helper replaces the standalone CLI. It is downloaded on first use and checked
+  against `SHA256SUMS`; nothing to install on your PATH.
+- Documents are made only on the server.
+- Workstub Professional: US$19/month, no trial.
+- New brand and site.
+
+### Removed
+
+- The standalone CLI and installer.
+- The local web app.
+
+### Fixed
+
+- Recorder on macOS: byte-order marks and carriage returns in payloads.
+- Recorder: Bearer tokens no longer leak their tail; Codex `apply_patch` records patched files,
+  never the patch's lines.
+
+## [0.5.0] - 2026-12-13
+
+### Changed
+
+- Renamed from Workstamp to Workstub (workstub.dev).
+
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- Documents and client emails in English, French and Spanish; per-client terms, contact, cc,
+  notes and locale.
+- Email documents from the dashboard, your agent and the CLI.
+- Client sign-off link with stamped approvals.
+- Opt-in encrypted chat backups.
+- Download or delete your account any time; data deleted 90 days after a plan ends.
+
+### Changed
+
+- Billing is exact across midnight, time zones and rounding; overlapping sessions are shown.
+- Work keeps the day it was recorded on, through travel.
+
+### Security
+
+- MCP tokens stop at once when an account is deleted.
+
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- MCP server with browser sign-in (OAuth).
+- `/v1` API with API keys: editable entries, manual entries, settings with taxes, documents for
+  any range.
+- The dashboard.
+- Professional documents carry a hidden proof (Workstub's signature and an RFC 3161 timestamp),
+  checkable at `/verify`.
+
+### Changed
+
+- Clients come from you, not folders. Every session syncs; the plugin asks when unsure.
+
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- Encrypted sync with record keys.
+- Documents made on the server; daily scheduled delivery.
+
+## [0.1.0] - 2026-12-13
+
+### Added
+
+- Recorder: Claude Code and Codex hooks in POSIX sh and awk, hash-chained records.
+- CLI as standalone binaries, downloaded on first use.
+- Weekly timesheets, work reports and invoices by email.
+
+[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/bureaucrat-ca/workstub/releases/tag/v0.1.0

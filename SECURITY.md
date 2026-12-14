@@ -1,14 +1,41 @@
 # Security
 
-Please report vulnerabilities privately to support@workstub.dev, not in public issues.
-We reply within a few days. Include steps to reproduce and the version you used.
+## Reporting a vulnerability
 
-The recorder (`hooks/record.sh`, or `hooks/record.ps1` on Windows without sh) runs as a hook in your coding agent. It writes only to
-`~/.workstub` and never sends anything over the network itself. For Workstub Professional
-accounts with clients set up, it starts `workstub deliver` in the background when a session
-starts; that sends only documents that are due, to the account's email address and to client
-addresses you configured. If you find the recorder sending anything else, or storing prompts,
-file contents or secrets, that is a security bug.
+Report privately, not in public issues:
 
-Release binaries are built by GitHub Actions from the tagged source and listed with their
-SHA256 sums in `SHA256SUMS`; the launchers (`bin/workstub`, `bin/workstub.ps1`) and `install.sh` check them before running anything.
+- [GitHub private vulnerability reporting](https://github.com/bureaucrat-ca/workstub/security/advisories/new), or
+- email [support@workstub.dev](mailto:support@workstub.dev) with "Security" in the subject.
+
+Include steps to reproduce and the plugin version (`.claude-plugin/plugin.json`). We reply within
+a few days and credit reporters who want it.
+
+## Supported versions
+
+The latest release. The plugin updates through your agent's plugin manager.
+
+## Scope
+
+In scope: this repository (recorder, helper, skills, manifests), workstub.dev, its API and MCP
+server, and the documents' proofs.
+
+Security bugs include:
+
+- the recorder storing prompts, replies, code, file contents, command output, full commands, or
+  anything that looks like a secret;
+- anything leaving the computer beyond what [docs/account.md](docs/account.md) lists;
+- reading another account's data, or forging or altering a document so it still verifies;
+- the launchers running a helper binary that doesn't match the release's `SHA256SUMS`.
+
+## How it is built
+
+- **Recorder** (`hooks/record.sh` + `record.awk`, or `hooks/record.ps1` on Windows): runs as a
+  hook, writes only to `~/.workstub`, makes no network requests. On a signed-in computer it starts
+  the helper's `sync` in the background after sessions.
+- **Helper**: built by GitHub Actions from the tagged source (`.github/workflows/release.yml`) and
+  attached to the release with `SHA256SUMS`. The launchers (`bin/workstub`, `bin/workstub.ps1`)
+  download it over HTTPS and refuse to run it unless its SHA-256 matches.
+- **Sync**: full records are encrypted (AES-256-GCM) with a record key that never leaves your
+  computers; each entry is signed with the computer's Ed25519 key.
+- **Documents** (Professional): signed by Workstub and timestamped by an independent RFC 3161
+  authority; checked in the browser at workstub.dev/verify.
