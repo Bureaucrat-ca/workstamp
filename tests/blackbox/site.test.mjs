@@ -51,7 +51,7 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   await p.close();
 });
 
-test("the homepage offers the plugin and sign-in before the demo, and the sample files; no installer", async () => {
+test("the homepage offers the plugin and sign-in before how it works, and the sample files; no installer", async () => {
   const p = await page({ width: 390 });
   await p.goto(server.url + "/");
   const top = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top + scrollY);
@@ -83,19 +83,17 @@ test("one price: every page that names the price says what the pricing section s
   }
 });
 
-test("the demo's tabs work with the keyboard, and a phone reaches GitHub, pricing and the install from the menu", async () => {
+test("the install tabs work with the keyboard, and a phone reaches GitHub, pricing and the install from the menu", async () => {
   const p = await page({ width: 390 });
   await p.goto(server.url + "/");
   const tab = (name) => p.getByRole("tab", { name });
-  await tab("Assign a client").focus();
+  await tab("Claude Code").focus();
   await p.keyboard.press("ArrowRight");
-  assert.equal(await tab("Add a meeting").getAttribute("aria-selected"), "true");
-  assert.ok(await p.isVisible("#demo-add") && !(await p.isVisible("#demo-assign")));
-  await p.keyboard.press("End");
-  assert.equal(await tab("Earnings").getAttribute("aria-selected"), "true");
-  assert.match(await p.textContent("#demo-earn"), /CAD 1,590\.00/);
-  await p.keyboard.press("ArrowLeft");
-  assert.match(await p.textContent("#demo-make"), /invoice-2026-0001\.pdf/);
+  assert.equal(await tab("Codex").getAttribute("aria-selected"), "true");
+  assert.ok(await p.isVisible("#in-codex") && !(await p.isVisible("#in-claude")));
+  assert.match(await p.textContent("#in-codex"), /codex plugin add workstub@workstub/);
+  await p.keyboard.press("Home");
+  assert.equal(await tab("Claude Code").getAttribute("aria-selected"), "true");
   await p.getByLabel("More links").click();
   for (const name of ["GitHub", "Pricing", "Install free"]) assert.ok(await p.locator(".more-menu").getByRole("link", { name }).isVisible(), name);
   await p.keyboard.press("Escape");
