@@ -8,8 +8,9 @@ import { installFakes } from "../server/fakes.mjs";
 const SITE = "http://127.0.0.1:1";
 
 // A server on fakes, counting store reads and every email sent.
-export function make() {
-  const { deps, page } = installFakes();
+export function make(extra = {}) {
+  const { deps: d0, page } = installFakes();
+  const deps = { ...d0, ...extra };
   const mails = [];
   const mail0 = deps.mail;
   deps.mail = async (...a) => { mails.push(a); return mail0(...a); };
@@ -432,5 +433,27 @@ describe("L3: logs keep no one's address", () => {
       await r(async () => { throw new Error("SES rejected someone@example.com"); }, { method: "GET", url: "/api/x", headers: {}, rawBody: "", ip: "1" }, "x");
     } finally { console.error = err0; }
     assert.ok(errors.length && !errors.join().includes("someone@example.com"), errors.join());
+  });
+});
+
+describe("L6: sign-in tokens have their own key", () => {
+  test("with an auth key, sessions name it; a proof-key session made now is refused; older ones count until they end", async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { signToken } = await import("../lib/tokens.mjs");
+    const { privateKey: authKey } = generateKeyPairSync("ed25519");
+    const now = Date.now();
+    const t = make({ authKey, authKid: "a1", authSince: now + 1000 });
+    const s = await t.session("new@example.com");
+    // A session from before the switch: signed with the proof key, as sessions were.
+    const before = signToken({ kind: "session", scope: "site", email: "new@example.com", iat: now - 1000, exp: now + 86400e3, auth: now - 1000, jti: "z" }, t.deps.key);
+    assert.equal(JSON.parse(Buffer.from(s.split(".")[0], "base64url")).kid, "a1");
+    assert.equal((await t.call("GET", "/api/plan", null, s)).status, 200);
+    assert.equal((await t.call("GET", "/api/plan", null, before)).status, 200, "made before the switch");
+    // Someone holding only the proof key (it signs public documents) can't make a fresh session.
+    const forged = signToken({ kind: "session", scope: "site", email: "new@example.com", iat: now + 5000, exp: now + 86400e3, auth: now + 5000, jti: "x" }, t.deps.key);
+    assert.equal((await t.call("GET", "/api/plan", null, forged)).status, 401);
+    // And the auth key can't sign as another key id.
+    const other = signToken({ kind: "session", scope: "site", email: "new@example.com", iat: now, exp: now + 86400e3, kid: "a2", jti: "y" }, authKey);
+    assert.equal((await t.call("GET", "/api/plan", null, other)).status, 401);
   });
 });

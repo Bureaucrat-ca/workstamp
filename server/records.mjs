@@ -107,7 +107,8 @@ const months = (from, until) => {
   return out;
 };
 
-export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
+// sign: sign-in tokens (the client's approval link); signProof: receipts anyone may check.
+export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the record key the account had when read, so a write that started before
   // workstub key --new can't put the old key back. expect: the key it may replace (resetKey only).
@@ -223,7 +224,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const near = new Set(entries.flatMap(({ entry }) => [-1, 0, 1].map((k) => { const d = new Date(entry.date.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); })));
     await blobs.put(recordKey, data);
     a.bytes = bytes;
-    const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
+    const receipt = signProof({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
     // The session's entries replace the ones it was sent with before: synced again from another
     // time zone, its work can fall on other days, and the old days' entries must not stay billed.
     // A day moves at most one, so the months next to the new ones are enough to look in.
@@ -465,7 +466,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!doc.approved) {
         by = String(by ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
         const at = new Date(now()).toISOString();
-        const receipt = sign({ kind: "approval", account: p.acct.slice(0, 16), document: p.id, client: p.client, docs: p.docs, files: p.files, by, t: at });
+        const receipt = signProof({ kind: "approval", account: p.acct.slice(0, 16), document: p.id, client: p.client, docs: p.docs, files: p.files, by, t: at });
         const token = await stamp(createHash("sha256").update(receipt).digest());
         await store.put(`approval#${p.acct}#${p.id}`, { receipt, timestamp: token ? Buffer.from(token).toString("base64") : null });
         doc.approved = { at, ...(by ? { by } : {}), receipt };

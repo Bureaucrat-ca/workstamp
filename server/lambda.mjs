@@ -8,6 +8,9 @@ import { privateKeyObject } from "../lib/tokens.mjs";
 const SITE = "https://workstub.dev";
 let handle;
 
+// The sign-in tokens' own key (docs/keys.md), once WORKSTUB_AUTH_KEY is set.
+const authKeys = () => (process.env.WORKSTUB_AUTH_KEY ? { authKey: privateKeyObject(process.env.WORKSTUB_AUTH_KEY), authKid: process.env.WORKSTUB_AUTH_KID || "a1", authSince: Number(process.env.WORKSTUB_AUTH_KEY_SINCE) || 0 } : {});
+
 // Only Vercel may call the function URL: its routes (site/vercel.json) add the header
 // x-workstub-origin with a secret (WORKSTUB_ORIGIN_SECRET, set on both). A request without it
 // came straight to the function URL: refused. Until the secret is set, everything is let in (the
@@ -28,7 +31,7 @@ export function clientIp(event) {
 }
 
 export async function handler(event) {
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE });
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE });
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
   if (event.source === "aws.events" || event.workstub === "schedule") return handle.schedule();
   const headers = {};

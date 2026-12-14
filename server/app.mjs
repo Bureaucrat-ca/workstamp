@@ -84,10 +84,25 @@ const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
-  const pub = createPublicKey(key); // tokens are checked against the key this server signs with
-  const sign = (p) => signToken(p, key);
-  const read = (t, kind) => readToken(t, kind, now(), pub);
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
+  // Two keys (docs/keys.md). key: documents' proofs and receipts (anyone checks them with the
+  // public key at workstub.dev/verify; seal.js PROOF_KEYS). authKey: sign-in tokens (sessions,
+  // plan, MCP, links), checked only here; they name it (kid). Without authKey, as before: sign-in
+  // tokens are signed with `key` and carry no kid. With it, such tokens still count only if made
+  // before authSince and ending within 400 days of it (the longest a plan token lives).
+  const pub = createPublicKey(key);
+  const authPub = authKey ? createPublicKey(authKey) : null;
+  const sign = (p) => (authKey ? signToken({ ...p, kid: authKid }, authKey) : signToken(p, key));
+  const signProof = (p) => signToken(p, key);
+  const kidOf = (t) => { try { return JSON.parse(Buffer.from(String(t).split(".")[0], "base64url")).kid; } catch { return undefined; } };
+  const readAt = (t, kind, at) => {
+    const kid = kidOf(t);
+    if (kid !== undefined) return authPub && kid === authKid ? readToken(t, kind, at, authPub) : null;
+    const p = readToken(t, kind, at, pub);
+    if (p && authKey && !(p.iat < authSince && (p.exp ?? Infinity) < authSince + 400 * DAY)) return null;
+    return p;
+  };
+  const read = (t, kind) => readAt(t, kind, now());
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
   async function count(name, windowMs) {
@@ -244,7 +259,7 @@ export function api(deps) {
     if (!hex64(root)) throw bad("root must be a sha256 hex digest.");
     if (doc !== undefined && !hex64(doc)) throw bad("doc must be a sha256 hex digest.");
     await limit(`stamp#${sha(p.email)}`, 500, DAY);
-    return { receipt: sign({ kind: "stamp", root, doc, n: Math.max(0, Number(count) | 0), t: new Date(now()).toISOString() }) };
+    return { receipt: signProof({ kind: "stamp", root, doc, n: Math.max(0, Number(count) | 0), t: new Date(now()).toISOString() }) };
   }
 
 
@@ -281,14 +296,14 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
+  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
 
   // A client's link to approve documents. Anyone holding it may use it (it went to the client's
   // address); each link is limited, questions more so. Refusals are in the client's language.
   async function approval({ token, action, by, message }) {
     const p = read(token, "approve");
     if (!p) {
-      const old = readToken(token, "approve", 0, pub); // signed by us, but past its time
+      const old = readAt(token, "approve", 0); // signed by us, but past its time
       let hint; try { hint = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url")).locale; } catch {}
       throw bad(old ? t(old.locale, "approve.expired", { from: old.from || t(old.locale, "yourContractor") }) : t(hint || "en-CA", "approve.invalid"));
     }

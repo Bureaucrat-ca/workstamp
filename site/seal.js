@@ -25,8 +25,8 @@ export const STAMP_LEN = 12288;
 export const PLACEHOLDER = ".".repeat(SIG_LEN);
 const STAMP_BLANK = ".".repeat(STAMP_LEN);
 export const PUBLIC_KEY = "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0";
-// Workstub's document keys by id. A new key gets a new id here (and in server/lambda.mjs's
-// WORKSTUB_PROOF_KID); old ids stay, so every document made with them still checks out.
+// Workstub's document keys by id (docs/keys.md). A new key gets a new id here and in PROOF_KID;
+// old ids stay, so every document made with them still checks out.
 export const PROOF_KID = "p1";
 export const PROOF_KEYS = { p1: PUBLIC_KEY };
 
