@@ -79,7 +79,7 @@
       const li = document.createElement("li");
       const b = Object.assign(document.createElement("button"), { type: "button", textContent: "Delete" });
       b.addEventListener("click", async () => { if (!confirm(`Delete the key "${k.name}"? Anything using it stops working.`)) return; err(); try { await api("DELETE", "/api/apikeys/" + k.id); listKeys(); } catch (x) { err(x.message); } });
-      li.append(`${k.name}, made ${new Date(k.created).toLocaleDateString("en-CA", { dateStyle: "medium" })} `, b);
+      li.append(Object.assign(document.createElement("span"), { textContent: `${k.name}, made ${new Date(k.created).toLocaleDateString("en-CA", { dateStyle: "medium" })}` }), b);
       return li;
     }));
   }
@@ -90,7 +90,7 @@
       const li = document.createElement("li");
       const b = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
       b.addEventListener("click", async () => { if (!confirm(`Remove "${c.name || "this app"}"? It stops working now.`)) return; err(); try { await api("DELETE", "/api/connections/" + c.id); listConnections(); } catch (x) { err(x.message); } });
-      li.append(`${c.name || "An app"}`, c.host ? ` (${c.host})` : "", `, since ${day(c.since)}, last used ${day(c.used)} `, b);
+      li.append(Object.assign(document.createElement("span"), { textContent: `${c.name || "An app"}${c.host ? ` (${c.host})` : ""}, since ${day(c.since)}, last used ${day(c.used)}` }), b);
       return li;
     }) : [Object.assign(document.createElement("li"), { textContent: "None." })]));
   }
