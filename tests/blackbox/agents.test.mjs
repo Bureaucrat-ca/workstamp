@@ -33,6 +33,19 @@ function expectRecorded(u, agent, file) {
   assert.ok(files.includes(file), `${agent} edit of ${file} wasn't recorded`);
 }
 
+// And the agent can read the session back: its timeline, and what was said (workstub chat), from
+// the transcript the agent wrote. chat: the output of `chat latest`, taken while the transcript was there.
+function expectReadBack(u, file, chat = u.ws("chat", "latest")) {
+  assert.equal(chat.code, 0, chat.out);
+  assert.match(chat.out, /you: Create a file named hello\.txt/, chat.out);
+  assert.ok(chat.out.includes(file), chat.out);
+  assert.match(chat.out, /from the transcript on this computer/);
+  const tl = u.ws("session", "latest");
+  assert.equal(tl.code, 0, tl.out);
+  assert.match(tl.out, /record intact/);
+  assert.ok(tl.out.includes(file), tl.out);
+}
+
 test("Claude Code records a real session through the plugin", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, () => {
   const u = user();
   const cwd = u.work("claude");
@@ -44,6 +57,7 @@ test("Claude Code records a real session through the plugin", { skip: !real && "
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(cwd, "hello.txt")));
   expectRecorded(u, "claude-code", "hello.txt");
+  expectReadBack(u, "hello.txt");
 });
 
 // One sign-in: Claude Code gets the workstub MCP server's headers from the plugin's helper
@@ -97,10 +111,12 @@ wire_api = "responses"
   }
   const r = spawnSync(CODEX, ["exec", "--dangerously-bypass-hook-trust", "--skip-git-repo-check", "--sandbox", "workspace-write", "Create a file named hello.txt containing the word hi. Do nothing else."], { cwd, env, encoding: "utf8", timeout: 240_000 });
   stopCodex(env);
+  const chat = u.run({ env }, "chat", "latest");
   rmSync(codexHome, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr.slice(-2000));
   assert.ok(existsSync(join(cwd, "hello.txt")), "codex didn't create the file");
   expectRecorded(u, "codex", "hello.txt");
+  expectReadBack(u, "hello.txt", chat);
 });
 
 // Codex's footer, which only its terminal UI draws: run in a pseudo-terminal (util-linux script),
