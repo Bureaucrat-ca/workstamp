@@ -369,6 +369,15 @@ test("on Professional, the agent's API and the app work on one book; documents a
   assert.deepEqual(await sent("billing@acme.test"), []);
   const docs = (await server.api("GET", "/v1/documents", null, plan)).body.documents;
   assert.deepEqual(docs.slice(0, 2).map((d) => d.sent?.to), ["rosa@example.com", undefined]);
+  // Documents: who each went to, Resend only for one that was emailed, and Verify at hand.
+  await p.goto(server.url + "/app#documents");
+  const rows = p.locator("#d-rows tr");
+  await rows.nth(1).waitFor();
+  assert.match(await rows.nth(0).textContent(), /Emailed to rosa@example\.com/);
+  assert.equal(await rows.nth(0).getByRole("button", { name: /^Resend/ }).count(), 1);
+  assert.match(await rows.nth(1).textContent(), /Not emailed/);
+  assert.equal(await rows.nth(1).getByRole("button", { name: /^Resend/ }).count(), 0, "nothing to resend before an email");
+  assert.equal(await p.getByRole("link", { name: "Verify" }).getAttribute("href"), "/verify");
   assert.deepEqual(p.errors, []);
   await p.close();
 
