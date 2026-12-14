@@ -11,6 +11,7 @@ import { after, test } from "node:test";
 import { recordSession } from "./sample.mjs";
 import { localBook } from "../lib/book-local.mjs";
 import { summaryMail } from "../lib/paperwork.mjs";
+import { api } from "../lib/api.mjs";
 import { records } from "../server/records.mjs";
 import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 
@@ -64,6 +65,28 @@ test("on the billing day: one email to the owner, three documents, the total in 
   assert.deepEqual([a.documents[0].from, a.documents[0].to, a.documents[0].sent.to], ["2026-12-01", "2026-12-31", EMAIL]);
   await run("2027-01-02T13:00:00Z");
   assert.equal(mails.length, 1);
+});
+
+test("work already on another invoice is left out of the cycle's documents; resent, they keep their own", async () => {
+  fresh();
+  recordSession({ id: "a", cwd: "/w/acme", start: "2026-12-01T09:00:00-05:00", minutes: 120 });
+  recordSession({ id: "b", cwd: "/w/acme", start: "2026-12-09T09:00:00-05:00", minutes: 300 });
+  const { rec, mails, run, acct } = await account({ rate: 100, cycle: "month" }, { now: "2026-12-02T15:00:00Z" });
+  const call = api(rec.book(EMAIL), { now: () => new Date("2026-12-02T15:00:00Z") });
+  const early = await call("POST", "/v1/documents", {}, { client: "Acme", from: "2026-12-01", to: "2026-12-01" });
+  assert.equal(early.status, 200, JSON.stringify(early.body));
+  assert.equal(early.body.document.number, "2026-0001");
+  await run("2027-01-01T13:00:00Z");
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].subject, "Acme · December · $500.00", "Dec 1 is on 2026-0001");
+  assert.deepEqual(mails[0].attachments.map((x) => x.name).filter((n) => n.startsWith("invoice")), ["invoice-2027-0002.pdf"], "the next number, not one given already");
+  const d = (await acct()).documents.at(-1);
+  assert.deepEqual(d.entries, ["claude-code-b|2026-12-09"]);
+  assert.equal(d.number, "2027-0002");
+  // Resent from the app: the same invoice, its own work, the other still left out.
+  const again = await call("POST", "/v1/documents", {}, { client: "Acme", from: "2026-12-01", to: "2026-12-31" });
+  assert.equal(again.body.document.number, "2027-0002");
+  assert.deepEqual([again.body.document.entries, again.body.alreadyInvoiced], [["claude-code-b|2026-12-09"], 1]);
 });
 
 test("send N days before: early, covering work up to then; the next one starts where it stopped", async () => {
