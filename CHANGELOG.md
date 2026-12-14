@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.12] - 2026-12-14
+
 ### Fixed
 
 - A client chosen with `assign` while a sync was running could be lost: the sync wrote back the
