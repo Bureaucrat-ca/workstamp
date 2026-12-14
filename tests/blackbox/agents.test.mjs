@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,7 +31,8 @@ function expectRecorded(u, agent, file) {
   const assigned = u.ws("assign", "latest", "t");
   assert.equal(assigned.code, 0, assigned.out);
   const files = spawnSync("grep", ["-rh", file, u.env.WORKSTUB_HOME], { encoding: "utf8" }).stdout;
-  assert.ok(files.includes(file), `${agent} edit of ${file} wasn't recorded`);
+  const tools = spawnSync("sh", ["-c", 'cat "$0"/records/*/*.jsonl | grep \'"ev":"tool"\'', u.env.WORKSTUB_HOME], { encoding: "utf8" }).stdout;
+  assert.ok(files.includes(file), `${agent} edit of ${file} wasn't recorded; tool events:\n${tools}`);
 }
 
 // And the agent can read the session back: its timeline, and what was said (workstub chat), from
@@ -47,13 +48,21 @@ function expectReadBack(u, file, chat = u.ws("chat", "latest")) {
   assert.ok(tl.out.includes(file), tl.out);
 }
 
+// The real agent signs in with your own Claude Code credentials, copied into the test's own config
+// folder: everything else it sees (sessions to import, settings) is the test's, never yours.
+function signedInClaude(u) {
+  const { CLAUDE_CODE_SESSION_ID, ...env } = u.env;
+  void CLAUDE_CODE_SESSION_ID;
+  mkdirSync(env.CLAUDE_CONFIG_DIR, { recursive: true });
+  copyFileSync(join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), ".credentials.json"), join(env.CLAUDE_CONFIG_DIR, ".credentials.json"));
+  return env;
+}
+
 test("Claude Code records a real session through the plugin", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, () => {
   const u = user();
   const cwd = u.work("claude");
-  // Claude Code signed in as this computer's user (the harness gives each user their own CLAUDE_CONFIG_DIR).
-  const { CLAUDE_CONFIG_DIR, ...env } = u.env;
-  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-  void CLAUDE_CONFIG_DIR;
+  // Claude Code signed in with your credentials, in the test's own config folder.
+  const env = signedInClaude(u);
   const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--permission-mode", "acceptEdits", "--model", "haiku", "Create a file named hello.txt containing the word hi. Do nothing else."], { cwd, env, encoding: "utf8", timeout: 180_000 });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(cwd, "hello.txt")));
@@ -67,9 +76,7 @@ test("Claude Code names each task it starts with workstub task", { skip: !real &
   const u = user();
   const cwd = u.work("tasks");
   writeFileSync(join(u.env.WORKSTUB_HOME, "places.tsv"), "computer\tAcme\n");
-  const { CLAUDE_CONFIG_DIR, CLAUDE_CODE_SESSION_ID, ...env } = u.env;
-  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-  void CLAUDE_CONFIG_DIR; void CLAUDE_CODE_SESSION_ID;
+  const env = signedInClaude(u);
   const prompt = "Two separate tasks. First: create a file notes.txt containing the word draft. Second, a different task: create a file todo.txt listing three fruits, one per line.";
   const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--allowedTools", "Bash,Write,Edit,Read", "--model", "haiku", "--", prompt], { cwd, env, encoding: "utf8", timeout: 240_000 });
   assert.equal(r.status, 0, r.stderr);
@@ -94,9 +101,9 @@ test("Claude Code describes an imported session with the describe skill", { skip
   age(u.env.CLAUDE_CONFIG_DIR, t + 60 * MIN);
   assert.match(u.ws("import").out, /Imported 1 session/);
   assert.equal(u.ws("assign", "claude-code-past-deploy", "Acme").code, 0);
-  const { CLAUDE_CONFIG_DIR, ...env } = u.env;
-  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-  void CLAUDE_CONFIG_DIR;
+  // As setup leaves it: the computer answered, so the session doesn't open on that question.
+  assert.equal(u.ws("assign", "--computer", "Acme").code, 0);
+  const env = signedInClaude(u);
   const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--allowedTools", "Bash", "--model", "haiku", "I just imported my past sessions into Workstub. Describe them."], { cwd, env, encoding: "utf8", timeout: 300_000 });
   assert.equal(r.status, 0, r.stderr);
   const line = u.ws("summary", "claude-code-past-deploy").out.trim();
@@ -120,9 +127,7 @@ test("Claude Code asks the plugin's helper for the MCP server's headers", { skip
   await new Promise((ok) => account.listen(0, "127.0.0.1", ok));
   try {
     const u = user();
-    const { CLAUDE_CONFIG_DIR, ...env } = u.env;
-    if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-    void CLAUDE_CONFIG_DIR;
+    const env = signedInClaude(u);
     env.WORKSTUB_API = `http://127.0.0.1:${account.address().port}`;
     mkdirSync(env.WORKSTUB_HOME, { recursive: true });
     writeFileSync(join(env.WORKSTUB_HOME, "account.json"), JSON.stringify({ email: "a@example.com", session: "sess-headers" }));
@@ -167,7 +172,12 @@ wire_api = "responses"
   const busy = r.status !== 0 && /\b429\b|Too Many Requests/i.test(r.stderr);
   if (busy && !existsSync(join(cwd, "hello.txt"))) return t.skip("OpenRouter answered 429: the model never ran");
   if (!busy) assert.equal(r.status, 0, r.stderr.slice(-2000));
-  assert.ok(existsSync(join(cwd, "hello.txt")), "codex didn't create the file");
+  // gpt-5-mini sometimes ends its turn without the edit (about 1 run in 10). If the hooks recorded
+  // the session, the plugin did its part: nothing more here is about the plugin.
+  if (!existsSync(join(cwd, "hello.txt"))) {
+    assert.equal(JSON.parse(u.ws("status", "--json").out).recording.last?.agent, "codex", `the hooks didn't run\n${r.stdout.slice(-2000)}\n${r.stderr.slice(-2000)}`);
+    return t.skip("the model made no edit; the hooks recorded the session");
+  }
   expectRecorded(u, "codex", "hello.txt");
   expectReadBack(u, "hello.txt", chat);
 });
