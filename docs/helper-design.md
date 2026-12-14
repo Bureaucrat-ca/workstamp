@@ -94,20 +94,25 @@ from the tag, so it can't add them afterwards. Options:
    commit would need a write token in CI.
 2. **Reproducible builds (chosen).** `bun build --compile` gives the same bytes for the same
    source and Bun version, on any machine (checked: the v0.6.0 release's five binaries are exactly
-   what Bun 1.4.5 builds locally from the tag). So the maintainer builds before tagging and
-   commits the sums; CI rebuilds from the tag and uploads only if its binaries match them.
+   what Bun 1.4.5 builds locally from the tag). So the sums can be computed in the same
+   workflow that publishes the binaries, and committed with the version.
 
-The release, step by step:
+The release, step by step (changed 2026-12-14: the plugin installs from `main`, and a version
+bump pushed before its release existed sent every updated plugin to a missing download):
 
-1. Bump the version (`package.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`).
-2. `scripts/build.sh` with the Bun in `.bun-version` (the script refuses another), then
-   `cp dist/SHA256SUMS bin/SHA256SUMS`; commit both with the bump.
-3. Tag `v<version>` and push. `.github/workflows/release.yml` (actions pinned by commit) builds in
-   a read-only job, fails if `dist/SHA256SUMS` differs from `bin/SHA256SUMS`, runs
-   `tests/binary.test.mjs` on the real binary, then a separate job with `contents: write` uploads
-   them. It never replaces a file already on the release (no `--clobber`). The repository's
-   releases are immutable, so the release is made as a draft with its files, then published; a
-   release published without them can't be repaired (v0.6.1): release the next version.
+1. CI is green on `main`. `gh workflow run release.yml -f version=<version>`.
+2. `.github/workflows/release.yml` (actions pinned by commit), read-only job: refuses unless the
+   Test workflow passed on that commit; bumps the version (`package.json`, both plugin
+   manifests), moves the changelog's Unreleased section under it, runs `scripts/build.sh` with
+   the Bun in `.bun-version`, writes `bin/SHA256SUMS`, tests the real binary
+   (`tests/binary.test.mjs`) and makes the release commit.
+3. A separate job with `contents: write` tags that commit, makes the release as a draft with the
+   binaries, publishes it (releases are immutable; v0.6.1 was published without files and
+   couldn't be repaired), and only then merges the release commit into `main`.
+
+So `main` names a version only once its binaries are downloadable, and its sums are always those
+of a published release. The helper on `main` can be ahead of the last release; users get it at
+the next one.
 
 Changing Bun means changing `.bun-version` (and the sums, at the next release). If a build ever
 stops being reproducible, the release fails before uploading anything.

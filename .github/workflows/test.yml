@@ -71,7 +71,9 @@ jobs:
         include:
           - part: Git Bash
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
-          - part: "5.1"
+          - part: record.ps1 under Windows PowerShell 5.1
+            tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
+          - part: hook commands under Windows PowerShell 5.1
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
           - part: PowerShell 7
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs

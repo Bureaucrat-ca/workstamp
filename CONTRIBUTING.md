@@ -66,12 +66,19 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 
 ## Releases
 
-Maintainers bump the version in `package.json`, `.claude-plugin/plugin.json` and
-`.codex-plugin/plugin.json`, run `scripts/build.sh` (with the Bun version in `.bun-version`), copy
-`dist/SHA256SUMS` to `bin/SHA256SUMS` and commit it with the bump, then push a `v*` tag.
-`.github/workflows/release.yml` rebuilds the helper binaries from the tag, uploads nothing unless
-they match `bin/SHA256SUMS` byte for byte (the build is reproducible), and attaches them to the
-release. The launchers trust only the committed sums. See
+The plugin installs from `main`, and its launchers download the helper release named by the
+version in `.claude-plugin/plugin.json`. So nobody bumps versions or `bin/SHA256SUMS` by hand: once
+CI is green on `main`, a maintainer runs
+
+```sh
+gh workflow run release.yml -f version=0.6.6
+```
+
+`.github/workflows/release.yml` refuses unless the Test workflow passed on that commit, sets the
+version in `package.json` and both plugin manifests, moves the changelog's *Unreleased* section
+under it, builds the helper with the Bun in `.bun-version` (reproducible), tests the binary, tags
+the release commit, publishes the release with the binaries, and only then puts that commit on
+`main`. Releases are immutable: a version is never reused. See
 [docs/helper-design.md](docs/helper-design.md#releases-and-checksums).
 
 ## Brand assets

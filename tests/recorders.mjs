@@ -29,10 +29,10 @@ const plugin = { CLAUDE_PLUGIN_ROOT: ROOT.replace(/[\\/]$/, ""), PLUGIN_ROOT: RO
 // Codex runs a hook in PowerShell as -Command <command> plus these lines (codex-rs hooks command_runner).
 const CODEX_TAIL = "\nif ($?) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nexit 1";
 
-// CI splits the Windows run by shell: WORKSTUB_RECORDERS="Git Bash" (or "5.1", "PowerShell 7")
-// keeps only the recorders whose name holds it. Unset: all of them.
+// CI splits the Windows run by shell: WORKSTUB_RECORDERS="Git Bash" (or "PowerShell 7", or a
+// recorder's full name) keeps only the recorders and PowerShells it names. Unset: all of them.
 const only = process.env.WORKSTUB_RECORDERS;
-const kept = (name) => !only || name.includes(only);
+const kept = (name) => !only || name.includes(only) || only.includes(name);
 
 // The PowerShells here: Windows PowerShell 5.1 on Windows, and PowerShell 7 where installed.
 export const powershells = () => [...(WIN ? [["Windows PowerShell 5.1", "powershell.exe"]] : []), ...(pwsh ? [["PowerShell 7", pwsh]] : [])].filter(([label]) => kept(label));
