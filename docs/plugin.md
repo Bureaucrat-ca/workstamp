@@ -95,16 +95,18 @@ marked. Safe to run again: recorded and running sessions are skipped.
 
 ## Status line
 
-Today's hours and this billing cycle's unbilled amount:
+Today's hours and this billing cycle's unbilled amount, for the current session's client:
 
 ```
-Today 2 h · $240.00 │ Dec 16.3 h · $1,230.00 + US$570.00 unbilled
+Radium · Today 0.5 h · US$75.00 │ Dec 8.8 h · US$1,540.00 unbilled
 ```
+
+Not client work: today's hours only. Not assigned yet: every client's.
 
 - **Claude Code**: added to `statusLine` in `settings.json`. An existing status line runs first
   and Workstub's segment follows. Settings are backed up; removing it restores yours exactly.
 - **Codex**: shown in Codex's footer through its experimental custom status line
-  (`~/.codex/config.toml`; your other settings are kept).
+  (`~/.codex/config.toml`; your other settings are kept). Every client's figures.
 - Reads a local cache written by sync. Claude Code's never uses the network; while Codex is open,
   Codex's refreshes the cache from your account at most every 5 minutes.
 - Hide amounts: turn on *Hide amounts* in settings, or set `WORKSTUB_HIDE_AMOUNTS=1`.

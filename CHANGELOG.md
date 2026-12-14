@@ -12,6 +12,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   question. With several, each session asks. Folders no longer decide.
 - `assign --computer <client|several|none>` changes it; only sessions without their own choice move.
   Also on the API (`PUT /v1/computers/<id>`) and the MCP server (`set_computer`).
+- Claude Code's status line shows the current session's client: "Radium · Today 0.5 h │ Dec 8.8 h ·
+  US$1,540.00 unbilled". Not client work: today's hours only. Unassigned: every client's, as before.
 - A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
   on `update_entry`. Rules from before keep working.
 

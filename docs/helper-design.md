@@ -240,6 +240,13 @@ Scopes (decided 2026-12-13; done in 0.6.1): the authorize request carries `scope
 `sync` (background, after sessions) asks the account for `/v1/earnings` and writes
 `<Workstub folder>/statusline*.txt`. `statusline` only reads that file and prints one line (amounts
 replaced by •••• when hidden), so a status line refresh never waits on the network.
+In Claude Code the line is the current session's client's: the script reads the session id and
+folder Claude Code passes on stdin, resolves them against `places.tsv` as clientFor does (the
+session's choice, its folder's rule, the `computer` line) and prints that client's row of
+`statusline-clients.tsv` (written with the other cache files; `-none` is today's hours only);
+unassigned or several, the whole line. Codex passes no session, so its line stays the whole one.
+Each sync rewrites an installed script, so a new version's script reaches status lines installed
+before.
 `--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
 (original run with the same stdin, Workstub's segment appended), after backing up settings;
 `--uninstall` restores the original exactly.
