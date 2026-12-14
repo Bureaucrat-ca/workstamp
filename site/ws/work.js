@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, dur, hrs, showErr, say, resendButton } from "/ws/core.js";
+import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, dur, hrs, showErr, say, resendButton, time } from "/ws/core.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
 
@@ -166,7 +166,7 @@ export async function showEntry(key) {
   const manual = e.kind === "manual";
   $("e-sub").textContent = `${e.client === false ? "Not client work" : e.client ?? "Unassigned"} · ${day(e.date)}`;
   const fact = (k, v) => (v ? [el("dt", { textContent: k }), el("dd", { textContent: v })] : []);
-  const time = (t) => (t ? new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "");
+
   $("e-facts").replaceChildren(
     ...fact("Date", day(e.date)),
     ...fact("Recorded", manual ? "Added by hand" : dur(e.recorded)),

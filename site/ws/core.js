@@ -37,27 +37,13 @@ export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStar
 export const today = new Date();
 export const monthStart = iso(new Date(today.getFullYear(), today.getMonth(), 1));
 export const monthEnd = iso(new Date(today.getFullYear(), today.getMonth() + 1, 0));
-const asDate = (d) => new Date(`${d.slice(0, 10)}T12:00:00`);
-// "Dec 10"; the year too when it isn't this one.
-export const day = (d) => (d ? asDate(d).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.slice(0, 4) !== String(today.getFullYear()) ? { year: "numeric" } : {}) }) : "");
-export const dayLong = (d) => (d ? new Date(d).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");
-// A range of days, short: "Dec 1–31", "Nov 16 – Dec 2".
-export function span(from, to) {
-  if (!from || !to) return "";
-  if (from === to) return day(from);
-  if (from.slice(0, 7) === to.slice(0, 7)) return `${day(from)}–${Number(to.slice(8, 10))}`;
-  return `${day(from)} – ${day(to)}`;
-}
-// A billing cycle as people say it: "December", "Week of Dec 7", "Dec 1–14".
-export const cycleName = ({ kind, from, to }) => (kind === "month" || kind === "off" ? asDate(from).toLocaleDateString(undefined, { month: "long" }) : kind === "week" ? `Week of ${day(from)}` : span(from, to));
+export { day, dayLong, span, cycleName, time, money, moneyCode, LOCALE } from "/ws/format.js";
+import { money, hours, duration } from "/ws/format.js";
 
 // --- Hours and money ------------------------------------------------------------------------------
 // Recorded time as a duration (1h 08m); billed hours as a decimal (1.25 h): never confused.
-export const dur = (h) => { if (h == null) return ""; const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
-export const hrs = (h) => (h == null ? "" : `${Number(h).toFixed(2)} h`);
-export const money = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(n); } catch { return `${n.toFixed(2)} ${cur}`; } };
-// With the currency's code after a plain symbol: $775.00 CAD, $213.75 USD (never US$… USD).
-export const moneyCode = (n, cur) => { try { return `${new Intl.NumberFormat(undefined, { style: "currency", currency: cur, currencyDisplay: "narrowSymbol" }).format(n)} ${cur}`; } catch { return `${n.toFixed(2)} ${cur}`; } };
+export const dur = (h) => (h == null ? "" : duration(h));
+export const hrs = (h) => (h == null ? "" : hours(h));
 // An amount, or •••• when amounts are hidden, or null when there is none (no rate).
 export const amount = (n, cur, hidden) => (hidden ? "••••" : n == null ? null : money(n, cur));
 export const blankNull = (v) => (v === "" ? null : v);
