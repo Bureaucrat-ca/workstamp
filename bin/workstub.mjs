@@ -446,8 +446,9 @@ async function updateCheck() {
 const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, sessions: sessionsCmd, session: sessionCmd, chat: chatCmd, setup, token, autoupdate, "update-check": updateCheck };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
-  const cmd = commands[args[0]];
+  const help = args.slice(1).some((a) => a === "-h" || a === "--help");
+  const cmd = help ? null : commands[args[0]];
   if (cmd) { moveHome(); secureHome(); }
-  if (!cmd) { console.log(HELP); process.exit(args[0] && !["help", "-h", "--help"].includes(args[0]) ? 1 : 0); }
+  if (!cmd) { console.log(HELP); process.exit(help || !args[0] || ["help", "-h", "--help"].includes(args[0]) ? 0 : 1); }
   Promise.resolve(cmd()).catch((e) => fail(e instanceof AccountError ? e.message : e.stack || e.message));
 }

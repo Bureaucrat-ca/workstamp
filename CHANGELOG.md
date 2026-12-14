@@ -5,6 +5,19 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Each computer has its own record key, made at its first sync. A second computer syncs at once,
+  with no recovery code to enter. A session's record and chat can only be read on the computer that
+  recorded it; elsewhere `session` shows its client and hours.
+- `key` shows this computer's recovery code, for installing Workstub again on it (`key --use`).
+  `key --new` replaces only this computer's key, and deletes only what it sent.
+- Computers that shared one key before keep it, and keep working.
+
+### Fixed
+
+- `workstub <command> --help` shows the help instead of running the command.
+
 ## [0.6.6] - 2026-12-14
 
 ### Fixed
@@ -15,12 +28,6 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
-- Each computer has its own record key, made at its first sync. A second computer syncs at once,
-  with no recovery code to enter. A session's record and chat can only be read on the computer that
-  recorded it; elsewhere `session` shows its client and hours.
-- `key` shows this computer's recovery code, for installing Workstub again on it (`key --use`).
-  `key --new` replaces only this computer's key, and deletes only what it sent.
-- Computers that shared one key before keep it, and keep working.
 - The app's Overview answers three questions in order: what is unbilled (one large figure per
   currency, never added together), the billable hours and billing cycles, and which clients are
   ready to bill, with Review work and Create invoice. Then one chart of billable hours per day,

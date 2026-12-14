@@ -216,3 +216,13 @@ test("the hosted app can't show the recovery code: it says where it is and how t
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+// Asking a command for help shows the help, and changes nothing (no key made, nothing sent).
+test("any command with --help shows the help and does nothing", () => {
+  const u = user(server);
+  for (const cmd of ["key", "sync", "login"]) {
+    const r = u.ws(cmd, "--help");
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^workstub: the Workstub plugin's helper/, cmd);
+  }
+});
