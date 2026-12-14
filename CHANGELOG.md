@@ -16,6 +16,20 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   line per session on stdin) and the describe skill (`/workstub:describe`).
 - The app installs as an app on phones and computers (Add to Home Screen, Install app).
 
+### Changed
+
+- The app writes money one way (`$1,234.50 CAD`: symbol, amount, code) and time one way (decimal
+  hours, `1.25 h`), recorded time included, on every screen.
+- Overview: unbilled earnings and billable hours lead, in a forest-green summary; recorded time,
+  work added by hand and today sit under them. Clients ready to bill are listed apart from those
+  already invoiced. Sessions to assign and clients without a rate have their own action (Assign,
+  Set rate), which opens the assign list or the client's rate. Empty documents lists offer the
+  next step.
+- Analytics has three views, Earnings, Time and Clients, over one date range and client; only the
+  view shown is drawn, and charts are never wider than 720 px.
+- Phones: the summary, rows and tabs are tighter and easier to read; a focused field or linked
+  section lands clear of the top bar and the tab bar.
+
 ## [0.6.7] - 2026-12-14
 
 ### Changed

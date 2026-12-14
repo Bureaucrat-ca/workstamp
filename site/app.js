@@ -1,6 +1,8 @@
 // The Workstub app at workstub.dev/app: one page, one shell, a screen per #route.
-//   Professional: #overview, #overview/analytics (also the old #numbers), #work, #entry/<key>, #documents, #make,
-//     #clients, #clients/<name>, #settings/<business|account|connections|data|preferences>.
+//   Professional: #overview, #overview/analytics[/earnings|time|clients] (also the old #numbers),
+//     #work, #work/assign (at the sessions to assign), #entry/<key>, #documents, #make, #clients,
+//     #clients/<name>, #clients/<name>/rate (at the rate),
+//     #settings/<business|account|connections|data|preferences>.
 //   Free: #home and #settings/<account|connections|data>; the workspace's routes lead home.
 // It works over the API (lib/api.mjs) with the plan token got at sign-in (/v1, Professional) or
 // the site session (/api, and /v1 for free accounts). Signed out, it sends you to /account, which
@@ -22,19 +24,22 @@ const TITLE = { home: "Home", overview: "Overview", analytics: "Analytics", work
 const SET_TITLE = { business: "Business", account: "Account & plan", connections: "Connections", data: "Data & privacy", preferences: "Preferences" };
 const SHOW = { home: home.show, overview: overview.show, analytics: analysis.show, work: work.show, entry: work.showEntry, documents: docs.showHistory, make: docs.showMake, clients: clientsView.showList, client: clientsView.showClient, settings: settings.show };
 
-// "#clients/Alderbrook%20Market" -> { name: "clients", arg: "Alderbrook Market" }
+// "#clients/Alderbrook%20Market/rate" -> { name: "client", arg: "Alderbrook Market", at: "rate" }
+// (names are encoded, and a client's name never holds a slash).
 function parse(hash) {
   const [name = "", ...rest] = hash.replace(/^#/, "").split("/");
+  const at = name === "clients" && rest.length === 2 && rest[1] === "rate" ? rest.pop() : null;
   let arg = rest.length ? rest.join("/") : null;
   try { arg = arg && decodeURIComponent(arg); } catch {}
-  return { name: name === "clients" && arg ? "client" : name, arg };
+  return { name: name === "clients" && arg ? "client" : name, arg, at };
 }
+const VIEWS = ["earnings", "time", "clients"];
 
 // Which screen a route shows, for this account (an entitlement guard: free accounts get home
 // and the account's settings, never the Professional workspace).
 export function resolve(hash, pro) {
-  let { name, arg } = parse(hash);
-  if (name === "numbers" || (name === "overview" && arg === "analytics")) { name = "analytics"; arg = null; }
+  let { name, arg, at } = parse(hash);
+  if (name === "numbers" || (name === "overview" && /^analytics(\/|$)/.test(arg || ""))) { name = "analytics"; arg = arg?.split("/")[1]; arg = VIEWS.includes(arg) ? arg : "earnings"; }
   if (name === "") name = pro ? "overview" : "home";
   if (name === "home" && pro) name = "overview";
   if (!SHOW[name]) name = pro ? "overview" : "home";
@@ -43,16 +48,16 @@ export function resolve(hash, pro) {
     if (!SETTINGS.includes(arg)) arg = pro ? "business" : "account";
     if (!pro && PRO_SETTINGS.has(arg)) arg = "account";
   }
-  return { name, arg };
+  return { name, arg, at };
 }
 
 let shown = null;
 function route() {
-  const { name, arg } = resolve(location.hash, me.pro);
+  const { name, arg, at } = resolve(location.hash, me.pro);
   // The address says where you are: a workspace route on a free account is home, and Settings
   // names its section.
   if (name === "home" && location.hash && location.hash !== "#home") history.replaceState(null, "", "#home");
-  else if (name === "analytics" && location.hash !== "#overview/analytics") history.replaceState(null, "", "#overview/analytics");
+  else if (name === "analytics" && location.hash !== `#overview/analytics/${arg}` && !(arg === "earnings" && location.hash === "#overview/analytics")) history.replaceState(null, "", arg === "earnings" ? "#overview/analytics" : `#overview/analytics/${arg}`);
   else if (name === "settings" && location.hash !== `#settings/${arg}`) history.replaceState(null, "", `#settings/${arg}`);
   for (const v of document.querySelectorAll("[data-view]")) v.hidden = v.dataset.view !== name;
   const nav = NAV[name] || name;
@@ -60,9 +65,10 @@ function route() {
   const title = name === "settings" ? SET_TITLE[arg] : TITLE[name];
   $("crumb").textContent = title;
   document.title = `${title} · Workstub`;
-  if (shown !== location.hash) scrollTo(0, 0);
+  // A new screen starts at the top; Analytics' views keep the place (their tabs are near the top).
+  if (shown !== location.hash && !(name === "analytics" && shown?.startsWith("#overview/analytics"))) scrollTo(0, 0);
   shown = location.hash;
-  SHOW[name](arg);
+  SHOW[name](arg, at);
 }
 
 // The account's name, plan and initials wherever the shell shows them.

@@ -1,9 +1,11 @@
-// The Overview and its Analytics, in a real browser, in every state an account can be in
-// (tests/blackbox/states.mjs) and at every width from 320 px: nothing sticks out of the screen or
-// out of its box, money never overflows, the page never scrolls sideways, the last thing on a
-// phone isn't hidden behind the tab bar, primary actions are 44 px, nothing reads NaN, Infinity or
-// a percentage of recorded time, text keeps WCAG AA contrast in light and dark, and the browser's
-// language (fr-CA, de-DE, en-IN, ja-JP) never leaks a foreign number format into the English page.
+// The Overview and its Analytics (Earnings, Time and Clients), in a real browser, in every state an
+// account can be in (tests/blackbox/states.mjs) and at every width from 320 px: nothing sticks out
+// of the screen or out of its box, money never overflows, the page never scrolls sideways nor
+// inside a box, the last thing on a phone isn't hidden behind the tab bar, primary actions are
+// 44 px, nothing reads NaN, Infinity or a percentage of recorded time, money is always symbol,
+// amount and code and time always decimal hours, text keeps WCAG AA contrast in light and dark,
+// and the browser's language (fr-CA, de-DE, en-IN, ja-JP) never leaks a foreign number format into
+// the English page. One page per state, resized through the widths; measurements in the page.
 // Pixel comparisons are in tests/visual/ (local only: rasterising differs between machines).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -11,14 +13,17 @@ import { closeBrowser, idle, page as newPage, startServer, testFontGaps } from "
 import { PER_SERVER, STATES, seedState } from "./states.mjs";
 
 //
-// The tests are split over three files that node runs side by side (overview-*.test.mjs, each
+// The tests are split over six files that node runs side by side (overview-*.test.mjs, each
 // seeding only the accounts it uses), so CI's black-box job stays short: run(part) defines one.
 const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
 const NAMES = Object.keys(STATES);
 const PARTS = {
-  "fit-a": { fits: NAMES.slice(0, 6), states: NAMES.slice(0, 6) },
-  "fit-b": { fits: NAMES.slice(6), states: NAMES.slice(6) },
-  rest: { fits: [], states: ["multi-client", "manual-only", "mixed", "hidden", "multi-currency"] },
+  "fit-a": { fits: NAMES.slice(0, 3), states: NAMES.slice(0, 3) },
+  "fit-b": { fits: NAMES.slice(3, 6), states: NAMES.slice(3, 6) },
+  "fit-c": { fits: NAMES.slice(6, 9), states: NAMES.slice(6, 9) },
+  "fit-d": { fits: NAMES.slice(9), states: NAMES.slice(9) },
+  "rest-a": { fits: [], states: ["multi-client", "hidden"] },
+  "rest-b": { fits: [], states: ["manual-only", "mixed", "multi-currency"] },
 };
 const servers = [], seeded = {};
 // A test that hangs fails within this, not at the job's timeout.
@@ -43,10 +48,11 @@ async function signedIn(name, opts = {}) {
   p.url0 = server.url;
   return p;
 }
-const ready = async (p, route) => {
-  await p.goto(`${p.url0}/app#${route}`);
+const VIEWS = ["overview/analytics", "overview/analytics/time", "overview/analytics/clients"];
+const ready = async (p, route, load = true) => {
+  if (load) await p.goto(`${p.url0}/app#${route}`);
   await p.waitForFunction((r) => !document.querySelector(`[data-view=${r}]`)?.hidden && document.querySelector("#overview-main")?.getAttribute("aria-busy") !== "true" && document.querySelector("#analysis")?.getAttribute("aria-busy") !== "true", route === "overview" ? "overview" : "analytics");
-  if (route !== "overview") await p.waitForFunction(() => !document.querySelector("#n-body").hidden);
+  if (route !== "overview") await p.waitForFunction((v) => !document.querySelector("#n-body").hidden && document.querySelector("#n-body").dataset.nview === v, route.split("/")[2] || "earnings");
   await idle(p);
 };
 // After a resize: the ResizeObserver redraws the charts, some in the frame after.
@@ -61,6 +67,8 @@ const layoutProblems = (p) => p.evaluate(() => {
   // Shown: not hidden, not in a closed "Table", not a table head read out but not shown (phones).
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".vh, details:not([open]) > :not(summary)") && !(e.closest("thead") && e.closest("thead").getBoundingClientRect().width <= 1); };
   if (document.documentElement.scrollWidth > W) out.push(`page scrolls sideways by ${document.documentElement.scrollWidth - W}px`);
+  // One scroll: the page's. Nothing scrolls up and down inside a box.
+  for (const e of view.querySelectorAll("*")) { const o = getComputedStyle(e).overflowY; if ((o === "auto" || o === "scroll") && e.scrollHeight > e.clientHeight + 1) out.push(`scrolls inside: ${name(e)}`); }
   for (const e of view.querySelectorAll("*")) {
     if (!shown(e) || e.closest("svg") && e.tagName !== "svg") continue;
     const r = e.getBoundingClientRect();
@@ -74,13 +82,13 @@ const layoutProblems = (p) => p.evaluate(() => {
     }
   }
   // Money and hours inside their row or card.
-  for (const e of view.querySelectorAll(".big, .rb-num b, .facts-row dd, .stats dd, .doc-end .num")) {
+  for (const e of view.querySelectorAll(".big, .rb-num b, .breakdown dd, .stats dd, .doc-end .num")) {
     if (!shown(e)) continue;
-    const r = e.getBoundingClientRect(), box = e.closest(".hero-main, .hero-side, .rb, .ccard, .stats, .docrows li").getBoundingClientRect();
+    const r = e.getBoundingClientRect(), box = e.closest(".hero-main, .hero-hours, .hero-foot, .rb, .ccard, .stats, .docrows li").getBoundingClientRect();
     if (r.right > box.right + 0.5 || r.left < box.left - 0.5) out.push(`money out of its box: ${name(e)}`);
   }
   // A figure on one line: no amount or number broken in the middle ("$298,000,000.0" / "0").
-  for (const e of view.querySelectorAll(".big, .rb-num b, .facts-row dd, .stats dd, .doc-end .num, td.n")) {
+  for (const e of view.querySelectorAll(".big, .rb-num b, .breakdown dd, .stats dd, .doc-end .num, td.n")) {
     if (!shown(e)) continue;
     const range = document.createRange(); range.selectNodeContents(e);
     const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
@@ -93,6 +101,12 @@ const layoutProblems = (p) => p.evaluate(() => {
   }
   const text = view.innerText;
   for (const bad of [/NaN/, /Infinity/, /undefined/, /null\b/, /\d\s?%/, /per recorded hour/i]) if (bad.test(text)) out.push(`reads ${bad}`);
+  // One format per kind (site/ws/format.js), outside the charts' axes: money is symbol, amount and
+  // code; time is decimal hours, never "1h 08m".
+  // (A large figure sets its code in its own span: read as one.)
+  const words = [...view.querySelectorAll("*")].filter((e) => shown(e) && !e.closest("svg") && !e.parentElement.closest(".hero-amt")).flatMap((e) => (e.matches(".hero-amt") ? [e.innerText.replace(/\s+/g, " ")] : [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data))).join("\n");
+  for (const m of words.matchAll(/[$€¥£][\d,]+(?:\.\d+)?(?![\d.,])(?! [A-Z]{3})/g)) out.push(`money without its code: "${m[0]}"`);
+  for (const m of words.matchAll(/\d+h \d\dm/g)) out.push(`time not in decimal hours: "${m[0]}"`);
   // On a phone the fixed tab bar must not cover the last thing on the page.
   const bar = document.querySelector(".tabbar");
   if (bar && getComputedStyle(bar).display !== "none") {
@@ -124,10 +138,18 @@ const contrast = (p) => p.evaluate(() => {
   return out;
 });
 
-for (const name of fits) test(`${name} (${STATES[name]}): Overview and Analytics fit every width from 320 to 1440 px`, T, async () => {
+// To another of the app's screens without loading the page again (the app's own hash links).
+const go = async (p, route) => {
+  await p.evaluate((r) => { location.hash = r; }, route);
+  await p.waitForFunction((r) => location.hash === "#" + r, route);
+  await ready(p, route, false);
+};
+
+for (const name of fits) test(`${name} (${STATES[name]}): the Overview and Analytics' three views fit every width from 320 to 1440 px`, T, async () => {
   const p = await signedIn(name);
-  for (const route of name === "no-work" ? ["overview"] : ["overview", "overview/analytics"]) {
-    await ready(p, route);
+  await ready(p, "overview");
+  for (const route of ["overview", ...VIEWS]) {
+    await go(p, route);
     for (const width of WIDTHS) {
       await p.setViewportSize({ width, height: 800 });
       await frame(p);
@@ -135,7 +157,7 @@ for (const name of fits) test(`${name} (${STATES[name]}): Overview and Analytics
     }
     // Each chart's table, opened: the page never scrolls sideways at 320 px (a table may scroll in
     // its own box there), and from 360 px the tables fit (CI's fonts are wider than this computer's).
-    await p.evaluate(() => { for (const d of document.querySelectorAll("[data-view]:not([hidden]) details.tv")) d.open = true; });
+    if (!await p.evaluate(() => { const ds = document.querySelectorAll("[data-view]:not([hidden]) details.tv"); ds.forEach((d) => { d.open = true; }); return ds.length; })) continue;
     for (const width of [320, 360]) {
       await p.setViewportSize({ width, height: 800 });
       await frame(p);
@@ -143,35 +165,49 @@ for (const name of fits) test(`${name} (${STATES[name]}): Overview and Analytics
     }
     assert.deepEqual(await p.$$eval("[data-view]:not([hidden]) details.tv .scroll", (ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent.slice(0, 40))), [], "tables fit at 360 px");
   }
+  if (name === "no-work") {
+    // An empty account: the way to start, wherever it looks.
+    await go(p, "overview");
+    assert.deepEqual(await p.$$eval("#o-start a", (as) => as.map((a) => a.textContent)), ["Install the plugin", "Add a client"]);
+    for (const v of ["overview/analytics", "overview/analytics/clients"]) { await go(p, v); assert.equal(await p.textContent("#n-body .empty a"), "Add a client"); }
+  }
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-if (part !== "rest") return;
-test("the Overview answers in order: unbilled, hours, ready to bill, activity, documents, analytics; no metric twice", T, async () => {
+if (part === "rest-a") {
+test("the Overview answers in order: the summary, what to do, ready to bill, invoiced, activity and documents, analytics", T, async () => {
   const p = await signedIn("multi-client");
   await ready(p, "overview");
   const order = await p.$$eval("#o-body > *", (es) => es.map((e) => e.id || e.getAttribute("aria-labelledby") || e.className));
-  assert.deepEqual(order, ["o-unbilled-h", "o-ready-h", "o-activity", "o-docs-h", "golink"]);
+  assert.deepEqual(order, ["o-unbilled-h", "o-todo", "o-ready-h", "o-invoiced", "ov-pair", "golink"]);
+  // Earnings and billable hours lead: larger than anything else; recorded and by hand under them.
   const big = await p.$$eval("#o-body .big", (es) => es.map((e) => parseFloat(getComputedStyle(e).fontSize)));
   const rest = await p.$$eval("#o-body h2, #o-body dd, #o-body .rb-num b", (es) => Math.max(...es.map((e) => parseFloat(getComputedStyle(e).fontSize))));
-  assert.ok(Math.min(...big) > rest, "the unbilled amount is the largest thing on the page");
+  assert.equal(big.length, 2);
+  assert.ok(Math.min(...big) > rest * 1.5, "unbilled and billable hours are the largest things on the page");
+  assert.equal(await p.textContent("#o-hours-h + .hero-amt"), "6.75 h");
+  assert.deepEqual(await p.$$eval("#o-facts dt", (ds) => ds.map((d) => d.textContent)), ["Recorded", "Added by hand", "Today"]);
   const hero = await p.textContent(".hero");
-  assert.match(hero, /Recorded/); assert.match(hero, /Added by hand/); assert.match(hero, /Billable/);
   assert.doesNotMatch(hero, /CAD.*CAD/s, "the currency once");
-  // Clients without a rate: hours, never a made-up amount; Create documents, not an invoice.
-  const cedar = p.locator("#ready li", { hasText: "Cedar Bookkeeping" });
-  assert.match(await cedar.textContent(), /No rate/);
-  assert.equal(await cedar.getByRole("link", { name: "Create Cedar Bookkeeping's documents" }).count(), 1);
-  // Invoiced: said so, nothing more to create.
-  const fern = p.locator("#ready li", { hasText: "Fernhill Dental" });
-  assert.match(await fern.textContent(), /Invoiced/);
-  assert.equal(await fern.getByRole("link", { name: /Create/ }).count(), 0);
+  // Ready to bill apart from invoiced.
+  assert.deepEqual(await p.$$eval("#ready > li .rb-who b", (bs) => bs.map((b) => b.textContent)), ["Alderbrook Market", "Cedar Bookkeeping"]);
+  assert.deepEqual(await p.$$eval("#invoiced > li .rb-who b", (bs) => bs.map((b) => b.textContent)), ["Fernhill Dental"]);
+  const fern = p.locator("#invoiced li", { hasText: "Fernhill Dental" });
+  assert.match(await fern.textContent(), /\$137\.50 CAD/);
+  assert.equal(await fern.getByRole("link", { name: /Create/ }).count(), 0, "nothing more to create");
   assert.match(await p.textContent("#o-idle"), /Northwind Studio/, "clients with no work, in one line");
-  // A session nobody assigned: said, with the way to the Work log where it's asked.
-  assert.equal(await p.textContent("#o-assign"), "1 session to assign");
+  // No rate: hours, never a made-up amount; Create documents, not an invoice; Set rate goes to the rate.
+  const cedar = p.locator("#ready li", { hasText: "Cedar Bookkeeping" });
+  assert.equal(await cedar.getByRole("link", { name: "Create Cedar Bookkeeping's documents" }).count(), 1);
+  await cedar.getByRole("link", { name: "Set Cedar Bookkeeping's rate" }).click();
+  await p.waitForFunction(() => document.activeElement?.id === "cl-rate" && document.querySelector("#cl-name").textContent === "Cedar Bookkeeping");
+  // A session nobody assigned: said, with the action that leads to it, its client list focused.
+  await go(p, "overview");
+  assert.equal(await p.textContent("#o-todo li span"), "1 session to assign");
   await p.click("#o-assign");
-  await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("#w-ask").hidden);
+  await p.waitForFunction(() => location.hash === "#work/assign" && !document.querySelector("#w-ask").hidden && document.activeElement?.closest("#w-ask"));
+  assert.deepEqual(p.errors, []);
   await p.close();
 });
 
@@ -184,7 +220,7 @@ test("the billing period: the last cycle's unbilled work, kept for this tab", T,
   await p.waitForFunction((n) => document.querySelector("#o-amounts").textContent !== n, now);
   assert.match(await p.textContent("#ready"), /Alderbrook Market[\s\S]*ended/);
   assert.equal(await p.isVisible("#o-facts dt:text('Today')"), false, "no Today in a cycle that's over");
-  await p.reload(); await ready(p, "overview");
+  await p.reload(); await ready(p, "overview", false);
   assert.equal(await p.getAttribute("[data-period=previous]", "aria-pressed"), "true");
   await p.click("[data-period=current]");
   await p.waitForFunction(() => document.querySelector("#o-sub").textContent.startsWith("Current"));
@@ -192,20 +228,58 @@ test("the billing period: the last cycle's unbilled work, kept for this tab", T,
   await p.close();
 });
 
+test("phones: the tab bar stays at the bottom with the safe area under it, and the page's end clears it", T, async () => {
+  const p = await signedIn("multi-client", { width: 390, height: 700 });
+  await ready(p, "overview");
+  const css = await p.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).flatMap((r) => (r.cssRules ? [...r.cssRules] : [r])).map((r) => r.cssText).join("\n"));
+  assert.match(css, /\.tabbar \{[^}]*position: fixed;[^}]*bottom: 0px;[^}]*padding: 4px 4px calc\(4px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /\.content \{[^}]*padding: 20px 16px calc\(92px \+ env\(safe-area-inset-bottom\)\)/);
+  for (const route of ["overview", ...VIEWS]) {
+    await go(p, route);
+    const m = await p.evaluate(() => {
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      const bar = document.querySelector(".tabbar").getBoundingClientRect(), view = document.querySelector("[data-view]:not([hidden])").getBoundingClientRect();
+      const out = { barBottom: Math.round(bar.bottom), h: innerHeight, gap: Math.round(bar.top - view.bottom), sideways: document.documentElement.scrollWidth - innerWidth };
+      scrollTo({ top: 0, behavior: "instant" });
+      return out;
+    });
+    assert.equal(m.barBottom, m.h, `${route}: the bar sits on the bottom edge`);
+    assert.ok(m.gap >= 16, `${route}: the last thing ends ${m.gap}px above the bar`);
+    assert.equal(m.sideways, 0);
+  }
+  await p.close();
+});
+
+for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on the Overview and Analytics' three views has AA contrast`, T, async () => {
+  for (const name of ["multi-client", "hidden"]) {
+    const p = await signedIn(name, { colorScheme });
+    await ready(p, "overview");
+    for (const route of ["overview", ...VIEWS]) {
+      await go(p, route);
+      for (const width of [390, 1440]) { await p.setViewportSize({ width, height: 800 }); await frame(p); assert.deepEqual(await contrast(p), [], `${name} ${route} ${width}`); }
+    }
+    await p.close();
+  }
+});
+
+}
+if (part === "rest-b") {
 test("work added by hand is never recorded time; no projection or ratio from it", T, async () => {
   const p = await signedIn("manual-only", { width: 390 });
   await ready(p, "overview");
   const facts = await p.$$eval("#o-facts > div", (ds) => Object.fromEntries(ds.map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
-  assert.deepEqual([facts.Billable, facts.Recorded, facts["Added by hand"]], ["9.50 h", "0h 00m", "9.50 h"]);
+  assert.deepEqual([await p.textContent("#o-billable"), facts.Recorded, facts["Added by hand"]], ["9.50 h", "0.00 h", "9.50 h"]);
   assert.match(await p.textContent(".legend") ?? "", /Added by hand/);
-  await ready(p, "overview/analytics");
+  await go(p, "overview/analytics/clients");
   const card = await p.textContent("#n-cycle article");
-  assert.match(card, /By the end—from 5 days worked/, "two days worked: no projection");
+  assert.doesNotMatch(card, /By the end/, "two days worked: no projection");
+  await go(p, "overview/analytics/time");
+  assert.match(await p.textContent("#n-body .stats"), /Billable9\.50 hRecorded0\.00 hAdded by hand9\.50 h/);
   assert.doesNotMatch(await p.textContent("#analysis"), /%|per recorded hour/);
   await p.close();
 });
 
-test("loading, then a failed request: a way to try again that works", T, async () => {
+test("loading, then a failed request: a way to try again that works, on the Overview and in Analytics", T, async () => {
   const p = await signedIn("mixed", { width: 360 });
   let fail = true, release;
   const held = new Promise((r) => (release = r));
@@ -221,38 +295,44 @@ test("loading, then a failed request: a way to try again that works", T, async (
   fail = false;
   await p.click("#o-retry");
   await p.waitForSelector("#o-body:not([hidden]) #ready li");
-  // Analytics too.
-  await p.route("**/v1/analytics*", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
-  await p.goto(p.url0 + "/app#overview/analytics");
+  // Analytics: loading, then failed, then again.
+  let releaseA;
+  const heldA = new Promise((r) => (releaseA = r));
+  await p.route("**/v1/analytics*", async (r) => { await heldA; return r.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
+  await p.goto(p.url0 + "/app#overview/analytics/time");
+  await p.waitForSelector("#n-loading:not([hidden])");
+  assert.equal(await p.getAttribute("#analysis", "aria-busy"), "true");
+  assert.deepEqual(await problems(p), []);
+  releaseA();
   await p.waitForSelector("#n-failed:not([hidden])");
+  assert.equal(await p.isVisible("#n-body"), false);
   await p.unroute("**/v1/analytics*");
   await p.click("#n-retry");
   await p.waitForSelector("#n-failed", { state: "hidden" });
-  await p.waitForSelector("#n-cycle article");
+  await p.waitForSelector("#n-body[data-nview=time] svg.chart");
+  assert.deepEqual(p.errors.filter((e) => !/^Failed to load resource/.test(e)), [], "only the failures made here");
   await p.close();
-});
-
-for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on the Overview and Analytics has AA contrast`, T, async () => {
-  for (const name of ["multi-client", "hidden"]) {
-    const p = await signedIn(name, { colorScheme });
-    for (const route of ["overview", "overview/analytics"]) {
-      await ready(p, route);
-      for (const width of [390, 1440]) { await p.setViewportSize({ width, height: 800 }); await frame(p); assert.deepEqual(await contrast(p), [], `${name} ${route} ${width}`); }
-    }
-    await p.close();
-  }
 });
 
 for (const locale of ["fr-CA", "de-DE", "en-IN", "ja-JP"]) test(`a ${locale} browser: one English format throughout, nothing breaks`, T, async () => {
   const p = await signedIn("multi-currency", { locale, width: 390 });
-  for (const route of ["overview", "overview/analytics"]) {
-    await ready(p, route);
+  await ready(p, "overview");
+  for (const route of ["overview", ...VIEWS]) {
+    await go(p, route);
     const text = await p.evaluate(() => document.querySelector("[data-view]:not([hidden])").innerText);
-    assert.doesNotMatch(text, /\d,\d\d\s?(\$|€)|\d\.\d{3},\d\d| |déc\.|Dez\.|\d+月/, "no French, German or Japanese formats");
-    assert.match(text, /\$\d|€\d|¥\d/, "symbols before amounts, as in English");
+    assert.doesNotMatch(text, /\d,\d\d\s?(\$|€)|\d\.\d{3},\d\d|\u202f|déc\.|Dez\.|\d+月/, "no French, German or Japanese formats");
+    if (route !== "overview/analytics/time") assert.match(text, /\$\d|€\d|¥\d/, "symbols before amounts, as in English");
     for (const width of [320, 1440]) { await p.setViewportSize({ width, height: 800 }); await frame(p); assert.deepEqual(await problems(p), [], `${route} ${width}`); }
+  }
+  if (locale === "fr-CA") {
+    // Each currency in the one format, wherever it shows.
+    await go(p, "overview");
+    const amounts = await p.$$eval("#ready .rb-num b", (bs) => bs.map((b) => b.textContent));
+    for (const a of ["$240.00 CAD", "€90.00 EUR", "¥30,000 JPY"]) assert.ok(amounts.includes(a), `${a} in ${amounts}`);
+    for (const a of amounts) assert.match(a, /^[$€¥][\d,]+(\.\d\d)? (CAD|USD|EUR|JPY)$/);
   }
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+}
 }

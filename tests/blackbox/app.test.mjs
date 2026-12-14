@@ -48,7 +48,7 @@ test("work: change a description and billed hours on the entry's screen, they st
   assert.equal(await p.locator("#w-rows tr").count(), 2);
   const dates = await p.locator("#w-rows td.c-date").evaluateAll((tds) => tds.map((td) => td.title));
   assert.deepEqual(dates, [...dates].sort().reverse(), "newest first");
-  assert.equal(await first.locator("td.c-rec").textContent(), "0h 50m");
+  assert.equal(await first.locator("td.c-rec").textContent(), "0.83 h");
 
   await first.getByRole("link", { name: /^Edit/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
@@ -227,26 +227,42 @@ test("a client on a phone: delivery is one setting; the client's email is for th
   await p.close();
 });
 
-test("analytics, from the Overview: this cycle per client and the dates' work, drawn and as tables, by client", async () => {
+test("analytics, from the Overview: Earnings, Time and Clients over one date range and client, drawn and as tables", async () => {
   const p = await page({ width: 390 });
   await p.goto(url + "#overview");
   await p.locator("#ready li").first().waitFor();
   await p.getByRole("link", { name: /^Analytics/ }).click();
   await p.waitForFunction(() => location.hash === "#overview/analytics" && !document.querySelector("[data-view=analytics]").hidden);
+  const shown = (view) => p.waitForFunction((v) => document.querySelector("#n-body")?.dataset.nview === v && !document.querySelector("#n-body").hidden && document.querySelector("#analysis").getAttribute("aria-busy") === "false", view);
+  // Earnings: what the dates earned, per month and by client.
+  await shown("earnings");
+  assert.equal(await p.getAttribute("[data-nview=earnings]", "aria-current"), "page");
+  await p.waitForSelector("#n-body svg.chart");
+  assert.match(await p.textContent("#n-body"), /Earned\$[\d,.]+ CAD/);
+  // Time: billable hours, recorded and by hand, per month and weekday.
+  await p.click("[data-nview=time]");
+  await shown("time");
+  await p.waitForFunction(() => document.querySelectorAll("#n-body svg[role=img]").length === 2);
+  for (const svg of await p.locator("#n-body svg[role=img]").all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
+  assert.ok(await p.locator("#n-body svg g title").count() > 0, "every mark tells its value on hover");
+  assert.equal(await p.locator("#n-body details table").count(), 2, "each chart can be read as a table");
+  assert.match(await p.textContent("#n-body"), /Billable[\d.]+ h/);
+  // Clients: every client over the dates, and this cycle per client.
+  await p.click("[data-nview=clients]");
+  await shown("clients");
   const card = p.locator("#n-cycle article", { hasText: "Alderbrook" });
   await card.waitFor();
-  assert.match(await card.textContent(), /h\b/);
-  assert.match(await card.textContent(), /\$/, "earnings so far, at the client's rate");
-  assert.match(await card.textContent(), /By the end/i, "where the cycle ends, once there's enough to go on");
-  const charts = p.locator("#analysis svg[role=img]");
-  await p.waitForFunction(() => document.querySelectorAll("#analysis svg[role=img]").length >= 4);
-  for (const svg of await charts.all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
-  assert.ok(await p.locator("#analysis svg g title").count() > 0, "every mark tells its value on hover");
-  assert.ok(await p.locator("#analysis details table").count() >= 3, "each chart can be read as a table");
+  assert.match(await card.textContent(), /\d\.\d\d h/);
+  assert.match(await card.textContent(), /\$[\d,.]+ CAD/, "earnings so far, at the client's rate");
+  assert.equal(await p.locator("#n-body svg").count(), 0, "one view drawn at a time");
   const text = await p.textContent("#analysis");
   assert.doesNotMatch(text, /%|per recorded hour|NaN|Infinity/, "no ratios of recorded time");
+  // One filter for the three views.
   await p.selectOption("#n-client", "Alderbrook");
   await p.waitForFunction(() => !document.querySelector("#n-clients")?.textContent.includes("Birchwood"));
+  await p.click("[data-nview=earnings]");
+  await shown("earnings");
+  assert.equal(await p.inputValue("#n-client"), "Alderbrook");
   await p.fill("#n-from", "2020-01-01");
   await p.locator("#n-from").dispatchEvent("change");
   await p.waitForSelector("#n-err:has-text('400')");

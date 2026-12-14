@@ -13,7 +13,7 @@ const finite = (n) => (Number.isFinite(n) ? n : 0);
 
 // A clean top for an axis: 1, 2, 2.5 or 5 times a power of ten.
 export const niceMax = (v) => { if (!(v > 0) || !Number.isFinite(v)) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((k) => k * p).find((x) => x >= v - 1e-9); };
-const textW = (s) => String(s).length * 6.4;
+const textW = (s) => String(s).length * 7; // 11px figures and capitals, a little generous
 
 // A bar with a rounded top (r) and a square base.
 function barPath(x, y, w, h, r = 4) {
@@ -69,7 +69,7 @@ export function hbars(items, { label, width }) {
   const top = Math.max(0, ...items.map((i) => finite(i.value))) || 1, rowH = 38;
   const valueW = Math.max(60, ...items.map((i) => textW(i.text) + 8)), plotW = Math.max(30, width - valueW);
   const svg = svgEl("svg", { role: "img", "aria-label": label, width, height: items.length * rowH, viewBox: `0 0 ${width} ${items.length * rowH}`, class: "chart" });
-  const maxChars = Math.max(8, Math.floor(width / 7));
+  const maxChars = Math.max(8, Math.floor(width / 8));
   items.forEach((it, i) => {
     const y = i * rowH, bw = Math.max(0, (finite(it.value) / top) * plotW);
     const name = it.label.length > maxChars ? it.label.slice(0, maxChars - 1) + "…" : it.label;

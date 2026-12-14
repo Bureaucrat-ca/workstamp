@@ -2,8 +2,8 @@
 // you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
 // leave out, which documents, a preview of the invoice's lines and totals (POST /v1/documents,
 // preview: true), then Make (downloads them) and Email to me. Documents go to you only.
-import { number } from "/ws/format.js";
-import { $, el, call, me, enc, monthStart, monthEnd, clients, money, moneyCode, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
+import { $, el, call, me, enc, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
+import { setWork } from "/ws/work.js";
 
 const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
 export const cycleText = (c) => CYCLE[c.cycle || "month"];
@@ -21,12 +21,17 @@ export async function showHistory() {
   $("d-rows").replaceChildren(...list.map((d) => el("tr", {},
     el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
     el("td", { className: "nw", textContent: d.number || "—", dataset: { label: "Invoice" } }),
-    el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : moneyCode(d.total, d.currency) }),
+    el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
     el("td", { className: "nw", textContent: day(d.made), title: d.made.slice(0, 10), dataset: { label: "Made" } }),
     el("td", {}, d.sent ? el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }) : el("span", { className: "badge", textContent: "Not emailed" })),
     el("td", { className: "c-act c-push" }, resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e))))));
   $("d-rows").closest(".box").hidden = !list.length;
   $("d-none").hidden = list.length > 0;
+  // None: the way to the first one, or to a client to make it for.
+  const filtered = documents.length > 0;
+  $("d-none-t").textContent = filtered ? "No documents match." : "No documents yet.";
+  $("d-none-acts").replaceChildren(...(filtered ? [] : clients.length ? [el("a", { className: "btn btn-primary", href: "#make", textContent: "Create documents" })] : [el("a", { className: "btn btn-primary", href: "#clients", textContent: "Add a client" })]));
+  $("d-none-acts").hidden = filtered;
   $("d-sched").replaceChildren(...(clients.length ? clients.map((c) => el("li", {},
     el("span", {}, el("b", { textContent: c.name }), el("small", { textContent: c.cycle === "off" ? "No email" : `${cycleText(c)}${c.sendDaysBefore ? `, ${c.sendDaysBefore} ${c.sendDaysBefore === 1 ? "day" : "days"} early` : ", when the cycle ends"}` })),
     el("a", { className: "btn btn-sm", href: `#clients/${enc(c.name)}`, textContent: "Change", ariaLabel: `Change ${c.name}'s delivery` }))) : [el("li", { className: "muted", textContent: "No clients yet." })]));
@@ -66,6 +71,7 @@ async function loadMake() {
         el("td", { className: "c-wide", textContent: e.description + (none ? (e.billable ? " (0 h, not on documents)" : " (not billed, not on documents)") : "") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
     }));
     $("m-none").hidden = entries.length > 0;
+    $("m-none-work").onclick = () => setWork({ client: r.client, from: r.from, to: r.to });
     await preview();
   } catch (e) { showErr($("m-err"), e); }
 }
@@ -80,11 +86,11 @@ function paper(p) {
   if (!p) { $("m-who").textContent = ""; $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
   $("m-who").replaceChildren(el("b", { textContent: me.name || me.email }), el("br"), `Bill to ${p.client}`, el("br"), `${span(p.from, p.to)} · ${p.currency}`);
   const billed = p.lines.filter((l) => l.billable && l.hours > 0);
-  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: number(l.hours, 2) }))),
+  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: hrs(l.hours) }))),
     ...(billed.length > 8 ? [el("tr", {}, el("td", { className: "muted", textContent: `${billed.length - 8} more` }), el("td"))] : []));
   $("m-totals").replaceChildren(row("Hours", hrs(p.hours)), ...(p.subtotal == null ? [] : [row("Subtotal", cash(p.subtotal, p.currency)), ...p.taxes.map((t) => row(`${t.name} ${t.rate}%`, cash(t.amount, p.currency)))]));
   $("m-total").hidden = p.total == null;
-  $("m-total").replaceChildren(el("span", { textContent: "Total" }), el("span", { textContent: `${p.currency} ${cash(p.total, p.currency)}` }));
+  $("m-total").replaceChildren(el("span", { textContent: "Total" }), el("span", { textContent: cash(p.total, p.currency) }));
 }
 
 $("m-make").addEventListener("submit", async (ev) => {

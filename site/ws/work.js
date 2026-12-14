@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, dur, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
 
@@ -20,9 +20,15 @@ export function setWork({ client, from, to }) {
   if (to) $("w-to").value = to;
   if (client !== undefined) $("w-client").value = client;
   $("w-status").value = "";
+  saved.client = $("w-client").value;
   remember();
 }
-export const show = () => { if (saved.client && !$("w-client").value && [...$("w-client").options].some((o) => o.value === saved.client)) $("w-client").value = saved.client; loadWork(); };
+// #work/assign: at the sessions to assign, the first one's client list focused.
+export async function show(at) {
+  if (saved.client && !$("w-client").value && [...$("w-client").options].some((o) => o.value === saved.client)) $("w-client").value = saved.client;
+  await loadWork();
+  if (at === "assign" && !$("w-ask").hidden) { $("w-ask").scrollIntoView({ block: "start" }); $("w-ask-rows").querySelector("select")?.focus({ preventScroll: true }); }
+}
 
 let entries = new Map(), chatOf = new Map();
 export async function loadWork() {
@@ -54,7 +60,7 @@ function summary(all, shown) {
   const recorded = shown.reduce((a, e) => a + (e.recorded || 0), 0);
   const billed = shown.filter((e) => e.billable && e.client).reduce((a, e) => a + e.hours, 0);
   const ask = all.filter((e) => e.client === null).length;
-  $("w-sum").replaceChildren(el("b", { textContent: `${shown.length} ${shown.length === 1 ? "entry" : "entries"}` }), ` · ${dur(recorded)} recorded · ${hrs(billed)} billable`, ask ? ` · ${ask} to assign` : "");
+  $("w-sum").replaceChildren(el("b", { textContent: `${shown.length} ${shown.length === 1 ? "entry" : "entries"}` }), ` · ${hrs(recorded)} recorded · ${hrs(billed)} billable`, ask ? ` · ${ask} to assign` : "");
 }
 
 // Who a session is for: a client, a new client named here, or not client work (recorded work
@@ -114,7 +120,7 @@ function askRow(list) {
   return el("tr", {},
     el("td", { className: "nw c-first c-date", textContent: list.map((x) => day(x.date)).join(", "), title: list.map((x) => x.date).join(", ") }),
     el("td", { className: "c-work c-wide" }, el("span", { className: "desc", textContent: e.description }), el("div", { className: "tags" }, imported(e))),
-    el("td", { className: "n c-end", textContent: dur(list.reduce((a, x) => a + x.recorded, 0)), dataset: { label: "Recorded" } }),
+    el("td", { className: "n c-end", textContent: hrs(list.reduce((a, x) => a + x.recorded, 0)), dataset: { label: "Recorded" } }),
     el("td", { className: "c-wide" }, clientPicker(e, `Who is this for, ${e.date}`, async (client) => { if (await patch(e, { client })) loadWork(); })),
     el("td", { className: "c-act c-push" }, chatButton(e, loadWork)));
 }
@@ -133,7 +139,7 @@ function workRow(e) {
         e.clientHow === "auto" ? tag("auto") : null,
         e.overlaps?.length ? tag(`same time as ${e.overlaps.join(", ")}`) : null,
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
-    el("td", { className: "n c-rec", textContent: e.kind === "manual" ? "" : dur(e.recorded), dataset: { label: "Recorded" } }),
+    el("td", { className: "n c-rec", textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
     el("td", { className: "c-src" }, el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) })),
     el("td", { className: "c-act c-push" }, edit));
@@ -143,6 +149,7 @@ function workRow(e) {
 const addBox = (open) => { $("w-add-box").hidden = !open; if (open) { if ($("w-client").value && $("w-client").value !== "none") $("a-client").value = $("w-client").value; $("a-client").focus(); } };
 $("w-add-open").addEventListener("click", () => addBox($("w-add-box").hidden));
 $("w-add-cancel").addEventListener("click", () => addBox(false));
+$("w-none-add").addEventListener("click", () => addBox(true));
 $("w-add").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   showErr($("w-err"));
@@ -171,7 +178,7 @@ export async function showEntry(key) {
 
   $("e-facts").replaceChildren(
     ...fact("Date", day(e.date)),
-    ...fact("Recorded", manual ? "Added by hand" : dur(e.recorded)),
+    ...fact("Recorded", manual ? "Added by hand" : hrs(e.recorded)),
     ...fact("Time", manual || !e.end ? null : `${time(e.start)} – ${time(e.end)}`),
     ...fact("Source", source(e)),
     ...fact("Session", manual ? null : e.short || e.session),
