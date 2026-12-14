@@ -158,6 +158,13 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const made = await call("make_documents", { client: "northwind", from: day, to: day, make: ["invoice", "timesheet"] });
   const doc = JSON.parse(made.content[0].text);
   assert.ok(doc.number, "the invoice is numbered");
+  assert.equal(doc.alreadyInvoiced, 0);
+  // Invoiced: listed by status, and locked.
+  assert.deepEqual((await body("list_entries", { from: day, to: day, client: "northwind", status: "invoiced" })).entries.map((e) => [e.key, e.invoice.number]), [[added.key, doc.number]]);
+  assert.deepEqual((await body("list_entries", { from: day, to: day, client: "northwind", status: "billable" })).entries, []);
+  const locked = await mcp.callTool({ name: "update_entry", arguments: { key: added.key, hours: 3 } });
+  assert.ok(locked.isError);
+  assert.match(locked.content[0].text, new RegExp(`This work is on invoice ${doc.number}\\.`));
   const files = made.content.filter((c) => c.type === "resource").map((c) => c.resource);
   assert.deepEqual(files.map((f) => f.mimeType).sort(), ["application/json", "application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]);
   const pdf = Buffer.from(files.find((f) => f.mimeType === "application/pdf").blob, "base64");
