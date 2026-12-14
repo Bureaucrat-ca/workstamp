@@ -150,10 +150,11 @@ export async function startPlan(server, u) {
 export const planTokenOf = async (server, u) => (await server.api("GET", "/api/plan", null, sessionOf(u))).body.token;
 
 let browser;
-export async function page({ width = 1280, height = 900 } = {}) {
+// locale and colorScheme: the browser's (en-US and light unless given); timezoneId too.
+export async function page({ width = 1280, height = 900, locale, colorScheme, timezoneId } = {}) {
   const { chromium } = await import("playwright");
   browser ||= await chromium.launch();
-  const p = await browser.newPage({ viewport: { width, height } });
+  const p = await browser.newPage({ viewport: { width, height }, ...(locale ? { locale } : {}), ...(colorScheme ? { colorScheme } : {}), ...(timezoneId ? { timezoneId } : {}) });
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && p.errors.push(m.text()));

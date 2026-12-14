@@ -33,10 +33,10 @@ async function page(u, opts) {
 const where = (p) => p.evaluate(() => ({ view: document.querySelector("[data-view]:not([hidden])")?.dataset.view, nav: document.querySelector(".side [aria-current=page]")?.dataset.route ?? null, hash: location.hash }));
 const at = async (p, path) => { await p.goto(server.url + path); await p.waitForFunction(() => document.querySelector("[data-view]:not([hidden])")); await p.waitForLoadState("networkidle"); return where(p); };
 
-test("Professional: each route has its screen and nav item; the old #numbers and #settings still lead somewhere", async () => {
+test("Professional: each route has its screen and nav item; Analytics is the Overview's (the old #numbers leads there); #settings leads somewhere", async () => {
   const p = await page(pro);
   for (const [path, view, nav] of [["/app", "overview", "overview"], ["/app#work", "work", "work"], ["/app#documents", "documents", "documents"], ["/app#make", "make", "documents"],
-    ["/app#clients", "clients", "clients"], ["/app#clients/Alderbrook", "client", "clients"], ["/app#numbers", "overview", "overview"], ["/app#settings", "settings", "settings"]]) {
+    ["/app#clients", "clients", "clients"], ["/app#clients/Alderbrook", "client", "clients"], ["/app#overview/analytics", "analytics", "overview"], ["/app#numbers", "analytics", "overview"], ["/app#settings", "settings", "settings"]]) {
     const w = await at(p, path);
     assert.deepEqual([w.view, w.nav], [view, nav], path);
   }
@@ -53,7 +53,7 @@ test("Professional: each route has its screen and nav item; the old #numbers and
 
 test("a free account is kept out of the workspace, not out of its settings, and isn't shown a dashboard", async () => {
   const p = await page(free);
-  for (const path of ["/app", "/app#overview", "/app#work", "/app#make", "/app#documents", "/app#clients/Alderbrook", "/app#numbers", "/app#entry/x"]) {
+  for (const path of ["/app", "/app#overview", "/app#work", "/app#make", "/app#documents", "/app#clients/Alderbrook", "/app#numbers", "/app#overview/analytics", "/app#entry/x"]) {
     const w = await at(p, path);
     assert.equal(w.view, "home", path);
     assert.ok(["", "#home"].includes(w.hash), `${path} -> ${w.hash}`);

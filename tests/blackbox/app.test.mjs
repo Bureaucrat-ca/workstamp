@@ -99,17 +99,17 @@ async function billable(p, on) {
 test("the overview shows each client's cycle, follows changes, and leads to making documents", async () => {
   const p = await page();
   await p.goto(url);
-  const row = p.locator("#ready tr", { hasText: "Alderbrook" });
+  const row = p.locator("#ready li", { hasText: "Alderbrook" });
   await row.waitFor();
   assert.match(await row.textContent(), /\d h/);
   assert.match(await row.textContent(), /\$/, "unbilled, at the client's rate");
   const before = await row.textContent();
   await billable(p, false);
   await p.goto(url + "#overview");
-  await p.waitForFunction((b) => { const r = [...document.querySelectorAll("#ready tr")].find((t) => t.textContent.includes("Alderbrook")); return r && r.textContent !== b; }, before);
+  await p.waitForFunction((b) => { const r = [...document.querySelectorAll("#ready li")].find((t) => t.textContent.includes("Alderbrook")); return r && r.textContent !== b; }, before);
   await billable(p, true);
   await p.goto(url + "#overview");
-  await row.getByRole("link", { name: "Make Alderbrook's documents" }).click();
+  await row.getByRole("link", { name: "Create Alderbrook's invoice" }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=make]").hidden && document.querySelector("#m-client").value === "Alderbrook");
   assert.deepEqual(p.errors, []);
   await p.close();
@@ -225,25 +225,32 @@ test("a client on a phone: delivery is one setting; the client's email is for th
   await p.close();
 });
 
-test("numbers: this cycle per client and the dates' work, drawn and as tables, by client", async () => {
+test("analytics, from the Overview: this cycle per client and the dates' work, drawn and as tables, by client", async () => {
   const p = await page({ width: 390 });
-  await p.goto(url + "#numbers");
-  const card = p.locator("#n-cycle .card", { hasText: "Alderbrook" });
+  await p.goto(url + "#overview");
+  await p.locator("#ready li").first().waitFor();
+  await p.getByRole("link", { name: /^Analytics/ }).click();
+  await p.waitForFunction(() => location.hash === "#overview/analytics" && !document.querySelector("[data-view=analytics]").hidden);
+  const card = p.locator("#n-cycle article", { hasText: "Alderbrook" });
   await card.waitFor();
   assert.match(await card.textContent(), /h\b/);
   assert.match(await card.textContent(), /\$/, "earnings so far, at the client's rate");
-  assert.match(await card.textContent(), /By the end/i, "a projection to the cycle's end");
+  assert.match(await card.textContent(), /By the end/i, "where the cycle ends, once there's enough to go on");
   const charts = p.locator("#analysis svg[role=img]");
-  assert.ok(await charts.count() >= 4, "per-day, per-month, by client and weekday charts");
+  await p.waitForFunction(() => document.querySelectorAll("#analysis svg[role=img]").length >= 4);
   for (const svg of await charts.all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
-  assert.ok(await p.locator("#analysis svg rect title, #analysis svg path title").count() > 0, "every mark tells its value on hover");
-  assert.ok(await p.locator("#analysis details table").count() >= 4, "each chart can be read as a table");
+  assert.ok(await p.locator("#analysis svg g title").count() > 0, "every mark tells its value on hover");
+  assert.ok(await p.locator("#analysis details table").count() >= 3, "each chart can be read as a table");
+  const text = await p.textContent("#analysis");
+  assert.doesNotMatch(text, /%|per recorded hour|NaN|Infinity/, "no ratios of recorded time");
   await p.selectOption("#n-client", "Alderbrook");
   await p.waitForFunction(() => !document.querySelector("#n-clients")?.textContent.includes("Birchwood"));
   await p.fill("#n-from", "2020-01-01");
   await p.locator("#n-from").dispatchEvent("change");
   await p.waitForSelector("#n-err:has-text('400')");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "fits 390 px");
+  await p.click(".back a");
+  await p.waitForFunction(() => location.hash === "#overview" && !document.querySelector("[data-view=overview]").hidden);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

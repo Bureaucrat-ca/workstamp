@@ -7,3 +7,4 @@ __pycache__/
 .vercel/
 docs/PLAN.md
 docs/site-brief.md
+tests/visual/out/
