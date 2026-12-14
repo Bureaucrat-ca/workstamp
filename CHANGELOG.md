@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-13
+
 ### Added
 
 - Setup in the first session: until Workstub is set up, the agent offers it at session start
@@ -39,7 +41,7 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - Client names are never put in the agent's instructions; names with quotes, line breaks or
   control characters are refused and dropped.
 - Windows sign-in opens the browser without `cmd.exe`.
-- `~/.workstub` is readable only by you (0700), keys and sign-in 0600.
+- Workstub's folder is readable only by you (0700), keys and sign-in 0600.
 - The recovery code is shown only in a terminal; run by the agent, it is saved to a private file.
 - `import` from the release binary finds the plugin's hooks.
 - The status line strips terminal escapes from the account's figures.
@@ -47,6 +49,16 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   keys, GitLab, Hugging Face and Slack app tokens).
 - The summary skill passes the text on stdin, never through a shell.
 - `logout` ends the session on the account too.
+- Account: each sign-in can do only its job. An app connected to the MCP server reaches only the
+  MCP server; a computer's sign-in syncs and uses the API, but API keys, export, billing,
+  deleting the account and signing out everywhere need workstub.dev. Starting over with a new
+  record key needs a sign-in within 10 minutes.
+- Account: sign out everywhere ends every sign-in and MCP connection; connections are listed
+  on the account page and can be removed one by one.
+- Sign-ins are signed with their own key, apart from the documents' proof key.
+- The API answers only through workstub.dev; workstub.dev sends a strict Content Security Policy
+  and refuses to be framed.
+- Document timestamps are accepted only from pinned timestamping authorities.
 
 ## [0.6.0] - 2026-12-13
 
@@ -139,7 +151,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - CLI as standalone binaries, downloaded on first use.
 - Weekly timesheets, work reports and invoices by email.
 
-[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.3.0...v0.4.0
