@@ -136,6 +136,7 @@ Annotations:
 | `add_entry` | write | any | `POST /v1/entries` |
 | `delete_entry` | destructive | any | `DELETE /v1/entries/<key>` |
 | `earnings` | read | any | `GET /v1/earnings` |
+| `analytics` | read | any | `GET /v1/analytics` |
 | `list_chats` | read | any | `GET /v1/chats` |
 | `delete_chat` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats/<session>` |
 | `delete_all_chats` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats` |
@@ -158,8 +159,7 @@ Adds a client or changes the fields given.
 | Input | Type | Required | Constraints |
 |---|---|---|---|
 | `name` | string | yes | 1 to 80 characters, no `/` or `\` |
-| `email` | string | no, nullable | email address, up to 200; client copies go here |
-| `cc` | string[] | no, nullable | up to 5 email addresses |
+| `email` | string | no, nullable | email address, up to 200; printed on the invoice (Workstub never emails clients) |
 | `contact` | string | no, nullable | up to 120 ("Attn") |
 | `address` | string | no, nullable | up to 400 |
 | `taxId` | string | no, nullable | up to 60 |
@@ -169,10 +169,10 @@ Adds a client or changes the fields given.
 | `paymentTermsDays` | integer | no, nullable | 0 to 365 |
 | `locale` | string | no, nullable | like `fr-CA`, `es-MX`, `en-US`; documents in en, fr or es |
 | `taxes` | `{name, rate, number?}[]` | no, nullable | up to 5; `rate` in percent |
-| `sendToClient` | boolean | no | |
+| `cycle` | string | no | `week`, `2weeks`, `month` or `off`: the billing cycle; at its end the documents are emailed to the user (Professional) |
+| `sendDaysBefore` | integer | no | 0 to 14: email them that many days before the cycle ends |
 
-Returns the client: `{ "name", ...fields }`. The delivery `schedule` can't be set here; use
-`PUT /v1/clients/<name>` or the app.
+Returns the client: `{ "name", ...fields }`.
 
 ### get_settings
 
@@ -265,6 +265,21 @@ invoiced. Amounts are `null` for clients without a rate, and for all when `hideA
 
 Returns the `GET /v1/earnings` body.
 
+### analytics
+
+Numbers about the work in a range: this billing cycle per client (hours, earnings so far,
+projection to the cycle's end, average per day worked, days worked, hours per day), and the range's
+hours and earnings by month, by client (with earnings per recorded hour), billed share and busiest
+weekdays. Earnings are before taxes and per currency.
+
+| Input | Type | Required |
+|---|---|---|
+| `from` | string | yes, `YYYY-MM-DD` |
+| `to` | string | yes, `YYYY-MM-DD`, at most 400 days after `from` |
+| `client` | string | no |
+
+Returns the `GET /v1/analytics` body.
+
 ### list_chats
 
 The chat backups kept on the account (the `keepChats` setting). No inputs.
@@ -337,11 +352,10 @@ get the next number. Needs Workstub Professional.
 | `to` | string | yes | `YYYY-MM-DD`, not before `from` |
 | `exclude` | string[] | no | entry keys to leave out |
 | `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
-| `send` | `"me"` or `"client"` | no | also email them |
+| `send` | `"me"` | no | also email them to the user |
 
-`send: "me"` emails the account's address. `send: "client"` emails the client's address, copied to
-its `cc` list and the account, in the client's locale. The tool description tells the agent to
-confirm recipients with the user first.
+`send: "me"` emails the three documents to the account's address in one short email. Workstub
+never emails clients: the user forwards the documents.
 
 Returns the `document` record as text (see `GET /v1/documents`), then one resource per file at
 `workstub://documents/<id>/<name>`: the `.xlsx`, the PDFs, and the invoice's `.json` (used by
@@ -354,7 +368,7 @@ acme · December 2026 — 12.5 billable hours · $1,250.00 ready to invoice. You
 ```
 
 Other failures: no such client; no work in the range; no billable work for an invoice; no business
-name (for an invoice); the client has no email (`send: "client"`); more than 50 sends today.
+name (for an invoice); `send` other than `"me"`; more than 50 sends today.
 
 The proof shows a document is unchanged since it was signed and timestamped. It does not show the
 work was correct, the hours were justified, or that all work was recorded.

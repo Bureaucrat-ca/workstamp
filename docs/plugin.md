@@ -108,15 +108,16 @@ Ask your agent to add or remove it.
 
 | Document | Format |
 | --- | --- |
-| Timesheet | Excel (`.xlsx`), one row per session and day, recorded and billed hours |
-| Work report | PDF, what was done each day, with hours |
-| Invoice | PDF, numbered in order, your business details, up to five taxes, payment terms |
+| Timesheet | Excel (`.xlsx`), one row per session and day: times, recorded and billed hours, amounts, totals |
+| Work report | PDF, a page of numbers and charts, then what was done each day, with hours |
+| Invoice | PDF, numbered in order, your business details, service period, up to five taxes, payment terms and instructions |
 
-- Per client: rate, currency, taxes, terms, contact, cc list, notes, language (English, French,
+- Per client: rate, currency, taxes, terms, contact, notes, language (English, French,
   Spanish).
-- Made on your account, by your agent, the dashboard or the schedule.
-- Scheduled delivery: every week, two weeks or month, emailed to you even with your computers off.
-  An optional client copy follows 48 hours later, with a review-and-approve link.
+- Made on your account, by your agent, the app or the billing cycle.
+- Delivery: at the end of each client's billing cycle (every week, two weeks or month, or up to 14
+  days before), one email to you with all three documents, the total and a few numbers, even with
+  your computers off. Workstub never emails your clients: check the documents, then forward them.
 - Each document carries Workstub's signature and an RFC 3161 timestamp (DigiCert or Sectigo).
   Anyone can check it at [workstub.dev/verify](https://workstub.dev/verify), in the browser.
 - Without Professional, your agent previews them: real figures, PDFs marked PREVIEW, no proof.

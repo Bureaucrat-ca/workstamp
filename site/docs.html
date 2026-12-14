@@ -90,25 +90,25 @@ codex plugin add workstub@workstub</code></pre>
 <p><strong>Workstub Professional</strong>, <span data-price="19" data-currency="USD">US$19</span> a month, charged when you start; cancel anytime, and your records stay yours. It adds:</p>
 <ul>
 <li>Timesheets, work reports and invoices, made on your account with Workstub's proof.</li>
-<li>Delivery on each client's schedule, even when your computers are off, and by email whenever you ask.</li>
-<li>Client copies 48 hours after yours, with a link where the client approves or asks a question. Approvals are signed and independently timestamped; links work for 120 days.</li>
-<li>The app at <a href="/app">workstub.dev/app</a>: your work, documents and settings from any browser.</li>
+<li>Delivery at the end of each client's billing cycle (or up to 14 days before), even when your computers are off: one email to you with all three documents, the total and a few numbers. Also by email whenever you ask. Workstub never emails your clients: check the documents, then forward them.</li>
+<li>The app at <a href="/app">workstub.dev/app</a>: your work, documents, numbers and charts, and settings from any browser.</li>
 <li>Keeping chats (off by default): each session's transcript, encrypted on your computer with your record key so we can't read it. Up to 20 MB per chat. Delete any of them, or all, from the app, your <a href="/account">account page</a> or your agent, with or without a plan; a deleted chat is never sent again.</li>
 </ul>
-<p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data (chat backups included) keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, approvals and the delivery record. Documents you already downloaded are untouched.</p>
+<p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data (chat backups included) keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, and the delivery record. Documents you already downloaded are untouched.</p>
 
 <h2 id="mcp">MCP server</h2>
 <p>Your agent reads and changes your account through the MCP server at <code>https://workstub.dev/mcp</code>, on any account, free or Professional. You sign in in the browser; there's no key to copy. The Claude Code and Codex plugins already include it, signed in by the plugin's own sign-in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
 <pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
 <div class="scroll"><table class="stack">
 <tr><th>Tool</th><th>What it does</th></tr>
-<tr><td><code>list_clients</code>, <code>update_client</code></td><td>Clients: rate, currency, email, cc, contact, payment terms, notes, locale and delivery schedule. <code>update_client</code> adds one or changes the fields given.</td></tr>
+<tr><td><code>list_clients</code>, <code>update_client</code></td><td>Clients: rate, currency, email (printed on the invoice), contact, payment terms, notes, locale, billing cycle and how many days early to send. <code>update_client</code> adds one or changes the fields given.</td></tr>
 <tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details used on invoices.</td></tr>
 <tr><td><code>list_entries</code></td><td>Work entries in a date range, with your changes; <code>client: "none"</code> for the unassigned.</td></tr>
 <tr><td><code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code></td><td>Change an entry's hours, description, billable or client; add work by hand; delete work added by hand.</td></tr>
 <tr><td><code>earnings</code></td><td>Today's and this billing cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
+<tr><td><code>analytics</code></td><td>Numbers for a date range: this cycle per client with a projection, and hours and earnings by month, client and weekday.</td></tr>
 <tr><td><code>preview_documents</code></td><td>The lines and totals documents would have. With <code>files: true</code>, the documents as PDFs marked PREVIEW. Free.</td></tr>
-<tr><td><code>make_documents</code></td><td>Professional: makes the documents with proof, and with <code>send</code> emails them to you or the client.</td></tr>
+<tr><td><code>make_documents</code></td><td>Professional: makes the documents with proof, and with <code>send: "me"</code> emails them to you.</td></tr>
 <tr><td><code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code></td><td>Your chat backups: list them, and delete one or all. Your agent asks you first; nothing is deleted without <code>confirm: true</code>. No plan needed.</td></tr>
 </table></div>
 
@@ -121,8 +121,9 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=]</code></td><td>Entries with your changes; <code>client=none</code> for the unassigned.</td></tr>
 <tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
 <tr><td><code>GET /v1/earnings[?client=][&amp;hide=1]</code></td><td>Today's and this cycle's work and money per client and currency.</td></tr>
-<tr><td><code>POST /v1/documents</code></td><td><code>{client, from, to, make?, exclude?, preview?, send?}</code>. <code>preview: true</code>: lines and totals; <code>preview: "files"</code>: also PDFs marked PREVIEW (both free). Otherwise, with Professional, makes them; <code>send: "me"</code> or <code>"client"</code> emails them.</td></tr>
-<tr><td><code>GET /v1/documents</code></td><td>What was made, to whom it was sent, and approvals.</td></tr>
+<tr><td><code>GET /v1/analytics?from=&amp;to=[&amp;client=]</code></td><td>The numbers behind the app's charts: this cycle per client, and hours and earnings by month, client and weekday.</td></tr>
+<tr><td><code>POST /v1/documents</code></td><td><code>{client, from, to, make?, exclude?, preview?, send?}</code>. <code>preview: true</code>: lines and totals; <code>preview: "files"</code>: also PDFs marked PREVIEW (both free). Otherwise, with Professional, makes them; <code>send: "me"</code> emails them to you.</td></tr>
+<tr><td><code>GET /v1/documents</code></td><td>What was made, and when it was emailed to you.</td></tr>
 <tr><td><code>GET /v1/chats</code>, <code>DELETE /v1/chats/&lt;session&gt;</code>, <code>DELETE /v1/chats</code></td><td>Your chat backups (session, client, date, size); delete one, or all. Deleting is immediate and a deleted chat is never sent again. No plan needed.</td></tr>
 </table></div>
 <p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstub/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
@@ -150,7 +151,7 @@ codex plugin add workstub@workstub</code></pre>
 <p>In Codex, the same line replaces the footer's built-in items (the model, context left and so on) while it is on; restart Codex after adding it. It uses Codex's experimental custom status line: the helper adds three settings to <code>~/.codex/config.toml</code>, each marked <code># added by Workstub</code>, and runs as a small local MCP server Codex starts. It shows the figures from the last sync and, while Codex is open, asks your account again at most every 5 minutes. Removing it puts <code>config.toml</code> back exactly as it was.</p>
 
 <h2 id="documents">Documents</h2>
-<p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), for a period or any range, made on your account by your agent, the app or the schedule. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, cc list, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents and emails in English, French or Spanish.</p>
+<p>A timesheet (<code>.xlsx</code>), a work report (PDF) and an invoice (PDF), for a period or any range, made on your account by your agent, the app or the billing cycle. Invoices carry your business details, your taxes (up to five, like GST and QST) and tax numbers, and are numbered in order. Each client can have its own payment terms, contact, notes and taxes, and a locale (like <code>fr-CA</code>) that puts its documents in English, French or Spanish. The invoice has your details, the client's, its number, issue and due dates, the service period, dated lines with hours, rate and amount, each tax and the total, and your payment instructions. The timesheet has times, recorded and billed hours and amounts, with totals; the work report starts with a page of numbers and charts.</p>
 
 <h2 id="hours">Hours</h2>
 <p>Hours are active time: the time between recorded events, leaving out gaps of more than ten minutes, rounded to the quarter hour per session and day. An agent's running time isn't always time worth billing, so check them (ask your agent, or preview the documents) and change any entry before you send.</p>
@@ -179,7 +180,7 @@ codex plugin add workstub@workstub</code></pre>
 <p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. Your agent can show it again: it saves it to <code>recovery-code.txt</code> in the Workstub folder (only you can read it) and says where. On another computer, sign in and give it the code (<code>key --use</code>). <strong>Lost the code?</strong> If one of your computers still syncs, ask for it there. If none does, <code>key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
 
 <h2 id="data">Your data</h2>
-<p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. Your records stay while your account exists, with or without a plan, up to 1 GB; 90 days after a Professional plan ends we delete what only Professional made (the list of documents, deliveries and approvals). See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
+<p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. Your records stay while your account exists, with or without a plan, up to 1 GB; 90 days after a Professional plan ends we delete what only Professional made (the list of documents and deliveries). See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>
 </article>
 </main>
 <footer class="site-f"><div class="wrap">

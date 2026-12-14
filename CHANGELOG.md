@@ -5,6 +5,29 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Numbers in the app (Professional): this billing cycle per client (hours, earned so far, where it
+  ends at this pace, per day worked) and any range up to 400 days (hours and earnings per month,
+  income and earnings per recorded hour by client, busiest weekdays), as charts and tables.
+  `GET /v1/analytics` and the `analytics` MCP tool give the same numbers.
+- Per client, "send days early" (0 to 14): the cycle's documents come that many days before it ends.
+
+### Changed
+
+- Delivery is one short email to you per client and cycle, all three documents attached: the
+  total in the subject, a few numbers about the work, and a link to change things in the app and
+  resend. One billing cycle per client replaces the three per-document schedules.
+- The invoice is a standard one: number, issue and due dates, terms, service period, dated lines
+  with hours, rate and amount, each tax, the total and how to pay. The timesheet has times,
+  amounts, a green header that stays in view, and totals as formulas. The work report starts with
+  a page of numbers and charts. The report, the email and the app use the same numbers.
+
+### Removed
+
+- Sending to clients: client copies, cc lists, `send: "client"` and client approvals. Workstub
+  emails documents only to you, to check and forward. A client's email stays, on the invoice.
+
 ## [0.6.2] - 2026-12-13
 
 0.6.1 was tagged but its release was published without the helper's binaries; 0.6.2 is the

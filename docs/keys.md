@@ -4,7 +4,7 @@ Two Ed25519 keys, kept apart so that a leak of one doesn't give the other's powe
 
 | Key | Env var (Lambda) | Signs | Checked by |
 | --- | --- | --- | --- |
-| Proof key, id `p1` | `WORKSTUB_SIGNING_KEY` | documents' proofs (`WORKSTUB-PROOF-2` lines), stamp, record and approval receipts | anyone: its public key is in `site/seal.js` (`PROOF_KEYS`), `site/verify.html` and `lib/tokens.mjs` |
+| Proof key, id `p1` | `WORKSTUB_SIGNING_KEY` | documents' proofs (`WORKSTUB-PROOF-2` lines), stamp and record receipts | anyone: its public key is in `site/seal.js` (`PROOF_KEYS`), `site/verify.html` and `lib/tokens.mjs` |
 | Auth key, id `a1` | `WORKSTUB_AUTH_KEY` (+ `WORKSTUB_AUTH_KID`, `WORKSTUB_AUTH_KEY_SINCE`) | sign-in tokens: sessions, plan, MCP access, OAuth forms, links | the server only; tokens carry `kid` |
 
 Until `WORKSTUB_AUTH_KEY` is set, sign-in tokens are signed with the proof key and carry no `kid`

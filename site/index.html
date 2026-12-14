@@ -236,7 +236,7 @@ section.block.band{padding:64px 0}
     <li><b>Record</b><span class="free-tag">Free</span><span>The plugin logs each session on your computer.</span></li>
     <li><b>Organize</b><span class="free-tag">Free</span><span>Say who it was for. Check the hours and what you've earned.</span></li>
     <li><b>Generate</b><span class="pro-tag">Professional</span><span>Timesheet, work report and invoice, with a proof.</span></li>
-    <li><b>Deliver</b><span class="pro-tag">Professional</span><span>Emailed on each client's schedule.</span></li>
+    <li><b>Deliver</b><span class="pro-tag">Professional</span><span>Emailed to you each billing cycle, ready to forward.</span></li>
   </ol>
 </div></section>
 
@@ -259,7 +259,7 @@ section.block.band{padding:64px 0}
     </div>
     <div role="tabpanel" id="demo-make" aria-labelledby="dt-make" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>Make Alderbrook's timesheet, report and invoice for November.</q></div>
-      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Three documents, made on your account and downloaded.</span></p><ul class="made"><li><span class="t x" aria-hidden="true">XLSX</span><a href="/samples/timesheet.xlsx">timesheet-Alderbrook-2026-11-01.xlsx</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/work-report.pdf">report-Alderbrook-2026-11-01.pdf</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/invoice.pdf">invoice-2026-0001.pdf</a></li></ul><p class="foot">Professional. Ask to email them to you or the client. Without Professional, you get the same documents to look at, marked PREVIEW, and a link to upgrade.</p><p class="foot tool">Tool: <code>make_documents</code></p></div>
+      <div class="result"><p class="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Three documents, made on your account and downloaded.</span></p><ul class="made"><li><span class="t x" aria-hidden="true">XLSX</span><a href="/samples/timesheet.xlsx">timesheet-Alderbrook-2026-11-01.xlsx</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/work-report.pdf">report-Alderbrook-2026-11-01.pdf</a></li><li><span class="t" aria-hidden="true">PDF</span><a href="/samples/invoice.pdf">invoice-2026-0001.pdf</a></li></ul><p class="foot">Professional. Ask to email them to you, to forward to your client. Without Professional, you get the same documents to look at, marked PREVIEW, and a link to upgrade.</p><p class="foot tool">Tool: <code>make_documents</code></p></div>
     </div>
     <div role="tabpanel" id="demo-earn" aria-labelledby="dt-earn" class="demo-panel">
       <div class="ask"><span class="eyebrow">You ask your agent</span><q>How much have I made this month?</q></div>
@@ -278,24 +278,24 @@ section.block.band{padding:64px 0}
       <a class="pv" href="/samples/timesheet.xlsx" tabindex="-1" aria-hidden="true"><img src="/samples/preview/timesheet.webp" width="680" height="415" alt=""></a>
       <div class="body">
         <h3><span class="t x" aria-hidden="true">XLSX</span>Timesheet</h3>
-        <p>One row per session and day, recorded and billed hours side by side.</p>
-        <div class="links"><a href="/samples/timesheet.xlsx" download>Download timesheet</a><span class="muted">4 KB</span></div>
+        <p>One row per session and day: times, recorded and billed hours, amounts, and totals.</p>
+        <div class="links"><a href="/samples/timesheet.xlsx" download>Download timesheet</a><span class="muted">4.5 KB</span></div>
       </div>
     </article>
     <article class="doc-tile">
       <a class="pv" href="/samples/work-report.pdf" tabindex="-1" aria-hidden="true"><img src="/samples/preview/work-report.webp" width="680" height="880" alt=""></a>
       <div class="body">
         <h3><span class="t" aria-hidden="true">PDF</span>Work report</h3>
-        <p>What was done each day, in plain words, with the hours.</p>
-        <div class="links"><a href="/samples/work-report.pdf">Open</a><a href="/samples/work-report.pdf" download>Download</a><span class="muted">2.5 KB</span></div>
+        <p>The month's numbers and charts, then what was done each day, in plain words.</p>
+        <div class="links"><a href="/samples/work-report.pdf">Open</a><a href="/samples/work-report.pdf" download>Download</a><span class="muted">6 KB</span></div>
       </div>
     </article>
     <article class="doc-tile">
       <a class="pv" href="/samples/invoice.pdf" tabindex="-1" aria-hidden="true"><img src="/samples/preview/invoice.webp" width="680" height="880" alt=""></a>
       <div class="body">
         <h3><span class="t" aria-hidden="true">PDF</span>Invoice</h3>
-        <p>One line per piece of work, with HST and payment terms.</p>
-        <div class="links"><a href="/samples/invoice.pdf">Open</a><a href="/samples/invoice.pdf" download>Download</a><span class="muted">3.5 KB</span></div>
+        <p>A dated line per piece of work, with HST, due date and how to pay.</p>
+        <div class="links"><a href="/samples/invoice.pdf">Open</a><a href="/samples/invoice.pdf" download>Download</a><span class="muted">4 KB</span></div>
       </div>
     </article>
   </div>
@@ -309,27 +309,29 @@ section.block.band{padding:64px 0}
 <section class="block" id="delivery" aria-labelledby="pro-h"><div class="wrap">
   <p class="eyebrow">Workstub Professional</p>
   <h2 id="pro-h">Your paperwork, on schedule.</h2>
-  <p class="intro">Each of your computers syncs its work to your account. On each client's schedule, the documents are made and emailed to you, even when your computers are off.</p>
+  <p class="intro">Each of your computers syncs its work to your account. At the end of each client's billing cycle, the three documents are made and emailed to you in one short email, even when your computers are off. Check them, then forward them to your client.</p>
   <div class="pro">
     <img src="/art/delivery.svg" width="690" height="300" alt="A calendar with one day marked, and an arrow to an envelope holding a timesheet, a work report and an invoice.">
     <div class="sched">
       <dl>
         <dt>Client</dt><dd>Alderbrook <span class="muted">(sample)</span></dd>
         <dt>Every</dt><dd><div class="opts"><span>week</span><span>two weeks</span><span class="on">month</span></div></dd>
-        <dt>Sent to</dt><dd>You, when the period ends</dd>
-        <dt>Client copy</dt><dd>48 hours later, after you've checked it, with a Review and approve link</dd>
-        <dt>Any time</dt><dd>Send to you or the client from the app or your agent</dd>
+        <dt>Sent to</dt><dd>You, when the cycle ends, or up to 14 days before</dd>
+        <dt>Something off?</dt><dd>Change it in the app, then Resend documents</dd>
+        <dt>Any time</dt><dd>Email them to yourself from the app or your agent</dd>
       </dl>
       <div class="mail">
-        <p class="hdr"><b>Workstub: Alderbrook, timesheet, report, invoice for Nov 1, 2026 to Nov 30, 2026</b></p>
-<pre>Your Workstub delivery for Alderbrook:
+        <p class="hdr"><b>Alderbrook · November · $1,796.70</b></p>
+<pre>Total: $1,796.70
+$1,590.00 before taxes · HST 13% $206.70
+13.25 hours · 9 sessions · 10 days worked · biggest day Nov 9 (2.25 h)
 
-- Timesheet, Nov 1, 2026 to Nov 30, 2026
-- Report, Nov 1, 2026 to Nov 30, 2026
-- Invoice, Nov 1, 2026 to Nov 30, 2026
+Attached: invoice 2026-0001, timesheet and work report, Nov 1 to Nov 30.
 
-Check the hours, and change any in the app (workstub.dev/app) or by asking your agent.
-Then forward these to your client, or let Workstub send them to billing@alderbrook.example in 48 hours.</pre>
+Something to change? Add a meeting, remove a session, or edit a description
+or the hours in the app, then use Resend documents there.
+
+When they look right, forward them to your client.</pre>
         <div class="chips" aria-label="Attachments"><span>timesheet-Alderbrook-2026-11-01.xlsx</span><span>report-Alderbrook-2026-11-01.pdf</span><span>invoice-2026-0001.pdf</span></div>
       </div>
     </div>
@@ -360,10 +362,8 @@ Then forward these to your client, or let Workstub send them to billing@alderbro
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Everything in Free</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Timesheets, work reports and invoices, in English, French or Spanish, with your taxes and terms</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>A proof in each document that anyone can check</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Scheduled email delivery, per client: every week, two weeks or month</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Send documents any time; optional client copy after a 48-hour review</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Client sign-off with a Review and approve link</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The app at workstub.dev/app</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>All three emailed to you each billing cycle, per client: every week, two weeks or month</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The app at workstub.dev/app, with charts of your hours and earnings</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Optional encrypted backup of each session&#8217;s chat</span></li>
       </ul>
       <a class="btn btn-primary btn-lg" href="/account" data-track="trial_click">Get Professional</a>

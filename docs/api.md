@@ -147,16 +147,15 @@ without `/` or `\`. Returns the client.
 
 | Field | Type | Rules |
 |---|---|---|
-| `email` | string | an email address, up to 200; the billing address for client copies |
-| `cc` | string[] | up to 5 email addresses |
+| `email` | string | an email address, up to 200; printed on the invoice under "Billed to" (Workstub never emails clients) |
 | `contact` | string | up to 120 ("Attn") |
 | `rate` | number | 0 to 1,000,000 per hour; without one, amounts are `null` |
 | `currency` | string | 3 capital letters; default: your settings' |
 | `address` | string | up to 400 |
 | `taxId` | string | up to 60 |
 | `taxes` | `{name, rate, number?}[]` | up to 5; replaces your default taxes for this client |
-| `schedule` | object | keys `timesheet`, `report`, `invoice`; values `week`, `2weeks`, `month`, `off` |
-| `sendToClient` | boolean | scheduled client copies (Professional) |
+| `cycle` | string | `week`, `2weeks`, `month` (default) or `off`: the billing cycle; at its end the three documents are emailed to you (Professional) |
+| `sendDaysBefore` | integer | 0 (default) to 14: email them that many days before the cycle ends |
 | `paymentTermsDays` | number | 0 to 365; overrides your settings' |
 | `notes` | string | up to 1000; on this client's invoices instead of yours |
 | `locale` | string | like `fr-CA`: the documents' language (en, fr, es) and formatting |
@@ -167,12 +166,12 @@ without `/` or `\`. Returns the client.
   "rate": 100,
   "currency": "CAD",
   "email": "factures@boreal.test",
-  "cc": ["compta@boreal.test"],
   "contact": "Élise Tremblay",
   "paymentTermsDays": 45,
   "notes": "Bon de commande 4471",
   "locale": "fr-CA",
-  "schedule": { "invoice": "month" }
+  "cycle": "month",
+  "sendDaysBefore": 2
 }
 ```
 
@@ -302,8 +301,8 @@ work can't be deleted; set billable: false to keep it off invoices".
 | `client` | only this client (`404` if unknown) |
 | `hide` | `1`: amounts are `null` |
 
-Today's and this billing cycle's work per client and currency. The cycle is the client's invoice
-period (`week`, `2weeks` or `month`; the calendar month when invoices are off). Amounts are `null`
+Today's and this billing cycle's work per client and currency. The cycle is the client's `cycle`
+(`week`, `2weeks` or `month`; the calendar month when it is `off`). Amounts are `null`
 for clients without a rate, and for all when `hideAmounts` is on. Amounts are never added across
 currencies.
 
@@ -336,6 +335,37 @@ currencies.
 }
 ```
 
+### GET /v1/analytics
+
+| Query | |
+|---|---|
+| `from`, `to` | `YYYY-MM-DD`, at most 400 days apart |
+| `client` | only this client (`404` if unknown) |
+| `hide` | `1`: amounts are `null` |
+
+The numbers behind the app's Numbers tab, the work report's first page and the delivery email
+(all from `lib/stats.mjs`). Hours are billable hours; `recorded` is recorded time. Amounts are
+before taxes, per currency, never added across currencies.
+
+```json
+{
+  "from": "2026-01-01", "to": "2026-12-31", "today": "2026-12-15", "hidden": false,
+  "cycle": [
+    { "client": "Northwind", "currency": "CAD", "kind": "month", "from": "2026-12-01", "to": "2026-12-31",
+      "hours": 31.5, "recorded": 30.12, "amount": 3150, "projected": 6510, "projectedHours": 65.1,
+      "avgPerDay": 3.5, "daysWorked": 9, "byDay": [{ "date": "2026-12-01", "hours": 4 }] }
+  ],
+  "currencies": [{ "currency": "CAD", "hours": 410.25, "recorded": 402.8, "amount": 41025 }],
+  "months": [{ "month": "2026-12", "hours": 31.5, "recorded": 30.12, "amounts": { "CAD": 3150 } }],
+  "clients": [{ "client": "Northwind", "currency": "CAD", "hours": 410.25, "recorded": 402.8, "amount": 41025, "effectiveRate": 101.85 }],
+  "hours": 410.25, "recorded": 402.8, "billedShare": 1.018, "daysWorked": 118, "avgPerDay": 3.48,
+  "byWeekday": [80, 92.5, 88, 75.25, 60, 10.5, 4]
+}
+```
+
+`cycle`: each client's current cycle so far, with `projected` (the amount at this pace by the
+cycle's end). `effectiveRate`: earnings per recorded hour. `byWeekday`: Monday first.
+
 ## Documents
 
 ### POST /v1/documents
@@ -350,7 +380,7 @@ Makes or previews a timesheet (.xlsx), work report (PDF) and invoice (PDF) for a
 | `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
 | `exclude` | string[] | no | entry keys to leave out |
 | `preview` | `true` or `"files"` | no | see below; free on every account |
-| `send` | `"me"` or `"client"` | no | also email them; not with `preview` |
+| `send` | `"me"` | no | also email them to you; not with `preview` |
 
 Only entries with `billable: true` and hours above 0 are invoiced. The timesheet and report list
 every entry in the range.
@@ -407,7 +437,7 @@ Returns the document record and the files, base64-encoded:
       "invoice-2026-0004.pdf",
       "invoice-2026-0004.json"
     ],
-    "sent": { "to": "billing@northwind.test", "cc": ["ap@northwind.test", "lena@example.com"], "at": "2026-12-31T22:04:11.512Z" }
+    "sent": { "to": "lena@example.com", "at": "2026-12-31T22:04:11.512Z" }
   },
   "files": [
     { "name": "timesheet-Northwind-2026-12-01.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "data": "UEsDBBQ…" },
@@ -424,21 +454,20 @@ Returns the document record and the files, base64-encoded:
   workstub.dev/verify. It shows the file is unchanged since then. It does not show the work was
   correct, the hours were justified, or that all work was recorded.
 - The invoice `.json` is for `workstub verify`. It isn't emailed.
-- `send: "me"` emails the account's address; `sent` is `{ "to", "at" }`. `send: "client"` emails
-  the client's address, copied to its `cc` list and the account, in the client's locale, with a
-  link where the client approves or asks a question.
+- `send: "me"` emails the three documents to the account's address in one short email (the total,
+  a few numbers about the work, and a link to change things in the app); `sent` is `{ "to", "at" }`.
+  Workstub emails documents only to you: forward them to your client.
 
 #### Errors
 
 | Status | Message (start) |
 |---|---|
-| `400` | "from and to must be dates like 2026-12-01, from first"; "make must list any of …"; `send must be "me" or "client"`; "a preview isn't sent" |
+| `400` | "from and to must be dates like 2026-12-01, from first"; "make must list any of …"; `send must be "me"`; "a preview isn't sent" |
 | `402` | the upgrade message (below) |
 | `404` | "no such client" |
 | `409` | "no work in this range for this client" |
 | `409` | "no billable work in this range for an invoice" |
 | `409` | "add your business name first …" (invoice without `name` in settings) |
-| `409` | "&lt;client&gt; has no email address: add one to send it documents" |
 | `429` | more than 50 sends today |
 
 The `402` body says what the work comes to and links to checkout:
@@ -450,8 +479,8 @@ The `402` body says what the work comes to and links to checkout:
 ### GET /v1/documents
 
 What was made, newest first (the newest 500): `{ "documents": [ <document>, … ] }`. Each is the
-`document` record above, without the files. When the client approved them, `approved` is
-`{ "at", "by"?, "receipt" }`; `receipt` is Workstub's signature of what was approved.
+`document` record above, without the files. Documents emailed by the billing cycle have
+`"scheduled": true`.
 
 Files are not kept and can't be downloaded again from this endpoint.
 

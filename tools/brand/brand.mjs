@@ -61,7 +61,7 @@ const arch = `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="580" 
   <text x="${R + 24}" y="78" font-family="${FONT}" font-size="13.5" fill="${C.mint}">workstub.dev · AWS ca-central-1 (Canada)</text>
   ${box(R + 24, 100, RW - 48, 140, "Work records (free)", ["Settings, clients, one entry per session and day:", "times, hours, summary, client, a hash of the folder", "Full records, encrypted with a key only you hold", "Hours and earnings, answered to your agent"])}
   ${box(R + 24, 260, RW - 48, 150, "Documents (Professional)", ["Excel timesheet, PDF work report and invoice", "Signed by Workstub, timestamped by DigiCert or", "Sectigo (RFC 3161); checkable at workstub.dev/verify", "Scheduled email delivery, client approvals, dashboard"], { stroke: C.gold })}
-  ${box(R + 24, 440, RW - 48, 96, "Your client", ["Gets documents by email, if you choose", "Approves through a review link"], { fill: C.mint })}
+  ${box(R + 24, 440, RW - 48, 96, "Your client", ["Gets the documents you forward", "Workstub never emails clients"], { fill: C.mint })}
   ${arrow(L + LW - 24, 118, R - 2, 140, "your agent's requests")}${arrow(L + LW - 24, 286, R - 2, 200, "sync, HTTPS", 30)}
   ${arrow(R + RW / 2, 410, R + RW / 2, 440, "", 0, true)}
 </svg>`;

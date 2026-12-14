@@ -61,7 +61,7 @@ Workstub server seeded with sample sessions; the freelancer and clients are made
   currency, in your agent and in the status line. Hours are active time, rounded to the quarter
   hour; you decide what's billed.
 - **Paperwork, automated** (Professional). Excel timesheets, PDF work reports and invoices in
-  English, French or Spanish, with your taxes and terms, emailed on each client's schedule. Each
+  English, French or Spanish, with your taxes and terms, emailed to you at the end of each client's billing cycle, ready to forward. Each
   carries a proof anyone can check.
 
 ## Ask your agent
@@ -120,9 +120,8 @@ justified, or that all work was recorded.
 | Previews of your documents, watermarked | Yes | Yes |
 | Excel timesheets, PDF work reports and invoices | | Yes |
 | Independently verifiable documents | | Yes |
-| Scheduled generation and email delivery, per client | | Yes |
-| Client approvals through a review link | | Yes |
-| Hosted dashboard at [workstub.dev/app](https://workstub.dev/app) | | Yes |
+| One email per billing cycle with all three documents, per client | | Yes |
+| Hosted dashboard at [workstub.dev/app](https://workstub.dev/app), with charts of your numbers | | Yes |
 | Price | US$0, no card | US$19 / month, no trial, cancel anytime |
 
 Cancelling keeps recording, sync, your records, hours, earnings, export and deletion working. Start

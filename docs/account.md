@@ -16,7 +16,7 @@
 | Your computer, the [Workstub folder](plugin.md#where-it-keeps-its-files) | Full session records (plain JSONL), clients, summaries, assignments, record key | You |
 | Your account | Settings, business details, clients, one entry per session and day (times, hours, summary, client, a hash of the folder), your edits and manual entries, invoice numbers | You and Workstub |
 | Your account, encrypted | Full session records; chat backups if you turned them on (Professional) | Only you (your record key) |
-| Your account, Professional | List of documents made and where they were sent, client approvals | You and Workstub |
+| Your account, Professional | List of documents made and when they were emailed to you | You and Workstub |
 
 Never sent: folder names, and, unless you turn on chat backups (Professional, off by default; the
 transcript is encrypted with your key), code, file contents, prompts or command output. Stored by AWS in Canada
@@ -53,6 +53,6 @@ Limits: 1 GB of records per account; 2,000 requests a day through your agent and
 
 After a Professional plan ends, recording, sync, your records, hours, earnings, export and
 deletion keep working. 90 days later, what only Professional made on our side (the documents
-list, deliveries, approvals) is deleted. Documents you downloaded are yours.
+list and deliveries) is deleted. Documents you downloaded are yours.
 
 Questions about your data: [support@workstub.dev](mailto:support@workstub.dev).
