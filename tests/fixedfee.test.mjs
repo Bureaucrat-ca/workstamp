@@ -200,3 +200,83 @@ test("analytics: a fixed-fee client's earnings are the fee accrued so far, its p
   assert.equal(a.clients.find((x) => x.client === "Radium").amount, 15053.76, "the range, up to today");
   assert.deepEqual(a.months[0].amounts, { CAD: 15253.76 });
 });
+
+// --- The fee is owed with or without work ----------------------------------------------------------
+
+test("an invoice with no work: the fee line, no Work section, the totals; the timesheet and report have nothing to show", () => {
+  const out = invoice(RADIUM, "2026-12-01", "2026-12-31", []);
+  const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
+  for (const w of ["MONTHLY FEE", "31/31", "$33,333.33", "Subtotal $33,333.33", "HST 13% $4,333.33", "TOTAL DUE (CAD) $37,666.66"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(!text.includes("WORK") && !text.includes("HOURS"), `no Work section\n${text}`);
+  assert.deepEqual([out.invoice.lines, out.invoice.total], [[], 37666.66]);
+  for (const doc of ["timesheet", "report"]) assert.equal(makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
+  const v = invoicePreview({ name: "Radium", c: RADIUM, me, contractor: { name: me.from }, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") });
+  assert.deepEqual([v.lines, v.fee.lines.length, v.total[1]], [[], 1, "$37,666.66"]);
+  // A per-hour client with no work still has nothing to invoice.
+  assert.equal(invoice({ rate: 100 }, "2026-12-01", "2026-12-31", []).empty, true);
+});
+
+test("earnings: a fixed-fee client with a fee earned and no work is ready to bill", () => {
+  const c = earnings({ entries: [], clients: { Radium: RADIUM }, now: NOW }).clients[0];
+  assert.deepEqual([c.status, c.cycle.unbilled.hours, c.cycle.unbilled.amount], ["ready", 0, 15053.76]);
+  assert.equal(earnings({ entries: [], clients: { Radium: RADIUM }, now: NOW, hide: true }).clients[0].status, "ready", "hidden amounts: still ready");
+});
+
+// The API (on this computer's book; the account runs the same router) and scheduled delivery.
+async function emptyBook() {
+  const home = mkdtempSync(join(dir, "home-"));
+  process.env.WORKSTUB_HOME = home;
+  const { localBook } = await import("../lib/book-local.mjs");
+  const { api } = await import("../lib/api.mjs");
+  const handle = api(localBook(), { now: () => new Date("2027-01-04T12:00:00") });
+  const call = async (method, path, body, query = {}) => handle(method, path, query, body);
+  assert.equal((await call("PATCH", "/v1/settings", { name: "Lena Ortiz Consulting" })).status, 200);
+  assert.equal((await call("PUT", "/v1/clients/Radium", RADIUM)).status, 200);
+  return call;
+}
+
+test("API: a month's fee is invoiced with no work; days already on an invoice are never billed again; made again, it keeps its number and fee", async () => {
+  const call = await emptyBook();
+  const dec = { client: "Radium", from: "2026-12-01", to: "2026-12-31" };
+  const preview = await call("POST", "/v1/documents", { ...dec, preview: true });
+  assert.equal(preview.status, 200, JSON.stringify(preview.body));
+  assert.deepEqual([preview.body.subtotal, preview.body.total, preview.body.invoice.total[1]], [33333.33, 37666.66, "$37,666.66"]);
+  const files = await call("POST", "/v1/documents", { ...dec, preview: "files" });
+  assert.deepEqual([files.status, files.body.files.map((f) => f.name.split("-")[0])], [200, ["invoice"]], "only the invoice: no work for a timesheet or report");
+  const made = await call("POST", "/v1/documents", dec);
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.deepEqual([made.body.document.subtotal, made.body.document.total, made.body.document.entries], [33333.33, 37666.66, []]);
+  assert.match(made.body.document.number, /^\d{4}-\d{4}$/);
+  // Days already invoiced: a second invoice over them bills nothing, so there is nothing to make.
+  const again = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-15", to: "2026-12-31" });
+  assert.equal(again.status, 409, JSON.stringify(again.body));
+  const overlap = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-16", to: "2027-01-31", preview: true });
+  assert.deepEqual([overlap.body.subtotal, overlap.body.invoice.fee.lines.map((l) => l.share)], [33333.33, ["31/31"]], "only January");
+  // The same invoice made again keeps its number and its own days' fee.
+  const remade = await call("POST", "/v1/documents", dec);
+  assert.deepEqual([remade.body.document.number, remade.body.document.subtotal], [made.body.document.number, 33333.33]);
+});
+
+test("scheduled delivery: a fixed-fee client's cycle is invoiced and emailed with no work; days invoiced before are left out", async () => {
+  const home = mkdtempSync(join(dir, "home-"));
+  process.env.WORKSTUB_HOME = home;
+  const { createHash } = await import("node:crypto");
+  const { records } = await import("../server/records.mjs");
+  const { memoryBlobs, memoryStore } = await import("../server/fakes.mjs");
+  const sha = (s) => createHash("sha256").update(s).digest("hex");
+  const store = memoryStore(), mails = [], clock = { now: 0 };
+  const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject, text, attachments = []) => { mails.push({ to, subject, attachments }); }, now: () => clock.now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
+  // Opened in December; Dec 1 to 15 already invoiced by hand.
+  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Radium: { opened: "2026-12-02T15:00:00Z", ...RADIUM, cycle: "month" } }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
+    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Radium", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
+  clock.now = Date.parse("2027-01-01T13:00:00Z");
+  await rec.deliver("maya@example.com");
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].subject, "Radium · December · $19,440.86", "Dec 16 to 31: 16/31 = 17,204.30, HST 2,236.56");
+  assert.deepEqual(mails[0].attachments.map((a) => a.name.split("-")[0]), ["invoice"]);
+  const a = await store.get(`acct#${sha("maya@example.com")}`);
+  assert.deepEqual(a.documents.at(-1).subtotal, 17204.3);
+  // Run again: nothing more.
+  await rec.deliver("maya@example.com");
+  assert.equal(mails.length, 1);
+});

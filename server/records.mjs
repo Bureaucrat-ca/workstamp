@@ -445,7 +445,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const files = [];
     let invoice = null;
     for (const doc of DOCS) {
-      const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
+      const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true, documents: a.documents || [] });
       if (out.invoice) { invoice = out.invoice; number = invoice.number; }
       // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
       // workstub.dev/verify.

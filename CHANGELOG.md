@@ -25,8 +25,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   and the MCP tools. Its invoice bills a twelfth of the fee per month, prorated by the days it
   covers (one line per month with its share, e.g. 15/30, and the monthly fee), then lists the work
   with dates and hours and no amounts; taxes and total as usual. The timesheet shows the fee under
-  its total. Unbilled (status line, Overview, Analytics, earnings) is the fee accrued by day in the
-  cycle, less days already invoiced.
+  its total. The fee is owed with or without recorded work, and a day is never billed twice.
+  Unbilled (status line, Overview, Analytics, earnings) is the fee accrued by day in the cycle, less
+  days already invoiced.
 - API: `POST /v1/documents` with `preview: true` also returns `invoice`, the invoice's words and
   figures as its PDF writes them (business and client details, dated lines with rate and amount,
   taxes, total), without a number.

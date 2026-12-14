@@ -116,7 +116,8 @@ function paper(p) {
   text("m-period-l", v.period.label); text("m-period", v.period.text);
   text("m-due-l", v.due.label); text("m-due", cash(v.due.amount)); text("m-due-note", v.due.note);
   // A fixed fee: its lines (words, dates, share, the month's fee, amount), then the work in hours.
-  $("m-fee").hidden = $("m-work-l").hidden = !fee;
+  $("m-fee").hidden = !fee;
+  $("m-work-l").hidden = !fee?.label;
   $("m-fee").replaceChildren(...(fee ? [el("div", { className: "inv-row inv-th", ariaHidden: "true" }, ...[["text", "description"], ["share", "share"], ["monthly", "monthly"], ["amount", "amount"]].map(([c, k]) => el("span", { className: `l-${c}`, textContent: fee.head[k] }))),
     ...fee.lines.map((l) => el("div", { className: "inv-row line" }, el("span", { className: "l-text" }, l.text, el("small", { textContent: l.dates })),
       el("span", { className: "l-share", textContent: l.share }), el("span", { className: "l-monthly", textContent: cash(l.monthly) }), el("span", { className: "l-amount", textContent: cash(l.amount) })))] : []));
@@ -124,7 +125,8 @@ function paper(p) {
   $("m-lines").classList.toggle("norate", !withRate);
   const cells = (l, fig = cash) => [el("span", { className: "l-date", textContent: l.date }), el("span", { className: "l-text" }, l.text, l.detail ? el("small", { textContent: l.detail }) : null, l.tag ? el("span", { className: "l-tag", textContent: l.tag }) : null),
     el("span", { className: "l-hours", textContent: l.hours }), ...(withRate ? [el("span", { className: "l-rate", textContent: fig(l.rate) }), el("span", { className: "l-amount", textContent: fig(l.amount) })] : [])];
-  $("m-lines").replaceChildren(el("div", { className: "inv-row inv-th", ariaHidden: "true" }, cells({ ...v.head, text: v.head.description }, (x) => x)),
+  // A fixed fee's invoice with no work has no work table at all.
+  $("m-lines").replaceChildren(...(v.lines.length ? [el("div", { className: "inv-row inv-th", ariaHidden: "true" }, cells({ ...v.head, text: v.head.description }, (x) => x))] : []),
     ...v.lines.map((l) => el("div", { className: "inv-row line" }, cells(l))));
   text("m-hoursat", me.hide ? "" : v.hoursAt);
   $("m-totals").replaceChildren(...v.totals.map(([k, x]) => el("tr", {}, el("td", { textContent: k }), el("td", { textContent: cash(x) }))));

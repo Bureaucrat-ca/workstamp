@@ -170,7 +170,11 @@ days covered ÷ the days in that month (November 16 to 30: 15/30), the days cove
 invoice's within `feeFrom` and `feeUntil`. Each line is rounded once to the cent; the subtotal is
 their sum, and taxes apply to it as usual (400,000 a year, November 16 to 30: 16,666.67, HST 13 %
 2,166.67, total 18,833.34). The work's lines follow with their date, description and hours, and
-no rate or amount. The timesheet has no rate or amount column and shows the fee under its total.
+no rate or amount. The fee is owed with or without work: with none, the invoice is the fee and the
+totals, with no work section (and there is no timesheet or work report to make). A day already on
+another invoice of the client is never billed again (made again, an invoice keeps its own days).
+Scheduled delivery does the same. The timesheet has no rate or amount column and shows the fee
+under its total.
 
 ```json
 {
