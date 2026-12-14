@@ -253,7 +253,7 @@ function Assign([string]$s) {
 
 # Long unbroken runs of mixed letters and digits are random tokens. Slugs and file names break
 # into short parts at "-" or "_", and are kept.
-$BlobRx = Rx '[A-Za-z0-9+_-]+=?=?'
+$BlobRx = Rx '[A-Za-z0-9+_-]+=*'
 function Blobs([string]$s) {
   $out = [Text.StringBuilder]::new()
   $at = 0

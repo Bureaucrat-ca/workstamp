@@ -39,6 +39,9 @@ function run(recorder, c, home = freshHome()) {
   mkdirSync(home, { recursive: true });
   // Set up (the setup skill has run), unless the case is about before that.
   if (c.setUp !== false) writeFileSync(join(home, "setup-done"), "2026-12-01T00:00:00.000Z\n");
+  // The background describe check (at most once a minute) counts as just run, so it can't change
+  // describe-due between steps; tests/blackbox/describe.test.mjs tests the check itself.
+  writeFileSync(join(home, "describe-checked"), "");
   for (const [name, text] of Object.entries(c.files || {})) writeFileSync(join(home, name), text);
   const stdout = [];
   for (const s of c.steps) {

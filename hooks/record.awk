@@ -212,7 +212,8 @@ function assign(s,   out, a, n, rest, sep, v, q, e) {
 # into short parts at "-" or "_", and are kept.
 function blobs(s,   out, m) {
   out = ""
-  while (match(s, "[A-Za-z0-9+_-]+=?=?")) {
+  # "=*", not "=?=?": the mawk of Ubuntu 24.04 (1.3.4 20240123) stops after one "=" there.
+  while (match(s, "[A-Za-z0-9+_-]+=*")) {
     m = substr(s, RSTART, RLENGTH)
     out = out substr(s, 1, RSTART - 1) (length(m) >= 32 && random(m) ? "[redacted]" : m)
     s = substr(s, RSTART + RLENGTH)
