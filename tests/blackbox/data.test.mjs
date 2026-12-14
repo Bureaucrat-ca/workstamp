@@ -107,6 +107,8 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   await p.waitForURL(/\/app$/);
   await p.goto(server.url + "/app#settings/account");
   await p.waitForSelector("#plan-title:has-text('Professional')");
+  // A phone: back to Settings' index, then Data & privacy.
+  await p.click("#set-back");
   await p.locator(".setnav").getByRole("link", { name: /Data/ }).click();
 
   const download = p.waitForEvent("download");
