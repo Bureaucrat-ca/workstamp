@@ -48,7 +48,7 @@ test("work log: Overlaps N sessions leads to them; no session ids or auto chips;
   assert.equal(await toggle.textContent(), "Hide 1 with no time");
   assert.ok((await toggle.boundingBox()).height >= 43.5, "44 px to touch on a phone");
   // The entry's own screen: how many, not which ids.
-  await p.locator("#w-rows tr", { hasText: "Alderbrook" }).filter({ has: p.getByRole("button", { name: /^Overlaps/ }) }).getByRole("link", { name: /^Edit/ }).click();
+  await p.locator("#w-rows tr", { hasText: "Alderbrook" }).filter({ has: p.getByRole("button", { name: /^Overlaps/ }) }).getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-facts").textContent);
   const facts = await p.textContent("#e-facts");
   assert.match(facts, /Overlaps1 session/);
@@ -72,8 +72,8 @@ test("invoiced work: a chip to its document, a status filter, no Edit, and left 
   const alder = p.locator("#w-rows tr", { hasText: "Alderbrook" }), fern = p.locator("#w-rows tr", { hasText: "Fernhill" });
   const chip = alder.getByRole("link", { name: `Invoiced · ${number}` });
   assert.equal(await chip.getAttribute("href"), `#documents/${id}`);
-  assert.equal(await alder.getByRole("link", { name: /^Edit/ }).count(), 0, "invoiced work is read-only");
-  assert.equal(await fern.getByRole("link", { name: /^Edit/ }).count(), 1);
+  assert.equal(await alder.getByRole("link", { name: /^View/ }).count(), 0, "invoiced work is read-only");
+  assert.equal(await fern.getByRole("link", { name: /^View/ }).count(), 1);
   assert.equal(await fern.getByRole("link", { name: /^Invoiced/ }).count(), 0);
 
   // The status filter, beside the others.
@@ -100,5 +100,26 @@ test("invoiced work: a chip to its document, a status filter, no Edit, and left 
   await p.waitForFunction(() => document.querySelector("#m-left")?.textContent);
   assert.equal(await p.textContent("#m-left"), "1 session already invoiced, left out");
   assert.equal(p.errors.length, 0, p.errors.join("\n"));
+  await p.close();
+});
+
+test("work log on a phone: compact cards, each opened with View", async () => {
+  const p = await newPage({ width: 390 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#work");
+  await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 2);
+  await idle(p);
+  const rows = p.locator("#w-rows tr");
+  for (let i = 0; i < 2; i++) {
+    const r = rows.nth(i);
+    const invoiced = await r.getByRole("link", { name: /^Invoiced/ }).count();
+    assert.equal(await r.getByRole("link", { name: /^View/ }).count(), invoiced ? 0 : 1);
+    assert.equal(await r.getByRole("link", { name: /^Edit/ }).count(), 0);
+    const h = (await r.boundingBox()).height;
+    assert.ok(h <= 110, `row ${i} is ${h}px tall`); // 130 px with Edit on its own line
+  }
+  assert.doesNotMatch(await p.textContent("#w-rows"), /\bRecorded\b(?! ·)/, "Recorded as a source says nothing");
+  assert.deepEqual(p.errors, []);
   await p.close();
 });

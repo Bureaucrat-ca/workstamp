@@ -51,7 +51,7 @@ test("work: change a description and billed hours on the entry's screen, they st
   assert.deepEqual(dates, [...dates].sort().reverse(), "newest first");
   assert.equal(await first.locator("td.c-rec").textContent(), "0.83 h");
 
-  await first.getByRole("link", { name: /^Edit/ }).click();
+  await first.getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
   await p.fill("#e-desc", "Fixed the cart total");
   await p.fill("#e-hours", "1.25");
@@ -66,7 +66,7 @@ test("work: change a description and billed hours on the entry's screen, they st
   assert.equal(await row.locator(".desc").textContent(), "Fixed the cart total");
   assert.equal(await row.locator("td.c-billed").textContent(), "1.25 h");
   assert.equal(await row.locator(".c-src").textContent(), "Edited", "the change is marked");
-  await row.getByRole("link", { name: /^Edit/ }).click();
+  await row.getByRole("link", { name: /^View/ }).click();
   await p.locator("#e-hours-reset").waitFor();
   assert.equal(await p.isVisible("#e-delete"), false, "recorded work can't be deleted");
 
@@ -90,7 +90,7 @@ test("work: change a description and billed hours on the entry's screen, they st
 // Billable on or off for the first entry in Work, on its screen.
 async function billable(p, on) {
   await p.goto(url + "#work");
-  await p.locator("#w-rows tr").first().getByRole("link", { name: /^Edit/ }).click();
+  await p.locator("#w-rows tr").first().getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
   await p.setChecked("#e-billable", on);
   const r = saved(p, "PATCH");
@@ -187,7 +187,7 @@ test("who is this for: unassigned work comes first; a new client is named there;
   assert.ok((await p.locator("#a-client option").allTextContents()).includes("Birchwood"), "the new client is everywhere");
 
   // Its entry's client can change again: not client work.
-  await p.locator("#w-rows tr", { has: p.locator("small", { hasText: "Birchwood" }) }).getByRole("link", { name: /^Edit/ }).click();
+  await p.locator("#w-rows tr", { has: p.locator("small", { hasText: "Birchwood" }) }).getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => document.querySelector("#e-client")?.value === "Birchwood");
   await p.selectOption("#e-client", { label: "Not client work" });
   r = saved(p, "PATCH");
