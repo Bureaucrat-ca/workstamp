@@ -61,9 +61,10 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 
 - Small commits. The message says why, what changed, and how it was proven (tests, real runs).
 - Add a test for each fix and feature.
-- No flaky tests. Before pushing, `npm run precheck` must end "all green": unit tests, the
-  black-box suite three times, CI's Linux copy, and real agents when plugin files changed. A test
-  that fails once is a race: fix its cause, never rerun it until it passes.
+- Before pushing, `npm run precheck` must end "all green": unit tests, the black-box suite, CI's
+  Linux copy, and real agents when plugin files changed.
+- No flaky tests. A test that fails without a code change is fixed at its cause right away, or
+  skipped (`{ skip: "flaky: <why>" }`) until it is; never rerun until it passes.
 - A release takes what is on `main`; changes that come later wait for the next one.
 - Note user-visible changes in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
