@@ -35,7 +35,8 @@ test("nothing loads before a yes; no means nothing, on every page after", async 
 test("a yes on a later page still credits the ad, and events go through", async () => {
   const p = await watched({ width: 390 });
   await p.goto(server.url + "/?utm_source=reddit&utm_medium=paid&utm_campaign=launch");
-  await p.click("a[href='/docs']");
+  await p.getByLabel("More links").click();
+  await p.click(".more-menu a[href='/docs']");
   await p.waitForURL(/\/docs/);
   await p.getByRole("button", { name: "Yes" }).click();
   await p.waitForTimeout(200);

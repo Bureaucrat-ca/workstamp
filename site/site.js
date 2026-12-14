@@ -1,4 +1,4 @@
-// Shared behaviour for the site's pages: tabs, copy buttons and the header's "more" menu.
+// Shared behaviour for the site's pages: tabs, copy buttons, menus and the signed-in header.
 // Everything works without it: every tab panel shows, commands can be selected by hand, and the
 // menu opens and closes as a plain <details>.
 {
@@ -49,10 +49,14 @@
     b.t = setTimeout(() => { b.classList.remove("done"); live.textContent = ""; }, 2000);
   });
 
-  // The header's menu closes on Escape and on a click elsewhere.
-  const more = document.querySelector(".more");
-  if (more) {
-    document.addEventListener("click", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
-    more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary").focus(); } });
-  }
+  // Menus (the header's, the app's account menu) close on Escape and on a click elsewhere.
+  const menus = [...document.querySelectorAll("details.more, details.usermenu")];
+  document.addEventListener("click", (e) => { for (const m of menus) if (m.open && !m.contains(e.target)) m.open = false; });
+  for (const m of menus) m.addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+
+  // Signed in on this browser: Sign in becomes Open workspace, and with Professional (as the app
+  // last saw it) nothing offers Professional.
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  if (read("ws-session")) for (const a of document.querySelectorAll("[data-signin]")) { a.textContent = "Open workspace"; a.href = "/app"; }
+  if (read("ws-session") && read("ws-plan") === "pro") document.documentElement.classList.add("pro");
 }
