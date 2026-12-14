@@ -275,20 +275,22 @@ describe("M7: signing out and removing connections", () => {
   });
 });
 
+// A signed-in computer uploading sessions: up(id, size, dates, { head, count, last }).
+async function uploader(t, email) {
+  const { generateKeyPairSync, sign } = await import("node:crypto");
+  const { canonical } = await import("../lib/store.mjs");
+  const s = await t.session(email);
+  const dev = (await connect(t, { email, scope: "device", redirect: "http://127.0.0.1:5555/callback" }));
+  const ds = (await t.call("POST", "/api/login/oauth", null, dev.access_token)).body.session;
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const device = { id: "dev-00000001", public: publicKey.export({ format: "jwk" }).x };
+  const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
+  const up = (id, size, dates, meta = {}) => t.call("POST", "/api/sync/session", { device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64), ...meta }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
+  const counted = async () => (await t.store.get("acct#" + createHash("sha256").update(email).digest("hex"))).bytes;
+  return { s, ds, device, up, counted };
+}
+
 describe("M3: the 1 GB cap counts what is really kept", () => {
-  async function uploader(t, email) {
-    const { generateKeyPairSync, sign } = await import("node:crypto");
-    const { canonical } = await import("../lib/store.mjs");
-    const s = await t.session(email);
-    const dev = (await connect(t, { email, scope: "device", redirect: "http://127.0.0.1:5555/callback" }));
-    const ds = (await t.call("POST", "/api/login/oauth", null, dev.access_token)).body.session;
-    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-    const device = { id: "dev-00000001", public: publicKey.export({ format: "jwk" }).x };
-    const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
-    const up = (id, size, dates) => t.call("POST", "/api/sync/session", { device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64) }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
-    const counted = async () => (await t.store.get("acct#" + createHash("sha256").update(email).digest("hex"))).bytes;
-    return { s, ds, device, up, counted };
-  }
   test("moving a session's entries between months can't make the count shrink below what is stored", async () => {
     const t = make();
     const { up, counted } = await uploader(t, "free@example.com");
@@ -541,5 +543,57 @@ describe("One sign-in: the helper's device session trades for short MCP tokens (
     const s = await device(t, "a@example.com");
     await t.call("POST", "/api/token/mcp", {}, s);
     assert.deepEqual((await t.call("GET", "/api/connections", null, await t.session("a@example.com"))).body.connections, []);
+  });
+});
+
+describe("Sync race: a late upload of an older copy of a session never replaces a newer one", () => {
+  const H = (c) => c.repeat(64);
+  const stored = async (t, email, id) => (await t.deps.blobs.get(`records/${createHash("sha256").update(email).digest("hex")}/${id}`))?.length;
+  const days = async (t, s) => (await t.call("GET", "/v1/entries?from=2026-01-01&to=2026-12-31", null, s)).body.entries.map((e) => e.date).sort();
+  test("a partial copy sent after the full one is a no-op, said so; the full record and its days stay", async () => {
+    const t = make();
+    const email = "race@example.com";
+    const { ds, up } = await uploader(t, email);
+    assert.equal((await up("S", 900, ["2026-03-01", "2026-03-02"], { head: H("b"), count: 10, last: "2026-03-02T10:00:00.000Z" })).status, 200);
+    const late = await up("S", 300, ["2026-03-01"], { head: H("a"), count: 5, last: "2026-03-01T10:00:00.000Z" });
+    assert.equal(late.status, 200);
+    assert.equal(late.body.older, true, JSON.stringify(late.body));
+    assert.equal(await stored(t, email, "S"), 900);
+    assert.deepEqual(await days(t, ds), ["2026-03-01", "2026-03-02"]);
+  });
+  test("the same copy again is taken (sent again after a key change); more events are taken", async () => {
+    const t = make();
+    const email = "race2@example.com";
+    const { up } = await uploader(t, email);
+    await up("S", 900, ["2026-03-01"], { head: H("b"), count: 10, last: "2026-03-01T10:00:00.000Z" });
+    const again = await up("S", 901, ["2026-03-01"], { head: H("b"), count: 10, last: "2026-03-01T10:00:00.000Z" });
+    assert.ok(again.body.receipt && !again.body.older);
+    assert.equal(await stored(t, email, "S"), 901);
+    assert.ok((await up("S", 1200, ["2026-03-01"], { head: H("c"), count: 12, last: "2026-03-01T11:00:00.000Z" })).body.receipt);
+    assert.equal(await stored(t, email, "S"), 1200);
+  });
+  test("as many events but another history: the one whose last event is later wins", async () => {
+    const t = make();
+    const email = "race3@example.com";
+    const { up } = await uploader(t, email);
+    await up("S", 900, ["2026-03-01"], { head: H("b"), count: 10, last: "2026-03-01T10:00:00.000Z" });
+    assert.equal((await up("S", 800, ["2026-03-01"], { head: H("c"), count: 10, last: "2026-03-01T09:00:00.000Z" })).body.older, true);
+    assert.equal(await stored(t, email, "S"), 900);
+    assert.ok((await up("S", 700, ["2026-03-01"], { head: H("d"), count: 10, last: "2026-03-01T11:00:00.000Z" })).body.receipt);
+    assert.equal(await stored(t, email, "S"), 700);
+  });
+  test("with nothing stored any more (records deleted by a new record key), any copy is taken", async () => {
+    const t = make();
+    const email = "race4@example.com";
+    const { up } = await uploader(t, email);
+    await up("S", 900, ["2026-03-01"], { head: H("b"), count: 10, last: "2026-03-01T10:00:00.000Z" });
+    await t.deps.blobs.removeAll(`records/${createHash("sha256").update(email).digest("hex")}/`);
+    assert.ok((await up("S", 300, ["2026-03-01"], { head: H("a"), count: 5, last: "2026-03-01T09:00:00.000Z" })).body.receipt);
+    assert.equal(await stored(t, email, "S"), 300);
+  });
+  test("a count that isn't a whole number is refused", async () => {
+    const t = make();
+    const { up } = await uploader(t, "race5@example.com");
+    for (const count of [-1, 1.5, "7", 1e12]) assert.equal((await up("S", 10, ["2026-03-01"], { head: H("b"), count })).status, 400, String(count));
   });
 });

@@ -31,7 +31,8 @@
 //   GET  /api/sync/config                                    -> {config, keyfp, oldKeys, documents, deletedChats}
 //   POST /api/sync/key        {keyfp}                        starts over with a new record key:
 //                             deletes the records and chats made with the old one -> {keyfp, deleted}
-//   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
+//   POST /api/sync/session    {device, keyfp, session: {id, head, count, last}, blob, entries}  -> {receipt}
+//                             or {older: true}: the account has a newer copy, nothing changed
 //   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on;
 //                             Bearer plan: Professional only)
 //                             a chat deleted by its owner isn't kept again -> {kept} or {deleted}

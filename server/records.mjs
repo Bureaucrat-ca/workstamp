@@ -15,6 +15,9 @@
 //                          still exported, and deleted with the account or 90 days after a plan
 // Kept encrypted with the user's record key, which we never see (S3):
 //   records/<h>/<session>        the session's full record
+//   records/<h>/heads/<session>  beside it, readable: { count, head, last } of that copy (its
+//                                events, chain head, last event's time), so an older copy sent
+//                                late never replaces it (saveSession)
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
 // And readable: chatsgone#<h> { sessions }: chats their owner deleted, never kept again.
 // <h> is a hash of the account email.
@@ -215,10 +218,24 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       if (entry.place != null && !/^[0-9a-f]{16}$/.test(entry.place)) throw bad("An entry's place must be a hash, not a folder.");
       if (!verifyEntry(entry, String(sig || ""), pub)) throw bad("An entry's signature doesn't match this computer's key.");
     }
+    const count = session.count;
+    if (count !== undefined && !(Number.isInteger(count) && count >= 0 && count <= 1e9)) throw bad("The session's event count must be a whole number.");
+    const last = ISO(session.last) ? session.last : null;
     const data = Buffer.from(blob, "base64");
-    const recordKey = `records/${sha(email)}/${session.id}`;
-    const bytes = Math.max(0, (a.bytes || 0) - (await storedSize(recordKey))) + data.length;
+    const recordKey = `records/${sha(email)}/${session.id}`, headKey = `records/${sha(email)}/heads/${session.id}`;
+    const was = await storedSize(recordKey);
+    // A late upload of an older copy (a sync that read the record before another one sent more of
+    // it) changes nothing: fewer events than what is kept, or as many in another history whose
+    // last event isn't later. Said so (older), which the helper takes as done. With nothing kept
+    // any more (a new record key deleted it) any copy is taken.
+    if (count !== undefined && was) {
+      const kept = JSON.parse((await blobs.get(headKey))?.toString() || "null");
+      if (kept && (count < kept.count || (count === kept.count && session.head !== kept.head && !(last && (!kept.last || Date.parse(last) > Date.parse(kept.last)))))) return { older: true, message: "Your account has a newer copy of this session already." };
+    }
+    const bytes = Math.max(0, (a.bytes || 0) - was) + data.length;
     if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
+    // What is kept is said first: if storing the record then fails, the same copy is taken again.
+    if (count !== undefined) await blobs.put(headKey, Buffer.from(JSON.stringify({ count, head: session.head, last })));
     const byMonth = new Map();
     const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
     const keys = new Set(entries.map(({ entry }) => entry.key));
