@@ -129,7 +129,7 @@ releases for your system and checked against the checksums that ship with the pl
 | `sync` | Send new sessions now. Runs by itself after sessions |
 | `import [--since YYYY-MM-DD] [--agent claude-code\|codex] [--dry-run]` | Import past sessions |
 | `assign <session\|latest> <client>` (`--none`, `--clear`) | Who a session is for |
-| `summary <session\|latest> [text]` | Save or show a session's summary |
+| `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
 | `key [--use <code>] [--save [file]] [--new]` | Show, use, save or replace the record key |
 

@@ -10,16 +10,24 @@ Write a summary of what this session accomplished, for the client who will pay f
 - Describe results, not process. No file paths unless they matter to the client. No secrets, credentials, customer data or internal URLs.
 - Only claim what actually happened in this session.
 
-Show the summary to the user and save it with:
+Show the summary to the user and save it with the text on stdin, exactly in this form (the quoted
+`'WORKSTUB_SUMMARY'` keeps the shell from reading anything in it; never put the summary in the
+command line itself):
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" summary latest --cwd "$PWD" "<the summary>"
+sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" summary latest --cwd "$PWD" --stdin <<'WORKSTUB_SUMMARY'
+<the summary>
+WORKSTUB_SUMMARY
 ```
 
-On Windows without `sh` (PowerShell):
+On Windows without `sh` (PowerShell), in a single-quoted here-string (its closing `'@` starts a
+line), piped in as UTF-8:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" summary latest --cwd "$PWD" "<the summary>"
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+<the summary>
+'@ | powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" summary latest --cwd "$PWD" --stdin
 ```
 
 If the user asked for changes, save the revised text the same way; the latest save wins.

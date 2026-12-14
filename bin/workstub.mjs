@@ -35,7 +35,7 @@ documents: it uses your account through the MCP server. This helper does what ha
                                  ~/.codex/config.toml; Codex runs: workstub statusline --mcp)
   workstub key [--use <code>] [--save [file]] [--new [--yes]]   your record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
-  workstub summary <session|latest> [text]   what a session was about, in your words
+  workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
 
 Records: ${home()}`;
 
@@ -90,18 +90,27 @@ function findSession(ref) {
   return list.find((s) => shortId(s) === ref || s.session === ref || s.id === ref);
 }
 
-function summary() {
+// --stdin: the text comes on stdin (the summary skill sends it through a quoted heredoc, so no
+// shell ever reads the model's words).
+async function summary() {
+  const stdin = has("stdin");
   const ref = args[1];
-  if (!ref) fail("usage: workstub summary <session|latest> [text]");
+  if (!ref) fail("usage: workstub summary <session|latest> [text | --stdin]");
   const s = findSession(ref);
   if (!s) fail(`no session ${ref}`);
-  const text = args.slice(2).join(" ").trim();
+  const text = (stdin ? await readStdin() : args.slice(2).join(" ")).trim();
   if (text) {
     mkdirSync(join(home(), "summaries"), { recursive: true });
     writeFileSync(summaryPath(s.id), text + "\n");
     return console.log(`${shortId(s)}: summary saved`);
   }
   console.log(summaryOf(s) || `${shortId(s)} has no summary yet.`);
+}
+
+async function readStdin() {
+  const chunks = [];
+  for await (const c of process.stdin) chunks.push(c);
+  return Buffer.concat(chunks).toString("utf8").replace(/\r\n/g, "\n");
 }
 
 async function sync() {

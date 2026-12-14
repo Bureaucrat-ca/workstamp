@@ -146,3 +146,17 @@ test("the recovery code never goes to an agent: saved to a private file, the pat
   assert.ok(readFileSync(file, "utf8").includes(code));
   if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
 });
+
+// The summary skill hands the model's text over on stdin through a quoted heredoc: nothing in it
+// is ever read by a shell ($(...), backticks, quotes).
+test("summary --stdin saves the text as written, read from stdin", async () => {
+  hook({ session_id: "sum", cwd: "/work/sum", hook_event_name: "SessionStart" });
+  const text = 'Fixed "retries" $(touch pwned) `id` and it\'s done\nChecked with the test suite';
+  const skill = `sh ${JSON.stringify(join(process.cwd(), "bin", "workstub"))} summary latest --cwd /work/sum --stdin <<'WORKSTUB_SUMMARY'\n${text}\nWORKSTUB_SUMMARY\n`;
+  const r = process.platform === "win32" ? workstub(["summary", "latest", "--cwd", "/work/sum", "--stdin"], { cwd: dir, input: text + "\n" }) : spawnSync("sh", ["-c", skill], { cwd: dir, env: { ...process.env, WORKSTUB_DEV: "1" }, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /summary saved/);
+  const { summaryOf } = await import("../lib/clients.mjs");
+  assert.equal(summaryOf({ id: "claude-code-sum" }), text);
+  assert.ok(!existsSync(join(dir, "pwned")));
+});
