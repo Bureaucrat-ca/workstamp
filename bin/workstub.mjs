@@ -20,6 +20,7 @@ import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 import { openBrowser } from "../lib/browser.mjs";
+import { BadSettings, autoUpdateState, checkRelease, setAutoUpdate } from "../lib/update.mjs";
 
 const HELP = `workstub: the Workstub plugin's helper. Ask your agent for your hours, clients, earnings and
 documents: it uses your account through the MCP server. This helper does what has to run here.
@@ -40,6 +41,8 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
   workstub setup --done|--reset  setup finished (the agent stops offering it) or to offer again
   workstub token                 the MCP server's sign-in headers, for the agent (JSON)
+  workstub autoupdate [--on|--off]   Claude Code updates the plugin by itself (settings.json)
+  workstub update-check          the latest release, for Codex's session-start note (once a day)
 
 Records: ${home()}`;
 
@@ -393,7 +396,27 @@ function moveHome() {
   } catch (e) { process.stderr.write(`workstub: couldn't move the Workstub folder to ${home()}: ${e.message}\n`); }
 }
 
-const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup, token };
+// --- Updates (lib/update.mjs) ------------------------------------------------------------------
+function autoupdate() {
+  const on = has("on"), off = has("off");
+  if (on && off) fail("usage: workstub autoupdate [--on | --off]");
+  try {
+    if (!on && !off) { const st = autoUpdateState(); return console.log(`Automatic updates for Workstub in Claude Code: ${st.on ? "on" : "off"} (${st.settings}).`); }
+    const r = setAutoUpdate(on);
+    if (!r.changed) return console.log(on ? "Claude Code already updates Workstub automatically." : "Automatic updates for Workstub were already off.");
+    console.log(on
+      ? `Claude Code now updates Workstub automatically, after a session starts (${r.settings}${r.backup ? `; backed up to ${r.backup}` : ""}). Turn it off with: workstub autoupdate --off`
+      : `Automatic updates for Workstub are off (${r.settings}${r.backup ? `; backed up to ${r.backup}` : ""}).`);
+  } catch (e) { if (e instanceof BadSettings) fail(e.message); throw e; }
+}
+
+// Started in the background by the recorder; prints nothing a hook would show.
+async function updateCheck() {
+  const { latest } = await checkRelease();
+  if (!has("quiet")) console.log(latest ? `Latest Workstub release: ${latest}` : "Latest Workstub release: unknown");
+}
+
+const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup, token, autoupdate, "update-check": updateCheck };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];
