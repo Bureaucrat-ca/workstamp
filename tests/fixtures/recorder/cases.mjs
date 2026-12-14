@@ -193,4 +193,45 @@ export const cases = [
       step({ session_id: "known", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
     ],
   },
+  {
+    // Codex: a newer release than this plugin (latest-release.txt, kept by workstub update-check)
+    // is mentioned at each session start, with the client question or setup offer, or alone; not
+    // on compaction. Not signed in, so no check is started.
+    name: "Codex, a newer release out: the session start says how to update",
+    agent: "codex",
+    files: { "latest-release.txt": "99.0.0\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [
+      step({ session_id: "u1", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "u1", cwd: "/known/folder", hook_event_name: "SessionStart", source: "compact" }),
+      step({ session_id: "u1", cwd: "/known/folder", hook_event_name: "Stop" }),
+      step({ session_id: "u2", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" }),
+    ],
+  },
+  {
+    name: "Codex, not set up and a newer release out",
+    agent: "codex",
+    setUp: false,
+    files: { "latest-release.txt": "99.0.0\n" },
+    steps: [step({ session_id: "u3", cwd: "/w", hook_event_name: "SessionStart", source: "startup" })],
+  },
+  {
+    // An older or unreadable version says nothing.
+    name: "Codex, no newer release: nothing said",
+    agent: "codex",
+    files: { "latest-release.txt": "0.0.1\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [step({ session_id: "u4", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" })],
+  },
+  {
+    name: "Codex, a version that isn't one: nothing said",
+    agent: "codex",
+    files: { "latest-release.txt": "99.0.0; echo hi\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [step({ session_id: "u5", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" })],
+  },
+  {
+    // Claude Code updates plugins itself (workstub autoupdate): never told.
+    name: "Claude Code is never told about releases",
+    agent: "claude-code",
+    files: { "latest-release.txt": "99.0.0\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [step({ session_id: "u6", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" })],
+  },
 ];

@@ -21,6 +21,8 @@ Only what can't run anywhere else:
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
 | `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
+| `autoupdate [--on\|--off]` | edits `~/.claude/settings.json` (extraKnownMarketplaces.workstub.autoUpdate) |
+| `update-check` | Codex: the latest release, at most once a day, into `latest-release.txt`, which the recorder reads (never the network) |
 
 `assign` and `summary` stay because the recorder's SessionStart prompt (hooks/record.awk, owned
 by the Windows branch too) and the summary skill call them, and because the session they name

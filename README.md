@@ -40,7 +40,8 @@ codex plugin add workstub@workstub
 Recording starts with your next session. In it, your agent offers to set Workstub up (or run
 `/workstub:setup`): one browser sign-in (Google or an emailed code), who the folder's work is for,
 and optionally your past sessions and the status line. Free account, no card. No Node.js, MCP
-server or anything else to install or connect. Details: [Install, update and uninstall](docs/install.md).
+server or anything else to install or connect. Setup also offers to keep it updated automatically in
+Claude Code; in Codex, your agent tells you when a new version is out. Details: [Install, update and uninstall](docs/install.md).
 
 ## See it work
 

@@ -37,6 +37,10 @@ choose `workstub` and reconnect.
 
 ## Update
 
+Setup offers to keep Workstub updated automatically in Claude Code (or ask your agent to run
+`workstub autoupdate --on`). Codex can't update plugins by itself: when a newer release is out,
+your agent tells you at the start of a session, with these commands.
+
 ### Claude Code
 
 ```

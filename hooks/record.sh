@@ -69,14 +69,31 @@ rm -f "$lock"
 # offer setting it up. Otherwise, for a new session whose client isn't known yet (neither it nor
 # its folder is in places.tsv, which the helper keeps), to find out from the user. The folder is
 # looked up by the same short hash the entries carry (lib/sessions.mjs: placeOf).
+#
+# Codex can't update plugins by itself: when a newer release is out (latest-release.txt, which
+# `workstub update-check` keeps; this hook never uses the network) than this plugin's version,
+# the agent is told, once per session. Signed in, that check is started in the background at
+# most once a day.
 cwd=$(printf '%s\n' "$out" | sed -n 3p)
 if [ -n "$cwd" ]; then
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)
+  latest=
+  if [ "$agent" = codex ]; then
+    latest=$(sed -n '1{/^[0-9]\{1,4\}\.[0-9]\{1,4\}\.[0-9]\{1,4\}$/p;}' "$home/latest-release.txt" 2>/dev/null)
+    mine=$(sed -n 's/.*"version" *: *"\([0-9][0-9.]*\)".*/\1/p' "$dir/../.codex-plugin/plugin.json" 2>/dev/null | sed -n 1p)
+    [ -n "$latest" ] && [ -n "$mine" ] && awk -v a="$latest" -v b="$mine" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0); exit 1 }' || latest=
+    if [ -f "$home/account.json" ] && [ -z "$(find "$home/latest-release.txt" -mmin -1440 2>/dev/null)" ]; then
+      cli=$(cd "$dir/../bin" 2>/dev/null && pwd)/workstub
+      (cd "$home" && nohup sh "$cli" update-check --quiet >/dev/null 2>&1 &) 2>/dev/null
+    fi
+  fi
   if [ ! -f "$home/setup-done" ]; then
-    WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=setup -f "$dir/record.awk" </dev/null 2>/dev/null
+    WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=setup -f "$dir/record.awk" </dev/null 2>/dev/null
   elif ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
-    WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" </dev/null 2>/dev/null
+    WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" </dev/null 2>/dev/null
+  elif [ -n "$latest" ]; then
+    WS_LATEST=$latest LC_ALL=C awk -v mode=note -f "$dir/record.awk" </dev/null 2>/dev/null
   fi
 fi
 

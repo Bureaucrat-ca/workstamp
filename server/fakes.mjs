@@ -12,6 +12,8 @@
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
 //   /fake/tamper?id=        flips a byte in a stored link's ciphertext (for verify tests)
 //   /fake/clock?add=ms      moves the server's clock forward
+//   /fake/release[?set=v1.2.3]  GitHub's latest release (WORKSTUB_UPDATE_URL in the black-box
+//                           tests), v0.0.1 until set
 //   /fake/fail?email=[&off=1]  makes Stripe fail for that account (or not any more)
 //   /fake/google-token?email=[&aud=&iss=&expired=1&unverified=1&kid=&key=other]
 //                           a Google ID token for that email, signed by the fake Google key
@@ -143,6 +145,7 @@ export function installFakes() {
       for (const c of copies) sent.push({ to: c, copyOf: to, subject, attachments: attachments.map((a) => a.name) });
     },
   };
+  let release = "v0.0.1"; // GitHub's latest release, as /fake/release answers it
   function page(url, res) {
     const u = new URL(url, "http://x");
     const json = (v, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(v)); };
@@ -169,6 +172,7 @@ export function installFakes() {
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].filter(([k]) => u.searchParams.has("heads") === k.includes("/heads/")).map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/fail") { const e = u.searchParams.get("email"); u.searchParams.get("off") ? stripe.failing.delete(e) : stripe.failing.add(e); return json({ failing: [...stripe.failing].length }); }
     if (u.pathname === "/fake/google-token") return json({ credential: google.token(Object.fromEntries(u.searchParams)) });
+    if (u.pathname === "/fake/release") { if (u.searchParams.has("set")) release = u.searchParams.get("set"); return json({ tag_name: release }); }
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
     return false;
   }

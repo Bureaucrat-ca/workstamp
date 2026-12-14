@@ -66,7 +66,7 @@ tr.miss{display:none}
 codex plugin add workstub@workstub</code></pre>
 <p>Recording starts with your next session.</p>
 <h3>Sign in</h3>
-<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. It signs this computer in (your browser opens once: Google, or a code we email you; no password, no card), asks who the folder's work is for, and offers to import your past sessions and to add your hours to the status line. Every step can be skipped; until setup is finished, it's offered again when a session starts. Do it on each computer you work on. The plugin includes the connection to your account, and that one sign-in is your agent's too: there's no MCP server to add or connect.</p>
+<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. It signs this computer in (your browser opens once: Google, or a code we email you; no password, no card), asks who the folder's work is for, and offers to import your past sessions, to add your hours to the status line and, in Claude Code, to keep Workstub updated automatically (in Codex, your agent tells you when a new version is out). Every step can be skipped; until setup is finished, it's offered again when a session starts. Do it on each computer you work on. The plugin includes the connection to your account, and that one sign-in is your agent's too: there's no MCP server to add or connect.</p>
 
 <h2 id="ask">What to ask</h2>
 <p>Ask in your own words. For example:</p>
@@ -141,6 +141,8 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>import --by-folder</code></td><td>Imported sessions without a client, grouped by folder, to say who each folder's work is for.</td></tr>
 <tr><td><code>setup [--done|--reset]</code></td><td>Whether setup is finished. The setup skill marks it done; until then, a session start offers it.</td></tr>
 <tr><td><code>token</code></td><td>Your agent's sign-in to your account, from this computer's: a short-lived token for the MCP server.</td></tr>
+<tr><td><code>autoupdate [--on|--off]</code></td><td>Claude Code updates Workstub by itself: turns on auto-update for the workstub marketplace in <code>~/.claude/settings.json</code>, keeping the rest of the file (backed up first).</td></tr>
+<tr><td><code>update-check</code></td><td>For Codex: the latest release's version, from GitHub, at most once a day, so a session start can say when a newer one is out.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Saves what a session was about, in your words (the summary skill).</td></tr>
 <tr><td><code>statusline [--install|--uninstall] [--codex]</code></td><td>Today's hours and this cycle's unbilled amount in Claude Code's status line, or with <code>--codex</code> in Codex's. See <a href="#statusline">Status line</a>.</td></tr>
 <tr><td><code>key [--use &lt;code&gt;] [--save [file]] [--new]</code></td><td>Shows your record key's recovery code, uses it on another computer, saves it to a file only you can read, or starts over with a new key.</td></tr>

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up Workstub on this computer, step by step - sign in, say who this folder's work is for, bring in past sessions, add today's hours to the status line. Use when the session-start note offers Workstub setup and the user agrees, when the user asks to set up, connect or sign in to Workstub, or runs /workstub:setup.
+description: Set up Workstub on this computer, step by step - sign in, say who this folder's work is for, bring in past sessions, add today's hours to the status line, keep it updated. Use when the session-start note offers Workstub setup and the user agrees, when the user asks to set up, connect or sign in to Workstub, or runs /workstub:setup.
 ---
 
 Set Workstub up with the user, one short step at a time, in plain words. Each step can be skipped;
@@ -45,7 +45,13 @@ helper's binary and checks it; that can take a few seconds.
      lines, put back exactly by `statusline --uninstall --codex`) and that while it's on, Codex
      shows it instead of its built-in footer items. They restart Codex to see it.
 
-5. **Done.** Run `setup --done`, so Workstub stops offering setup. If the user stopped partway,
+5. **Updates (optional, Claude Code only).** Ask "Keep Workstub updated automatically?" On yes, run
+   `autoupdate --on`: it turns on auto-update for the workstub marketplace in
+   `~/.claude/settings.json` (backed up first; the rest of the file is kept). If it says the file
+   isn't valid JSON, tell the user and move on. In Codex, skip this step: Codex can't update
+   plugins by itself, so Workstub mentions new releases when a session starts.
+
+6. **Done.** Run `setup --done`, so Workstub stops offering setup. If the user stopped partway,
    don't run it: setup is offered again when the next session starts. Then sum up in one or two
    lines what is set up, and that they can ask any time to import past sessions, see their hours,
    or make a timesheet or invoice.

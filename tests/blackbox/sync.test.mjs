@@ -1,6 +1,7 @@
 // Syncing races: an older copy of a session sent late (another computer with part of it, or a
 // sync that read it before another sent more) never replaces the account's newer copy, and two
-// syncs on one computer never run at once.
+// syncs on one computer never run at once. And Codex's note about a newer release, found by a
+// background check.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -78,4 +79,25 @@ test("two syncs at once on one computer run one after the other; a lock left by 
   assert.match(r.out, /Sent 1 session/, r.out);
   assert.equal(existsSync(lock), false);
   assert.equal((await accountApi(server, u)("GET", "/v1/settings")).status, 200);
+});
+
+// Codex can't update plugins itself: a signed-in computer looks up the latest release in the
+// background at most once a day (started by the hook, which only reads what was found), and the
+// next session start tells the agent how to update.
+test("Codex: a newer release is found in the background and the next session start says how to update", async () => {
+  await server.fake("/fake/release?set=v99.0.0");
+  try {
+    const u = user(server);
+    await signIn(server, u, "codex-update@example.com");
+    const cache = join(u.env.WORKSTUB_HOME, "latest-release.txt");
+    const start = (id) => u.hook("codex", { session_id: id, cwd: u.work("w"), hook_event_name: "SessionStart", source: "startup" }).stdout;
+    assert.doesNotMatch(start("c1"), /newer Workstub/, "nothing known yet");
+    for (let i = 0; i < 100 && !existsSync(cache); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 50 && readFileSync(cache, "utf8") === ""; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(readFileSync(cache, "utf8"), "99.0.0\n");
+    const said = JSON.parse(start("c2")).hookSpecificOutput.additionalContext;
+    assert.match(said, /A newer Workstub plugin is out \(99\.0\.0\)/);
+    assert.match(said, /codex plugin marketplace upgrade workstub, then codex plugin add workstub@workstub/);
+    assert.doesNotMatch(u.hook("claude-code", { session_id: "c3", cwd: u.work("w"), hook_event_name: "SessionStart", source: "startup" }).stdout, /newer Workstub/);
+  } finally { await server.fake("/fake/release?set=v0.0.1"); }
 });
