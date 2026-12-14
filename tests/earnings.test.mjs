@@ -43,7 +43,7 @@ test("per client and currency: today and the cycle, recorded vs billable vs unbi
   assert.equal(r.today, "2026-12-13");
   const a = r.clients.find((c) => c.client === "Alderbrook");
   assert.deepEqual(a.today, { recorded: 2.1, billable: 2.5, amount: 250 });
-  assert.deepEqual(a.cycle, { kind: "month", from: "2026-12-01", to: "2026-12-31", recorded: 7.6, billable: 8, unbilled: { hours: 2.5, amount: 250 }, invoiced: { count: 1, amount: 550 } });
+  assert.deepEqual(a.cycle, { kind: "month", from: "2026-12-01", to: "2026-12-31", recorded: 7.6, billable: 8, manual: 1, unbilled: { hours: 2.5, amount: 250 }, invoiced: { count: 1, amount: 550 } });
   assert.equal(a.currency, "CAD");
   assert.equal(a.rate, 100);
 
@@ -51,7 +51,7 @@ test("per client and currency: today and the cycle, recorded vs billable vs unbi
   assert.equal(b.currency, "USD");
   assert.deepEqual(b.today, { recorded: 1, billable: 1.25, amount: 100 });
   // A timesheet only (no number) isn't an invoice: its work is still unbilled.
-  assert.deepEqual(b.cycle, { kind: "week", from: "2026-12-07", to: "2026-12-13", recorded: 3, billable: 3.25, unbilled: { hours: 3.25, amount: 260 }, invoiced: { count: 0, amount: 0 } });
+  assert.deepEqual(b.cycle, { kind: "week", from: "2026-12-07", to: "2026-12-13", recorded: 3, billable: 3.25, manual: 0, unbilled: { hours: 3.25, amount: 260 }, invoiced: { count: 0, amount: 0 } });
 
   const c = r.clients.find((c) => c.client === "Cedar");
   assert.deepEqual(c.today, { recorded: 2, billable: 2, amount: null });
@@ -59,8 +59,8 @@ test("per client and currency: today and the cycle, recorded vs billable vs unbi
   assert.equal(c.cycle.invoiced.amount, null);
 
   assert.deepEqual(r.totals, [
-    { currency: "CAD", today: { recorded: 4.1, billable: 4.5, amount: 250 }, cycle: { recorded: 9.6, billable: 10, unbilled: 250, invoiced: 550 } },
-    { currency: "USD", today: { recorded: 1, billable: 1.25, amount: 100 }, cycle: { recorded: 3, billable: 3.25, unbilled: 260, invoiced: 0 } },
+    { currency: "CAD", today: { recorded: 4.1, billable: 4.5, amount: 250 }, cycle: { recorded: 9.6, billable: 10, manual: 1, unbilled: 250, invoiced: 550 } },
+    { currency: "USD", today: { recorded: 1, billable: 1.25, amount: 100 }, cycle: { recorded: 3, billable: 3.25, manual: 0, unbilled: 260, invoiced: 0 } },
   ]);
   assert.deepEqual(r.unassigned, { today: 0.75 });
 });
@@ -74,5 +74,43 @@ test("hidden: amounts become null and say so; hours stay", () => {
 });
 
 test("no clients, no work: empty lists", () => {
-  assert.deepEqual(earnings({ entries: [], clients: {}, settings: {}, documents: [], now }), { today: "2026-12-13", hidden: false, clients: [], totals: [], unassigned: { today: 0 } });
+  assert.deepEqual(earnings({ entries: [], clients: {}, settings: {}, documents: [], now }), { today: "2026-12-13", period: "current", hidden: false, clients: [], totals: [], days: [], unassigned: { today: 0 } });
+});
+
+// The Overview reads these: what was added by hand kept apart from what the recorder saw (manual
+// work is never recorded evidence), each client's billing status, and the period's billable hours
+// per day for its chart.
+test("billable hours split into recorded work and work added by hand; a status per client; hours per day", () => {
+  const clients = { A: { rate: 100 }, B: { rate: 50 }, C: { rate: 10 }, D: {} };
+  const entries = [
+    rec("a1", "A", "2026-12-02", 1, 1.25),
+    man("a2", "A", "2026-12-02", 8),
+    man("a3", "A", "2026-12-04", 2, { billable: false }),
+    rec("b1", "B", "2026-12-03", 2, 2),
+    man("d1", "D", "2026-12-13", 3),
+  ];
+  const documents = [{ client: "B", from: "2026-12-01", to: "2026-12-03", number: "1", entries: ["b1"], subtotal: 100 }];
+  const r = earnings({ entries, clients, settings: {}, documents, now });
+  const by = Object.fromEntries(r.clients.map((c) => [c.client, c]));
+  assert.deepEqual([by.A.cycle.billable, by.A.cycle.manual, by.A.cycle.recorded], [9.25, 8, 1], "8 h added by hand are billable but not recorded");
+  assert.deepEqual([by.A.status, by.B.status, by.C.status, by.D.status], ["ready", "invoiced", "none", "ready"]);
+  assert.equal(by.D.cycle.unbilled.amount, null, "no rate: hours to bill, no amount");
+  assert.equal(r.totals[0].cycle.manual, 11);
+  assert.equal(r.days.length, 13, "Dec 1 to today");
+  assert.deepEqual(r.days[1], { date: "2026-12-02", recorded: 1.25, manual: 8 }, "billable hours, by where they came from");
+  assert.deepEqual(r.days.at(-1), { date: "2026-12-13", recorded: 0, manual: 3 });
+  assert.ok(!JSON.stringify(r).match(/NaN|Infinity/));
+});
+
+test("the previous cycle: each client's cycle before this one, whole, with what is still unbilled in it", () => {
+  const clients = { A: { rate: 100 }, W: { rate: 10, currency: "USD", schedule: { invoice: "week" } } };
+  const entries = [rec("a0", "A", "2026-11-03", 2, 2), rec("a1", "A", "2026-11-30", 1, 1), rec("a2", "A", "2026-12-02", 1, 1), rec("w1", "W", "2026-12-01", 1, 1), rec("w2", "W", "2026-12-08", 1, 1)];
+  const documents = [{ client: "A", from: "2026-11-01", to: "2026-11-15", number: "7", entries: ["a0"], subtotal: 200 }];
+  const r = earnings({ entries, clients, settings: {}, documents, now, period: "previous" });
+  const by = Object.fromEntries(r.clients.map((c) => [c.client, c]));
+  assert.deepEqual([by.A.cycle.from, by.A.cycle.to, by.A.cycle.billable, by.A.cycle.unbilled.hours, by.A.status], ["2026-11-01", "2026-11-30", 3, 1, "ready"]);
+  assert.deepEqual([by.W.cycle.from, by.W.cycle.to, by.W.cycle.billable], ["2026-11-30", "2026-12-06", 1]);
+  assert.equal(r.period, "previous");
+  assert.deepEqual([r.days[0].date, r.days.at(-1).date], ["2026-11-01", "2026-12-06"], "the days the cycles cover");
+  assert.equal(r.today, "2026-12-13", "today stays today");
 });
