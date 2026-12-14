@@ -1,0 +1,359 @@
+# MCP server
+
+The hosted MCP server at `https://workstub.dev/mcp` gives an agent the account's clients, entries,
+earnings, settings, chat backups and documents. It works on every account, free or
+Professional. Each tool calls the [/v1 API](api.md) on the signed-in account and returns its body.
+
+## Connect
+
+The Claude Code and Codex plugins already include it. In Claude Code, run `/mcp` and choose
+`workstub` to sign in.
+
+Other clients need remote MCP (Streamable HTTP) with OAuth. For example:
+
+```sh
+claude mcp add --transport http workstub https://workstub.dev/mcp
+```
+
+The client opens a browser page. Sign in with Google or a 6-digit code sent by email. There is no
+key to copy.
+
+## Transport
+
+| | |
+|---|---|
+| URL | `https://workstub.dev/mcp` |
+| Transport | Streamable HTTP, stateless: no session id, nothing kept between requests |
+| Methods | `POST` only. `GET` answers `405` with a JSON-RPC error. |
+| Responses | JSON (`application/json`), not SSE |
+| Server name | `workstub`, version `1.0.0` |
+| Server instructions | "Dates are YYYY-MM-DD in the account's time zone." |
+
+## Authentication
+
+OAuth 2.1 with dynamic client registration (RFC 7591) and PKCE (S256 only). Only access tokens
+issued by `/oauth/token` work on `/mcp`. API keys (`wsk_…`) and site sessions don't.
+
+A request without a valid token gets `401` and:
+
+```
+WWW-Authenticate: Bearer resource_metadata="https://workstub.dev/.well-known/oauth-protected-resource"
+```
+
+An expired or unknown token adds `error="invalid_token"`.
+
+### Endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` (also `/mcp` suffix) | Resource metadata: `resource` is `https://workstub.dev/mcp`, `authorization_servers` is `["https://workstub.dev"]` |
+| `GET /.well-known/oauth-authorization-server` (also `/mcp` suffix) | Authorization server metadata |
+| `POST /oauth/register` | Dynamic client registration |
+| `GET /oauth/authorize` | Sign-in page |
+| `POST /oauth/token` | `authorization_code` and `refresh_token` grants |
+
+### Authorization server metadata
+
+| Field | Value |
+|---|---|
+| `issuer` | `https://workstub.dev` |
+| `response_types_supported` | `["code"]` |
+| `response_modes_supported` | `["query"]` |
+| `grant_types_supported` | `["authorization_code", "refresh_token"]` |
+| `code_challenge_methods_supported` | `["S256"]` |
+| `token_endpoint_auth_methods_supported` | `["none", "client_secret_post", "client_secret_basic"]` |
+| `authorization_response_iss_parameter_supported` | `true` |
+
+No scopes are defined.
+
+### Registration
+
+- `redirect_uris`: 1 to 10. Each must be `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`,
+  with no fragment or credentials.
+- `grant_types` must include `authorization_code`. `response_types` must include `code`.
+- `token_endpoint_auth_method`: `none` (default), `client_secret_post` or `client_secret_basic`. A
+  `client_secret` is returned for the last two.
+- `client_name` (optional, up to 100 characters) is shown on the sign-in page.
+- Answers `201`. A registration lasts 365 days and is extended each time the client uses the token
+  endpoint.
+- Limited to 200 registrations a day per IP address.
+
+### Authorization
+
+- `response_type=code`, `code_challenge`, `code_challenge_method=S256` are required. `state` is
+  returned.
+- `redirect_uri` is required when the client registered more than one.
+- `resource`, if sent, must be `https://workstub.dev/mcp`.
+- The redirect carries `code`, `state` and `iss`.
+
+### Lifetimes
+
+| Item | Lifetime |
+|---|---|
+| Sign-in page | 15 minutes |
+| Emailed code | 15 minutes, 5 tries |
+| Authorization code | 5 minutes, single use |
+| Access token | 1 hour (`expires_in: 3600`) |
+| Refresh token | 90 days, single use, rotated on each refresh |
+
+Deleting the account stops its access tokens at once. Refresh tokens issued before the deletion
+are refused (`invalid_grant`).
+
+## Limits
+
+- 2000 requests a day per account, shared with the /v1 API and sync. The day starts at 00:00 UTC.
+  Each tool call counts once per /v1 call it makes. `initialize` and `tools/list` don't count.
+- Over the limit, the tool call returns an error: "Too many attempts. Try again later."
+- `make_documents` with `send`: at most 50 emails a day per account.
+
+## Results and errors
+
+- A result's first content item is `text`: the /v1 response body as JSON.
+- `preview_documents` with `files` and `make_documents` add one `resource` item per file:
+  `mimeType` and `blob` (base64).
+- A failed call returns `isError: true` with the /v1 error message as its text.
+- Dates are `YYYY-MM-DD` in the account's time zone (see [api.md](api.md#dates-and-times)).
+
+## Tools
+
+Annotations:
+
+| Label | Annotations |
+|---|---|
+| read | `readOnlyHint: true`, `openWorldHint: false` |
+| write | `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: false` |
+| destructive | write with `destructiveHint: true` |
+
+| Tool | Annotations | Plan | Calls |
+|---|---|---|---|
+| `list_clients` | read | any | `GET /v1/clients` |
+| `update_client` | write | any | `PUT /v1/clients/<name>` |
+| `get_settings` | read | any | `GET /v1/settings` |
+| `update_settings` | write | any | `PATCH /v1/settings` |
+| `list_entries` | read | any | `GET /v1/entries` |
+| `update_entry` | write | any | `PATCH /v1/entries/<key>` |
+| `add_entry` | write | any | `POST /v1/entries` |
+| `delete_entry` | destructive | any | `DELETE /v1/entries/<key>` |
+| `earnings` | read | any | `GET /v1/earnings` |
+| `list_chats` | read | any | `GET /v1/chats` |
+| `delete_chat` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats/<session>` |
+| `delete_all_chats` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats` |
+| `preview_documents` | read | any | `POST /v1/documents` with `preview` |
+| `make_documents` | write, `openWorldHint: true` | Professional | `POST /v1/documents` |
+
+Inputs marked "nullable" accept `null` to clear the field. Optional inputs left out are not changed.
+The /v1 API checks every value again; see [api.md](api.md) for its rules.
+
+### list_clients
+
+Your clients. No inputs.
+
+Returns `{ "clients": [ { "name", ...fields } ] }`.
+
+### update_client
+
+Adds a client or changes the fields given.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `name` | string | yes | 1 to 80 characters, no `/` or `\` |
+| `email` | string | no, nullable | email address, up to 200; client copies go here |
+| `cc` | string[] | no, nullable | up to 5 email addresses |
+| `contact` | string | no, nullable | up to 120 ("Attn") |
+| `address` | string | no, nullable | up to 400 |
+| `taxId` | string | no, nullable | up to 60 |
+| `notes` | string | no, nullable | up to 1000; replaces your settings' notes on this client's invoices |
+| `rate` | number | no, nullable | 0 or more (API: at most 1,000,000) |
+| `currency` | string | no, nullable | 3 capital letters, like `CAD` |
+| `paymentTermsDays` | integer | no, nullable | 0 to 365 |
+| `locale` | string | no, nullable | like `fr-CA`, `es-MX`, `en-US`; documents in en, fr or es |
+| `taxes` | `{name, rate, number?}[]` | no, nullable | up to 5; `rate` in percent |
+| `sendToClient` | boolean | no | |
+
+Returns the client: `{ "name", ...fields }`. The delivery `schedule` can't be set here; use
+`PUT /v1/clients/<name>` or the app.
+
+### get_settings
+
+Your business details. No inputs. Returns the settings object (see `GET /v1/settings`).
+
+### update_settings
+
+Changes business details.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `name` | string | no, nullable | up to 120 |
+| `address` | string | no, nullable | up to 400 |
+| `email` | string | no, nullable | up to 200 |
+| `phone` | string | no, nullable | up to 60 |
+| `notes` | string | no, nullable | up to 1000 |
+| `locale` | string | no, nullable | like `en-CA` or `fr`; the default for clients without one |
+| `currency` | string | no, nullable | 3 capital letters |
+| `paymentTermsDays` | integer | no, nullable | 0 to 365 |
+| `taxes` | `{name, rate, number?}[]` | no, nullable | up to 5 |
+| `taxIds` | `{name, number}[]` | no, nullable | up to 5 |
+
+Returns the settings object. `keepChats` and `hideAmounts` can't be set here; use
+`PATCH /v1/settings` or the app.
+
+### list_entries
+
+Work entries in a date range, with your changes applied.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `from` | string | yes | `YYYY-MM-DD` |
+| `to` | string | yes | `YYYY-MM-DD` |
+| `client` | string | no | a client's name, or `none` for unassigned work |
+
+Returns `{ "entries": [...] }`. Each entry has a `key` for `update_entry` and `delete_entry`, and
+`client`: a name, `false` (not client work) or `null` (unassigned), with `clientHow`: `"you"`,
+`"auto"` or `null`. Entry fields are in [api.md](api.md#entries).
+
+### update_entry
+
+Changes an entry's billed hours, description, billable flag or client.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `key` | string | yes | from `list_entries` |
+| `hours` | number | no, nullable | 0 to 24 |
+| `description` | string | no, nullable | up to 2000 |
+| `billable` | boolean | no, nullable | |
+| `client` | string or `false` | no, nullable | see below |
+
+Recorded work: `null` on `hours`, `description` or `billable` goes back to what was recorded.
+`client` applies to the whole session, every day of it: a client's name, `false` for not client
+work, `null` to forget the choice. Work added by hand: `client` is a client's name.
+
+Returns the entry.
+
+### add_entry
+
+Adds work by hand for a client.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `client` | string | yes | an existing client |
+| `date` | string | yes | `YYYY-MM-DD` |
+| `hours` | number | yes | 0 to 24 |
+| `description` | string | yes | up to 2000 |
+
+Returns the new entry, with a key like `m_3f9a2c1b7d4e`.
+
+### delete_entry
+
+Deletes an entry added by hand. Recorded work can't be deleted: the call fails with "recorded work
+can't be deleted; set billable: false to keep it off invoices".
+
+| Input | Type | Required |
+|---|---|---|
+| `key` | string | yes |
+
+Returns `{ "deleted": "<key>" }`.
+
+### earnings
+
+Today's and this billing cycle's work per client and currency: recorded, billable, unbilled and
+invoiced. Amounts are `null` for clients without a rate, and for all when `hideAmounts` is on.
+
+| Input | Type | Required |
+|---|---|---|
+| `client` | string | no |
+
+Returns the `GET /v1/earnings` body.
+
+### list_chats
+
+The chat backups kept on the account (the `keepChats` setting). No inputs.
+
+Returns `{ "chats": [ { "session", "client", "date", "bytes" } ] }`, newest first.
+
+### delete_chat
+
+Deletes one chat backup, now and for good. No computer sends it again.
+
+| Input | Type | Required |
+|---|---|---|
+| `session` | string | yes, from `list_chats` |
+| `confirm` | boolean | no |
+
+Without `confirm: true`, nothing is deleted. The tool returns the chat and asks for confirmation:
+
+```json
+{ "confirm": "Nothing was deleted. Ask the user to confirm deleting this chat backup (it can't be undone), then call delete_chat again with confirm: true.",
+  "chat": { "session": "claude-code-abc-123", "client": "Northwind", "date": "2026-12-08", "bytes": 48213 } }
+```
+
+With `confirm: true`, returns `{ "deleted": "<session>" }`. An unknown session fails with "No such
+chat."
+
+### delete_all_chats
+
+Deletes every chat backup, now and for good. With `keepChats` on, only new sessions' chats are
+kept after this.
+
+| Input | Type | Required |
+|---|---|---|
+| `confirm` | boolean | no |
+
+Without `confirm: true`, nothing is deleted:
+
+```json
+{ "confirm": "Nothing was deleted. Ask the user to confirm deleting all 3 chat backups (it can't be undone), then call delete_all_chats again with confirm: true.", "count": 3 }
+```
+
+With `confirm: true`, returns `{ "deleted": <count> }`.
+
+### preview_documents
+
+The lines and totals the documents would have. Nothing is saved or numbered. Free on every account.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `client` | string | yes | |
+| `from` | string | yes | `YYYY-MM-DD` |
+| `to` | string | yes | `YYYY-MM-DD`, not before `from` |
+| `exclude` | string[] | no | entry keys to leave out |
+| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `files` | boolean | no | also return each document as a PDF |
+
+Returns the summary: `{ "preview": true, "client", "from", "to", "currency", "entries", "excluded",
+"hours", "subtotal", "taxes", "total", "lines" }`. With `files: true`, `lines` is left out and each
+document comes as a PDF resource (`workstub://previews/<name>`). Preview PDFs are marked PREVIEW on
+every page, carry no proof and no number, and are not valid documents.
+
+### make_documents
+
+Makes the timesheet (.xlsx), work report (PDF) and invoice (PDF) with Workstub's proof. Invoices
+get the next number. Needs Workstub Professional.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `client` | string | yes | |
+| `from` | string | yes | `YYYY-MM-DD` |
+| `to` | string | yes | `YYYY-MM-DD`, not before `from` |
+| `exclude` | string[] | no | entry keys to leave out |
+| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `send` | `"me"` or `"client"` | no | also email them |
+
+`send: "me"` emails the account's address. `send: "client"` emails the client's address, copied to
+its `cc` list and the account, in the client's locale. The tool description tells the agent to
+confirm recipients with the user first.
+
+Returns the `document` record as text (see `GET /v1/documents`), then one resource per file at
+`workstub://documents/<id>/<name>`: the `.xlsx`, the PDFs, and the invoice's `.json` (used by
+`workstub verify`).
+
+Without Professional the call fails with the upgrade message, meant to be shown to the user as is:
+
+```
+acme · December 2026 — 12.5 billable hours · $1,250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice, timesheet and work report from 6 recorded sessions. Your records stay yours. → https://checkout.stripe.com/…
+```
+
+Other failures: no such client; no work in the range; no billable work for an invoice; no business
+name (for an invoice); the client has no email (`send: "client"`); more than 50 sends today.
+
+The proof shows a document is unchanged since it was signed and timestamped. It does not show the
+work was correct, the hours were justified, or that all work was recorded.

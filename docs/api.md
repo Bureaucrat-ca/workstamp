@@ -1,0 +1,497 @@
+# API
+
+The /v1 HTTP API works on every account, free or Professional. It reads and changes the account's
+settings, clients, entries, earnings, chat backups and documents. The app, the
+[MCP server](mcp.md) and the plugin use the same router (`lib/api.mjs`).
+
+Base URL: `https://workstub.dev/v1`
+
+JSON in, JSON out. Send `Content-Type: application/json` with a body.
+
+## Authentication
+
+Send a token as a Bearer header:
+
+```
+Authorization: Bearer wsk_3f9a2c1b7d4e_Xq2…
+```
+
+| Token | How you get it | Lifetime |
+|---|---|---|
+| API key `wsk_<12 hex>_<secret>` | Account page (workstub.dev/account), or `POST /api/apikeys` | Until deleted |
+| Session token | Signing in on the site, or `POST /api/login` then `POST /api/login/verify` | 90 days |
+| MCP access token | The MCP server's OAuth sign-in ([mcp.md](mcp.md#authentication)) | 1 hour |
+| Plan token | `GET /api/plan` (Professional) | The plan's period plus 3 days |
+
+Use an API key for scripts. The secret is shown once; only its hash is kept.
+
+### API keys
+
+These endpoints need a session token. An API key can't make or list keys.
+
+| Method and path | Body | Response |
+|---|---|---|
+| `GET /api/apikeys` | | `{ "keys": [ { "id", "name", "created" } ] }` |
+| `POST /api/apikeys` | `{ "name"? }` (up to 60 characters, default "API key") | `{ "id", "name", "created", "key" }` |
+| `DELETE /api/apikeys/<id>` | | `{ "deleted": "<id>" }`, or `404` |
+
+At most 10 keys per account (`400` "You have 10 keys already. Delete one first."). A deleted key
+stops working at once.
+
+### Session token by email code
+
+| Method and path | Body | Response |
+|---|---|---|
+| `POST /api/login` | `{ "email" }` | `{ "sent": true }`; emails a 6-digit code, valid 15 minutes |
+| `POST /api/login/verify` | `{ "email", "code" }` | `{ "session" }` |
+
+Limits: 5 codes an hour per address, 20 an hour per IP address, 5 wrong tries per code.
+
+## Limits
+
+| Limit | Value | Error |
+|---|---|---|
+| Requests | 2000 a day per account, shared by /v1, the MCP server and sync; the day starts at 00:00 UTC | `429` |
+| Request body | 5 MB | `413` "Too large." |
+| Documents sent by email (`send`) | 50 a day per account | `429` |
+| Account record (settings, clients, edits, manual entries, documents list) | about 350 KB of JSON | `400` "This account's settings are too large." |
+| Encrypted records (uploaded by sync, not /v1) | 1 GB per account | `413` on sync |
+| Kept documents list | newest 500 | |
+
+## Errors
+
+Every error is `{ "error": "<message>" }`.
+
+| Status | When |
+|---|---|
+| `400` | Bad input: unknown field, wrong type, value out of range, invalid JSON. The message names the field. |
+| `401` | No token, invalid or expired token, invalid API key, or the account was deleted |
+| `402` | `POST /v1/documents` without Workstub Professional (not for previews) |
+| `404` | No such client, entry, chat or endpoint |
+| `409` | Not allowed in this state (see each endpoint) |
+| `413` | Request body over 5 MB |
+| `429` | "Too many attempts. Try again later." |
+| `500` | "Something went wrong on our side." |
+
+## Dates and times
+
+- Dates are `YYYY-MM-DD`. Ranges include both ends.
+- Days are in the account's time zone: the zone of the computer that last synced its settings.
+  Without one, the server's zone (UTC).
+- Timestamps (`made`, `start`, `end`, `sent.at`, `created`) are ISO 8601 in UTC.
+- Hours are decimal hours. Money is a number in the client's currency (`subtotal`, `total`,
+  `amount`).
+- Path segments (client names, entry keys, sessions) must be URL-encoded. Entry keys contain `|`
+  (`%7C`).
+
+## Settings
+
+### GET /v1/settings
+
+Your business details.
+
+```json
+{
+  "name": "Lena Ortiz",
+  "address": "100 Main St\nToronto ON M5V 1A1",
+  "email": "lena@example.com",
+  "phone": "+1 416 555 0100",
+  "taxIds": [{ "name": "GST/HST", "number": "123456789RT0001" }],
+  "currency": "CAD",
+  "paymentTermsDays": 30,
+  "taxes": [{ "name": "HST", "rate": 13, "number": "123456789RT0001" }],
+  "notes": "Thank you.",
+  "locale": "en-CA",
+  "keepChats": false,
+  "hideAmounts": false
+}
+```
+
+Only fields that were set are present.
+
+### PATCH /v1/settings
+
+Sets the fields given; `null` clears one. Returns the settings.
+
+| Field | Type | Rules |
+|---|---|---|
+| `name` | string | up to 120; needed before making an invoice |
+| `address` | string | up to 400 |
+| `email` | string | up to 200 |
+| `phone` | string | up to 60 |
+| `taxIds` | `{name, number}[]` | up to 5; name up to 40, number up to 60 |
+| `currency` | string | 3 capital letters, like `CAD`; default `CAD` |
+| `paymentTermsDays` | number | 0 to 365 |
+| `taxes` | `{name, rate, number?}[]` | up to 5; name up to 40, rate 0 to 100 (percent), number up to 60 |
+| `notes` | string | up to 1000; shown on invoices |
+| `locale` | string | like `en-CA`, `fr-CA`, `es-MX`, `fr` |
+| `keepChats` | boolean | Professional's sync also keeps each session's chat, encrypted. `false` stops new uploads. |
+| `hideAmounts` | boolean | money shows as `••••` in the app and status line, and is `null` in `/v1/earnings` |
+
+## Clients
+
+### GET /v1/clients
+
+```json
+{ "clients": [ { "name": "Northwind", "rate": 110, "currency": "CAD", "email": "billing@northwind.test" } ] }
+```
+
+### GET /v1/clients/&lt;name&gt;
+
+One client, or `404`.
+
+### PUT /v1/clients/&lt;name&gt;
+
+Creates the client or sets the fields given; `null` clears one. The name is 1 to 80 characters,
+without `/` or `\`. Returns the client.
+
+| Field | Type | Rules |
+|---|---|---|
+| `email` | string | an email address, up to 200; the billing address for client copies |
+| `cc` | string[] | up to 5 email addresses |
+| `contact` | string | up to 120 ("Attn") |
+| `rate` | number | 0 to 1,000,000 per hour; without one, amounts are `null` |
+| `currency` | string | 3 capital letters; default: your settings' |
+| `address` | string | up to 400 |
+| `taxId` | string | up to 60 |
+| `taxes` | `{name, rate, number?}[]` | up to 5; replaces your default taxes for this client |
+| `schedule` | object | keys `timesheet`, `report`, `invoice`; values `week`, `2weeks`, `month`, `off` |
+| `sendToClient` | boolean | scheduled client copies (Professional) |
+| `paymentTermsDays` | number | 0 to 365; overrides your settings' |
+| `notes` | string | up to 1000; on this client's invoices instead of yours |
+| `locale` | string | like `fr-CA`: the documents' language (en, fr, es) and formatting |
+
+```json
+{
+  "name": "Boreal",
+  "rate": 100,
+  "currency": "CAD",
+  "email": "factures@boreal.test",
+  "cc": ["compta@boreal.test"],
+  "contact": "Élise Tremblay",
+  "paymentTermsDays": 45,
+  "notes": "Bon de commande 4471",
+  "locale": "fr-CA",
+  "schedule": { "invoice": "month" }
+}
+```
+
+### DELETE /v1/clients/&lt;name&gt;
+
+Returns `{ "deleted": "<name>" }`, or `404`. Its entries stay in the record.
+
+## Entries
+
+An entry is one piece of work on one day.
+
+| Kind | Key | Source |
+|---|---|---|
+| `recorded` | `<session>\|<date>`, like `claude-code-abc-123\|2026-12-08` | the plugin's recorder, synced |
+| `manual` | `m_<12 hex>` | added by hand through the API, MCP or app |
+
+Recorded entries can't be created through the API, and are never deleted. Your edits sit beside
+what was recorded.
+
+### GET /v1/entries
+
+| Query | Required | |
+|---|---|---|
+| `from` | yes | `YYYY-MM-DD` |
+| `to` | yes | `YYYY-MM-DD` |
+| `client` | no | a client's name, or `none` for unassigned work |
+
+Returns `{ "entries": [...] }`, sorted by date and start. All entries in the range are returned;
+there is no paging.
+
+```json
+{
+  "entries": [
+    {
+      "key": "claude-code-abc-123|2026-12-08",
+      "kind": "recorded",
+      "client": "Northwind",
+      "clientHow": "you",
+      "place": "9f2c4e1a7b3d5c80",
+      "date": "2026-12-08",
+      "start": "2026-12-08T15:00:00.000Z",
+      "end": "2026-12-08T17:02:10.000Z",
+      "session": "claude-code-abc-123",
+      "short": "s_4be1c2",
+      "agent": "claude-code",
+      "recorded": 1.92,
+      "hours": 2,
+      "description": "Fixed duplicate charges on retry",
+      "billable": true,
+      "edited": [],
+      "files": 4,
+      "head": "5d1e…c07a",
+      "device": "6f1c2b9e-0d4a-4c1e-9b7a-2f5d8e3a1c44",
+      "receipt": "eyJ…",
+      "overlaps": []
+    },
+    {
+      "key": "m_3f9a2c1b7d4e",
+      "kind": "manual",
+      "client": "Northwind",
+      "clientHow": "you",
+      "date": "2026-12-08",
+      "start": "2026-12-08T00:00:00",
+      "recorded": null,
+      "hours": 0.5,
+      "description": "Call with Northwind",
+      "billable": true,
+      "edited": [],
+      "overlaps": []
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `client` | a name, `false` (not client work) or `null` (unassigned) |
+| `clientHow` | `"you"` (your choice), `"auto"` (the one choice made for its place) or `null` |
+| `place` | a hash of the folder it ran in, never the folder |
+| `recorded` | hours recorded (active time); `null` for manual entries |
+| `hours` | hours billed: your edit, else `recorded` rounded to the quarter hour |
+| `edited` | which fields you changed |
+| `overlaps` | short ids of other recorded sessions that ran at the same time that day |
+| `imported` | `true` when rebuilt from an agent's transcript by `import` |
+
+### POST /v1/entries
+
+Adds work by hand.
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `client` | string | yes | an existing client (`404` otherwise) |
+| `date` | string | yes | `YYYY-MM-DD` |
+| `hours` | number | yes | 0 to 24 |
+| `description` | string | no | up to 2000 |
+| `billable` | boolean | no | default `true` |
+
+Returns the new entry. Each call adds a new entry: there is no idempotency key.
+
+### PATCH /v1/entries/&lt;key&gt;
+
+Recorded entries:
+
+| Field | Type | |
+|---|---|---|
+| `hours` | number or `null` | 0 to 24; `null` goes back to the recorded hours |
+| `description` | string or `null` | up to 2000; `null` goes back to the recorded summary |
+| `billable` | boolean or `null` | `false` keeps it off invoices |
+| `client` | string, `false` or `null` | for the whole session, every day of it; `null` forgets your choice |
+
+Manual entries: any of `client`, `date`, `hours`, `description`, `billable`.
+
+Returns the entry. `404` if the entry or client doesn't exist.
+
+### DELETE /v1/entries/&lt;key&gt;
+
+Manual entries only. Returns `{ "deleted": "<key>" }`. A recorded entry answers `409` "recorded
+work can't be deleted; set billable: false to keep it off invoices".
+
+## Earnings
+
+### GET /v1/earnings
+
+| Query | |
+|---|---|
+| `client` | only this client (`404` if unknown) |
+| `hide` | `1`: amounts are `null` |
+
+Today's and this billing cycle's work per client and currency. The cycle is the client's invoice
+period (`week`, `2weeks` or `month`; the calendar month when invoices are off). Amounts are `null`
+for clients without a rate, and for all when `hideAmounts` is on. Amounts are never added across
+currencies.
+
+```json
+{
+  "today": "2026-12-15",
+  "hidden": false,
+  "clients": [
+    {
+      "client": "Northwind",
+      "currency": "CAD",
+      "rate": 100,
+      "today": { "recorded": 2.37, "billable": 2.5, "amount": 250 },
+      "cycle": {
+        "kind": "month", "from": "2026-12-01", "to": "2026-12-31",
+        "recorded": 30.12, "billable": 31.5,
+        "unbilled": { "hours": 31.5, "amount": 3150 },
+        "invoiced": { "count": 0, "amount": 0 }
+      }
+    }
+  ],
+  "totals": [
+    {
+      "currency": "CAD",
+      "today": { "recorded": 2.37, "billable": 2.5, "amount": 250 },
+      "cycle": { "recorded": 30.12, "billable": 31.5, "unbilled": 3150, "invoiced": 0 }
+    }
+  ],
+  "unassigned": { "today": 0.75 }
+}
+```
+
+## Documents
+
+### POST /v1/documents
+
+Makes or previews a timesheet (.xlsx), work report (PDF) and invoice (PDF) for a client and range.
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `client` | string | yes | an existing client |
+| `from` | string | yes | `YYYY-MM-DD` |
+| `to` | string | yes | `YYYY-MM-DD`, not before `from` |
+| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `exclude` | string[] | no | entry keys to leave out |
+| `preview` | `true` or `"files"` | no | see below; free on every account |
+| `send` | `"me"` or `"client"` | no | also email them; not with `preview` |
+
+Only entries with `billable: true` and hours above 0 are invoiced. The timesheet and report list
+every entry in the range.
+
+#### Preview
+
+`preview: true` returns the lines and totals. Nothing is saved or numbered.
+
+```json
+{
+  "preview": true,
+  "client": "Northwind",
+  "from": "2026-12-01",
+  "to": "2026-12-31",
+  "currency": "CAD",
+  "entries": ["claude-code-abc-123|2026-12-08", "m_3f9a2c1b7d4e"],
+  "excluded": [],
+  "hours": 2.5,
+  "subtotal": 250,
+  "taxes": [{ "name": "HST", "rate": 13, "amount": 32.5 }],
+  "total": 282.5,
+  "lines": [ { "key": "claude-code-abc-123|2026-12-08", "...": "entry fields" } ]
+}
+```
+
+`preview: "files"` returns the same summary without `lines`, plus `files`: each document as a PDF
+marked PREVIEW on every page, with no proof and no number. Not valid as an invoice. Not kept.
+
+`subtotal`, `taxes` amounts and `total` are `null` / empty when the client has no rate.
+
+#### Make (Professional)
+
+Returns the document record and the files, base64-encoded:
+
+```json
+{
+  "document": {
+    "id": "a1b2c3d4e5f6",
+    "made": "2026-12-31T22:04:11.512Z",
+    "client": "Northwind",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "currency": "CAD",
+    "entries": ["claude-code-abc-123|2026-12-08", "m_3f9a2c1b7d4e"],
+    "excluded": [],
+    "hours": 2.5,
+    "subtotal": 250,
+    "taxes": [{ "name": "HST", "rate": 13, "amount": 32.5 }],
+    "total": 282.5,
+    "number": "2026-0004",
+    "files": [
+      "timesheet-Northwind-2026-12-01.xlsx",
+      "report-Northwind-2026-12-01.pdf",
+      "invoice-2026-0004.pdf",
+      "invoice-2026-0004.json"
+    ],
+    "sent": { "to": "billing@northwind.test", "cc": ["ap@northwind.test", "lena@example.com"], "at": "2026-12-31T22:04:11.512Z" }
+  },
+  "files": [
+    { "name": "timesheet-Northwind-2026-12-01.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "data": "UEsDBBQ…" },
+    { "name": "report-Northwind-2026-12-01.pdf", "type": "application/pdf", "data": "JVBERi0…" },
+    { "name": "invoice-2026-0004.pdf", "type": "application/pdf", "data": "JVBERi0…" },
+    { "name": "invoice-2026-0004.json", "type": "application/json", "data": "ewogICJ…" }
+  ]
+}
+```
+
+- `number` is the invoice number (`<year>-<sequence>`), or `null` without an invoice. Making the
+  same client and range again reuses its number.
+- The `.xlsx` and PDFs carry Workstub's proof: a signature and an RFC 3161 timestamp, checked at
+  workstub.dev/verify. It shows the file is unchanged since then. It does not show the work was
+  correct, the hours were justified, or that all work was recorded.
+- The invoice `.json` is for `workstub verify`. It isn't emailed.
+- `send: "me"` emails the account's address; `sent` is `{ "to", "at" }`. `send: "client"` emails
+  the client's address, copied to its `cc` list and the account, in the client's locale, with a
+  link where the client approves or asks a question.
+
+#### Errors
+
+| Status | Message (start) |
+|---|---|
+| `400` | "from and to must be dates like 2026-12-01, from first"; "make must list any of …"; `send must be "me" or "client"`; "a preview isn't sent" |
+| `402` | the upgrade message (below) |
+| `404` | "no such client" |
+| `409` | "no work in this range for this client" |
+| `409` | "no billable work in this range for an invoice" |
+| `409` | "add your business name first …" (invoice without `name` in settings) |
+| `409` | "&lt;client&gt; has no email address: add one to send it documents" |
+| `429` | more than 50 sends today |
+
+The `402` body says what the work comes to and links to checkout:
+
+```json
+{ "error": "Northwind · December 2026 — 2.5 billable hours · $250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice, timesheet and work report from 1 recorded session. Your records stay yours. → https://checkout.stripe.com/…" }
+```
+
+### GET /v1/documents
+
+What was made, newest first (the newest 500): `{ "documents": [ <document>, … ] }`. Each is the
+`document` record above, without the files. When the client approved them, `approved` is
+`{ "at", "by"?, "receipt" }`; `receipt` is Workstub's signature of what was approved.
+
+Files are not kept and can't be downloaded again from this endpoint.
+
+## Chat backups
+
+Kept only with `keepChats` on (Professional). Listing and deleting work on every account, with or
+without a plan.
+
+| Method and path | Response |
+|---|---|
+| `GET /v1/chats` | `{ "chats": [ { "session", "client", "date", "bytes" } ] }`, newest first; `client` is a name or `null`, `date` the session's first day |
+| `DELETE /v1/chats/<session>` | `{ "deleted": "<session>" }`, or `404` "No such chat." |
+| `DELETE /v1/chats` | `{ "deleted": <count> }` |
+
+Deleting is immediate and can't be undone. A deleted chat is never kept again.
+
+## Examples
+
+Add a client and two hours of work, then preview the month:
+
+```sh
+KEY=wsk_…   # from workstub.dev/account
+API=https://workstub.dev/v1
+
+curl -s -X PUT "$API/clients/Northwind" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"rate": 110, "currency": "CAD", "email": "billing@northwind.test"}'
+
+curl -s -X POST "$API/entries" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"client": "Northwind", "date": "2026-12-08", "hours": 2, "description": "Planning call"}'
+
+curl -s -X POST "$API/documents" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"client": "Northwind", "from": "2026-12-01", "to": "2026-12-31", "preview": true}'
+```
+
+Mark a recorded entry not billable (note the encoded `|`):
+
+```sh
+curl -s -X PATCH "$API/entries/claude-code-abc-123%7C2026-12-08" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"billable": false}'
+```
