@@ -49,12 +49,12 @@ test("it keeps only its clients' clients, manual entries, changes and choices, a
   assert.ok(!JSON.stringify(kept).includes("Birch"), "nothing of Birch's");
 });
 
-test("what it sends: its copy decides what it held; the account keeps everything else; new items are added", () => {
-  const account = { Alder: { rate: 100 }, Birch: { rate: 200 }, Gone: { rate: 1 } };
-  // Held Alder and Gone: Alder changed here, Gone removed here. Birch it never held stays as the
-  // account has it, even though this computer has a copy of its own (added here by name).
-  const mine = { Alder: { rate: 150 }, Birch: { opened: AT }, New: { opened: AT } };
-  assert.deepEqual(mergeHeld(account, mine, ["Alder", "Gone"]), { Alder: { rate: 150 }, Birch: { rate: 200 }, New: { opened: AT } });
+test("what it sends: the account's stay as they are; only what this computer added is added", () => {
+  const account = { Alder: { rate: 200 }, Birch: { rate: 200 } };
+  // Alder: an old copy (its rate changed on the account since). Birch: a copy of its own (added
+  // here by name). Removed: held, then removed on the account. New: added here.
+  const mine = { Alder: { rate: 150 }, Birch: { opened: AT }, Removed: { rate: 1 }, New: { opened: AT } };
+  assert.deepEqual(mergeHeld(account, mine, ["Alder", "Removed"]), { Alder: { rate: 200 }, Birch: { rate: 200 }, New: { opened: AT } });
   // Nothing held (a computer with no clients): nothing of the account's changes.
   assert.deepEqual(mergeHeld(account, {}, []), account);
   // No account copy yet: what it has.

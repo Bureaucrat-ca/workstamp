@@ -234,8 +234,13 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     if (held != null && (typeof held !== "object" || Array.isArray(held) || PARTS.some((p) => held[p] != null && (!Array.isArray(held[p]) || held[p].some((k) => typeof k !== "string"))))) throw bad("Settings' held lists are not lists of names.");
     const updated = new Date(Math.min(Date.parse(config.updated) || now(), now())).toISOString();
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(updated))) {
-      if (held) for (const p of PARTS) clean[p] = mergeHeld(a.config?.[p], clean[p], held[p]);
-      a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, computers: a.config?.computers, updated };
+      if (a.config) for (const p of PARTS) clean[p] = mergeHeld(a.config[p], clean[p], held?.[p]);
+      // Business details are set on the account too (the app, the MCP server): once it has them, a
+      // computer's copy (maybe old) changes nothing but the time zone, which is the computer's.
+      const { seq, numbers, ...kept } = a.config?.profile || {};
+      void seq; void numbers;
+      const profile = a.config?.profile ? { ...kept, ...(clean.profile.tz ? { tz: clean.profile.tz } : {}) } : clean.profile;
+      a.config = { clients: clean.clients, profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, computers: a.config?.computers, updated };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }

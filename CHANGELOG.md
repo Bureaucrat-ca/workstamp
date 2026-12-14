@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- A computer's sync could wipe business details, clients' details, edits or work added by hand that
+  were set in the app since its last sync (it happened after any `assign`). The account's now stay
+  as they are; a computer only adds a client it named.
+
 ## [0.6.12] - 2026-12-14
 
 ### Fixed
