@@ -338,12 +338,13 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
     assert.equal((await sync(t, s, { clients: { 'Ac"me\r\nX': {} } })).status, 400);
     assert.equal((await sync(t, s, { clients: { Acme: { currency: "cad" } } })).status, 400);
     const evil = '1.pdf"\r\nContent-Type: text/html\r\n\r\n<h1>x</h1>';
-    const ok = await sync(t, s, { profile: { from: "Totally Legit", numbers: { "Acme|a|b": evil }, seq: 5 }, clients: { Acme: { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" } } });
+    // A client the account doesn't have yet is added, cleaned the same way.
+    const ok = await sync(t, s, { profile: { from: "Totally Legit", numbers: { "Acme|a|b": evil }, seq: 5 }, clients: { Beta: { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" } } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.config.profile.numbers, undefined, "invoice numbers are the account's, never a computer's");
-    assert.deepEqual(ok.body.config.clients.Acme, { email: "a@b.example", dueDays: 30, opened: "2026-01-01T00:00:00.000Z" });
+    assert.deepEqual(ok.body.config.clients.Beta, { email: "a@b.example", dueDays: 30, opened: "2026-01-01T00:00:00.000Z" });
   });
-  test("a computer that keeps only its own clients can't remove or change another client's data, even from a copy read before it changed", async () => {
+  test("a computer can't remove or change clients, work added by hand or edits on the account, even its own clients'; it only adds", async () => {
     const t = make();
     const s = await device(t, "two@example.com");
     const other = { id: "dev-00000002", public: "B".repeat(43) };
@@ -351,16 +352,17 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
     // The other computer (Birch's) sends everything.
     const full = { clients: { Alder: { rate: 100 }, Birch: { rate: 200 } }, manual: { m_aaaaaa: { client: "Alder", date: "2026-12-01", hours: 1 }, m_bbbbbb: { client: "Birch", date: "2026-12-01", hours: 2 } }, adjustments: { "claude-code-a1|2026-12-01": { hours: 1 }, "claude-code-b1|2026-12-01": { hours: 2 } }, updated: at(-60e3) };
     assert.equal((await t.call("POST", "/api/sync/config", { device: other, keyfp: "0123456789abcdef", config: full }, s)).status, 200);
-    // Alder's computer, newer, held only Alder's: its change and removal count, nothing of Birch's goes.
+    // Alder's computer, newer, held only Alder's, with an old copy of them: the account's stay.
     const r = await t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", held: { clients: ["Alder"], manual: ["m_aaaaaa"], adjustments: ["claude-code-a1|2026-12-01"] }, config: { clients: { Alder: { rate: 150 } }, manual: {}, adjustments: { "claude-code-a1|2026-12-01": { hours: 3 } }, updated: at(-30e3) } }, s);
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(r.body.config.clients, { Alder: { rate: 150 }, Birch: { rate: 200 } });
-    assert.deepEqual(Object.keys(r.body.config.manual), ["m_bbbbbb"]);
-    assert.deepEqual(r.body.config.adjustments, { "claude-code-a1|2026-12-01": { hours: 3 }, "claude-code-b1|2026-12-01": { hours: 2 } });
+    assert.deepEqual(r.body.config.clients, full.clients);
+    assert.deepEqual(Object.keys(r.body.config.manual), ["m_aaaaaa", "m_bbbbbb"]);
+    assert.equal(r.body.config.manual.m_aaaaaa.hours, 1);
+    assert.deepEqual(r.body.config.adjustments, full.adjustments);
     // A copy it never held, sent anyway (read before Birch changed): the account's stays.
     const stale = await t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", held: { clients: ["Alder"], manual: [], adjustments: [] }, config: { clients: { Alder: { rate: 150 }, Birch: { rate: 1 }, Cedar: { rate: 300 } }, updated: at(0) } }, s);
-    assert.deepEqual(stale.body.config.clients, { Alder: { rate: 150 }, Birch: { rate: 200 }, Cedar: { rate: 300 } }, "a client the account doesn't have is added");
-    assert.equal(Object.keys(stale.body.config.manual).length, 1);
+    assert.deepEqual(stale.body.config.clients, { Alder: { rate: 100 }, Birch: { rate: 200 }, Cedar: { rate: 300 } }, "a client the account doesn't have is added");
+    assert.equal(Object.keys(stale.body.config.manual).length, 2);
     assert.equal((await t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", held: { clients: "Alder" }, config: { updated: at(0) } }, s)).status, 400, "held is lists of names");
   });
   test("a time far in the future is refused; a little ahead counts as now", async () => {
