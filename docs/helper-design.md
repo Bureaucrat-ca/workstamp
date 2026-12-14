@@ -89,6 +89,20 @@ The release, step by step:
 Changing Bun means changing `.bun-version` (and the sums, at the next release). If a build ever
 stops being reproducible, the release fails before uploading anything.
 
+## Networks that inspect TLS
+
+Behind a corporate VPN or proxy that intercepts TLS, the computer trusts the interceptor's
+certificate authority (curl and browsers work) while a program with its own list of authorities
+fails. The binaries are built with `--compile-exec-argv=--use-system-ca`, so Bun uses the system's
+store: the macOS keychains, the Windows certificate store, OpenSSL's on Linux (`SSL_CERT_FILE`,
+`SSL_CERT_DIR` work too), plus `NODE_EXTRA_CA_CERTS`. Bun's fetch goes through `HTTPS_PROXY` /
+`HTTP_PROXY` and honours `NO_PROXY`. When a request fails, the helper says why
+(`lib/account.mjs: netError`): an untrusted certificate is named as such, with the likely cause,
+instead of "couldn't reach". `tests/binary.test.mjs` checks, on Linux, the real binary against a
+local HTTPS server signed by a test authority: refused with that message when the authority isn't
+trusted, reached when it is (`SSL_CERT_FILE`), and through a CONNECT proxy. The macOS keychain and
+the Windows store can't be checked in CI; they are Bun's `--use-system-ca`.
+
 ## Sign-in
 
 `login` reuses the MCP server's OAuth (server/oauth.mjs): the helper registers as a client with

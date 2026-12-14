@@ -15,9 +15,12 @@ for t in $targets; do
   ext=""; [ "${t%%-*}" = windows ] && ext=".exe"
   # The helper runs in folders other people wrote (the agent's project): it must never read a
   # bunfig.toml (preload runs code) or .env (WORKSTUB_API, WORKSTUB_HOME) from where it starts.
+  # It trusts the computer's certificate authorities (macOS keychains, Windows' store, OpenSSL's
+  # on Linux), as curl and browsers do, so it works behind a VPN or proxy that inspects TLS.
   "$BUN" build bin/workstub.mjs --compile --minify --target="bun-$t" \
     --no-compile-autoload-dotenv --no-compile-autoload-bunfig \
     --no-compile-autoload-tsconfig --no-compile-autoload-package-json \
+    --compile-exec-argv=--use-system-ca \
     --outfile "$DIST/workstub-$t$ext"
 done
 cd "$DIST"
