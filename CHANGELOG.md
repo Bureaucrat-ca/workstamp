@@ -7,8 +7,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
-- Documents leave out work of 0 h (a session too short to count, or edited down to nothing).
-  It stays in the record and the app.
+- Documents hold only billable work, so the timesheet and report match the invoice line for
+  line: work marked not billable, or of 0 h, is left out. It stays in the record and the app.
 
 ## [0.6.5] - 2026-12-14
 

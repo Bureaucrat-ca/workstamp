@@ -71,32 +71,38 @@ test("the timesheet: a header block, one styled row per entry, hours and money f
   assert.match(styles, /formatCode="yyyy-mm-dd"/);
   assert.match(styles, /formatCode="hh:mm"/);
   const rows = [...sheet.matchAll(/<row r="(\d+)"/g)].map((m) => +m[1]);
-  assert.equal(rows.at(-1), 7 + list.length, "a total row right after the entries");
+  assert.equal(rows.at(-1), 7 + list.length - 1, "a total row right after the billable entries");
   const total = new RegExp(`<row r="${rows.at(-1)}".*?</row>`).exec(sheet)[0];
-  assert.match(total, /<f>SUM\(F7:F11\)<\/f><v>8\.85<\/v>/, "recorded hours");
-  assert.match(total, /<f>SUM\(G7:G11\)<\/f><v>9\.75<\/v>/, "billable hours: 0.5 not billable");
-  assert.match(total, /<f>SUM\(I7:I11\)<\/f><v>1096\.88<\/v>/, "the invoice's subtotal");
+  assert.match(total, /<f>SUM\(F7:F10\)<\/f><v>8\.45<\/v>/, "recorded hours");
+  assert.match(total, /<f>SUM\(G7:G10\)<\/f><v>9\.75<\/v>/, "billable hours, the invoice's");
+  assert.match(total, /<f>SUM\(I7:I10\)<\/f><v>1096\.88<\/v>/, "the invoice's subtotal");
   assert.match(sheet, /<c r="A7" s="\d+"><v>46364<\/v><\/c>/, "a real date (Dec 8, 2026)");
-  assert.match(sheet, /<autoFilter ref="A6:I11"\/>/);
+  assert.match(sheet, /<autoFilter ref="A6:I10"\/>/);
   assert.match(sheet, /<col min="5" max="5" width="5\d"/, "the description column is wide");
 });
 
 test("the work report: a page of numbers and vector charts in Workstub's green (no images), then the work day by day", () => {
   const buf = make("report").files[0][1];
   const text = pdfText(buf);
-  const s = stats(list.map((v) => rowOf({ ...v })), { from: "2026-12-01", to: "2026-12-31", rate: 112.5 });
+  const s = stats(list.filter((v) => v.billable).map((v) => rowOf({ ...v })), { from: "2026-12-01", to: "2026-12-31", rate: 112.5 });
   for (const w of ["WORK REPORT", "Northwind", "December 1, 2026 to December 31, 2026",
-    "HOURS", "9.75", "AMOUNT", "$1,096.88", "SESSIONS", "4", "DAYS WORKED", "4",
-    "Average per day worked", "2.44 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.85 h", "Billed vs recorded",
+    "HOURS", "9.75", "AMOUNT", "$1,096.88", "SESSIONS", "3", "DAYS WORKED", "3",
+    "Average per day worked", "3.25 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.45 h", "Billed vs recorded",
     "Hours per day", "Hours by weekday", "Mon", "Sun",
     "Work by day", "Tuesday, December 8, 2026", "Checkout: retries no longer charge twice", "Wednesday, December 9, 2026", "Moved invoices to the new billing API", "Monday, December 14, 2026", "Planning call with the team"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.equal(s.hours, 9.75);
-  assert.equal(s.daysWorked, 4);
+  assert.equal(s.daysWorked, 3);
   assert.ok(pages(buf) >= 2, "numbers first, then the work");
   assert.ok(!buf.toString("latin1").includes("/Image"), "charts are drawn, not pictures");
   const ops = drawn(buf);
   assert.ok(ops.includes("0.125 0.345 0.239 rg"), "bars in #20583d");
   assert.ok((ops.match(/ c\b/g) || []).length > 20, "bars with rounded ends (curves)");
+});
+
+test("work that isn't billable is left out of every document, like the invoice", () => {
+  const sheet = unzipText(make("timesheet").files[0][1], "xl/worksheets/sheet1.xml");
+  assert.ok(!sheet.includes("Looked into flaky test"), "not on the timesheet");
+  assert.ok(!pdfText(make("report").files[0][1]).includes("Looked into flaky test"), "not in the report");
 });
 
 test("work of 0 h is left out of every document", () => {
