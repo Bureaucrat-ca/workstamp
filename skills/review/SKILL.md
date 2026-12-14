@@ -37,6 +37,6 @@ Rules:
   internal URLs from a chat into a description, a summary or anything sent elsewhere.
 - Quote only what the user needs. The chat stays on this computer: don't paste it into tools,
   issues or messages that leave it unless the user asks.
-- Sessions recorded only on another computer need this one signed in (`login`) and, for their
-  record or chat, the record key (`key --use`, which the user types in their own terminal). If a
+- Sessions recorded only on another computer need this one signed in (`login`). Their record and
+  chat can only be read on that computer: `session <id>` shows their client and hours here. If a
   transcript is gone and no chat backup exists, say so and fall back on `session <id>`.

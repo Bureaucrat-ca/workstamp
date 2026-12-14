@@ -22,7 +22,7 @@ nothing else to add). You use it by talking to your agent.
    4. Optionally, add today's hours to the status line (in Codex, it replaces the built-in footer
       items while it's on).
    Until setup is finished, it's offered again at the start of each session, never mid-session.
-3. Save your record key's recovery code when the agent shows where it is. Other computers need it.
+3. Save this computer's recovery code when the agent shows where it is.
 4. Add a client's details: "Northwind is 120 CAD an hour, billing@northwind.example."
 
 ## What to ask
@@ -143,7 +143,7 @@ releases for your system and checked against the checksums that ship with the pl
 | `assign <session\|latest> <client>` (`--none`, `--clear`) | Who a session is for |
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
-| `key [--use <code>] [--save [file]] [--new]` | Show, use, save or replace the record key |
+| `key [--use <code>] [--save [file]] [--new]` | Show, restore, save or replace this computer's record key |
 | `sessions [--from --to --client --agent --grep TEXT [--chats] --json]` | Past sessions (30 days by default) with their short ids |
 | `session <id> [--json]` | A session's timeline: stretches, tools, programs, files, hours, client. No message contents |
 | `chat <id> [--tail N] [--grep TEXT] [--json]` | What was said and done: the last 5 turns by default |
@@ -158,17 +158,17 @@ Your agent can check what a past session was about (the review skill): `sessions
 `session <id>` shows its timeline from the record, `chat <id>` reads back the conversation, one
 line per message or tool call, without tool output, as it was written.
 The chat comes from the agent's transcript on this computer; if it's gone (Claude Code keeps about
-30 days) or the session ran on another computer, from your account's chat backup (Professional,
-chat backup on), decrypted on this computer with your record key. Sessions from other computers
-need this one signed in. Nothing decrypted is sent anywhere. Local sessions work offline.
+30 days), from your account's chat backup (Professional, chat backup on), decrypted on this
+computer with its record key. A session recorded on another computer can only be read there; here
+it shows its client and hours. Nothing decrypted is sent anywhere. Local sessions work offline.
 
 ## Sync and your record key
 
 - Each signed-in computer syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder). Folder names never leave the computer.
-- Full records are sent encrypted with your record key, which only your computers hold.
-- The first sync creates the key and shows its recovery code. On another computer, sign in and
-  give the agent the code.
+- Full records are sent encrypted with the computer's own record key, made at its first sync.
+  Only that computer holds it.
+- Its recovery code restores the key if Workstub is installed again on that computer.
 - Offline, recording continues; sync catches up later.
 
 See [Account and data](account.md) for what the account keeps, export and deletion.

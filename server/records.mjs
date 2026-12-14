@@ -15,7 +15,7 @@
 // assignments (lib/book.mjs: withClients).
 //   approval#<h>#<document>  clients' approvals from before approvals were removed (2026-12):
 //                          still exported, and deleted with the account or 90 days after a plan
-// Kept encrypted with the user's record key, which we never see (S3):
+// Kept encrypted with the record key of the computer that sent it, which we never see (S3):
 //   records/<h>/<session>        the session's full record
 //   records/<h>/heads/<session>  beside it, readable: { count, head, last } of that copy (its
 //                                events, chain head, last event's time), so an older copy sent

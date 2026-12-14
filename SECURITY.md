@@ -37,7 +37,7 @@ Security bugs include:
   committed in the plugin (`bin/SHA256SUMS`). The launchers (`bin/workstub`, `bin/workstub.ps1`)
   download it over HTTPS and refuse to run it unless its SHA-256 is in the plugin's own
   `bin/SHA256SUMS`; the release's files are never trusted on their own.
-- **Sync**: full records are encrypted (AES-256-GCM) with a record key that never leaves your
-  computers; each entry is signed with the computer's Ed25519 key.
+- **Sync**: full records are encrypted (AES-256-GCM) with each computer's own record key, which never leaves
+  it; each entry is signed with the computer's Ed25519 key.
 - **Documents** (Professional): signed by Workstub and timestamped by an independent RFC 3161
   authority; checked in the browser at workstub.dev/verify.

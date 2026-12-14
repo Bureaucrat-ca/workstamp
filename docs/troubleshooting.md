@@ -60,8 +60,8 @@ Signed out, Workstub keeps recording locally and sends nothing.
 | Symptom | Fix |
 | --- | --- |
 | `status` shows sync behind | Ask "Sync Workstub now." Errors are in `sync.log` in the [Workstub folder](plugin.md#where-it-keeps-its-files). |
-| "Your account already has a record key from another computer" | Give the agent the recovery code from your first computer ("Use my Workstub recovery code …"). |
-| Lost the recovery code everywhere | Any computer that still syncs can show it ("Show my recovery code"). If none can, start over with a new key: the encrypted copies on the account are deleted and resent; hours, clients and settings stay. |
+| "This computer's record key changed" | Give the agent this computer's recovery code ("Use my Workstub recovery code …"). Lost it? Start over with a new key: this computer's encrypted copies on the account are deleted and resent; other computers', and hours, clients and settings, stay. |
+| "Recorded on another computer" | That session's record and chat can only be read on the computer that recorded it. |
 | Offline | Recording continues; sync runs again after the next session. |
 
 ## Hours look wrong
