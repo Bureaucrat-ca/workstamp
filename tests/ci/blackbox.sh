@@ -7,8 +7,11 @@
 set -eu
 cd "$(dirname "$0")/../.."
 tag="workstub-ci:$(cat package-lock.json tests/ci/Dockerfile | sha256sum | cut -c1-12)"
-docker image inspect "$tag" >/dev/null 2>&1 ||
+if ! docker image inspect "$tag" >/dev/null 2>&1; then
   tar -cf - package.json package-lock.json tests/ci/Dockerfile | docker build -q -t "$tag" -f tests/ci/Dockerfile - >/dev/null
+  # Older images (2.5 GB each) go: they filled the disk once.
+  docker images --format '{{.Repository}}:{{.Tag}}' | grep '^workstub-ci:' | grep -vx "$tag" | xargs -r docker rmi >/dev/null 2>&1 || true
+fi
 files="${*:-}"
 unit=; [ -n "$files" ] || { unit="node --test tests/*.test.mjs && mkdir -p /bsd && ln -sf \$(command -v original-awk) /bsd/awk && PATH=/bsd:\$PATH node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs &&"; files="tests/blackbox/*.test.mjs"; }
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | docker run --rm -i --cpus=4 --memory=16g "$tag" sh -c "
