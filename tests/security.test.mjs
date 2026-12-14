@@ -273,3 +273,44 @@ describe("M7: signing out and removing connections", () => {
     assert.equal((await refreshWith(t, tok.client_id, tok.refresh_token)).error, "invalid_grant");
   });
 });
+
+describe("M3: the 1 GB cap counts what is really kept", () => {
+  async function uploader(t, email) {
+    const { generateKeyPairSync, sign } = await import("node:crypto");
+    const { canonical } = await import("../lib/store.mjs");
+    const s = await t.session(email);
+    const dev = (await connect(t, { email, scope: "device", redirect: "http://127.0.0.1:5555/callback" }));
+    const ds = (await t.call("POST", "/api/login/oauth", null, dev.access_token)).body.session;
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const device = { id: "dev-00000001", public: publicKey.export({ format: "jwk" }).x };
+    const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
+    const up = (id, size, dates) => t.call("POST", "/api/sync/session", { device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64) }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
+    const counted = async () => (await t.store.get("acct#" + createHash("sha256").update(email).digest("hex"))).bytes;
+    return { s, ds, device, up, counted };
+  }
+  test("moving a session's entries between months can't make the count shrink below what is stored", async () => {
+    const t = make();
+    const { up, counted } = await uploader(t, "free@example.com");
+    const BIG = 2_900_000;
+    assert.equal((await up("X", BIG, ["2025-01-10", "2025-06-10"])).status, 200);
+    await up("X", 1, ["2025-01-10"]);
+    await up("X", 1, ["2025-06-10"]);
+    assert.equal(await counted(), 1, "one record of 1 byte is stored");
+    for (let i = 0; i < 3; i++) { await up("X", 1, ["2025-01-10"]); await up("X", BIG, ["2025-06-10", "2025-01-10"]); }
+    assert.equal(await counted(), BIG);
+    const stored = (await t.deps.blobs.list("records/")).reduce((n, b) => n + b.bytes, 0);
+    assert.equal(await counted(), stored);
+  });
+  test("chats count too, and deleting them gives the space back", async () => {
+    const t = make();
+    const email = "pro@example.com";
+    const { s, device, counted } = await uploader(t, email);
+    t.deps.stripe.complete(new URL((await t.call("POST", "/api/checkout", { plan: "pro" }, s)).body.url).searchParams.get("id"));
+    const plan = (await t.call("GET", "/api/plan", null, s)).body.token;
+    await t.call("POST", "/api/sync/config", { device, keyfp: "0123456789abcdef", config: { updated: new Date(t.deps.now()).toISOString() } }, plan);
+    assert.equal((await t.call("POST", "/api/sync/chat", { device, keyfp: "0123456789abcdef", session: "c1", blob: Buffer.alloc(3000).toString("base64") }, plan)).status, 200);
+    assert.equal(await counted(), 3000);
+    assert.equal((await t.call("DELETE", "/v1/chats/c1", null, plan)).status, 200);
+    assert.equal(await counted(), 0);
+  });
+});

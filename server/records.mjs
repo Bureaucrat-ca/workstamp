@@ -6,7 +6,8 @@
 //                          updated }, devices: { id: { public, added } }, keyfp, ledger,
 //                          oldKeys: record keys replaced (workstub key --new), keyReset: { at, pending },
 //                          months: months with entries, lapsed: when the plan was first seen ended,
-//                          bytes: the encrypted records' total size (at most STORAGE_CAP) }
+//                          bytes: the encrypted records' and chats' total size (at most STORAGE_CAP),
+//                          counted from what each upload replaces in S3 (storedSize) }
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
@@ -103,6 +104,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     Object.assign(a, { keyfp, keyReset: { at, pending: true } });
     await saveAccount(a, was);
     const deleted = await blobs.removeAll(`records/${sha(email)}/`);
+    a.bytes = 0;
     await mail(email, "Your Workstub record key was replaced", [
       `On ${at.slice(0, 16).replace("T", " ")} UTC, your Workstub account started over with a new record key (workstub key --new).`,
       "The encrypted records and chats made with the old key were deleted. Your hours, clients, settings and documents are unchanged. Your other computers ask for the new recovery code before they sync again.",
@@ -156,16 +158,14 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!verifyEntry(entry, String(sig || ""), pub)) throw bad("An entry's signature doesn't match this computer's key.");
     }
     const data = Buffer.from(blob, "base64");
+    const recordKey = `records/${sha(email)}/${session.id}`;
+    const bytes = Math.max(0, (a.bytes || 0) - (await storedSize(recordKey))) + data.length;
+    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
     const byMonth = new Map();
     const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
     const keys = new Set(entries.map(({ entry }) => entry.key));
     const near = new Set(entries.flatMap(({ entry }) => [-1, 0, 1].map((k) => { const d = new Date(entry.date.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); })));
-    // The size it had when last sent, kept with its entries: the account's total counts each record once.
-    let before = 0;
-    for (const m of [...near].filter((m) => (a.months || []).includes(m))) for (const e of Object.values(await load(m))) if (e?.session === session.id) before = Math.max(before, e.bytes || 0);
-    const bytes = (a.bytes || 0) - before + data.length;
-    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
-    await blobs.put(`records/${sha(email)}/${session.id}`, data);
+    await blobs.put(recordKey, data);
     a.bytes = bytes;
     const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
     // The session's entries replace the ones it was sent with before: synced again from another
@@ -175,7 +175,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       const items = await load(m);
       for (const [k, e] of Object.entries(items)) if (e?.session === session.id && !keys.has(k)) delete items[k];
     }
-    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt, bytes: data.length };
+    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt };
     for (const [m, items] of byMonth) { const { expires, ...rest } = items; await store.put(`entries#${sha(email)}#${m}`, rest); }
     a.months = [...new Set([...(a.months || []), ...byMonth.keys()])].sort();
     await saveAccount(a);
@@ -186,6 +186,18 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // only when the user turned keepChats on; we can't read it.
   // A chat its owner deleted is never kept again: a computer still sending it (another one, or an
   // older helper) is answered as if it were kept, and nothing is stored.
+  // The size of what is stored under exactly this key now (0 if nothing): what an upload replaces.
+  // S3 says it, so the account's total can't drift from what is really kept, whatever a computer
+  // sends (sizes in entries, months, the order of uploads).
+  async function storedSize(key) {
+    return (await blobs.list(key)).find((b) => b.key === key)?.bytes || 0;
+  }
+  async function countBytes(email, delta) {
+    const a = await account(email);
+    a.bytes = Math.max(0, (a.bytes || 0) + delta);
+    await saveAccount(a);
+  }
+
   async function saveChat(email, { device, keyfp, session, blob }) {
     const a = await account(email);
     checkDevice(a, device);
@@ -193,7 +205,11 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     if (!SESSION.test(session || "")) throw bad("The session is missing its id.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted chat is missing or too large.");
     if ((await deletedChats(email)).includes(session)) return { deleted: session };
-    await blobs.put(`records/${sha(email)}/chats/${session}`, Buffer.from(blob, "base64"));
+    const key = `records/${sha(email)}/chats/${session}`, data = Buffer.from(blob, "base64");
+    const bytes = Math.max(0, (a.bytes || 0) - (await storedSize(key))) + data.length;
+    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
+    await blobs.put(key, data);
+    a.bytes = bytes;
     await saveAccount(a);
     return { kept: session };
   }
@@ -232,13 +248,18 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const key = `records/${sha(email)}/chats/${session}`;
     if (!SESSION.test(session || "") || !(await blobs.list(key)).some((b) => b.key === key)) throw new HttpError(404, "No such chat.");
     await markDeleted(email, [session]);
+    const size = await storedSize(key);
     await blobs.remove(key);
+    await countBytes(email, -size);
     return { deleted: session };
   }
   async function deleteChats(email) {
     const prefix = `records/${sha(email)}/chats/`;
-    await markDeleted(email, (await blobs.list(prefix)).map((b) => b.key.slice(prefix.length)));
-    return { deleted: await blobs.removeAll(prefix) };
+    const stored = await blobs.list(prefix);
+    await markDeleted(email, stored.map((b) => b.key.slice(prefix.length)));
+    const deleted = await blobs.removeAll(prefix);
+    await countBytes(email, -stored.reduce((n, b) => n + b.bytes, 0));
+    return { deleted };
   }
 
   // Every recorded entry in these months, whoever it is for (listFor picks the client's).

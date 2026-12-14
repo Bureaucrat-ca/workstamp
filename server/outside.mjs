@@ -139,7 +139,8 @@ export async function dynamoStore(table = process.env.WORKSTUB_TABLE) {
   };
 }
 
-// S3: the encrypted session records (bucket from WORKSTUB_BUCKET, encrypted at rest, versioned).
+// S3: the encrypted session records (bucket from WORKSTUB_BUCKET, encrypted at rest; versioning
+// suspended, old versions expire: scripts/aws_setup.py).
 export async function s3Blobs(bucket = process.env.WORKSTUB_BUCKET) {
   const { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, DeleteObjectsCommand } = await import("@aws-sdk/client-s3");
   const s3 = new S3Client({ region: process.env.AWS_REGION || "ca-central-1" });

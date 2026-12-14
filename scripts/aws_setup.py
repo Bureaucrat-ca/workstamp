@@ -12,8 +12,12 @@
   workstub.dev and write its own logs (kept 14 days). At most 20 run at once.
 - Settings from .env: WORKSTUB_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
   live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
-- Bucket "workstub-records-<account>": the encrypted session records Professional computers
-  upload (encrypted again at rest, private, versioned so an overwritten record can be recovered).
+- Bucket "workstub-records-<account>": the encrypted session records and chats computers upload
+  (encrypted again at rest, private). Not versioned: an upload replaces what it overwrites, so the
+  account's 1 GB cap (server/records.mjs, counted from the stored sizes) is all that is kept, and a
+  deletion leaves nothing. The originals stay on the computers, which send them again if needed.
+  Versioning is suspended (it was on before); a lifecycle rule deletes the old versions 30 days
+  after they were replaced, cleans up their delete markers and abandoned uploads.
 - Schedule "workstub-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
 - Budget: $10 a month for everything tagged project=workstub, alerts to ALERT_EMAIL.
 - Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
@@ -67,7 +71,12 @@ def bucket():
         s3.create_bucket(Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": REGION})
     s3.put_public_access_block(Bucket=BUCKET, PublicAccessBlockConfiguration={k: True for k in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")})
     s3.put_bucket_encryption(Bucket=BUCKET, ServerSideEncryptionConfiguration={"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]})
-    s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
+    s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Suspended"})
+    s3.put_bucket_lifecycle_configuration(Bucket=BUCKET, LifecycleConfiguration={"Rules": [{
+        "ID": "old-versions", "Status": "Enabled", "Filter": {"Prefix": ""},
+        "NoncurrentVersionExpiration": {"NoncurrentDays": 30},
+        "Expiration": {"ExpiredObjectDeleteMarker": True},
+        "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}]})
     s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
 
 
