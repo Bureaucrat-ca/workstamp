@@ -44,7 +44,7 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   await ok(api("PATCH", "/v1/settings", { name: "Maya Lindqvist" }));
   assert.equal(u.ws("sync").code, 0);
   const entries = async () => (await ok(api("GET", `/v1/entries?from=${today()}&to=${today()}&client=Radium`))).entries.map((e) => [e.key.replace("claude-code-tk1|", ""), e.description, e.hours]);
-  assert.deepEqual(await entries(), [[`${today()}|1`, "Fix tax rounding", 0.5], [`${today()}|2`, "Add French invoices", 0.25]]);
+  assert.deepEqual(await entries(), [[`${today()}|1`, "Fix tax rounding", 0.58], [`${today()}|2`, "Add French invoices", 0.17]], "exact hours; the day, 0.75 h, is already a quarter hour");
 
   // The session goes on: the second task gets a better line and more work.
   task(42, "--update", "Add French invoices for Canada");
