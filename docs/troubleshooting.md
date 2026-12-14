@@ -29,7 +29,7 @@ On first use the plugin downloads its helper from this repository's releases int
 | `couldn't download …` | No network, or GitHub blocked by a proxy or firewall. Allow `github.com` and `objects.githubusercontent.com`, then retry. |
 | `checksum mismatch …; not running it` | The download was altered or incomplete. Nothing was run. Retry; if it persists, [report it](../SECURITY.md). |
 | `no checksum for … in …/SHA256SUMS` | No helper for this version and system. Update the plugin. |
-| `its TLS certificate isn't trusted on this computer` | A VPN, proxy or antivirus is inspecting secure connections. Its certificate authority must be trusted by the system (macOS Keychain, Windows certificate store, or Linux's CA bundle); or point `NODE_EXTRA_CA_CERTS` at it. A proxy is used from `HTTPS_PROXY`. |
+| `its TLS certificate isn't trusted on this computer` | A VPN, proxy or antivirus is inspecting secure connections. Its certificate authority must be trusted by the system (macOS Keychain, Windows certificate store, or Linux's CA bundle); the helper uses what the Mac's keychains trust. Or point `NODE_EXTRA_CA_CERTS` at it. A proxy is used from `HTTPS_PROXY`. |
 | `needs curl or wget` / `needs sha256sum, shasum or openssl` | Install one of them (macOS and most Linux systems have them). |
 | `this system isn't supported` / `this processor isn't supported` | Supported: macOS and Linux on x64 or arm64, Windows 64-bit. |
 

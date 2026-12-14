@@ -29,8 +29,13 @@ const plugin = { CLAUDE_PLUGIN_ROOT: ROOT.replace(/[\\/]$/, ""), PLUGIN_ROOT: RO
 // Codex runs a hook in PowerShell as -Command <command> plus these lines (codex-rs hooks command_runner).
 const CODEX_TAIL = "\nif ($?) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nexit 1";
 
+// CI splits the Windows run by shell: WORKSTUB_RECORDERS="Git Bash" (or "5.1", "PowerShell 7")
+// keeps only the recorders whose name holds it. Unset: all of them.
+const only = process.env.WORKSTUB_RECORDERS;
+const kept = (name) => !only || name.includes(only);
+
 // The PowerShells here: Windows PowerShell 5.1 on Windows, and PowerShell 7 where installed.
-export const powershells = () => [...(WIN ? [["Windows PowerShell 5.1", "powershell.exe"]] : []), ...(pwsh ? [["PowerShell 7", pwsh]] : [])];
+export const powershells = () => [...(WIN ? [["Windows PowerShell 5.1", "powershell.exe"]] : []), ...(pwsh ? [["PowerShell 7", pwsh]] : [])].filter(([label]) => kept(label));
 
 // Every way the recorder runs on this system: { name, run(agent, input, env) -> spawnSync result }.
 export function recorders() {
@@ -49,7 +54,7 @@ export function recorders() {
         : exec(exe, ["-NoProfile", "-Command", manifest("claude-hooks.json", agent, "ps")], input, { ...env, ...plugin }, cwd),
     });
   }
-  return list;
+  return list.filter((r) => kept(r.name));
 }
 
 // The recorder the other tests use: the one this system's agents run.

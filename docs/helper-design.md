@@ -123,8 +123,16 @@ store: the macOS keychains, the Windows certificate store, OpenSSL's on Linux (`
 (`lib/account.mjs: netError`): an untrusted certificate is named as such, with the likely cause,
 instead of "couldn't reach". `tests/binary.test.mjs` checks, on Linux, the real binary against a
 local HTTPS server signed by a test authority: refused with that message when the authority isn't
-trusted, reached when it is (`SSL_CERT_FILE`), and through a CONNECT proxy. The macOS keychain and
-the Windows store can't be checked in CI; they are Bun's `--use-system-ca`.
+trusted, reached when it is (`SSL_CERT_FILE`), and through a CONNECT proxy.
+
+On macOS, `--use-system-ca` alone missed an authority a VPN (Cloudflare WARP) had the Mac trust:
+the user's helper couldn't reach workstub.dev while the VPN was on. So every request goes through
+`lib/net.mjs: netFetch`: after a certificate failure on a Mac it reads the certificate
+authorities in the System and login keychains (`security find-certificate`), keeps those macOS
+itself trusts (`security verify-cert`), and tries once more with them next to the usual roots
+(bun's `tls.ca`). Once per run, only after a failure. CI's macOS job checks it for real
+(`tests/mac-trust.test.mjs`: a test authority trusted in the System keychain, a local server it
+signed). The Windows store is still only Bun's `--use-system-ca`.
 
 ## Sign-in
 
