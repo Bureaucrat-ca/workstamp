@@ -100,7 +100,7 @@ function overall(d) {
     const figs = [figure("Billable hours per month",
       ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
       columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every }),
-      table(["Month", "Billable", "Added by hand", "Recorded"], d.months.map((m) => [monthShort(m.month, true), hours(m.hours), hours(m.manual || 0), duration(m.recorded)])))];
+      table(["Month", "Billable", "By hand", "Recorded"], d.months.map((m) => [monthShort(m.month, true), hours(m.hours), hours(m.manual || 0), duration(m.recorded)])))];
     if (!d.hidden) for (const { currency } of d.currencies) {
       const amount = (m) => m.amounts?.[currency] ?? 0;
       if (!d.months.some((m) => amount(m) > 0)) continue;

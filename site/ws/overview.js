@@ -136,7 +136,7 @@ function activity(e) {
     ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
     columns(days.map((d) => ({ parts: [d.recorded, d.manual], label: label(d), tip: `${label(d)}: ${hours(d.recorded + d.manual)}${d.manual ? ` (${hours(d.manual)} added by hand)` : ""}` })),
       { label: `Billable hours per day, ${span(days[0].date, days.at(-1).date)}: ${hours(total)}`, width, height: 140, every }),
-    table(["Day", "Recorded work", "Added by hand"], days.map((d) => [label(d), hours(d.recorded), hours(d.manual)])));
+    table(["Day", "Recorded", "By hand"], days.map((d) => [label(d), hours(d.recorded), hours(d.manual)])));
 }
 
 // --- The latest documents ---------------------------------------------------------------------------

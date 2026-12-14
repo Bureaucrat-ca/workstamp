@@ -111,6 +111,12 @@ for (const name of Object.keys(STATES)) test(`${name} (${STATES[name]}): Overvie
       await frame(p); await p.waitForTimeout(60);
       assert.deepEqual(await problems(p), [], `${route} at ${width}px`);
     }
+    // Each chart's table, opened, fits a 320 px phone too (CI's fonts are wider than this computer's).
+    await p.setViewportSize({ width: 320, height: 800 });
+    await p.evaluate(() => { for (const d of document.querySelectorAll("[data-view]:not([hidden]) details.tv")) d.open = true; });
+    await frame(p);
+    assert.deepEqual(await problems(p), [], `${route}, tables open, at 320px`);
+    assert.deepEqual(await p.$$eval("[data-view]:not([hidden]) details.tv .scroll", (ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent.slice(0, 40))), [], "tables don't scroll sideways");
   }
   assert.deepEqual(p.errors, []);
   await p.close();
