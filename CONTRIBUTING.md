@@ -60,8 +60,12 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 ## Commits and pull requests
 
 - Small commits. The message says why, what changed, and how it was proven (tests, real runs).
-- Add a test for each fix and feature. `npm test` must pass; run `npm run blackbox` when you touch
-  the helper, hooks, server or site, and `npm run blackbox:ci` too when you touch the site.
+- Add a test for each fix and feature.
+- Changes reach `main` through a pull request whose CI is green; nothing is pushed to `main`
+  directly. Before pushing the branch, `npm run precheck` must end "all green": unit tests, the
+  black-box suite three times (a test that fails once is a race: fix its cause), CI's Linux copy,
+  and real agents when plugin files changed.
+- A release takes what is on `main`; changes that come later wait for the next one.
 - Note user-visible changes in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
 ## Releases
