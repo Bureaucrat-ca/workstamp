@@ -179,9 +179,11 @@ function keyblocks(s,   a, rest, e) {
 }
 
 # "Bearer <token>": the word stays, the token goes.
-function bearer(s,   out, a, t, k, tok) {
+# match() on a variable, never on tolower(s) itself: the Mac's awk (the one true awk) sometimes
+# gives a wrong RSTART/RLENGTH for a temporary string (tests/recorder.test.mjs).
+function bearer(s,   out, a, t, k, tok, l) {
   out = ""
-  while (match(tolower(s), "(bearer|basic)[ \t]+[A-Za-z0-9._~+/=-]+")) {
+  while (match(l = tolower(s), "(bearer|basic)[ \t]+[A-Za-z0-9._~+/=-]+")) {
     a = RSTART; t = substr(s, a, RLENGTH) # match() below moves RSTART
     match(t, "^[A-Za-z]+[ \t]+"); k = RLENGTH; tok = substr(t, k + 1)
     out = out substr(s, 1, a - 1) (length(tok) >= 12 && tok != "[redacted]" ? substr(t, 1, k) "[redacted]" : t)
@@ -191,9 +193,9 @@ function bearer(s,   out, a, t, k, tok) {
 }
 
 # NAME=value, NAME: value or --name value, where the name looks secret.
-function assign(s,   out, a, n, rest, sep, v, q, e) {
+function assign(s,   out, a, n, rest, sep, v, q, e, l) {
   out = ""
-  while (match(tolower(s), "[a-z0-9_.-]*(secret|token|passwd|password|api[_-]?key|auth|credential|private[_-]?key)[a-z0-9_.-]*")) {
+  while (match(l = tolower(s), "[a-z0-9_.-]*(secret|token|passwd|password|api[_-]?key|auth|credential|private[_-]?key)[a-z0-9_.-]*")) {
     a = RSTART; n = RLENGTH; rest = substr(s, a + n)
     if (match(rest, "^[ \t]*[=:][ \t]*") || match(rest, "^[ \t]+")) sep = substr(rest, 1, RLENGTH)
     else { out = out substr(s, 1, a + n - 1); s = rest; continue }

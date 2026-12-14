@@ -205,3 +205,21 @@ test("secrets are stripped: quoted >, unclosed heredocs, / in URL passwords and 
   // Ordinary paths stay.
   for (const p of ["/home/dev/projects/my-app/src/components/Button.tsx", "/srv/www/site2024/assets/img/logo/Header.png", "/home/u/clients/acme-merger-secret-project/plan.md"]) assert.ok(file(p).includes(JSON.stringify(p)), p);
 });
+
+// The Mac's awk (the one true awk) sometimes got match() wrong on tolower(s) itself, a few runs in
+// a hundred ("BASIC C short"): the redaction functions, run in many processes, always agree.
+test("record.awk's redaction gives the same answer every run, under any awk", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const src = readFileSync(new URL("../hooks/record.awk", import.meta.url), "utf8");
+  const fn = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf("\n}\n", src.indexOf(`function ${name}(`)) + 3);
+  const prog = fn("bearer") + fn("assign") + `BEGIN { Q = "\\""; for (i = 0; i < 500; i++) c[bearer("Basic dXNlcjpwYXNzd29yZDEyMzQ= and BASIC short") "|" assign("TOKEN=abc AUTH_TOKEN=x secret=")]++; for (k in c) print k }`;
+  const dir = mkdtempSync(join(tmpdir(), "ws-awk-"));
+  writeFileSync(join(dir, "t.awk"), prog);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const r = spawnSync("awk", ["-f", join(dir, "t.awk")], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+    assert.equal(r.status, 0, r.stderr);
+    for (const line of r.stdout.split("\n").filter(Boolean)) seen.add(line);
+  }
+  assert.deepEqual([...seen], ["Basic [redacted] and BASIC short|TOKEN=[redacted] AUTH_TOKEN=[redacted] secret="]);
+});

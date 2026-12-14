@@ -5,7 +5,7 @@
 // record.sh after an intended change; review its diff.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,7 @@ import { hookCommand, viaHook } from "../lib/import.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GOLDEN = join(ROOT, "tests", "fixtures", "recorder", "golden.json");
 const update = process.env.WORKSTUB_GOLDEN === "update";
+const FUTURE = new Date("2100-01-01T00:00:00Z");
 
 // The command the hook tells the agent to run differs by system; the rest must not.
 const normal = (out) => out.replace(/(sh|powershell -NoProfile -ExecutionPolicy Bypass -File) \\"[^"]*?\\"/g, "<cli>");
@@ -40,8 +41,10 @@ function run(recorder, c, home = freshHome()) {
   // Set up (the setup skill has run), unless the case is about before that.
   if (c.setUp !== false) writeFileSync(join(home, "setup-done"), "2026-12-01T00:00:00.000Z\n");
   // The background describe check (at most once a minute) counts as just run, so it can't change
-  // describe-due between steps; tests/blackbox/describe.test.mjs tests the check itself.
+  // describe-due between steps; tests/blackbox/describe.test.mjs tests the check itself. Dated in
+  // the future: a slow machine taking over a minute for one case must not start it.
   writeFileSync(join(home, "describe-checked"), "");
+  utimesSync(join(home, "describe-checked"), FUTURE, FUTURE);
   for (const [name, text] of Object.entries(c.files || {})) writeFileSync(join(home, name), text);
   const stdout = [];
   for (const s of c.steps) {

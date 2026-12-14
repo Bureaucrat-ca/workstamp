@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- On a Mac, the recorder's secret redaction could garble the text around a token now and then
+  (a bug in the Mac's awk): it now gives the same answer every time.
+
 ### Changed
 
 - The app: a Theme choice (Auto, Light, Dark) in Settings, Preferences, for each device; the account
