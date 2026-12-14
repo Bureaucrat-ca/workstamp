@@ -15,13 +15,14 @@
 // Kept encrypted with the user's record key, which we never see (S3):
 //   records/<h>/<session>        the session's full record
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
+// And readable: chatsgone#<h> { sessions }: chats their owner deleted, never kept again.
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
 import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { formats, localeOf, t } from "../lib/i18n.mjs";
-import { mergeAssignments } from "../lib/book.mjs";
+import { mergeAssignments, withClients } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -33,6 +34,7 @@ const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
 const FIRST_MONTH = "2025-01";
+const MAX_GONE = 5000; // deleted chats remembered so no computer sends them again
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
 async function inZone(tz, fn) {
@@ -121,7 +123,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     // The documents made on the account, without who they went to: earnings counts the
     // invoices on each computer, offline.
     const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }));
-    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [], documents };
+    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [], documents, deletedChats: await deletedChats(email) };
   }
 
   // One session: its encrypted record and its readable entries, each signed by the computer.
@@ -168,17 +170,62 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   // One session's chat (the agent's transcript), encrypted on the computer like its record. Sent
   // only when the user turned keepChats on; we can't read it.
+  // A chat its owner deleted is never kept again: a computer still sending it (another one, or an
+  // older helper) is answered as if it were kept, and nothing is stored.
   async function saveChat(email, { device, keyfp, session, blob }) {
     const a = await account(email);
     checkDevice(a, device);
     checkKey(a, keyfp);
     if (!SESSION.test(session || "")) throw bad("The session is missing its id.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted chat is missing or too large.");
+    if ((await deletedChats(email)).includes(session)) return { deleted: session };
     await blobs.put(`records/${sha(email)}/chats/${session}`, Buffer.from(blob, "base64"));
     await saveAccount(a);
     return { kept: session };
   }
-  const deleteChats = async (email) => ({ deleted: await blobs.removeAll(`records/${sha(email)}/chats/`) });
+
+  // Chats deleted by their owner, so no computer sends them again: the sessions' ids, newest last.
+  const goneKey = (email) => `chatsgone#${sha(email)}`;
+  const deletedChats = async (email) => (await store.get(goneKey(email)))?.sessions || [];
+  async function markDeleted(email, sessions) {
+    if (!sessions.length) return;
+    const kept = new Set(sessions);
+    await store.put(goneKey(email), { sessions: [...(await deletedChats(email)).filter((s) => !kept.has(s)), ...sessions].slice(-MAX_GONE) });
+  }
+
+  // The kept chats: each one's session, who it is for (from its entries and the assignments),
+  // the first day it was worked on, and its size. Newest first.
+  async function chats(email) {
+    const prefix = `records/${sha(email)}/chats/`;
+    const stored = await blobs.list(prefix);
+    if (!stored.length) return [];
+    const a = await account(email);
+    const ids = new Set(stored.map((b) => b.key.slice(prefix.length)));
+    const found = [];
+    for (const m of a.months || entryMonths(a)) {
+      const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
+      for (const [k, e] of Object.entries(items)) if (k !== "expires" && ids.has(e?.session)) found.push(e);
+    }
+    const bySession = new Map();
+    for (const e of withClients(found, a.config?.assignments || {})) {
+      const seen = bySession.get(e.session);
+      if (!seen || e.date < seen.date) bySession.set(e.session, { date: e.date, client: typeof e.client === "string" ? e.client : null });
+    }
+    return stored.map((b) => { const session = b.key.slice(prefix.length); return { session, client: bySession.get(session)?.client ?? null, date: bySession.get(session)?.date ?? null, bytes: b.bytes }; })
+      .sort((x, y) => (y.date || "").localeCompare(x.date || "") || x.session.localeCompare(y.session));
+  }
+  async function deleteChat(email, session) {
+    const key = `records/${sha(email)}/chats/${session}`;
+    if (!SESSION.test(session || "") || !(await blobs.list(key)).some((b) => b.key === key)) throw new HttpError(404, "No such chat.");
+    await markDeleted(email, [session]);
+    await blobs.remove(key);
+    return { deleted: session };
+  }
+  async function deleteChats(email) {
+    const prefix = `records/${sha(email)}/chats/`;
+    await markDeleted(email, (await blobs.list(prefix)).map((b) => b.key.slice(prefix.length)));
+    return { deleted: await blobs.removeAll(prefix) };
+  }
 
   // Every recorded entry in these months, whoever it is for (listFor picks the client's).
   async function entriesFor(email, from, until) {
@@ -351,6 +398,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // settings, so each computer takes them on its next sync.
   function book(email) {
     return {
+      chats: { list: () => chats(email), remove: (session) => deleteChat(email, session), removeAll: () => deleteChats(email) },
       async read() {
         const a = await account(email);
         const cfg = a.config || {};
@@ -447,10 +495,11 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     for (const m of ms) await store.del(`entries#${sha(email)}#${m}`);
     for (const d of a?.documents || []) if (d.approved) await store.del(`approval#${sha(email)}#${d.id}`);
     const records = await blobs.removeAll(`records/${sha(email)}/`);
+    await store.del(goneKey(email));
     await store.del(acctKey(email));
     await store.removeFromSet("accounts", email);
     return { records };
   }
 
-  return { saveConfig, getConfig, resetKey, saveSession, saveChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, chats, deleteChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
 }

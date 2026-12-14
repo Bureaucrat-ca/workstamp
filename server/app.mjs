@@ -25,13 +25,15 @@
 //                             whether it is approved; approve it, or email the contractor a question
 //   The account's records (server/records.mjs), free and Professional alike, Bearer session or plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
-//   GET  /api/sync/config                                    -> {config, keyfp, oldKeys}
+//   GET  /api/sync/config                                    -> {config, keyfp, oldKeys, documents, deletedChats}
 //   POST /api/sync/key        {keyfp}                        starts over with a new record key:
 //                             deletes the records and chats made with the old one -> {keyfp, deleted}
 //   POST /api/sync/session    {device, keyfp, session, blob, entries}  -> {receipt}
 //   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on;
 //                             Bearer plan: Professional only)
+//                             a chat deleted by its owner isn't kept again -> {kept} or {deleted}
 //   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
+//                             (also /v1/chats, lib/api.mjs: list and delete, any account, no plan needed)
 //   GET  /api/status                                          -> {config, ledger}
 //   Your data, Bearer session (signed in on the site):
 //   GET  /api/account/export                     -> everything readable we hold, as JSON

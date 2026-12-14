@@ -75,9 +75,14 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.deepEqual(await chats(), [], "nothing sent once off");
   assert.equal((await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)).length, 2);
 
-  // Deleting the account removes chats with everything else under the account's records.
+  // Deleting the account removes chats with everything else under the account's records. (The
+  // deleted chat isn't sent again when keeping is back on: a new session's is.)
   assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
   writeFileSync(chat, "{\"a\":1}\n");
+  u.ws("sync");
+  assert.deepEqual(await chats(), []);
+  u.hook("claude-code", { session_id: "c3", cwd, transcript_path: chat, hook_event_name: "SessionStart", source: "startup" });
+  u.hook("claude-code", { session_id: "c3", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" });
   u.ws("sync");
   assert.equal((await chats()).length, 1);
   assert.equal((await server.api("POST", "/api/account/delete", { confirm: email }, session)).status, 200);
@@ -95,3 +100,87 @@ test("without Professional, keeping chats is a setting that sends nothing", asyn
   const h = sha("free-chats@example.com");
   assert.deepEqual((await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`)), []);
 });
+
+// A session with a chat: the hook names its transcript.
+function chatSession(u, id, cwd, path, text) {
+  writeFileSync(path, JSON.stringify({ type: "user", message: text }) + "\n");
+  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionStart", source: "startup" });
+  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `${id}.ts` } });
+  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionEnd", reason: "exit" });
+}
+const grow = (path) => writeFileSync(path, readFileSync(path, "utf8") + JSON.stringify({ type: "assistant", message: "more" }) + "\n");
+
+test("chats are listed and deleted one by one or all, through /v1, for any account; a deleted chat is never sent again", async () => {
+  const email = "noor@example.com", h = sha(email);
+  const u = user(server);
+  const cwd = u.work("acme");
+  const t = (id) => join(u.dir, `${id}.jsonl`);
+  for (const id of ["d1", "d2"]) chatSession(u, id, cwd, t(id), `chat ${id}`);
+  chatSession(u, "d3", u.work("elsewhere"), t("d3"), "chat d3");
+  assert.equal(u.ws("assign", "claude-code-d1", "Acme").code, 0);
+  await signIn(server, u, email);
+  await startPlan(server, u);
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
+  u.ws("sync");
+  const kept = async () => (await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`)).map((b) => b.key.slice(`records/${h}/chats/`.length)).sort();
+  assert.deepEqual(await kept(), ["claude-code-d1", "claude-code-d2", "claude-code-d3"]);
+
+  // The list: each chat's session, who it is for, its day and its size.
+  const listed = await api("GET", "/v1/chats");
+  assert.equal(listed.status, 200, JSON.stringify(listed.body));
+  const today = server.now().toLocaleDateString("en-CA");
+  const d1 = listed.body.chats.find((c) => c.session === "claude-code-d1");
+  assert.deepEqual({ ...d1, bytes: typeof d1.bytes }, { session: "claude-code-d1", client: "Acme", date: today, bytes: "number" });
+  assert.ok(d1.bytes > 0);
+  assert.equal(listed.body.chats.find((c) => c.session === "claude-code-d2").client, "Acme", "chosen for its folder");
+  assert.equal(listed.body.chats.find((c) => c.session === "claude-code-d3").client, null);
+
+  // One deleted: gone from storage at once. The computer doesn't send it again, even when the
+  // chat grows, nor after forgetting what it sent; the others still go, and new sessions too.
+  assert.equal((await api("DELETE", "/v1/chats/claude-code-d1")).body.deleted, "claude-code-d1");
+  assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3"]);
+  assert.equal((await api("DELETE", "/v1/chats/claude-code-d1")).status, 404);
+  assert.equal((await api("DELETE", "/v1/chats/claude-code-d")).status, 404, "a name's prefix deletes nothing");
+  grow(t("d1")); grow(t("d2"));
+  u.ws("sync");
+  assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3"]);
+  const state = join(u.env.WORKSTUB_HOME, "sync.json");
+  const s = JSON.parse(readFileSync(state, "utf8")); delete s.chats; writeFileSync(state, JSON.stringify(s));
+  u.ws("sync");
+  assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3"], "the account tells the computer which chats were deleted");
+  chatSession(u, "d4", cwd, t("d4"), "chat d4");
+  u.ws("sync");
+  assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3", "claude-code-d4"]);
+
+  // An older helper sending a deleted chat anyway: the account doesn't keep it.
+  const plan = (await server.api("GET", "/api/plan", null, sessionOf(u))).body.token;
+  const cfg = (await server.api("GET", "/api/sync/config", null, plan)).body;
+  assert.deepEqual(cfg.deletedChats, ["claude-code-d1"]);
+  const { device } = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8"));
+  const old = await server.api("POST", "/api/sync/chat", { device: { id: device.id, public: device.public }, keyfp: cfg.keyfp, session: "claude-code-d1", blob: "AAAA" }, plan);
+  assert.equal(old.status, 200, JSON.stringify(old.body));
+  assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3", "claude-code-d4"]);
+
+  // After Professional ends, the chats are still listed and deleted, with a session or an API key.
+  const manage = (await server.api("POST", "/api/portal", null, sessionOf(u))).body.url;
+  assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
+  assert.equal((await server.api("GET", "/api/plan", null, sessionOf(u))).body.plan, null);
+  assert.equal((await api("GET", "/v1/chats")).body.chats.length, 3);
+  const key = (await api("POST", "/api/apikeys", { name: "script" })).body.key;
+  assert.equal((await server.api("DELETE", "/v1/chats/claude-code-d4", null, key)).status, 200);
+  const all = await api("DELETE", "/v1/chats");
+  assert.equal(all.status, 200, JSON.stringify(all.body));
+  assert.equal(all.body.deleted, 2);
+  assert.deepEqual(await kept(), []);
+  assert.deepEqual((await api("GET", "/v1/chats")).body.chats, []);
+  assert.equal((await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)).length, 4, "the records stay");
+
+  // A plan again, keepChats still on: only new sessions' chats go.
+  await startPlan(server, u);
+  for (const id of ["d2", "d3", "d4"]) grow(t(id));
+  chatSession(u, "d5", cwd, t("d5"), "chat d5");
+  u.ws("sync");
+  assert.deepEqual(await kept(), ["claude-code-d5"]);
+});
+

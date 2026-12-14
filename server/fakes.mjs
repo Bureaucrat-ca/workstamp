@@ -85,6 +85,7 @@ export function memoryBlobs() {
     m, async put(k, data) { m.set(k, Buffer.from(data)); }, async get(k) { return m.get(k) || null; },
     async list(prefix) { return [...m].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, bytes: v.length })); },
     async removeAll(prefix) { let n = 0; for (const k of [...m.keys()]) if (k.startsWith(prefix)) { m.delete(k); n++; } return n; },
+    async remove(k) { return m.delete(k) ? 1 : 0; },
   };
 }
 

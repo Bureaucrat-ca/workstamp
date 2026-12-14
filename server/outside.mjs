@@ -172,5 +172,21 @@ export async function s3Blobs(bucket = process.env.WORKSTUB_BUCKET) {
         if (d.Errors?.length) throw new Error(`S3 delete failed: ${d.Errors[0].Code}`);
       }
     },
+    // One object, every version and delete marker of it, and not the others whose names start
+    // the same; returns 1 if it was there.
+    async remove(key) {
+      const mine = [];
+      let KeyMarker, VersionIdMarker;
+      do {
+        const r = await s3.send(new ListObjectVersionsCommand({ Bucket: bucket, Prefix: key, KeyMarker, VersionIdMarker }));
+        mine.push(...[...(r.Versions || []), ...(r.DeleteMarkers || [])].filter((v) => v.Key === key));
+        ({ NextKeyMarker: KeyMarker, NextVersionIdMarker: VersionIdMarker } = r.IsTruncated ? r : {});
+      } while (KeyMarker);
+      for (let i = 0; i < mine.length; i += 1000) {
+        const d = await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: mine.slice(i, i + 1000).map((v) => ({ Key: v.Key, VersionId: v.VersionId })), Quiet: true } }));
+        if (d.Errors?.length) throw new Error(`S3 delete failed: ${d.Errors[0].Code}`);
+      }
+      return mine.length ? 1 : 0;
+    },
   };
 }

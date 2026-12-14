@@ -290,3 +290,13 @@ describe("sending documents by email", () => {
     assert.deepEqual(listed[0].sent.cc, ["ops@alder.example", email]);
   });
 });
+
+test("chats are kept only on the account: this computer's API says so", async () => {
+  recordWork();
+  const call = api(localBook());
+  for (const [m, p] of [["GET", "/v1/chats"], ["DELETE", "/v1/chats"], ["DELETE", "/v1/chats/claude-code-alpha"]]) {
+    const r = await call(m, p);
+    assert.equal(r.status, 404);
+    assert.match(r.body.error, /only on the account/);
+  }
+});
