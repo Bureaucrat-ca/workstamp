@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the plugin, the helper or workstub.dev doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't paste prompts, code, client names or anything private. Security issues: report privately (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Asked my agent "..."
+        2. ...
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Codex, Both, Not agent-related (website, account)]
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, Windows, Windows with WSL, Other]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Workstub plugin version (from /plugin or codex plugin list) and agent version.
+      placeholder: Workstub 0.6.0, Claude Code 2.1.x
+  - type: textarea
+    id: status
+    attributes:
+      label: Helper status
+      description: Ask your agent "Show my Workstub status as JSON" and paste it. It holds counts, dates and your email (remove it if you like), no prompts or code.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors or logs
+      description: Error messages, and the end of ~/.workstub/sync.log for sync problems.
+      render: text

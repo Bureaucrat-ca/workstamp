@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/bureaucrat-ca/workstub/discussions
+    about: Ask how to do something, or suggest an idea, in Discussions.
+  - name: Account and billing
+    url: mailto:support@workstub.dev
+    about: Sign-in, plans, invoices from us, or your data. Email support@workstub.dev.
+  - name: Security vulnerability
+    url: https://github.com/bureaucrat-ca/workstub/security/advisories/new
+    about: Report privately. Please don't open a public issue.
