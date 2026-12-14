@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-14
+
 ### Changed
 
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
