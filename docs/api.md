@@ -431,7 +431,9 @@ its own. `alreadyInvoiced` in the answer says how many entries were left out.
 
 #### Preview
 
-`preview: true` returns the lines and totals. Nothing is saved or numbered.
+`preview: true` returns the lines and totals, and `invoice`: the invoice's words and figures as its
+PDF writes them, in its language, with no number (`null` without billable work). Nothing is saved
+or numbered.
 
 ```json
 {
@@ -447,7 +449,20 @@ its own. `alreadyInvoiced` in the answer says how many entries were left out.
   "taxes": [{ "name": "HST", "rate": 13, "amount": 32.5 }],
   "total": 282.5,
   "alreadyInvoiced": 0,
-  "lines": [ { "key": "claude-code-abc-123|2026-12-08", "...": "entry fields" } ]
+  "lines": [ { "key": "claude-code-abc-123|2026-12-08", "...": "entry fields" } ],
+  "invoice": {
+    "locale": "en-CA", "currency": "CAD", "title": "Invoice",
+    "from": { "name": "Lindqvist Consulting", "about": ["12 Rue Principale", "GST/HST 123456789RT0001"] },
+    "facts": [["Issue date", "December 14, 2026"], ["Due date", "December 29, 2026"], ["Payment terms", "15 days"]],
+    "to": { "label": "Billed to", "name": "Northwind", "lines": ["400 Bank Street", "Ottawa ON"] },
+    "period": { "label": "Service period", "text": "December 1, 2026 to December 31, 2026" },
+    "due": { "label": "Amount due", "amount": "$282.50", "note": "CAD · Due December 29, 2026" },
+    "head": { "date": "Date", "description": "Description", "hours": "Hours", "rate": "Rate", "amount": "Amount" },
+    "lines": [{ "date": "Dec 8, 2026", "text": "Fixed the cart total", "tag": "s_abc123", "hours": "2.00", "rate": "$100.00", "amount": "$200.00" }],
+    "hoursAt": "2.50 hours at $100.00 an hour",
+    "totals": [["Subtotal", "$250.00"], ["HST 13%", "$32.50"]],
+    "total": ["Total due (CAD)", "$282.50"]
+  }
 }
 ```
 

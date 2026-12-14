@@ -13,6 +13,10 @@ import { records } from "../server/records.mjs";
 import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 import { createHash } from "node:crypto";
 import { device } from "../lib/keys.mjs";
+import { execFileSync } from "node:child_process";
+
+const flat = (s) => s.replace(/[\s\u00a0\u202f]+/g, " ");
+const pdfText = (buf) => flat(execFileSync("pdftotext", ["-layout", "-", "-"], { input: buf }).toString());
 
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -160,6 +164,19 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal(all.body.subtotal, 275);
       assert.deepEqual(all.body.taxes.map((t) => t.amount), [13.75, 27.43]);
       assert.equal(all.body.total, 316.18);
+      // The invoice as its PDF writes it, in the client's language: every word and figure on the
+      // preview is on the PDF, and the preview has no number.
+      const shown = all.body.invoice;
+      assert.equal(shown.from.name, "Maya Lindqvist");
+      assert.deepEqual(shown.to.lines, ["1 Main St", "Toronto ON", "Numéro de taxe 987654321"]);
+      assert.ok(shown.from.about.includes("GST/HST 123456789 RT0001"));
+      assert.ok(!shown.facts.some(([k]) => /n°/.test(k)), "no invoice number");
+      assert.equal(shown.lines.length, 3);
+      for (const l of shown.lines) assert.ok(l.date && l.hours && l.rate && l.amount && l.text, JSON.stringify(l));
+      assert.deepEqual(shown.totals.map(([k]) => flat(k)), ["Sous-total", "GST 5 %", "QST 9,975 %"]);
+      const pdf = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["invoice"], preview: "files" });
+      const text = pdfText(Buffer.from(pdf.body.files[0].data, "base64"));
+      for (const s of [shown.from.name, ...shown.to.lines, shown.period.text, shown.due.amount, shown.total[1], ...shown.totals.flat(), ...shown.lines.flatMap((l) => [l.date, l.text, l.hours, l.rate, l.amount])]) assert.ok(text.includes(flat(s)), `${s} is on the PDF`);
 
       const fewer = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", exclude: [b.key], preview: true });
       assert.equal(fewer.body.hours, 1.25);
