@@ -30,6 +30,7 @@ import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.m
 import { leaveOutInvoiced } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
+import { PARTS, mergeHeld } from "../lib/scope.mjs";
 import { seal } from "../site/seal.js";
 import { rowOf, stats } from "../lib/stats.mjs";
 
@@ -216,7 +217,11 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
 
   // The settings every computer shares. The newest copy wins; who each session (and each
   // computer's work) is for is merged per session (and computer), the newest choice winning.
-  async function saveConfig(email, { config, device, keyfp }, { register = true } = {}) {
+  // held: what a computer that keeps only its own clients (lib/scope.mjs) held after its last sync,
+  // { clients: [names], manual: [keys], adjustments: [keys] }. Its copy decides only those; every
+  // other client's data stays as the account has it now. Without held (helpers before it), the
+  // newest copy replaces them all, as before.
+  async function saveConfig(email, { config, device, keyfp, held }, { register = true } = {}) {
     const a = await account(email);
     const { resend } = deviceKey(a, device, keyfp, register);
     if (!config || typeof config !== "object" || Array.isArray(config) || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
@@ -226,8 +231,10 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     if (Date.parse(config.updated) > now() + 3600e3) throw bad("This computer's clock is ahead of the real time. Set it right, then run: workstub sync");
     let clean;
     try { clean = cleanConfig(config); } catch (e) { if (e instanceof Invalid) throw bad(`Your settings can't be synced: ${e.message}`); throw e; }
+    if (held != null && (typeof held !== "object" || Array.isArray(held) || PARTS.some((p) => held[p] != null && (!Array.isArray(held[p]) || held[p].some((k) => typeof k !== "string"))))) throw bad("Settings' held lists are not lists of names.");
     const updated = new Date(Math.min(Date.parse(config.updated) || now(), now())).toISOString();
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(updated))) {
+      if (held) for (const p of PARTS) clean[p] = mergeHeld(a.config?.[p], clean[p], held[p]);
       a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, computers: a.config?.computers, updated };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
