@@ -8,7 +8,7 @@
 //             (with where it ends at this pace once lib/stats.mjs gives it: five days worked)
 // Only the shown view is drawn. Billable hours, the part added by hand and recorded time are never
 // divided by one another. Money per currency, never added across currencies; •••• when hidden.
-import { $, el, call, enc, iso, today, monthEnd, showErr } from "/ws/core.js";
+import { $, el, call, enc, iso, today, showErr } from "/ws/core.js";
 import { money, moneyShort, hours, day, span, monthShort, weekdays, number, DASH } from "/ws/format.js";
 import { columns, hbars, legend, table } from "/ws/charts.js";
 
@@ -17,8 +17,17 @@ const CYCLE = { week: "This week", "2weeks": "These two weeks", month: "This mon
 // A chart is never wider than this: a year of months stays readable on a wide screen.
 const CHART_MAX = 720;
 
-// The last twelve months by default (the API takes 400 days).
-$("n-from").value = iso(new Date(today.getFullYear(), today.getMonth() - 11, 1)); $("n-to").value = monthEnd;
+// Date presets (the API takes 400 days); the last twelve months by default. Dates of your own
+// are Custom; a preset sets both. Listened to before the form, so load() reads the new dates.
+const y = today.getFullYear(), m = today.getMonth();
+const PRESETS = {
+  month: [new Date(y, m, 1), new Date(y, m + 1, 0)], last: [new Date(y, m - 1, 1), new Date(y, m, 0)], "3m": [new Date(y, m - 2, 1), new Date(y, m + 1, 0)],
+  year: [new Date(y, 0, 1), new Date(y, 11, 31)], "12m": [new Date(y, m - 11, 1), new Date(y, m + 1, 0)],
+};
+const preset = (k) => { if (PRESETS[k]) [$("n-from").value, $("n-to").value] = PRESETS[k].map(iso); };
+preset("12m");
+$("n-preset").addEventListener("change", () => preset($("n-preset").value));
+for (const id of ["n-from", "n-to"]) $(id).addEventListener("change", () => { $("n-preset").value = Object.keys(PRESETS).find((k) => PRESETS[k].map(iso).join() === `${$("n-from").value},${$("n-to").value}`) || "custom"; });
 $("n-filter").addEventListener("change", load);
 $("n-filter").addEventListener("submit", (e) => e.preventDefault());
 $("n-retry").addEventListener("click", () => load());

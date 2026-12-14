@@ -396,6 +396,7 @@ a.rb-link .rb-num{margin-left:auto}
   </nav>
   <section id="analysis" aria-label="Analytics" aria-busy="false">
     <form class="filters" id="n-filter">
+      <div><label for="n-preset">Dates</label><select id="n-preset"><option value="month">This month</option><option value="last">Last month</option><option value="3m">Last 3 months</option><option value="year">This year</option><option value="12m" selected>Last 12 months</option><option value="custom">Custom</option></select></div>
       <div><label for="n-from">From</label><input type="date" id="n-from" required></div>
       <div><label for="n-to">To</label><input type="date" id="n-to" required></div>
       <div><label for="n-client">Client</label><select id="n-client" data-clients="any"></select></div>

@@ -20,6 +20,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   back to it.
 - App, Clients and Business settings: leaving with changes not saved asks first; Save can't be
   pressed twice while saving; a whole client row opens the client.
+- App, Analytics: date presets (this month, last month, last 3 months, this year, last 12 months)
+  beside the dates, kept with the client filter across Earnings, Time and Clients.
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a
