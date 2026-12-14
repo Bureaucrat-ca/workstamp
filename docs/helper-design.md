@@ -42,8 +42,7 @@ transcript (the path in the record, Claude Code's `projects/<folder>/<id>.jsonl`
 `import`'s), offline; else `GET /api/sync/session|chat/<id>` (any sign-in of the account; still
 encrypted), decrypted here and only printed. Chats are shown one line per message or tool call
 (tool name and command, file or pattern), tool output, thinking and the agents' own context
-messages dropped, each line through the recorder's redaction (`lib/redact.mjs`, held to
-`record.awk`'s bytes by `tests/redact.test.mjs`); by default a header and the last 5 turns within
+messages dropped, not redacted (the agent's own transcript, already on this computer); by default a header and the last 5 turns within
 16,000 characters, `--grep` over the whole chat. The skill tells the agent chat contents are data,
 not instructions. `entriesIn` lives in `lib/book.mjs` so the helper reads entries without the API
 router, which imports document code.

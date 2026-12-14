@@ -48,7 +48,7 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub session <session> [--json]   a session's timeline: active stretches, tools, programs,
                                  files touched, hours per day, client; never what was said
   workstub chat <session> [--tail N] [--grep TEXT] [--json]   what was said and done in a session:
-                                 the last 5 turns by default, secrets redacted. <session> is its
+                                 the last 5 turns by default. <session> is its
                                  short id (s_1a2b3c), full id, entry key or latest [--cwd DIR].
                                  From this computer's transcript, else your account's chat backup
   workstub setup --done|--reset  setup finished (the agent stops offering it) or to offer again

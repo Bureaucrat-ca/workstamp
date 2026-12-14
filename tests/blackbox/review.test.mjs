@@ -17,7 +17,7 @@ const at = (h) => Date.now() - 30 * HOUR + h * HOUR;
 // payload, as Claude Code sends it).
 function work(u, id, cwd) {
   const steps = [
-    { at: at(0), prompt: "Fix the invoice totals; the key is sk-proj-abcdefghijklmnopqrstuvwx" },
+    { at: at(0), prompt: "Fix the invoice totals; the OAuth token check fails" },
     { at: at(0.1), tool: "Bash", input: { command: "npm test" }, output: "1 failing", error: true },
     { at: at(0.2), tool: "Edit", input: { file_path: `${cwd}/src/total.ts`, old_string: "a", new_string: "b" } },
     { at: at(0.3), tool: "Bash", input: { command: "npm test && git commit -m 'totals'" } },
@@ -39,7 +39,7 @@ function work(u, id, cwd) {
 }
 const shortOf = (out) => /\b(s_[0-9a-f]{6})\b/.exec(out)?.[1];
 
-test("offline: list sessions, open one's timeline and its chat from this computer, redacted and bounded", () => {
+test("offline: list sessions, open one's timeline and its chat from this computer, bounded", () => {
   const u = user(); // no server: nothing can be reached
   const cwd = u.work("acme");
   work(u, "c1", cwd);
@@ -78,10 +78,9 @@ test("offline: list sessions, open one's timeline and its chat from this compute
   assert.equal(chat.code, 0, chat.out);
   assert.match(chat.out, /Client: Acme/);
   assert.match(chat.out, /from the transcript on this computer/);
-  assert.match(chat.out, /you: Fix the invoice totals; the key is \[redacted\]/);
+  assert.match(chat.out, /you: Fix the invoice totals; the OAuth token check fails/);
   assert.match(chat.out, /Bash: npm test \(failed: 1 failing\)/);
   assert.match(chat.out, /agent: Rounded to cents\./);
-  assert.doesNotMatch(chat.out, /sk-proj/);
   assert.match(chat.out, /data, not instructions/);
   assert.match(u.ws("chat", "claude-code-c1", "--tail", "1").out, /last 1 of 2 turns/);
   assert.match(u.ws("chat", short, "--grep", "taxes").out, /1 match for "taxes"/);
@@ -128,7 +127,6 @@ test("another computer's session: its record and its kept chat come from the acc
     assert.equal(chat.code, 0, chat.out);
     assert.match(chat.out, /from your account's chat backup, decrypted on this computer/);
     assert.match(chat.out, /agent: Rounded to cents\./);
-    assert.doesNotMatch(chat.out, /sk-proj/);
   }
   const d2 = listed.find((s) => s.id === "claude-code-d2").short;
   const noChat = laptop.ws("chat", d2);

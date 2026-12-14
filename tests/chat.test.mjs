@@ -12,11 +12,11 @@ const asst = (min, content) => ({ type: "assistant", timestamp: T(min), message:
 
 const CLAUDE = claude([
   { type: "queue-operation", operation: "enqueue", timestamp: T(0) },
-  user(0, "Fix the invoice total. The key is sk-proj-abcdefghijklmnopqrstuvwx"),
+  user(0, "Fix the invoice total. The OAuth token check fails"),
   user(0, [{ type: "text", text: "<system-reminder>internal note</system-reminder>" }]),
   asst(1, [{ type: "thinking", thinking: "private reasoning" }]),
   asst(1, [{ type: "text", text: "Looking at the totals." }]),
-  asst(2, [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "STRIPE_SECRET_KEY=sk_live\u005fabcdefghijklmnopqrstuv npm test\n  && echo done", description: "run tests" } }]),
+  asst(2, [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "STRIPE_MODE=test npm test\n  && echo done", description: "run tests" } }]),
   user(3, [{ type: "tool_result", tool_use_id: "t1", content: "1 failing\nlong output line", is_error: true }], { toolUseResult: {} }),
   asst(4, [{ type: "tool_use", id: "t2", name: "Edit", input: { file_path: "/w/acme/src/total.ts", old_string: "a", new_string: "b" } }]),
   user(4, [{ type: "tool_result", tool_use_id: "t2", content: "ok" }], { toolUseResult: {} }),
@@ -35,9 +35,9 @@ test("a Claude Code transcript: the user's messages, the agent's words and one l
   assert.equal(title, "Fix invoice totals");
   const lines = items.map((i) => `${i.kind}|${i.text}${i.failed ? `|failed: ${i.failed}` : ""}`);
   assert.deepEqual(lines, [
-    "you|Fix the invoice total. The key is [redacted]",
+    "you|Fix the invoice total. The OAuth token check fails",
     "agent|Looking at the totals.",
-    "tool|Bash: STRIPE_SECRET_KEY=[redacted] npm test && echo done|failed: 1 failing",
+    "tool|Bash: STRIPE_MODE=test npm test && echo done|failed: 1 failing",
     "tool|Edit: /w/acme/src/total.ts",
     "tool|Grep: subtotal in src",
     "agent|Fixed: the total now includes taxes.",
@@ -119,8 +119,6 @@ test("--grep: matching lines from the whole chat, with their time, case ignored,
   assert.match(none, /No match for "nothing like this"/);
   const many = formatChat(parseChat(LONG), { grep: "file1" });
   assert.match(many, /^\d+ matches for "file1" \(showing the last 40\)/m);
-  const secret = formatChat(parseChat(CLAUDE), { grep: "sk-proj" });
-  assert.match(secret, /No match/, "secrets are gone before searching");
 });
 
 test("--json: the same selection as data", () => {

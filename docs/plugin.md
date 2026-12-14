@@ -146,7 +146,7 @@ releases for your system and checked against the checksums that ship with the pl
 | `key [--use <code>] [--save [file]] [--new]` | Show, use, save or replace the record key |
 | `sessions [--from --to --client --agent --grep TEXT [--chats] --json]` | Past sessions (30 days by default) with their short ids |
 | `session <id> [--json]` | A session's timeline: stretches, tools, programs, files, hours, client. No message contents |
-| `chat <id> [--tail N] [--grep TEXT] [--json]` | What was said and done: the last 5 turns by default, redacted |
+| `chat <id> [--tail N] [--grep TEXT] [--json]` | What was said and done: the last 5 turns by default |
 
 To run one yourself: `sh <plugin folder>/bin/workstub status` (macOS, Linux), or
 `powershell -NoProfile -ExecutionPolicy Bypass -File <plugin folder>\bin\workstub.ps1 status`
@@ -156,7 +156,7 @@ To run one yourself: `sh <plugin folder>/bin/workstub status` (macOS, Linux), or
 
 Your agent can check what a past session was about (the review skill): `sessions` finds it,
 `session <id>` shows its timeline from the record, `chat <id>` reads back the conversation, one
-line per message or tool call, without tool output, secrets redacted with the recorder's rules.
+line per message or tool call, without tool output, as it was written.
 The chat comes from the agent's transcript on this computer; if it's gone (Claude Code keeps about
 30 days) or the session ran on another computer, from your account's chat backup (Professional,
 chat backup on), decrypted on this computer with your record key. Sessions from other computers
