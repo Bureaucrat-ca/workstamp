@@ -43,9 +43,14 @@ async function inZone(tz, fn) {
   try { return await fn(); } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
 }
 
+// Every month from one date's to another's ("YYYY-MM"), counted as numbers so no year can make it
+// loop (lib/api.mjs keeps ranges to 2000-2100 and 400 days).
 const months = (from, until) => {
   const out = [];
-  for (let d = new Date(from.slice(0, 7) + "-01T00:00:00Z"); d.toISOString().slice(0, 7) <= until.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) out.push(d.toISOString().slice(0, 7));
+  let [y, m] = from.slice(0, 7).split("-").map(Number);
+  const [ey, em] = until.slice(0, 7).split("-").map(Number);
+  if (![y, m, ey, em].every(Number.isInteger) || ey - y > 200) return out;
+  for (; y < ey || (y === ey && m <= em); m === 12 ? (y++, m = 1) : m++) out.push(`${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}`);
   return out;
 };
 
@@ -228,9 +233,15 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   }
 
   // Every recorded entry in these months, whoever it is for (listFor picks the client's).
+  // Only months the account has entries in are read: a wide range costs nothing more.
+  async function monthsWithEntries(email, from, until) {
+    const a = await store.get(acctKey(email));
+    const have = new Set(a?.months || entryMonths(a));
+    return months(from, until).filter((m) => have.has(m));
+  }
   async function entriesFor(email, from, until) {
     const out = [];
-    for (const m of months(from, until)) {
+    for (const m of await monthsWithEntries(email, from, until)) {
       const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
       for (const [k, e] of Object.entries(items)) if (k !== "expires") out.push(e);
     }
@@ -420,7 +431,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       },
       async recorded(from, to) {
         const out = [];
-        for (const m of months(from, to)) {
+        for (const m of await monthsWithEntries(email, from, to)) {
           const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
           for (const [k, e] of Object.entries(items)) if (k !== "expires" && e.date >= from && e.date <= to) out.push(e);
         }
