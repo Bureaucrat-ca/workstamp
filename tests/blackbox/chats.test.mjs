@@ -217,7 +217,7 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
   // Sessions waiting for a client show it in the list.
   assert.equal(await p.locator("#w-ask-rows").getByRole("button", { name: /^Delete chat/ }).count(), 2);
   // An assigned session shows it on its entry's screen.
-  await row.getByRole("link", { name: /^Edit/ }).click();
+  await row.getByRole("link", { name: /^View/ }).click();
   const del = p.getByRole("button", { name: "Delete chat backup" });
   await del.waitFor();
 

@@ -12,6 +12,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Work log: View instead of Edit, and compact cards on phones (no "Recorded" word or time when it
+  says nothing new).
 - The app: a Theme choice (Auto, Light, Dark) in Settings, Preferences, for each device; the account
   menu shows your business name instead of your email; the app no longer loads Google Analytics (and
   its Analytics link is gone).

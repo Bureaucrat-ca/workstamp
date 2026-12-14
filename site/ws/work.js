@@ -157,12 +157,13 @@ function overlapChip(e) {
 const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href: `#documents/${enc(e.invoice.id)}`, textContent: `Invoiced · ${e.invoice.number}` }) : null);
 
 // Where an entry's billed time came from, in a word.
-const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : "Recorded");
+// Recorded is the usual case: no word.
+const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : null);
 
 function workRow(e) {
   const client = e.client === false ? "Not client work" : e.client;
-  const edit = el("a", { className: "btn btn-sm", href: `#entry/${enc(e.key)}`, textContent: "Edit" });
-  edit.setAttribute("aria-label", `Edit ${e.date}: ${e.description || "work"}`);
+  const edit = el("a", { className: "btn btn-sm view", href: `#entry/${enc(e.key)}`, textContent: "View" });
+  edit.setAttribute("aria-label", `View ${e.date}: ${e.description || "work"}`);
   return el("tr", { dataset: { key: e.key } },
     el("td", { className: "nw c-first c-date", textContent: day(e.date), title: e.date }),
     el("td", { className: "c-work c-wide" }, el("b", { className: "desc", textContent: e.description || "(no description)" }), el("small", { textContent: client }),
@@ -170,9 +171,9 @@ function workRow(e) {
         invoiceChip(e),
         overlapChip(e),
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
-    el("td", { className: "n c-rec", textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
+    el("td", { className: "n c-rec" + (hrs(e.recorded) === hrs(e.billable ? e.hours : 0) ? " same" : ""), textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
-    el("td", { className: "c-src" }, el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) })),
+    el("td", { className: "c-src" }, source(e) ? el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) }) : null),
     el("td", { className: "c-act c-push" }, e.invoice ? null : edit));
 }
 
