@@ -36,6 +36,9 @@
 //   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on;
 //                             Bearer plan: Professional only)
 //                             a chat deleted by its owner isn't kept again -> {kept} or {deleted}
+//   GET  /api/sync/session/<session>                         -> {session, blob}: the record as sent, encrypted
+//   GET  /api/sync/chat/<session>                            -> {session, blob}: the kept chat, encrypted
+//                             (read back by workstub session and workstub chat; 404 if there is none)
 //   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
 //                             (also /v1/chats, lib/api.mjs: list and delete, any account, no plan needed)
 //   GET  /api/status                                          -> {config, ledger}
@@ -507,6 +510,8 @@ export function api(deps) {
     if (method === "POST" && path === "/api/sync/key") return resetKey(headers, body);
     if (method === "POST" && path === "/api/sync/session") { const { email, device } = await syncer(headers); return rec.saveSession(email, body, { register: device }); }
     if (method === "GET" && path === "/api/status") return rec.status((await member(headers)).email);
+    const blob = method === "GET" && /^\/api\/sync\/(session|chat)\/([^/]+)$/.exec(path);
+    if (blob) return rec.getBlob((await member(headers)).email, blob[1], blob[2]);
     if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await pro(headers), body);
     if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats((await member(headers)).email);
     if (method === "POST" && path === "/api/logout") return logout(headers, body);

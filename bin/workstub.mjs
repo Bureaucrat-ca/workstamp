@@ -10,7 +10,7 @@ import { createInterface } from "node:readline/promises";
 import { home, secureHome } from "../lib/store.mjs";
 import { migrate, migrationNote, recoveryCodePath } from "../lib/home.mjs";
 import { nearNames, sameName } from "../lib/names.mjs";
-import { placeOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
+import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
@@ -21,6 +21,8 @@ import { install as installLine, printLine, repoint, uninstall as uninstallLine 
 import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 import { openBrowser } from "../lib/browser.mjs";
 import { BadSettings, autoUpdateState, checkRelease, setAutoUpdate } from "../lib/update.mjs";
+import { NotFound, chat as chatOf, findLocal, formatSessions, formatTimeline, listSessions, timeline } from "../lib/review.mjs";
+import { formatChat } from "../lib/chat.mjs";
 
 const HELP = `workstub: the Workstub plugin's helper. Ask your agent for your hours, clients, earnings and
 documents: it uses your account through the MCP server. This helper does what has to run here.
@@ -39,6 +41,16 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub key [--use <code>] [--save [file]] [--new [--yes]]   your record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
+  workstub sessions [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--client NAME|none] [--agent claude-code|codex]
+                    [--grep TEXT [--chats]] [--limit N] [--json]
+                                 past sessions (the last 30 days by default), to find one to open;
+                                 --chats also searches what was said (reads the chats)
+  workstub session <session> [--json]   a session's timeline: active stretches, tools, programs,
+                                 files touched, hours per day, client; never what was said
+  workstub chat <session> [--tail N] [--grep TEXT] [--json]   what was said and done in a session:
+                                 the last 5 turns by default, secrets redacted. <session> is its
+                                 short id (s_1a2b3c), full id, entry key or latest [--cwd DIR].
+                                 From this computer's transcript, else your account's chat backup
   workstub setup --done|--reset  setup finished (the agent stops offering it) or to offer again
   workstub token                 the MCP server's sign-in headers, for the agent (JSON)
   workstub autoupdate [--on|--off]   Claude Code updates the plugin by itself (settings.json)
@@ -91,14 +103,34 @@ function assignCmd() {
   console.log(`${shortId(s)}: ${label(whoFor()(s))}`);
 }
 
-function findSession(ref) {
-  const list = sessions();
-  const cwd = flag("cwd");
-  if (ref === "latest") {
-    const mine = cwd ? list.filter((s) => sameFolder(s.cwd, cwd)) : list;
-    return mine.sort((a, b) => a.end.localeCompare(b.end)).at(-1);
-  }
-  return list.find((s) => shortId(s) === ref || s.session === ref || s.id === ref);
+const findSession = (ref) => findLocal(ref, { cwd: flag("cwd") });
+
+// --- Reading past sessions back (lib/review.mjs): for the agent to check what was done -------------
+const DAY_ARG = /^\d{4}-\d\d-\d\d$/;
+const count = (name) => { const v = flag(name); if (v === undefined) return undefined; if (!/^[1-9]\d{0,5}$/.test(v)) fail(`--${name} takes a whole number above 0`); return Number(v); };
+const ref1 = (usage) => { const cwd = flag("cwd"); const ref = args[1]; if (!ref || ref.startsWith("--")) fail(`usage: ${usage}`); return { ref, cwd }; };
+const found = (fn) => fn().catch((e) => { if (e instanceof NotFound) fail(e.message); throw e; });
+
+async function sessionsCmd() {
+  const from = flag("from"), to = flag("to"), client = flag("client"), agent = flag("agent"), grep = flag("grep"), chats = has("chats"), limit = count("limit");
+  for (const [n, v] of [["from", from], ["to", to]]) if (v !== undefined && (!DAY_ARG.test(v) || isNaN(Date.parse(v)))) fail(`--${n} takes a date like 2026-11-01`);
+  if (agent !== undefined && !AGENTS.includes(agent)) fail(`--agent is ${AGENTS.join(" or ")}`);
+  if (chats && !grep) fail("--chats goes with --grep TEXT");
+  const r = await listSessions({ from, to, client, agent, grep, chats, limit });
+  console.log(asJson ? JSON.stringify(r, null, 2) : formatSessions(r));
+}
+
+async function sessionCmd() {
+  const { ref, cwd } = ref1("workstub session <session|latest> [--json]");
+  const t = await found(() => timeline(ref, { cwd }));
+  console.log(asJson ? JSON.stringify(t, null, 2) : formatTimeline(t));
+}
+
+async function chatCmd() {
+  const grep = flag("grep"), tail = count("tail");
+  const { ref, cwd } = ref1("workstub chat <session|latest> [--tail N] [--grep TEXT] [--json]");
+  const { chat, meta, source } = await found(() => chatOf(ref, { cwd }));
+  console.log(formatChat(chat, { meta, source, tail, grep, json: asJson }));
 }
 
 // --stdin: the text comes on stdin (the summary skill sends it through a quoted heredoc, so no
@@ -416,7 +448,7 @@ async function updateCheck() {
   if (!has("quiet")) console.log(latest ? `Latest Workstub release: ${latest}` : "Latest Workstub release: unknown");
 }
 
-const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup, token, autoupdate, "update-check": updateCheck };
+const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, sessions: sessionsCmd, session: sessionCmd, chat: chatCmd, setup, token, autoupdate, "update-check": updateCheck };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

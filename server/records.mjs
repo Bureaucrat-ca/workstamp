@@ -19,6 +19,7 @@
 //                                events, chain head, last event's time), so an older copy sent
 //                                late never replaces it (saveSession)
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
+// Both are given back only to the account's own sign-ins (getBlob), still encrypted.
 // And readable: chatsgone#<h> { sessions }: chats their owner deleted, never kept again.
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
@@ -289,6 +290,15 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { kept: session };
   }
 
+  // A session's record or chat as it was sent, still encrypted with the record key: for the
+  // owner's computers to read back (workstub session, workstub chat). 404 when there is none.
+  async function getBlob(email, kind, session) {
+    if (!SESSION.test(session || "")) throw new HttpError(404, "No such session.");
+    const data = await blobs.get(`records/${sha(email)}/${kind === "chat" ? "chats/" : ""}${session}`);
+    if (!data) throw new HttpError(404, kind === "chat" ? "Your account keeps no chat of this session." : "Your account has no record of this session.");
+    return { session, blob: Buffer.from(data).toString("base64") };
+  }
+
   // Chats deleted by their owner, so no computer sends them again: the sessions' ids, newest last.
   const goneKey = (email) => `chatsgone#${sha(email)}`;
   const deletedChats = async (email) => (await store.get(goneKey(email)))?.sessions || [];
@@ -537,5 +547,5 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { records };
   }
 
-  return { saveConfig, getConfig, resetKey, saveSession, saveChat, chats, deleteChat, deleteChats, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, getBlob, chats, deleteChat, deleteChats, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
 }
