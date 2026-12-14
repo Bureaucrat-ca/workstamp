@@ -25,6 +25,8 @@ code,pre,kbd{font-family:var(--mono)}
 .skip{position:absolute;left:8px;top:-60px;z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:var(--r)}
 .skip:focus{top:8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* hidden always hides: no display rule (buttons, flex rows) can bring it back */
+[hidden]{display:none!important}
 
 /* Header: brand, main links, Professional button; on phones the GitHub and Professional links move to a menu */
 .site-h{border-bottom:1px solid var(--border);background:#fff}
@@ -36,6 +38,8 @@ code,pre,kbd{font-family:var(--mono)}
 .site-h nav a:hover,.more-menu a:hover{background:var(--hover);color:var(--accent)}
 .site-h nav a[aria-current=page]{color:var(--accent);font-weight:600}
 .site-h .cta{flex:none}
+/* Signed in with Professional (html.pro, set by the app and account pages): nothing to offer */
+.pro .site-h .cta,.pro .more-menu [data-track=trial_click]{display:none}
 .more{position:relative;display:none}
 .more summary{list-style:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r);cursor:pointer;color:var(--fg)}
 .more summary::-webkit-details-marker{display:none}
@@ -97,7 +101,6 @@ pre{max-width:100%;overflow-x:auto}
 .tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
 .tabs button:hover{background:none;color:var(--fg)}
 .tabs button:focus-visible{outline-offset:-2px}
-.js [role=tabpanel][hidden]{display:none}
 
 /* Cards */
 .card{border:1px solid var(--border);border-radius:var(--r-lg);padding:24px;background:#fff}

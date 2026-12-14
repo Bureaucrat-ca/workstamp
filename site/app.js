@@ -509,6 +509,7 @@ async function start() {
     if (!p.token) return gate("", "Start Workstub Professional");
     token = p.token;
     accountEmail = p.email;
+    document.documentElement.classList.add("pro");
   } catch { return gate("", "Sign in"); }
   $("ui").hidden = false;
   try { await loadClients(); } catch (e) { showErr($("w-err"), e); }

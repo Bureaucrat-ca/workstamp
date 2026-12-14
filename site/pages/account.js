@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const show = (id) => {
     for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== id;
-    if (id === "s-email") { googleButton(); $("title").textContent = "Sign in to Workstub"; document.querySelector("main").classList.remove("wide-plan"); }
+    if (id === "s-email") { googleButton(); $("title").textContent = "Sign in to Workstub"; document.querySelector("main").classList.remove("wide-plan"); document.documentElement.classList.remove("pro"); }
   };
   const err = (t) => ($("err").textContent = t || "");
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
@@ -24,6 +24,7 @@
       document.querySelector("main").classList.add("wide-plan");
       show("s-plan");
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
+      document.documentElement.classList.toggle("pro", !!p.plan);
       listKeys();
       listConnections();
       import("/chats.js").then((m) => m.chatBackups($("chat-list"), api)).catch((x) => err(x.message));
