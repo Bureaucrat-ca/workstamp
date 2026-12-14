@@ -141,3 +141,44 @@ test("work: Edit opens the entry; billed hours and description change and stay; 
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("settings on a phone: one index of the sections, each a step from it and back", async () => {
+  for (const [u, sections] of [[pro, ["Business", "Account & plan", "Connections", "Data & privacy", "Preferences"]], [free, ["Account & plan", "Connections", "Data & privacy", "Preferences"]]]) {
+    const p = await page(u, { width: 390 });
+    const w = await at(p, "/app#settings");
+    assert.deepEqual([w.view, w.hash], ["settings", "#settings"], "the index, on a phone");
+    assert.deepEqual(await p.$$eval(".setnav a", (as) => as.filter((a) => a.getBoundingClientRect().height).map((a) => a.textContent)), sections);
+    assert.equal(await p.locator("[data-set-panel]:visible").count(), 0);
+    for (const a of await p.$$(".setnav a:visible")) assert.ok((await a.boundingBox()).height >= 43.5);
+    await p.click(".setnav a[data-set=connections]");
+    await p.waitForFunction(() => location.hash === "#settings/connections" && !document.querySelector("[data-set-panel=connections]").hidden);
+    assert.equal(await p.isVisible(".setnav"), false, "a section alone");
+    await p.click("#set-back");
+    await p.waitForFunction(() => location.hash === "#settings" && document.querySelector(".setnav").getBoundingClientRect().height > 0);
+    assert.equal(await p.textContent("#crumb"), "Settings");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
+test("clients: a whole row opens the client; changes not saved are asked about before leaving", async () => {
+  const p = await page(pro, { width: 1280 });
+  await at(p, "/app#clients");
+  await p.locator("#c-rows tr", { hasText: "Alderbrook" }).locator("b").click();
+  await p.waitForFunction(() => location.hash === "#clients/Alderbrook" && document.querySelector("#cl-rate"));
+  await p.fill("#cl-rate", "125");
+  const asked = [];
+  p.once("dialog", (d) => { asked.push(d.message()); d.dismiss(); });
+  await p.click("[data-view=client] a.btn[href='#clients']");
+  await p.waitForFunction(() => location.hash === "#clients/Alderbrook");
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /without saving/);
+  assert.equal(await p.isVisible("[data-view=client]"), true);
+  assert.equal(await p.inputValue("#cl-rate"), "125", "the change is still there");
+  await p.getByRole("button", { name: "Save" }).click();
+  await p.waitForSelector("#cl-form .status:text('Saved.')");
+  await p.click("[data-view=client] a.btn[href='#clients']"); // saved: nothing to ask (a dialog would fail the test)
+  await p.waitForFunction(() => location.hash === "#clients" && !document.querySelector("[data-view=clients]").hidden);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

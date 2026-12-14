@@ -3,17 +3,19 @@
 // /api/plan, Stripe's checkout and portal, sign out here or everywhere), Connections (apps
 // signed in to the MCP server, API keys) and Data & privacy (export, chat backups, the record
 // key's recovery code, deleting the account). Account actions use the site session (/api).
-import { $, el, api, call, me, local, session, showErr, say, blankNull, dayLong, day } from "/ws/core.js";
+import { $, el, api, call, me, local, session, showErr, say, blankNull, dayLong, day, watch, saved } from "/ws/core.js";
 import { rows, readRows, localeOptions } from "/ws/forms.js";
 import { defaults } from "/ws/clients.js";
 import { chatBackups } from "/chats.js";
 
 const loaded = new Set();
+// section "index": the list of sections alone (#settings on a phone).
 export function show(section) {
+  $("set-back").closest("[data-view]").dataset.at = section;
   for (const a of document.querySelectorAll("[data-set]")) a.dataset.set === section ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   for (const p of document.querySelectorAll("[data-set-panel]")) p.hidden = p.dataset.setPanel !== section;
   showErr($("err"));
-  ({ business: loadBusiness, preferences: loadBusiness, account: loadAccount, connections: loadConnections, data: loadData })[section]();
+  ({ business: loadBusiness, preferences: loadBusiness, account: loadAccount, connections: loadConnections, data: loadData })[section]?.();
 }
 
 // --- Business and preferences ------------------------------------------------------------------------
@@ -35,8 +37,12 @@ function saving(form, body) {
     ev.preventDefault();
     const out = form.querySelector(".err"), status = form.querySelector(".status");
     showErr(out); say(status);
-    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; dispatchEvent(new Event("ws-identity")); say(status, "Saved."); } catch (e) { showErr(out, e); }
+    const go = form.querySelector("button:not([type=button])");
+    go.disabled = true;
+    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; dispatchEvent(new Event("ws-identity")); saved(form); say(status, "Saved."); } catch (e) { showErr(out, e); }
+    go.disabled = false;
   });
+  watch(form);
 }
 saving($("s-biz"), (f) => {
   const v = (k) => blankNull(f.elements[k].value.trim());

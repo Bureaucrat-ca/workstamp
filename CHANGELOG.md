@@ -16,6 +16,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   was emailed; Verify is beside Create documents.
 - App, Create documents: three steps (work, documents, preview) with Make under the preview, so
   a phone reads them in order; on a desktop the preview stays in view beside the work.
+- App, Settings: on a phone, Settings opens on a list of its sections; each section has a way
+  back to it.
+- App, Clients and Business settings: leaving with changes not saved asks first; Save can't be
+  pressed twice while saving; a whole client row opens the client.
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a

@@ -32,6 +32,25 @@ export const api = (method, path, body) => request(method, path, body, me.sessio
 export const showErr = (node, e) => { node.textContent = e ? e.message || String(e) : ""; };
 export const say = (node, text) => { node.textContent = text || ""; };
 
+// --- Changes not saved -----------------------------------------------------------------------------
+// A form edited and not saved yet: leaving its screen (another route, a reload, closing the tab)
+// asks first. watch(form) after it's filled in; saved(form) once its changes are kept.
+let unsaved = null;
+export function watch(form) {
+  const mark = () => { unsaved = form; };
+  form.addEventListener("input", mark);
+  form.addEventListener("click", (ev) => { if (ev.target.closest(".del")) mark(); });
+}
+export const saved = (form) => { if (!form || unsaved === form) unsaved = null; };
+// True when it's fine to leave: nothing unsaved, or the person said so.
+export function mayLeave() {
+  if (!unsaved?.isConnected || unsaved.closest("[data-view]")?.hidden) return (unsaved = null), true;
+  if (!confirm("Leave without saving your changes?")) return false;
+  unsaved = null;
+  return true;
+}
+addEventListener("beforeunload", (ev) => { if (unsaved?.isConnected && !unsaved.closest("[data-view]")?.hidden) ev.preventDefault(); });
+
 // --- Dates ----------------------------------------------------------------------------------------
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const today = new Date();

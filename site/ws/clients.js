@@ -2,7 +2,7 @@
 // /v1/clients/<name>): what goes on their invoice, their rate, terms and language, their delivery
 // (billing cycle and days early: the three documents emailed to you), and their own taxes.
 // Deleting a client keeps its work in the record.
-import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull } from "/ws/core.js";
+import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull, watch, saved } from "/ws/core.js";
 import { rows, readRows, localeOptions, localeName } from "/ws/forms.js";
 import { cycleText } from "/ws/docs.js";
 import { setWork } from "/ws/work.js";
@@ -13,13 +13,16 @@ export async function showList() {
   $("c-rows").replaceChildren(...clients.map((c) => {
     const open = el("a", { className: "btn btn-sm", href: `#clients/${enc(c.name)}`, textContent: "Open" });
     open.setAttribute("aria-label", `Open ${c.name}`);
-    return el("tr", {},
+    // The whole row opens the client (Open stays, for the keyboard).
+    const tr = el("tr", { className: "go" },
       el("td", { className: "c-who c-first" }, el("b", { textContent: c.name })),
       c.rate ? el("td", { className: "n c-end", textContent: `${me.hide ? "••••" : money(c.rate, c.currency || defaults.currency)}/h` })
         : el("td", { className: "n c-end" }, el("a", { className: "setrate", href: `#clients/${enc(c.name)}/rate`, textContent: "Set rate", ariaLabel: `Set ${c.name}'s rate` })),
       el("td", { className: "nw", textContent: cycleText(c) + (c.cycle !== "off" && c.sendDaysBefore ? `, ${c.sendDaysBefore} d early` : ""), dataset: { label: "Billing" } }),
       el("td", { className: "c-wide muted", textContent: c.email || "" }),
       el("td", { className: "c-act c-push" }, open));
+    tr.addEventListener("click", (ev) => { if (!ev.target.closest("a, button") && !getSelection()?.toString()) location.hash = open.getAttribute("href"); });
+    return tr;
   }));
   $("c-rows").closest("table").hidden = !clients.length;
   $("c-none").hidden = clients.length > 0;
@@ -57,6 +60,7 @@ function clientForm(c) {
   const status = el("span", { className: "status", role: "status" });
   const err = el("p", { className: "err", role: "alert", style: "margin:0" });
   const del = el("button", { type: "button", className: "btn-danger", textContent: "Delete client" });
+  const save = el("button", { className: "btn-primary", textContent: "Save" });
   const sec = (title, ...kids) => el("div", { className: "sec" }, el("h2", { textContent: title }), ...kids);
   const form = el("form", { className: "box" },
     sec("On the invoice", el("div", { className: "fields" },
@@ -75,7 +79,7 @@ function clientForm(c) {
       field("sendDaysBefore", "Send days early", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
       el("p", { className: "hint", textContent: "Timesheet, work report and invoice, emailed to you. Forward them to your client." })),
     sec("Taxes", el("label", {}, own, "Different taxes for this client"), el("p", { className: "hint", textContent: "Otherwise your default taxes apply." }), taxBox),
-    el("div", { className: "box-foot", style: "justify-content:space-between" }, del, el("div", { className: "acts" }, status, err, el("button", { className: "btn-primary", textContent: "Save" }))));
+    el("div", { className: "box-foot", style: "justify-content:space-between" }, del, el("div", { className: "acts" }, status, err, save)));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault(); showErr(err); status.textContent = "";
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
@@ -86,11 +90,14 @@ function clientForm(c) {
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
       taxes: own.checked ? readRows(taxBox, "taxes") : null,
     };
-    try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); status.textContent = "Saved."; } catch (e) { showErr(err, e); }
+    save.disabled = true;
+    try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); saved(form); status.textContent = "Saved."; } catch (e) { showErr(err, e); }
+    save.disabled = false;
   });
+  watch(form);
   del.addEventListener("click", async () => {
     if (!confirm(`Delete ${c.name}? Their work stays in the record.`)) return;
-    try { await call("DELETE", `/v1/clients/${enc(c.name)}`); await loadClients(); location.hash = "#clients"; } catch (e) { showErr(err, e); }
+    try { await call("DELETE", `/v1/clients/${enc(c.name)}`); saved(form); await loadClients(); location.hash = "#clients"; } catch (e) { showErr(err, e); }
   });
   return form;
 }
