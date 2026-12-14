@@ -43,7 +43,7 @@ async function make(api, u, body) {
   return { ...out, paths: out.files.map((f) => { const p = join(u.dir, f.name); writeFileSync(p, Buffer.from(f.data, "base64")); return p; }) };
 }
 
-test("a freelancer records work, syncs on a free account, starts Professional, gets the cycle's documents by email, changes an entry and resends them", async () => {
+test("a freelancer records work, syncs on a free account, starts Professional, gets the cycle's documents by email, can't change invoiced work, and resends them", async () => {
   await moveTo(3, 15); // a Wednesday afternoon: the work below falls inside this week
   const firstWeek = weekOf(server.now());
   const u = user(server);
@@ -143,25 +143,27 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.deepEqual(await sent("billing@northwind.test"), [], "never to the client");
   assert.ok((await ok(api("GET", "/v1/documents"))).documents.some((d) => d.scheduled && d.from === firstWeek.from), "listed with the documents, to resend from the app");
 
-  // The contractor changes one entry's hours (through the agent, on the account) and resends.
-  await ok(api("PATCH", `/v1/entries/${encodeURIComponent(mine.key)}`, { hours: 3 }));
+  // The contractor tries to change one entry's hours (through the agent, on the account): it is
+  // on the delivered invoice, so it stays. Resent, the same documents.
+  const number = /^invoice-(.+)\.pdf$/.exec(names.find((n) => n.startsWith("invoice-")))[1];
+  const locked = await api("PATCH", `/v1/entries/${encodeURIComponent(mine.key)}`, { hours: 3 });
+  assert.deepEqual([locked.status, locked.body.error], [409, `This work is on invoice ${number}.`]);
   await ok(api("POST", "/v1/documents", { client: "northwind", ...firstWeek, send: "me" }));
   const again = (await ours()).at(-1);
-  assert.match(again.subject, /\$412\.50$/);
+  assert.match(again.subject, /\$192\.50$/);
   assert.deepEqual([...again.attachments].sort(), [...names].sort(), "the same documents, the same invoice number");
   await server.advance(2 * DAY);
   await server.fake("/fake/schedule");
   assert.equal((await ours()).length, 2, "the period isn't delivered again");
   assert.deepEqual(await sent("billing@northwind.test"), []);
 
-  // The invoice the server makes for that period now carries the change and keeps the number.
+  // The invoice the server makes for that period again keeps its number and its work.
   const made = await make(api, u, { client: "northwind", ...firstWeek, make: ["invoice"] });
-  const number = /^invoice-(.+)\.pdf$/.exec(names.find((n) => n.startsWith("invoice-")))[1];
   assert.equal(made.document.number, number);
   const inv = JSON.parse(readFileSync(made.paths.find((p) => p.endsWith(".json")), "utf8"));
-  assert.equal(inv.lines.find((l) => l.session === mine.short).hours, 3);
+  assert.equal(inv.lines.find((l) => l.session === mine.short).hours, 1);
   assert.equal(inv.lines.find((l) => l.session === other.short).hours, 0.75);
-  assert.equal(inv.total, 412.5);
+  assert.equal(inv.total, 192.5);
   assert.match(inv.lines.find((l) => l.session === mine.short).text, /Fixed duplicate charges on retry/);
 
   // The PDF itself carries Workstub's proof: it reads normally, checks out with no records at
@@ -170,9 +172,9 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.match(execFileSync("pdftotext", [pdfFile, "-"]).toString(), /Fixed duplicate charges on retry/);
   const proof = await checkSeal(readFileSync(pdfFile), server.pub);
   assert.equal(proof.status, "valid");
-  assert.ok(proof.proof.lines.some((l) => l.session === mine.short && l.hours === 3 && l.received));
+  assert.ok(proof.proof.lines.some((l) => l.session === mine.short && l.hours === 1 && l.received));
   const bytes = readFileSync(pdfFile);
-  const at = bytes.indexOf("412.5") >= 0 ? bytes.indexOf("412.5") : bytes.length - 40;
+  const at = bytes.indexOf("192.5") >= 0 ? bytes.indexOf("192.5") : bytes.length - 40;
   bytes[at] = bytes[at] === 0x31 ? 0x32 : 0x31;
   writeFileSync(pdfFile.replace(".pdf", "-edited.pdf"), bytes);
   assert.equal((await checkSeal(readFileSync(pdfFile.replace(".pdf", "-edited.pdf")), server.pub)).status, "changed");
@@ -186,8 +188,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.deepEqual(vp.errors, []);
   await vp.close();
 
-  // More changes on the account show in the next documents.
-  await ok(api("PATCH", `/v1/entries/${encodeURIComponent(mine.key)}`, { description: "Fixed duplicate charges, with tests" }));
+  // More work on the account shows in the next documents.
   await ok(api("POST", "/v1/entries", { client: "northwind", date: mine.date, hours: 0.5, description: "Call with Northwind" }));
 
   // API keys: made while signed in on the site, shown once, work on /v1 until deleted.
@@ -219,15 +220,15 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.doesNotMatch(laptop.ws("assign", "latest", "northwind").out, /Added client/);
   assert.match(laptop.ws("sync").out, /up to date/);
 
-  // One timesheet, made by the server from both computers' work, with the changed hours.
+  // One timesheet, made by the server from both computers' work and the work added by hand.
   const sheet = await make(accountApi(server, laptop), laptop, { client: "northwind", ...firstWeek, make: ["timesheet"] });
   const xlsx = sheet.paths.find((p) => p.endsWith(".xlsx"));
   const xml = xlsxText(xlsx);
   const l1 = (await ok(api("GET", `/v1/entries?from=${firstWeek.from}&to=${firstWeek.to}&client=northwind`))).entries.find((e) => e.session === "claude-code-l1");
   for (const s of [mine.short, other.short, l1.short]) assert.match(xml, new RegExp(s));
-  assert.match(xml, /Fixed duplicate charges, with tests/, "the description changed through the API");
+  assert.match(xml, /Fixed duplicate charges on retry/, "invoiced work as invoiced");
   assert.match(xml, /Call with Northwind/, "work added by hand through the API");
-  assert.match(xml, /<v>3<\/v>/);
+  assert.match(xml, /<v>0\.5<\/v>/);
   assert.equal((await checkSeal(readFileSync(xlsx), server.pub)).status, "valid");
   execFileSync("unzip", ["-tq", xlsx]);
 
