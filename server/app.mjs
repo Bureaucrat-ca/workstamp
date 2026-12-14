@@ -27,10 +27,12 @@
 //                             address, never anyone else's
 //   GET  /api/keys                                -> {ed25519}
 //   The account's records (server/records.mjs), free and Professional alike, Bearer session or plan:
+//   keyfp: the fingerprint of the sending computer's own record key (each computer has its own).
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
-//   GET  /api/sync/config                                    -> {config, keyfp, oldKeys, documents, deletedChats}
-//   POST /api/sync/key        {keyfp}                        starts over with a new record key:
-//                             deletes the records and chats made with the old one -> {keyfp, deleted}
+//                             -> {config, resend?}: resend, send every session again
+//   GET  /api/sync/config                                    -> {config, keyfp: null, oldKeys: [], documents, deletedChats}
+//   POST /api/sync/key        {device, keyfp}                this computer's new record key:
+//                             deletes the records and chats it sent with its old one -> {keyfp, deleted}
 //   POST /api/sync/session    {device, keyfp, session: {id, head, count, last}, blob, entries}  -> {receipt}
 //                             or {older: true}: the account has a newer copy, nothing changed
 //   POST /api/sync/chat       {device, keyfp, session, blob}  a session's chat, encrypted (keepChats on;
@@ -426,13 +428,13 @@ export function api(deps) {
     await store.del(grantsKey(email));
   }
 
-  // Starting over with a new record key deletes the account's encrypted records: it needs the
+  // A computer starting over with a new record key deletes what it sent encrypted: it needs the
   // person to have signed in within FRESH_MS, on the site or on the computer (workstub login).
   async function resetKey(headers, body) {
     const p = await member(headers);
     await limit(`keyreset#${sha(p.email)}`, 5, DAY);
     const fresh = now() - (p.auth ?? p.iat) <= FRESH_MS;
-    return rec.resetKey(p.email, body, { fresh, stale: p.scope === "site" ? "To be sure it's you, sign in again on workstub.dev/account, then do this within 10 minutes." : "To be sure it's you, sign this computer in again first (workstub login), then start over with a new record key within 10 minutes." });
+    return rec.resetKey(p.email, body, { fresh, register: isDevice(p), stale: p.scope === "site" ? "To be sure it's you, sign in again on workstub.dev/account, then do this within 10 minutes." : "To be sure it's you, sign this computer in again first (workstub login), then run this again within 10 minutes." });
   }
 
   async function exportAccount(headers) {

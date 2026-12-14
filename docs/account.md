@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | Your computer, the [Workstub folder](plugin.md#where-it-keeps-its-files) | Full session records (plain JSONL), clients, summaries, assignments, record key | You |
 | Your account | Settings, business details, clients, one entry per session and day (times, hours, summary, client, a hash of the folder), your edits and manual entries, invoice numbers | You and Workstub |
-| Your account, encrypted | Full session records; chat backups if you turned them on (Professional) | Only you (your record key) |
+| Your account, encrypted | Full session records; chat backups if you turned them on (Professional) | Only the computer that recorded them (its record key) |
 | Your account, Professional | List of documents made and when they were emailed to you | You and Workstub |
 
 Never sent: folder names, and, unless you turn on chat backups (Professional, off by default; the
@@ -26,13 +26,13 @@ Limits: 1 GB of records per account; 2,000 requests a day through your agent and
 
 ## Record key
 
-- Created by the first sync. Encrypts your full records before they leave the computer.
+- Each computer makes its own at its first sync. It encrypts that computer's full records before
+  they leave it; only that computer can read them back.
 - The first sync shows its recovery code. Ask your agent to show it again: it saves it to
   `recovery-code.txt` in the [Workstub folder](plugin.md#where-it-keeps-its-files) (readable only by you) and says where.
-- New computer: sign in, then give the agent the code.
-- Lost on every computer: start over with a new key. The encrypted records and chats on the
-  account are deleted (nobody can read them without the old code), this computer resends
-  everything, and your other computers ask for the new code. Hours, clients and settings stay.
+- Installing Workstub again on the same computer: sign in, then give the agent the code.
+- Lost: start over with a new key on that computer. What it sent encrypted is deleted and sent
+  again. Other computers' records, and hours, clients and settings, stay.
 
 ## Export
 

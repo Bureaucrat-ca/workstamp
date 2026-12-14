@@ -85,7 +85,7 @@ test("the download has the readable data and no secrets", async () => {
   const text = JSON.stringify(d);
   const secret = key.split("_").slice(2).join("_"); // base64url: the secret itself can hold "_"
   const s = await kept();
-  for (const [what, v] of [["the key's secret", secret], ["the key's hash", sha(secret)], ["the key's id hash", s[`apikey#${key.split("_")[1]}`].hash], ["the record key's fingerprint", s[`acct#${h}`].keyfp]]) assert.ok(!text.includes(v), what);
+  for (const [what, v] of [["the key's secret", secret], ["the key's hash", sha(secret)], ["the key's id hash", s[`apikey#${key.split("_")[1]}`].hash], ...Object.values(s[`acct#${h}`].devices).map((d) => ["a computer's record key fingerprint", d.keyfp])]) { assert.ok(v, what); assert.ok(!text.includes(v), what); }
   assert.ok(!/"hash"|"keyfp"|"data"/.test(text), "no hashes, fingerprints or blobs");
 });
 

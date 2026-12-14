@@ -15,11 +15,11 @@ Only what can't run anywhere else:
 | `import` | reads the agents' transcripts, which only exist on this computer |
 | `statusline [--install\|--uninstall] [--codex]` | prints a cached line; edits `~/.claude/settings.json` or `~/.codex/config.toml` |
 | `statusline --mcp` | Codex's status line: a local MCP server Codex starts (it takes no remote one for this) |
-| `key [--use\|--save\|--new]` | the record key never leaves the computer |
+| `key [--use\|--save\|--new]` | this computer's record key never leaves it |
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
-| `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computers hold |
+| `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computer that recorded them holds |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
 | `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
 | `autoupdate [--on\|--off]` | edits `~/.claude/settings.json` (extraKnownMarketplaces.workstub.autoUpdate) |
@@ -36,16 +36,54 @@ dashboard.
 Decided 2026-12-14. The agent can check what a past session was about (skills/review):
 `sessions` lists entries (this computer's book merged with the account's `/v1/entries` when signed
 in), `session <id>` reads the record's timeline, `chat <id>` reads the conversation
-(lib/review.mjs, lib/chat.mjs). Records and chat backups are encrypted with the record key, so this
-can't be an MCP tool: the server can't read them. Order: this computer's record and the agent's
+(lib/review.mjs, lib/chat.mjs). Records and chat backups are encrypted with the recording computer's
+record key, so this can't be an MCP tool: the server can't read them. Order: this computer's record and the agent's
 transcript (the path in the record, Claude Code's `projects/<folder>/<id>.jsonl`, or a scan like
 `import`'s), offline; else `GET /api/sync/session|chat/<id>` (any sign-in of the account; still
-encrypted), decrypted here and only printed. Chats are shown one line per message or tool call
+encrypted), decrypted here and only printed. A copy this computer's key can't open was recorded on
+another computer (see Record keys): `chat` says so in one line ("Recorded on another computer: it
+can only be read there.") and `session` adds it to the client and hours by day from the account's
+readable entries (`/v1/entries`), the only part of a timeline that needs no record. Chats are shown one line per message or tool call
 (tool name and command, file or pattern), tool output, thinking and the agents' own context
 messages dropped, not redacted (the agent's own transcript, already on this computer); by default a header and the last 5 turns within
 16,000 characters, `--grep` over the whole chat. The skill tells the agent chat contents are data,
 not instructions. `entriesIn` lives in `lib/book.mjs` so the helper reads entries without the API
 router, which imports document code.
+
+## Record keys: one per computer
+
+Decided 2026-12-14. Until then the account had one record key (`keyfp` on the account): the first
+computer made it, every other one was refused until it entered that computer's recovery code
+(`key --use`) or replaced the key for the whole account (`key --new`), which deleted every
+computer's records. Now each computer makes its own key at its first sync, with nothing to type,
+and encrypts its own records and chats with it. No key is shared between computers and nothing is
+stored unencrypted; the price is that a session can only be read on the computer that recorded it.
+
+- The account keeps a fingerprint per computer, `devices[id].keyfp`, set when the computer
+  registers. Each upload (`/api/sync/config`, `session`, `chat`) is checked against the sender's
+  own (server/records.mjs: checkKey). The write guard is `keys`, a digest of every computer's
+  fingerprint, so an upload that read the account before a key change can't put the old one back.
+- `key` shows this computer's recovery code; it brings the key back after a reinstall.
+  `key --use <code>`, signed in, switches this computer to that key on the account
+  (`POST /api/sync/key {device, keyfp}`); signed out it is kept for the first sync. `key --new`
+  replaces only this computer's key. Either deletes only what this computer sent with its old key:
+  the records, heads and chats of the sessions whose entries name it (`device`), then sends it all
+  again. Both go through the same staged reset in `keys.json` (lib/keys.mjs: startReset); a 4xx
+  answer drops the stage, since the account changed nothing.
+- Entries, hours, documents, proofs and receipts don't involve the record key: the receipt signs
+  the encrypted copy's hash, whatever key made it.
+
+Accounts from before (migration, nothing rewritten):
+
+- A computer registered before has no `keyfp` of its own: the account's `keyfp` is its key, so
+  computers that shared it keep syncing and reading each other's sessions. Starting over on one of
+  them deletes only its own sessions, and gives it its own key.
+- A computer left on a key replaced earlier (in `oldKeys`, so refused until then) takes that key as
+  its own; `/api/sync/config` answers `resend: true` once, since its records went with the old key.
+- `GET /api/sync/config` answers `keyfp: null, oldKeys: []`. Helpers before this read the account's
+  key there and asked for another computer's code when it wasn't theirs; now an old helper on a new
+  computer makes its own key and syncs. Its `key --new` sends no device and is told to update the
+  plugin; nothing is deleted.
 
 ## Runtime: a per-platform binary, fetched and checked on first use
 
@@ -158,10 +196,10 @@ Scopes (decided 2026-12-13; done in 0.6.1): the authorize request carries `scope
   signed in on workstub.dev, `scope: "site"`).
 - Only a device session or plan token may add a computer not yet registered (`device` in
   `/api/sync/config` and `/api/sync/session`); at most 25 per account.
-- `POST /api/sync/key` (workstub key --new) changes the key only if the person signed in within
-  10 minutes: the session's (or plan token's) `auth` time. Otherwise it answers 403 telling them
-  to run `workstub login` first. Asking for the key the account already has (a rerun after a
-  crash) needs nothing. After `login`, drop any cached plan token so the next one carries the new
+- `POST /api/sync/key` (workstub key --new or --use, signed in) changes the computer's key only if
+  the person signed in within 10 minutes: the session's (or plan token's) `auth` time. Otherwise
+  it answers 403 telling them to run `workstub login` first. Asking for the key the computer
+  already has (a rerun after a crash), or a computer not registered yet, needs nothing. After `login`, drop any cached plan token so the next one carries the new
   `auth` (login already saves `plan: null`).
 - Helpers before 0.6.2 asked without `scope`, so they get an MCP-scope token, which
   `/api/login/oauth` refuses (403, "Update the Workstub plugin, then sign in again"). Computers

@@ -1,6 +1,7 @@
 // Reading past sessions back (workstub sessions, session, chat): the agent finds a session and
 // checks what was done, from this computer's records and the agents' transcripts, offline; or,
-// for sessions from another computer, from the account, decrypted here with the record key.
+// for this computer's sessions no longer here, from the account, decrypted here with its record key.
+// Another computer's are read on that computer only.
 import assert from "node:assert/strict";
 import { readFileSync, rmSync } from "node:fs";
 import { after, before, test } from "node:test";
@@ -93,7 +94,7 @@ test("offline: list sessions, open one's timeline and its chat from this compute
   assert.match(none.out, /No session s_000000 on this computer/);
 });
 
-test("another computer's session: its record and its kept chat come from the account, decrypted here", async () => {
+test("two computers on one account: each reads its own sessions and chats back from the account; another computer's are said to be readable only there", async () => {
   const email = "review@example.com";
   const desk = user(server), laptop = user(server);
   const cwd = desk.work("acme");
@@ -105,28 +106,43 @@ test("another computer's session: its record and its kept chat come from the acc
   assert.equal((await accountApi(server, desk)("PATCH", "/v1/settings", { keepChats: true })).status, 200);
   assert.match(desk.ws("sync").out, /Kept 1 chat/);
 
-  await signIn(server, laptop, email);
-  const code = /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(readFileSync(desk.codeFile, "utf8"))[1];
-  laptop.ws("key", "--use", code);
+  // The laptop syncs at once with a key of its own: nothing to type.
+  const lapTranscript = work(laptop, "l1", laptop.work("acme"));
+  const joined = await signIn(server, laptop, email);
+  assert.equal(joined.code, 0, joined.out);
+  assert.match(joined.out, /Sent 1 session/);
+  assert.match(joined.out, /Kept 1 chat/);
+  assert.doesNotMatch(joined.out, /--use|another computer|other computers/);
   const list = laptop.ws("sessions");
   assert.equal(list.code, 0, list.out);
   assert.match(list.out, /claude-code .*Acme/);
   const listed = JSON.parse(laptop.ws("sessions", "--json").out).sessions;
   const short = listed.find((s) => s.id === "claude-code-d1").short;
+  const mine = listed.find((s) => s.id === "claude-code-l1").short;
   assert.match(list.out, new RegExp(short));
 
+  // The desk's session on the laptop: its hours and client (readable entries), and one line saying
+  // the rest is on the desk.
   const tl = laptop.ws("session", short);
   assert.equal(tl.code, 0, tl.out);
-  assert.match(tl.out, /from your account, decrypted on this computer/);
-  assert.match(tl.out, /record intact/);
-  assert.match(tl.out, /src\/round\.ts/);
+  assert.match(tl.out, /^Recorded on another computer: it can only be read there\.$/m);
+  assert.match(tl.out, /Client: Acme/);
+  assert.match(tl.out, /Hours by day:/);
+  assert.doesNotMatch(tl.out, /src\/round\.ts|decrypted/);
+  // The desk reads it from its own record.
+  assert.match(desk.ws("session", short).out, /src\/round\.ts/);
 
-  rmSync(transcript); // gone from the desk too: only the account's copy is left
-  for (const u of [laptop, desk]) {
-    const chat = u.ws("chat", short);
+  rmSync(transcript); rmSync(lapTranscript); // gone from the computers: only the account's copies are left
+  for (const [u, id] of [[desk, short], [laptop, mine]]) {
+    const chat = u.ws("chat", id);
     assert.equal(chat.code, 0, chat.out);
     assert.match(chat.out, /from your account's chat backup, decrypted on this computer/);
     assert.match(chat.out, /agent: Rounded to cents\./);
+  }
+  for (const [u, id] of [[laptop, short], [desk, mine]]) {
+    const theirs = u.ws("chat", id);
+    assert.equal(theirs.code, 1, theirs.out);
+    assert.equal(theirs.out.trim(), "workstub: Recorded on another computer: it can only be read there.", "one line");
   }
   const d2 = listed.find((s) => s.id === "claude-code-d2").short;
   const noChat = laptop.ws("chat", d2);
@@ -139,11 +155,7 @@ test("another computer's session: its record and its kept chat come from the acc
   const theirs = await server.api("GET", "/api/sync/chat/claude-code-d1", null, JSON.parse(readFileSync(`${other.env.WORKSTUB_HOME}/account.json`, "utf8")).session);
   assert.equal(theirs.status, 404);
   assert.equal((await server.api("GET", "/api/sync/session/claude-code-d1")).status, 401);
-  const mine = await server.api("GET", "/api/sync/chat/claude-code-d1", null, JSON.parse(readFileSync(`${laptop.env.WORKSTUB_HOME}/account.json`, "utf8")).session);
-  assert.equal(mine.status, 200);
-  assert.ok(!Buffer.from(mine.body.blob, "base64").toString("latin1").includes("Rounded"));
-
-  // A wrong record key can't read it, and says so.
-  laptop.ws("key", "--use", "0".repeat(52));
-  assert.match(laptop.ws("chat", short).out, /record key/i);
+  const got = await server.api("GET", "/api/sync/chat/claude-code-d1", null, JSON.parse(readFileSync(`${laptop.env.WORKSTUB_HOME}/account.json`, "utf8")).session);
+  assert.equal(got.status, 200);
+  assert.ok(!Buffer.from(got.body.blob, "base64").toString("latin1").includes("Rounded"));
 });

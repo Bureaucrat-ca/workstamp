@@ -64,7 +64,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   const login = await signIn(server, u, "lena@example.com");
   assert.equal(login.code, 0, login.out);
   assert.match(login.out, /Signed in as lena@example.com/);
-  assert.match(login.out, /Made your record key/);
+  assert.match(login.out, /recovery code is saved in/);
   assert.match(login.out, /Sent 3 sessions/);
   assert.match(u.ws("sync").out, /up to date/);
   const code = codeIn(u);
@@ -203,17 +203,12 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   // A second computer on the same account, with work of its own in that week.
   const laptop = user(server);
   laptop.record({ id: "l1", cwd: laptop.work("northwind"), start: t - 6 * HOUR, minutes: 30, files: ["src/laptop.ts"] });
-  const locked = await signIn(server, laptop, "lena@example.com");
-  assert.match(locked.out, /Signed in/);
-  assert.match(locked.out, /recovery code/);
-  assert.match(locked.out, /workstub key --use/);
-  assert.equal((await (await server.fake("/fake/blobs")).json()).length, 3, "nothing sent without the key");
-  laptop.ws("key", "--use", "0".repeat(52));
-  assert.match(laptop.ws("sync").out, /isn't your account's/);
-  assert.match(laptop.ws("key", "--use", code.toLowerCase()).out, /Record key saved/);
-  assert.equal(codeIn(laptop), code);
-  const joined = laptop.ws("sync");
+  // It syncs at once, with a record key of its own.
+  const joined = await signIn(server, laptop, "lena@example.com");
   assert.equal(joined.code, 0, joined.out);
+  assert.match(joined.out, /Signed in/);
+  assert.doesNotMatch(joined.out, /--use/);
+  assert.notEqual(codeIn(laptop), code);
   assert.match(joined.out, /Settings updated from your account/);
   assert.match(joined.out, /Sent 1 session/);
   assert.equal((await (await server.fake("/fake/blobs")).json()).length, 4);

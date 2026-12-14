@@ -157,8 +157,8 @@ test("chats are listed and deleted one by one or all, through /v1, for any accou
   const plan = (await server.api("GET", "/api/plan", null, sessionOf(u))).body.token;
   const cfg = (await server.api("GET", "/api/sync/config", null, plan)).body;
   assert.deepEqual(cfg.deletedChats, ["claude-code-d1"]);
-  const { device } = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8"));
-  const old = await server.api("POST", "/api/sync/chat", { device: { id: device.id, public: device.public }, keyfp: cfg.keyfp, session: "claude-code-d1", blob: "AAAA" }, plan);
+  const { device, record } = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8"));
+  const old = await server.api("POST", "/api/sync/chat", { device: { id: device.id, public: device.public }, keyfp: createHash("sha256").update(Buffer.concat([Buffer.from("workstub-key-v1"), Buffer.from(record, "base64")])).digest("hex").slice(0, 16), session: "claude-code-d1", blob: "AAAA" }, plan);
   assert.equal(old.status, 200, JSON.stringify(old.body));
   assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3", "claude-code-d4"]);
 

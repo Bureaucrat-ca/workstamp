@@ -184,8 +184,8 @@ off the bill, or add work by hand. The recorded time is kept beside what you bil
 
 **Does it work offline?** Recording does. Sessions sync when you're back online.
 
-**What if I lose my record key?** Any signed-in computer can show its recovery code. If none can,
-you can start over with a new key; see [Account and data](docs/account.md).
+**What if I lose my record key?** Each computer has its own. If its recovery code is lost too,
+that computer can start over with a new key; see [Account and data](docs/account.md).
 
 **How do I stop using it?** See [Uninstall](docs/install.md#uninstall). Download or delete your
 account any time from [workstub.dev/account](https://workstub.dev/account).
