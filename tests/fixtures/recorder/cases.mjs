@@ -159,4 +159,24 @@ export const cases = [
     agent: "codex",
     steps: [step({ session_id: "first", cwd: "/w", hook_event_name: "SessionStart", source: "startup" })],
   },
+  {
+    // Found by an audit: each was kept before; every recorder must strip them the same way.
+    name: "secrets: quoted >, unclosed heredocs, / in URL passwords and AWS keys, more token kinds",
+    agent: "claude-code",
+    steps: [
+      bash("q", 'git commit -m "note > mysupersecretpassword"'),
+      bash("q", "psql -c \"select 1\" > out.txt; echo 'pin is > 4471'"),
+      bash("q", "cat > notes <<EOF\nhunter2 > secretfile\nrm -rf x\n"),
+      bash("q", "cat > k.pem <<EOF\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----\nEOF"),
+      tool("q", "Write", { file_path: "https://bob:hu/nter2@example.com/x" }),
+      tool("q", "Write", { file_path: "postgres://admin:S3cr3t!@db:5432/app" }),
+      tool("q", "Write", { file_path: "/w/wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY.txt" }),
+      bash("q", "echo x > /tmp/wJalrX+tnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY/out"),
+      tool("q", "Write", { file_path: "/w/glpat-aBcDeFgHiJkLmNoPqRsT" }),
+      tool("q", "Write", { file_path: "/w/hf_aBcDeFgHiJkLmNoPqRsTuVwXyZabcd" }),
+      tool("q", "Write", { file_path: "/w/xapp-1-A0123-4567-abcdef" }),
+      tool("q", "Write", { file_path: "/home/dev/projects/my-app/src/components/Button.tsx" }),
+      tool("q", "Write", { file_path: "/srv/www/site2024/assets/img/logo/Header.png" }),
+    ],
+  },
 ];

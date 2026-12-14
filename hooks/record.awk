@@ -144,11 +144,15 @@ function redact(s) {
   s = rx(s, "github_pat_[A-Za-z0-9_]+", 31, 0)
   s = rx(s, "AKIA[0-9A-Z]+", 20, 0)                               # AWS access key id
   s = rx(s, "xox[abposr]-[A-Za-z0-9-]+", 14, 0)                   # Slack
+  s = rx(s, "xapp-[A-Za-z0-9-]+", 20, 0)                          # Slack app-level
+  s = rx(s, "glpat-[A-Za-z0-9_-]+", 26, 0)                        # GitLab
+  s = rx(s, "hf_[A-Za-z0-9]+", 23, 0)                             # Hugging Face
   s = rx(s, "AIza[0-9A-Za-z_-]+", 34, 0)                          # Google
   s = rx(s, "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", 30, 0) # JWT
-  s = rx(s, "[a-z][a-z0-9+.-]*://[^ \t\n:/@]+:[^ \t\n@/]+@", 0, 1) # credentials in URLs
+  s = rx(s, "[a-z][a-z0-9+.-]*://[^ \t\n:/@]+:[^ \t\n@]+@", 0, 1) # credentials in URLs
   s = bearer(s)
   s = assign(s)
+  s = slashkeys(s)
   return blobs(s)
 }
 
@@ -216,6 +220,35 @@ function blobs(s,   out, m) {
   return out s
 }
 
+# AWS secret access keys are 40 random characters that can hold "/" and "+", which cut them into
+# pieces too short for blobs(). In a run of such characters, 40 between slashes (or the run's
+# ends) are a key if they hold a "/" or "+", capitals, small letters and digits, and look random.
+function slashkeys(s,   out, r) {
+  out = ""
+  while (match(s, "[A-Za-z0-9+/]+")) {
+    r = substr(s, RSTART, RLENGTH)
+    out = out substr(s, 1, RSTART - 1)
+    s = substr(s, RSTART + RLENGTH)
+    out = out (length(r) >= 40 ? awskeys(r) : r)
+  }
+  return out s
+}
+
+function awskeys(r,   i, n, c, j) {
+  n = length(r)
+  for (i = 1; i + 39 <= n; i++) {
+    if (i > 1 && substr(r, i - 1, 1) != "/") continue
+    c = substr(r, i, 40)
+    if (substr(c, 1, 1) == "/" || substr(c, 40, 1) == "/") continue
+    if (i + 40 <= n && substr(r, i + 40, 1) != "/") continue
+    if (c !~ /[\/+]/ || c !~ /[A-Z]/ || c !~ /[a-z]/ || c !~ /[0-9]/) continue
+    j = c; gsub(/[\/+]/, "", j)
+    if (!random(j)) continue
+    return substr(r, 1, i - 1) "[redacted]" awskeys(substr(r, i + 40))
+  }
+  return r
+}
+
 function random(m,   parts, n, i, best, c, cnt, h, len) {
   sub(/=+$/, "", m)
   n = split(m, parts, /[-_]/); best = ""
@@ -243,6 +276,8 @@ function noheredoc(s,   n, L, i, k, out, word, line, m, t, closed) {
       closed = 0
       for (k = i + 1; k <= n && !closed; k++) { m = L[k]; sub(/^[ \t]+/, "", m); if (m == t) closed = 1 }
       if (closed && i < n) { line = substr(line, 1, RSTART - 1) "<<" t substr(line, RSTART + RLENGTH); word = t }
+      # Never closed: everything after it is the heredoc's body, to the end.
+      if (!closed) return out (out == "" && i == 1 ? "" : "\n") line
     }
     out = out (out == "" && i == 1 ? "" : "\n") line
   }
@@ -283,8 +318,9 @@ function programs(cmd,   u, n, parts, i, nw, w, k, words, m, p, sb, out, cnt) {
 }
 
 # Files a shell command writes by redirection: "cat > m.py", "echo x >> log.txt".
+# Quoted text is a message or an argument, never a redirection ('a > b' in a commit message).
 function redirects(s,   i, j, len, prev, f, c) {
-  s = noheredoc(s); len = length(s)
+  s = unquote(noheredoc(s)); len = length(s)
   for (i = 1; i <= len; i++) {
     if (substr(s, i, 1) != ">") continue
     prev = i > 1 ? substr(s, i - 1, 1) : ""

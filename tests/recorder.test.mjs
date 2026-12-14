@@ -175,3 +175,33 @@ test("sample sessions are recorded byte for byte as record.sh records them", () 
   assert.equal(files(slow).length, 3);
   for (const f of files(slow)) assert.equal(readFileSync(join(fast, "records", f), "utf8"), readFileSync(join(slow, "records", f), "utf8"), f);
 });
+
+// Gaps an audit found (tests/fixtures/recorder/cases.mjs has them too, for every recorder).
+test("secrets are stripped: quoted >, unclosed heredocs, / in URL passwords and AWS keys, GitLab, Hugging Face and Slack app tokens", () => {
+  const file = (p) => {
+    const session = `f${n++}`;
+    hook("claude-code", { session_id: session, cwd: "/w", hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: p } });
+    const s = sessions().find((x) => x.id.endsWith(session));
+    return readFileSync(s.path, "utf8");
+  };
+  // Text in quotes after > is a message, not a file.
+  assert.deepEqual(bash('git commit -m "note > mysupersecretpassword"').files, []);
+  assert.deepEqual(bash("psql -c \"select 1\" > out.txt; echo 'pin is > 4471'").files, ["out.txt"]);
+  // A heredoc never closed is data to the end, not commands or redirections.
+  const open = bash("cat > notes <<EOF\nhunter2 > secretfile\nrm -rf x\n");
+  assert.deepEqual(open.cmd, ["cat"]);
+  assert.deepEqual(open.files, ["notes"]);
+  for (const [path, secret] of [
+    ["https://bob:hu/nter2@example.com/x", "hu/nter2"],
+    ["/w/wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY.txt", "bPxRfiCY"],
+    ["/w/glpat-aBcDeFgHiJkLmNoPqRsT", "glpat-"],
+    ["/w/hf_aBcDeFgHiJkLmNoPqRsTuVwXyZabcd", "hf_aBc"],
+    ["/w/xapp-1-A0123-4567-abcdef", "xapp-"],
+  ]) {
+    const raw = file(path);
+    assert.ok(!raw.includes(secret), `${path}: ${raw}`);
+    assert.match(raw, /\[redacted\]/);
+  }
+  // Ordinary paths stay.
+  for (const p of ["/home/dev/projects/my-app/src/components/Button.tsx", "/srv/www/site2024/assets/img/logo/Header.png", "/home/u/clients/acme-merger-secret-project/plan.md"]) assert.ok(file(p).includes(JSON.stringify(p)), p);
+});

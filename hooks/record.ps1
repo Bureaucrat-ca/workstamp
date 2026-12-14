@@ -167,18 +167,22 @@ $SecretRx = @(
   @((Rx 'github_pat_[A-Za-z0-9_]+'), 31, $false),
   @((Rx 'AKIA[0-9A-Z]+'), 20, $false),
   @((Rx 'xox[abposr]-[A-Za-z0-9-]+'), 14, $false),
+  @((Rx 'xapp-[A-Za-z0-9-]+'), 20, $false),
+  @((Rx 'glpat-[A-Za-z0-9_-]+'), 26, $false),
+  @((Rx 'hf_[A-Za-z0-9]+'), 23, $false),
   @((Rx 'AIza[0-9A-Za-z_-]+'), 34, $false),
   @((Rx 'eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+'), 30, $false),
-  @((Rx "[a-z][a-z0-9+.-]*://[^ \t\n:/@]+:[^ \t\n@/]+@"), 0, $true)
+  @((Rx "[a-z][a-z0-9+.-]*://[^ \t\n:/@]+:[^ \t\n@]+@"), 0, $true)
 )
 # Nothing below can match without one of these (a quick way past most paths and commands).
-$MaybeRx = [regex]::new('-----BEGIN|[srp]k[_-]|gh[pousr]_|github_pat_|akia|xox|aiza|eyj|://|bearer|basic|secret|token|passwd|api|auth|credential|private|[A-Za-z0-9+_-]{32}', [Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant')
+$MaybeRx = [regex]::new('-----BEGIN|[srp]k[_-]|gh[pousr]_|github_pat_|akia|xox|xapp-|glpat-|hf_|aiza|eyj|://|bearer|basic|secret|token|passwd|api|auth|credential|private|[A-Za-z0-9+_-]{32}|[A-Za-z0-9+/]{40}', [Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant')
 function Redact([string]$s) {
   if (-not $MaybeRx.IsMatch($s)) { return $s }
   $s = KeyBlocks $s
   foreach ($r in $SecretRx) { $s = Rxr $s $r[0] $r[1] $r[2] }
   $s = Bearer $s
   $s = Assign $s
+  $s = SlashKeys $s
   return (Blobs $s)
 }
 
@@ -261,6 +265,36 @@ function Blobs([string]$s) {
   return $out.ToString() + $s.Substring($at)
 }
 
+# AWS secret access keys are 40 random characters that can hold "/" and "+", which cut them into
+# pieces too short for Blobs. In a run of such characters, 40 between slashes (or the run's
+# ends) are a key if they hold a "/" or "+", capitals, small letters and digits, and look random.
+$RunRx = Rx '[A-Za-z0-9+/]+'
+function SlashKeys([string]$s) {
+  $out = [Text.StringBuilder]::new()
+  $at = 0
+  foreach ($m in $RunRx.Matches($s)) {
+    [void]$out.Append($s.Substring($at, $m.Index - $at))
+    $r = $m.Value
+    if ($r.Length -ge 40) { $r = AwsKeys $r }
+    [void]$out.Append($r)
+    $at = $m.Index + $m.Length
+  }
+  return $out.ToString() + $s.Substring($at)
+}
+function AwsKeys([string]$r) {
+  $n = $r.Length
+  for ($i = 0; $i + 40 -le $n; $i++) {
+    if ($i -gt 0 -and $r[$i - 1] -cne [char]'/') { continue }
+    $c = $r.Substring($i, 40)
+    if ($c[0] -ceq [char]'/' -or $c[39] -ceq [char]'/') { continue }
+    if ($i + 40 -lt $n -and $r[$i + 40] -cne [char]'/') { continue }
+    if ($c -cnotmatch '[/+]' -or $c -cnotmatch '[A-Z]' -or $c -cnotmatch '[a-z]' -or $c -cnotmatch '[0-9]') { continue }
+    if (-not (IsRandom ($c -creplace '[/+]', ''))) { continue }
+    return $r.Substring(0, $i) + '[redacted]' + (AwsKeys $r.Substring($i + 40))
+  }
+  return $r
+}
+
 function IsRandom([string]$m) {
   $m = $m.TrimEnd([char]'=')
   $best = ''
@@ -295,6 +329,12 @@ function NoHeredoc([string]$s) {
       $closed = $false
       for ($k = $i + 1; $k -le $n -and -not $closed; $k++) { if ($LeadRx.Replace($L[$k - 1], '', 1) -ceq $t) { $closed = $true } }
       if ($closed -and $i -lt $n) { $line = $line.Substring(0, $m.Index) + '<<' + $t + $line.Substring($m.Index + $m.Length); $word = $t }
+      # Never closed: everything after it is the heredoc's body, to the end.
+      if (-not $closed) {
+        if (-not ($out.Length -eq 0 -and $i -eq 1)) { [void]$out.Append("`n") }
+        [void]$out.Append($line)
+        return $out.ToString()
+      }
     }
     if (-not ($out.Length -eq 0 -and $i -eq 1)) { [void]$out.Append("`n") }
     [void]$out.Append($line)
@@ -354,8 +394,9 @@ function Programs([string]$cmd) {
 }
 
 # Files a shell command writes by redirection: "cat > m.py", "echo x >> log.txt".
+# Quoted text is a message or an argument, never a redirection ('a > b' in a commit message).
 function Redirects([string]$s) {
-  $s = NoHeredoc $s; $len = $s.Length
+  $s = Unquote (NoHeredoc $s); $len = $s.Length
   $i = 0
   while (($i = $s.IndexOf([char]'>', $i)) -ge 0) {
     $prev = if ($i -gt 0) { $s[$i - 1] } else { '' }
