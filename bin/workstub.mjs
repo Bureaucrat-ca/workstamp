@@ -18,7 +18,7 @@ import { device, pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { netFetch } from "../lib/net.mjs";
 import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
-import { install as installLine, printLine, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
+import { install as installLine, printLine, refreshIfUpdated, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 import { openBrowser } from "../lib/browser.mjs";
 import { BadSettings, autoUpdateState, checkRelease, setAutoUpdate } from "../lib/update.mjs";
@@ -200,7 +200,12 @@ function task() {
 // --- Descriptions (lib/describe.mjs, skills/describe): the agent describes sessions nobody did ------
 const md = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
 async function describe() {
-  if (has("check")) { await checkDue(); return; }
+  if (has("check")) {
+    // Run at a session start: also the status line, if an older version cached it.
+    if (account().session) await refreshIfUpdated(async () => call("GET", "/v1/earnings", null, await accountToken()));
+    await checkDue();
+    return;
+  }
   if (has("save")) {
     const r = saveDescriptions(parseDescriptions(await readStdin()));
     const say = { saved: "saved", kept: "already described, kept as it is", unknown: "no such session on this computer" };

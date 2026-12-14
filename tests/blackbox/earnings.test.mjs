@@ -2,7 +2,7 @@
 // use), and in Claude Code's status line, which the helper prints from what the last sync kept.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { accountApi, signIn, startPlan, startServer, user } from "./harness.mjs";
@@ -155,4 +155,31 @@ test("invoices made with Professional count as invoiced, on the account and in t
   assert.deepEqual([on.invoiced.count, on.invoiced.amount, on.unbilled.hours], [1, 200, 0]);
   assert.equal(u.ws("sync").code, 0);
   assert.match(u.ws("statusline").out, /Cycle 3 h · US\$80\.00 unbilled/, "only Birch is still to bill");
+});
+
+test("after a plugin update, the next session start rewrites the status line an older version cached", async () => {
+  const { u } = await freelancer("earn-update@example.com");
+  const home = u.env.WORKSTUB_HOME;
+  const config = join(u.dir, "claude");
+  mkdirSync(config, { recursive: true });
+  assert.equal(u.run({ env: { CLAUDE_CONFIG_DIR: config } }, "statusline", "--install").code, 0);
+  const version = JSON.parse(readFileSync(new URL("../../.claude-plugin/plugin.json", import.meta.url), "utf8")).version;
+  assert.equal(readFileSync(join(home, "statusline.version"), "utf8").trim(), version, "a sync stamps the cache with its version");
+  const line = () => u.run({ env: { WORKSTUB_API: "http://127.0.0.1:9" } }, "statusline").out.trim();
+  const now = line();
+  // What 0.6.7 left: its own line and script.
+  const old = "Today 9 h · US$1,540.00 unbilled";
+  writeFileSync(join(home, "statusline.txt"), old + "\n");
+  writeFileSync(join(home, "statusline.sh"), "echo old\n");
+  writeFileSync(join(home, "statusline.version"), "0.6.7\n");
+  const start = async (id) => {
+    rmSync(join(home, "describe-checked"), { force: true });
+    assert.equal(u.hook("claude-code", { session_id: id, cwd: u.work("alder"), hook_event_name: "SessionStart", source: "startup" }).status, 0);
+    for (let i = 0; i < 150 && !existsSync(join(home, "describe-checked")); i++) await new Promise((r) => setTimeout(r, 100));
+  };
+  await start("upd1");
+  for (let i = 0; i < 150 && readFileSync(join(home, "statusline.version"), "utf8").trim() !== version; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(readFileSync(join(home, "statusline.version"), "utf8").trim(), version);
+  assert.equal(line(), now, "the line as this version writes it");
+  assert.notEqual(readFileSync(join(home, "statusline.sh"), "utf8"), "echo old\n", "this version's script");
 });

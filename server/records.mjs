@@ -243,7 +243,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const a = await account(email);
     // The documents made on the account, without who they went to: earnings counts the
     // invoices on each computer, offline.
-    const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }));
+    const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency }));
     // keyfp null, oldKeys []: helpers from before keys were per computer asked another computer's
     // recovery code when the account named a key not theirs; now each makes its own.
     return { config: a.config || null, keyfp: null, oldKeys: [], documents, deletedChats: await deletedChats(email) };
@@ -470,7 +470,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
           const s = stats(list.map(rowOf));
           a.documents = [...(a.documents || []), {
             id: randomBytes(6).toString("hex"), made: at.toISOString(), client: name, from: period.first, to: period.last, currency: invoice?.currency || c.currency || a.config.profile.currency || "CAD",
-            entries: list.filter((e) => e.billable && e.hours > 0).map((e) => e.key), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
+            entries: list.filter((e) => e.billable && e.hours > 0).map((e) => e.key), billed: Object.fromEntries(list.filter((e) => e.billable && e.hours > 0).map((e) => [e.key, e.hours])), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
             number: invoice?.number || null, files: files.map(([n]) => n), sent: { ...sent, at: at.toISOString() }, scheduled: true,
           }].slice(-500);
           await saveAccount(a);

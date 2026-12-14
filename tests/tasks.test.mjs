@@ -106,3 +106,47 @@ test("an invoice listing a task's entry holds its session for its client", async
   assert.equal(of({ key: "claude-code-x|2026-12-08|2", billable: true, hours: 1 })?.number, "2026-0001");
   assert.equal(of({ key: "claude-code-x|2026-12-08|1", billable: true, hours: 1, client: "Alder", date: "2026-12-08" }), null, "the task next to it isn't on it");
 });
+
+// The owner's rounding (2026-12-14): each entry is billed its exact time (to 2 decimals); each
+// client's day rounds to the nearest quarter hour, the difference going to the day's largest line
+// nobody set, so the lines add up to the total. Hours you set and invoiced work never change.
+test("three 7-minute tasks on one day for one client: the day is 0.25 h and its lines add up to it, everywhere", async () => {
+  const s = record("seven", [[0, "start"], [0, "prompt"], [0, "task", "Fix rounding"], [4, "tool"], [7, "task", "Add a test"], [11, "tool"], [14, "task", "Update the changelog"], [18, "tool"], [21, "stop"], [21, "end"]]);
+  saveAssignments({ [s.id]: { client: "Alder", at: "2026-12-01T00:00:00Z" } });
+  const call = api(localBook(), { now: () => new Date("2026-12-08T20:00:00Z") });
+  assert.equal((await call("PUT", "/v1/clients/Alder", {}, { rate: 100 })).status, 200);
+  const sum = (l) => Math.round(l.reduce((a, e) => a + e.hours, 0) * 100) / 100;
+  const list = (await call("GET", "/v1/entries", { from: "2026-12-08", to: "2026-12-08" })).body.entries;
+  assert.deepEqual(list.map((e) => e.recorded), [0.12, 0.12, 0.12]);
+  assert.equal(sum(list), 0.25, "the Work log and the API");
+  const p = (await call("POST", "/v1/documents", {}, { client: "Alder", from: "2026-12-08", to: "2026-12-08", preview: true })).body;
+  assert.equal(p.hours, 0.25);
+  assert.equal(sum(p.lines), 0.25);
+  assert.equal(p.subtotal, 25);
+  const e = (await call("GET", "/v1/earnings", {})).body;
+  assert.equal(e.clients[0].today.billable, 0.25, "earnings and the status line");
+  // Hours you set stay as set; the rest of the day still rounds.
+  const first = list.find((x) => x.description === "Fix rounding");
+  assert.equal((await call("PATCH", `/v1/entries/${encodeURIComponent(first.key)}`, {}, { hours: 1 })).status, 200);
+  const after = (await call("GET", "/v1/entries", { from: "2026-12-08", to: "2026-12-08" })).body.entries;
+  assert.equal(after.find((x) => x.key === first.key).hours, 1);
+  assert.equal(sum(after), 1.25);
+});
+
+test("invoiced work keeps the hours its invoice billed, whatever the day's rounding does later", async () => {
+  const s = record("inv2", [[0, "start"], [0, "prompt"], [0, "task", "Fix rounding"], [4, "tool"], [7, "task", "Add a test"], [11, "tool"], [14, "end"]]);
+  saveAssignments({ [s.id]: { client: "Alder", at: "2026-12-01T00:00:00Z" } });
+  const call = api(localBook(), { now: () => new Date("2026-12-08T20:00:00Z") });
+  await call("PUT", "/v1/clients/Alder", {}, { rate: 100 });
+  await call("PATCH", "/v1/settings", {}, { name: "Maya" });
+  const made = await call("POST", "/v1/documents", {}, { client: "Alder", from: "2026-12-08", to: "2026-12-08", make: ["invoice"] });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const billed = Object.fromEntries((await call("GET", "/v1/entries", { from: "2026-12-08", to: "2026-12-08" })).body.entries.map((e) => [e.key, e.hours]));
+  assert.equal(Object.values(billed).reduce((a, h) => a + h, 0), 0.25);
+  // More work that day for the same client, from another session.
+  const t = record("more", [[30, "start"], [30, "prompt"], [34, "tool"], [40, "tool"], [45, "end"]]);
+  saveAssignments({ [s.id]: { client: "Alder", at: "2026-12-01T00:00:00Z" }, [t.id]: { client: "Alder", at: "2026-12-01T00:00:00Z" } });
+  const now = (await call("GET", "/v1/entries", { from: "2026-12-08", to: "2026-12-08" })).body.entries;
+  for (const [k, h] of Object.entries(billed)) assert.equal(now.find((e) => e.key === k).hours, h, "as invoiced");
+  assert.equal(Math.round(now.reduce((a, e) => a + e.hours, 0) * 100) / 100, 0.5, "the new work rounds the day");
+});

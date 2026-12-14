@@ -5,6 +5,36 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Tasks: as your agent starts each task you give it, it names it in one line for the client
+  (`workstub task "<line>"`, `--update` when the task changes). A session can hold several tasks;
+  each is its own entry per day, with its own description, hours, invoice line and edits, and the
+  status line shows the current one ("Radium · Fix tax rounding · Today 2 h"). Sessions from
+  before keep their entries as they were. Only the task lines are new on the account.
+
+### Changed
+
+- The same minutes are billed once per client: when two sessions for one client run at the same
+  time, the time one shares with an earlier one is billed on the earlier one (the entry shows it
+  as Shared), so an invoice totals the time worked. Hours you set and invoiced work stay as they are.
+- Rounding: each entry is billed its exact time (to 2 decimals), and each client's day rounds to
+  the nearest quarter hour on its largest line, so three 7-minute tasks bill 0.25 h, not 0 h. The
+  lines add up to the day everywhere (documents, earnings, the status line, the Work log, MCP and
+  the API). Hours you set and invoiced work never change.
+
+- Background sync runs at most once a minute while a session runs (was every 15 minutes), so the
+  account and the status line keep up. It still sends only sessions whose records changed.
+
+### Fixed
+
+- After a plugin update, the status line no longer shows the old version's cached line: the next
+  session start rewrites it (and its script), fetching the figures only when the cache is from
+  another version.
+- In a session, the status line no longer shows every client's figures when its client has no
+  line of its own yet (a cache from before per-client lines): it shows nothing from Workstub, and
+  your own status line, if you had one, stays.
+
 ## [0.6.9] - 2026-12-14
 
 ### Fixed
@@ -23,9 +53,6 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 - Work log: View instead of Edit, and compact cards on phones (no "Recorded" word or time when it
   says nothing new).
-- The same minutes are billed once per client: when two sessions for one client run at the same
-  time, the time one shares with an earlier one is billed on the earlier one (the entry shows it
-  as Shared), so an invoice totals the time worked. Hours you set and invoiced work stay as they are.
 - The app: a Theme choice (Auto, Light, Dark) in Settings, Preferences, for each device; the account
   menu shows your business name instead of your email; the app no longer loads Google Analytics (and
   its Analytics link is gone).
@@ -42,11 +69,6 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - The MCP server does what the app does: `list_documents` (what was made and when it was
   emailed), `delete_client`, and `hideAmounts` and `keepChats` in `update_settings`. A test fails
   if the app gains an action the MCP tools can't reach.
-- Tasks: as your agent starts each task you give it, it names it in one line for the client
-  (`workstub task "<line>"`, `--update` when the task changes). A session can hold several tasks;
-  each is its own entry per day, with its own description, hours, invoice line and edits, and the
-  status line shows the current one ("Radium · Fix tax rounding · Today 2 h"). Sessions from
-  before keep their entries as they were. Only the task lines are new on the account.
 - Every session that did billable work gets a one-line description of what it did, written by your
   own agent from the session's chat on this computer, instead of "N tool calls across M files".
   After an import the agent describes the imported sessions; a session that ends without one is

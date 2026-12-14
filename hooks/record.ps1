@@ -763,13 +763,13 @@ try {
     }
   }
 
-  # Workstub Professional: when a session starts or ends, or at most every 15 minutes while it
-  # runs, new work is sent to the account in the background (workstub sync).
+  # Workstub Professional: when a session starts or ends, or at most once a minute while it
+  # runs (sync.log's time: when the last sync started), new work is sent to the account in the background (workstub sync).
   if ($evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"') -or $evline.Contains('"ev":"stop"')) {
     $account = ReadText (JoinP $home_ 'account.json')
     if ($account -and $account.Contains('"plan"')) {
       $log = JoinP $home_ 'sync.log'
-      if ($evline.Contains('"ev":"stop"') -and [IO.File]::Exists($log) -and [IO.File]::GetLastWriteTimeUtc($log) -gt [DateTime]::UtcNow.AddMinutes(-15)) { return }
+      if ($evline.Contains('"ev":"stop"') -and [IO.File]::Exists($log) -and [IO.File]::GetLastWriteTimeUtc($log) -gt [DateTime]::UtcNow.AddMinutes(-1)) { return }
       $launcher = JoinP (JoinP ([IO.Path]::GetDirectoryName($here)) 'bin') 'workstub.ps1'
       $lit = { param($s) "'" + ([string]$s).Replace("'", "''") + "'" }
       $self = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName

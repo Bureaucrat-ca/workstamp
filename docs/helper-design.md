@@ -11,7 +11,7 @@ Only what can't run anywhere else:
 | Helper command | Why it is local |
 | --- | --- |
 | `login` / `logout` | signs this computer in to the account (browser), so it can sync |
-| `sync` | sends the recorded sessions (run in the background by the recorder) |
+| `sync` | sends the recorded sessions that changed (run in the background by the recorder: at a session start and end, and at a stop at most once a minute) |
 | `import` | reads the agents' transcripts, which only exist on this computer |
 | `statusline [--install\|--uninstall] [--codex]` | prints a cached line; edits `~/.claude/settings.json` or `~/.codex/config.toml` |
 | `statusline --mcp` | Codex's status line: a local MCP server Codex starts (it takes no remote one for this) |
@@ -306,9 +306,13 @@ In Claude Code the line is the current session's client's: the script reads the 
 folder Claude Code passes on stdin, resolves them against `places.tsv` as clientFor does (the
 session's choice, its folder's rule, the `computer` line) and prints that client's row of
 `statusline-clients.tsv` (written with the other cache files; `-none` is today's hours only);
-unassigned or several, the whole line. Codex passes no session, so its line stays the whole one.
+unassigned or several, the `-unassigned` row. With a session and no such row (a cache from before
+the rows), nothing from Workstub: only your own status line, if any; never every client's figures.
+The whole line is only for a call with no session: Codex passes none, so its line stays the whole one.
 Each sync rewrites an installed script, so a new version's script reaches status lines installed
-before.
+before. The cache records the version that wrote it (`statusline.version`); at a session start the
+recorder's background `describe --check` has a helper of another version fetch the earnings and
+write the cache and script again (no network call when the versions match).
 `--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
 (original run with the same stdin, Workstub's segment appended), after backing up settings;
 `--uninstall` restores the original exactly.
