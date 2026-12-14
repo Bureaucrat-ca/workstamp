@@ -74,6 +74,38 @@ const styleOf = (styles, id) => {
   return { code: code.replaceAll("&quot;", '"'), wrap: /wrapText="1"/.test(xf), top: /vertical="top"/.test(xf), fill: fills[+fill] };
 };
 
+// Each page's text, in order (pdftotext ends each page with a form feed).
+const pageTexts = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }).split("\f").slice(0, -1).map((p) => p.replace(/[\s  ]+/g, " ")); };
+const invoiceOf = (out) => out.files.find(([n]) => n.endsWith(".pdf"))[1];
+
+test("a signed invoice says where to verify it, readably and as a link; the record is small print, and previews don't point there", () => {
+  const signed = invoiceOf(make("invoice", { proof: true }));
+  const text = pdfText(signed);
+  assert.ok(text.includes("Verify at workstub.dev/verify"), text);
+  assert.match(signed.toString("latin1"), /\/URI \(https:\/\/workstub\.dev\/verify\)/, "a link");
+  assert.match(text, /3 recorded sessions and work added by hand · record [0-9a-f]{16}/);
+  assert.ok(text.includes("they don't show the work was correct"), "what the records don't show, once");
+  const ops = drawn(signed);
+  const sizeOf = (s) => Number(new RegExp(`/F\\d+ ([\\d.]+) Tf [^<]*<${Buffer.from(s, "latin1").toString("hex")}`, "i").exec(ops)?.[1]);
+  assert.ok(sizeOf("Verify at") >= 7.5, "the link is readable");
+  for (const out of [make("invoice"), make("invoice", { preview: true, number: undefined })]) assert.ok(!pdfText(invoiceOf(out)).includes("workstub.dev/verify"), "nothing to verify without a proof");
+  const fr = pdfText(invoiceOf(makeDoc({ name: "Northwind", c: { ...client, locale: "fr-CA" }, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period, list, number: "2027-0001", now, proof: true })));
+  assert.ok(fr.includes("Vérifier sur workstub.dev/verify"), fr);
+});
+
+test("a long invoice: the table's header on every page, and the totals never alone, whatever the number of lines", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => entry(1 + (i % 9), `2026-12-${String(1 + (i % 28)).padStart(2, "0")}`, 1 + (i % 3) * 0.25, i % 4 ? `Task ${i + 1}` : `Task ${i + 1}: a longer description that wraps onto a second line in the description column\nWith a detail.`, { session: `s${i}`, key: `k${i}` }));
+  for (let n = 6; n <= 40; n += 1) {
+    const pages = pageTexts(invoiceOf(make("invoice", { list: many(n) })));
+    const last = pages.length - 1;
+    assert.ok(pages[last].includes("TOTAL DUE") && pages[last].includes("PAYMENT"), `n=${n}: the totals and how to pay on the last page`);
+    assert.match(pages[last], /Task \d+/, `n=${n}: at least one line above the totals`);
+    pages.forEach((p, i) => { if (/Task \d+/.test(p)) assert.ok(p.includes("DESCRIPTION"), `n=${n}, page ${i + 1}: the table's header`); });
+    pages.slice(1).forEach((p, i) => assert.ok(p.includes("Invoice 2027-0001"), `n=${n}, page ${i + 2}: which invoice`));
+    pages.forEach((p, i) => assert.ok(p.includes(`Page ${i + 1} of ${pages.length}`), `n=${n}: page numbers`));
+  }
+});
+
 test("the timesheet: a branded header, one row per entry with real dates, times, hours and money, wrapped descriptions, stripes, and totals as formulas with their values", () => {
   const xlsx = make("timesheet").files[0][1];
   const sheet = unzipText(xlsx, "xl/worksheets/sheet1.xml"), styles = unzipText(xlsx, "xl/styles.xml");

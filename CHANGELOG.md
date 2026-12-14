@@ -7,6 +7,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Invoice and work report: signed ones say where to verify them ("Verify at workstub.dev/verify", a
+  link) at the foot of each page, with the record in small print under it. A long invoice keeps its
+  totals and payment terms with at least its last line, never alone on a page.
 - Timesheet: a green title band with your name, money in the client's currency, wrapped
   descriptions on lightly striped rows, totals that apps recompute on opening (their values kept
   for viewers that don't), landscape printing one page wide with the header row on every page, and
