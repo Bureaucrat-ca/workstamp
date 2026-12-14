@@ -23,9 +23,8 @@ test("behind a VPN whose authority the Mac trusts, the helper still connects", {
   ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Workstub Test VPN CA", "-config", "ca.cnf", "-extensions", "v3_ca");
   ssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "s.key", "-out", "s.csr", "-subj", "/CN=localhost");
   ssl("x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "s.pem", "-days", "2", "-extfile", "leaf.ext");
-  // Changing admin trust settings asks for a password in a window; CI has nobody to answer it.
-  const sudo = (...a) => execFileSync("sudo", ["-n", ...a], { stdio: "pipe", timeout: 60_000 });
-  sudo("security", "authorizationdb", "write", "com.apple.trust-settings.admin", "allow");
+  // sudo -n and a time limit: a password prompt fails the test instead of hanging it.
+  const sudo = (...a) => { try { return execFileSync("sudo", ["-n", ...a], { stdio: "pipe", timeout: 60_000 }); } catch (e) { throw new Error(`sudo ${a.join(" ")}: ${e.stderr || e.message}`); } };
   sudo("security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", "/Library/Keychains/System.keychain", ca);
   after(() => { for (const a of [["remove-trusted-cert", "-d", ca], ["delete-certificate", "-c", "Workstub Test VPN CA", "/Library/Keychains/System.keychain"]]) spawnSync("sudo", ["-n", "security", ...a], { timeout: 60_000 }); rmSync(dir, { recursive: true, force: true }); });
 
