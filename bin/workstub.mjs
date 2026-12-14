@@ -18,6 +18,7 @@ import { AccountError, account, accountToken, apiBase, call, planToken, saveAcco
 import { AGENTS, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
+import { openBrowser } from "../lib/browser.mjs";
 
 const HELP = `workstub: the Workstub plugin's helper. Ask your agent for your hours, clients, earnings and
 documents: it uses your account through the MCP server. This helper does what has to run here.
@@ -204,13 +205,6 @@ async function login() {
   try { await sync(); } catch (e) { if (!(e instanceof AccountError)) throw e; console.log(e.message); }
   const hint = importHint();
   if (hint) console.log(hint);
-}
-
-function openBrowser(url) {
-  import("node:child_process").then(({ spawn }) => {
-    const [cmd, ...pre] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["cmd", "/c", "start", ""] : ["xdg-open"];
-    try { spawn(cmd, [...pre, url], { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch {}
-  });
 }
 
 function logout() {
