@@ -63,8 +63,9 @@ const err = (x) => { showErr($("err"), x); if (x) $("err").scrollIntoView({ bloc
 async function loadAccount() {
   $("who").textContent = me.email;
   const active = !!me.plan;
-  $("plan-title").textContent = active ? "Workstub Professional" : "Free account";
-  $("plan-text").replaceChildren(...(active ? ["Active until ", el("span", { className: "nw", textContent: dayLong(me.until) })] : ["Recording, sync, your agent's MCP server and API, earnings and previews."]));
+  $("plan-title").textContent = active ? "Workstub Professional" : "Plan";
+  $("plan-text").replaceChildren(...(active ? ["Active until ", el("span", { className: "nw", textContent: dayLong(me.until) })] : []));
+  $("plan-text").hidden = !active;
   $("plan-badge").hidden = !active;
   $("buy").hidden = active;
   $("manage").hidden = !active;

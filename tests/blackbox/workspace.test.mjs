@@ -64,6 +64,9 @@ test("a free account is kept out of the workspace, not out of its settings, and 
   assert.equal((await at(p, "/app#settings/business")).hash, "#settings/account", "business is Professional's");
   assert.equal(await p.isVisible("[data-set=business]"), false);
   assert.equal(await p.isVisible("#buy [data-plan=pro]"), true, "Professional is offered");
+  await at(p, "/app#settings/account");
+  await p.waitForSelector("#plan-title:not(:empty)");
+  assert.doesNotMatch(await p.evaluate(() => document.querySelector("#shell").innerText), /\bfree\b/i, "no Free label");
   assert.equal(await p.isVisible("#manage"), false);
   assert.equal(await p.locator(".side a[data-route=work]").isVisible(), false);
   assert.deepEqual(p.errors, []);

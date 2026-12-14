@@ -22,6 +22,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   pressed twice while saving; a whole client row opens the client.
 - App, Analytics: date presets (this month, last month, last 3 months, this year, last 12 months)
   beside the dates, kept with the client filter across Earnings, Time and Clients.
+- App: no "Free account" label beside your name or on Account & plan; an account without a plan
+  shows just the offer.
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a

@@ -81,7 +81,8 @@ function identity() {
   const name = me.name || me.email;
   for (const e of document.querySelectorAll("[data-name]")) e.textContent = name;
   for (const e of document.querySelectorAll("[data-email]")) e.textContent = me.email;
-  for (const e of document.querySelectorAll("[data-plan-name]")) e.textContent = me.pro ? "Professional" : "Free account";
+  // The plan's name for Professional; nothing for an account without one (no "Free" label).
+  for (const e of document.querySelectorAll("[data-plan-name]")) { e.textContent = me.pro ? "Professional" : ""; e.hidden = !me.pro; }
   for (const e of document.querySelectorAll("[data-initials]")) e.textContent = initials(me.name || me.email);
 }
 
