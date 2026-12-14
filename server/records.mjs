@@ -10,7 +10,7 @@
 //                          months: months with entries, lapsed: when the plan was first seen ended,
 //                          bytes: the encrypted records' and chats' total size (at most STORAGE_CAP),
 //                          counted from what each upload replaces in S3 (storedSize) }
-//   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
+//   entries#<h>#<month>  { "<session>|<date>[|<task>]": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
 //   approval#<h>#<document>  clients' approvals from before approvals were removed (2026-12):

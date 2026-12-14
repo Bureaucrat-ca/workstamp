@@ -7,6 +7,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- The same minutes are billed once per client: when two sessions for one client run at the same
+  time, the time one shares with an earlier one is billed on the earlier one (the entry shows it
+  as Shared), so an invoice totals the time worked. Hours you set and invoiced work stay as they are.
 - The app: a Theme choice (Auto, Light, Dark) in Settings, Preferences, for each device; the account
   menu shows your business name instead of your email; the app no longer loads Google Analytics (and
   its Analytics link is gone).
@@ -20,6 +23,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Added
 
+- Tasks: as your agent starts each task you give it, it names it in one line for the client
+  (`workstub task "<line>"`, `--update` when the task changes). A session can hold several tasks;
+  each is its own entry per day, with its own description, hours, invoice line and edits, and the
+  status line shows the current one ("Radium · Fix tax rounding · Today 2 h"). Sessions from
+  before keep their entries as they were. Only the task lines are new on the account.
 - Every session that did billable work gets a one-line description of what it did, written by your
   own agent from the session's chat on this computer, instead of "N tool calls across M files".
   After an import the agent describes the imported sessions; a session that ends without one is
