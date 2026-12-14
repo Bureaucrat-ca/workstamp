@@ -82,6 +82,7 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   u.ws("sync");
   assert.deepEqual(await chats(), []);
   u.hook("claude-code", { session_id: "c3", cwd, transcript_path: chat, hook_event_name: "SessionStart", source: "startup" });
+  u.hook("claude-code", { session_id: "c3", cwd, transcript_path: chat, hook_event_name: "UserPromptSubmit", prompt: "x" });
   u.hook("claude-code", { session_id: "c3", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" });
   u.ws("sync");
   assert.equal((await chats()).length, 1);

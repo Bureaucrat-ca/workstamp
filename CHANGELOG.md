@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- A session nobody used (no prompt, no tool call: opened and closed) isn't work: it stays in this
+  computer's record but is never sent, listed, imported or described. A discussion with no tool
+  call still counts.
+
 ## [0.6.10] - 2026-12-14
 
 ### Added

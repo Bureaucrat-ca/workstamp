@@ -203,8 +203,9 @@ describe("time zones between this computer and the account", () => {
   test("the hook records the computer's UTC offset with each event; it stays on the computer", async () => {
     const home = fresh();
     hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }, { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" });
+    hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "UserPromptSubmit", prompt: "x" }, { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" });
     const [s] = sessions();
-    const line = JSON.parse(readFileSync(s.path, "utf8"));
+    const line = JSON.parse(readFileSync(s.path, "utf8").split("\n")[0]);
     assert.equal(line.z, systemOffset());
     assert.ok(s.chain.ok);
     const [entry] = dayEntries(s);
