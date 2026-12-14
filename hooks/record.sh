@@ -72,7 +72,7 @@ if [ -n "$cwd" ]; then
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)
   if ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
-    { cat "$home/clients.txt" 2>/dev/null; } | WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" 2>/dev/null
+    WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" </dev/null 2>/dev/null
   fi
 fi
 
