@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-14
+
 ### Fixed
 
 - The status line on a Mac: it always said Unassigned (a line the Mac's awk can't read), and a
