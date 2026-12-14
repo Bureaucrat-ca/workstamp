@@ -7,6 +7,25 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- The app's Overview answers three questions in order: what is unbilled (one large figure per
+  currency, never added together), the billable hours and billing cycles, and which clients are
+  ready to bill, with Review work and Create invoice. Then one chart of billable hours per day,
+  recent documents, and a link to Analytics. A selector shows the last billing cycle instead.
+- Analytics (months, weekdays, clients, each cycle's pace) moved to its own page under the
+  Overview (`#overview/analytics`; the old `#numbers` leads there).
+- Work added by hand is shown apart from recorded time everywhere (app, analytics, the work
+  report), never as recorded evidence. Gone: the billed-vs-recorded percentage (it read 8,000%
+  with work added by hand) and earnings per recorded hour. A cycle's projection appears only
+  after 5 days worked.
+- Numbers and dates in the app use one English locale (the browser's English one, else en-CA),
+  so a French or German browser no longer mixes formats into English pages; never NaN or
+  Infinity.
+- The app follows the system's dark mode.
+- `GET /v1/earnings` (and the MCP earnings tool) take `period=previous`, and give the hours
+  added by hand, a status per client and billable hours per day. `/v1/analytics` gives the hours
+  added by hand and no longer `billedShare` or `effectiveRate`.
+- Create documents shows work that won't go into the documents (not billable, or 0 h) unchecked.
+
 - Documents hold only billable work, so the timesheet and report match the invoice line for
   line: work marked not billable, or of 0 h, is left out. It stays in the record and the app.
 

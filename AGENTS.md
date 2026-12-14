@@ -29,7 +29,7 @@ documents made on the account (timesheet .xlsx, report and invoice PDFs, en/fr/e
 per-client terms) with a hidden proof (Workstub signature + RFC 3161 timestamp, checked at
 /verify); one email to the contractor per client billing cycle (all three documents, the total,
 a few numbers; up to 14 days early), documents emailed on demand (50 a day), never to clients;
-the app at workstub.dev/app with its Numbers tab (lib/stats.mjs); opt-in
+the app at workstub.dev/app with its Overview and Analytics (lib/earnings.mjs, lib/stats.mjs); opt-in
 encrypted chat backup. Without it, making documents answers 402 with the conversion message
 (`server/offer.mjs`). Documents are made only on the server: there is no gate in public code.
 After a plan ends: recording, sync, MCP, API, export and delete stay; the documents list

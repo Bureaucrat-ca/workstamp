@@ -256,21 +256,23 @@ Returns `{ "deleted": "<key>" }`.
 
 ### earnings
 
-Today's and this billing cycle's work per client and currency: recorded, billable, unbilled and
-invoiced. Amounts are `null` for clients without a rate, and for all when `hideAmounts` is on.
+Today's and this (or the previous) billing cycle's work per client and currency: recorded,
+billable (and the part added by hand), a status, unbilled and invoiced. Amounts are `null` for
+clients without a rate, and for all when `hideAmounts` is on.
 
 | Input | Type | Required |
 |---|---|---|
 | `client` | string | no |
+| `period` | `current` or `previous` | no |
 
 Returns the `GET /v1/earnings` body.
 
 ### analytics
 
-Numbers about the work in a range: this billing cycle per client (hours, earnings so far,
-projection to the cycle's end, average per day worked, days worked, hours per day), and the range's
-hours and earnings by month, by client (with earnings per recorded hour), billed share and busiest
-weekdays. Earnings are before taxes and per currency.
+Numbers about the work in a range: this billing cycle per client (hours, the part added by hand,
+recorded hours, earnings so far, a projection to the cycle's end once 5 days are worked, average
+per day worked, days worked, hours per day), and the range's hours and earnings by month, by client
+and busiest weekdays. Earnings are before taxes and per currency.
 
 | Input | Type | Required |
 |---|---|---|

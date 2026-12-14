@@ -299,26 +299,32 @@ work can't be deleted; set billable: false to keep it off invoices".
 | Query | |
 |---|---|
 | `client` | only this client (`404` if unknown) |
+| `period` | `current` (default) or `previous`: each client's whole cycle before the current one |
 | `hide` | `1`: amounts are `null` |
 
-Today's and this billing cycle's work per client and currency. The cycle is the client's `cycle`
+Today's and this (or the previous) billing cycle's work per client and currency. The cycle is the client's `cycle`
 (`week`, `2weeks` or `month`; the calendar month when it is `off`). Amounts are `null`
 for clients without a rate, and for all when `hideAmounts` is on. Amounts are never added across
-currencies.
+currencies. `billable` counts work added by hand; `manual` is that part of it, which has no
+recorded time behind it. `status`: `ready` (billable work on no invoice yet), `invoiced` (all of
+it is on invoices) or `none`. `days`: every day the cycles cover up to today, with billable hours
+from recorded work and added by hand.
 
 ```json
 {
   "today": "2026-12-15",
+  "period": "current",
   "hidden": false,
   "clients": [
     {
       "client": "Northwind",
       "currency": "CAD",
       "rate": 100,
+      "status": "ready",
       "today": { "recorded": 2.37, "billable": 2.5, "amount": 250 },
       "cycle": {
         "kind": "month", "from": "2026-12-01", "to": "2026-12-31",
-        "recorded": 30.12, "billable": 31.5,
+        "recorded": 30.12, "billable": 31.5, "manual": 1,
         "unbilled": { "hours": 31.5, "amount": 3150 },
         "invoiced": { "count": 0, "amount": 0 }
       }
@@ -328,9 +334,10 @@ currencies.
     {
       "currency": "CAD",
       "today": { "recorded": 2.37, "billable": 2.5, "amount": 250 },
-      "cycle": { "recorded": 30.12, "billable": 31.5, "unbilled": 3150, "invoiced": 0 }
+      "cycle": { "recorded": 30.12, "billable": 31.5, "manual": 1, "unbilled": 3150, "invoiced": 0 }
     }
   ],
+  "days": [{ "date": "2026-12-01", "recorded": 4, "manual": 0 }],
   "unassigned": { "today": 0.75 }
 }
 ```
@@ -343,8 +350,9 @@ currencies.
 | `client` | only this client (`404` if unknown) |
 | `hide` | `1`: amounts are `null` |
 
-The numbers behind the app's Numbers tab, the work report's first page and the delivery email
-(all from `lib/stats.mjs`). Hours are billable hours; `recorded` is recorded time. Amounts are
+The numbers behind the app's Analytics, the work report's first page and the delivery email
+(all from `lib/stats.mjs`). Hours are billable hours; `manual` is the part of them added by hand
+(no recorded time behind it); `recorded` is recorded time. No ratio between them is given. Amounts are
 before taxes, per currency, never added across currencies.
 
 ```json
@@ -352,19 +360,20 @@ before taxes, per currency, never added across currencies.
   "from": "2026-01-01", "to": "2026-12-31", "today": "2026-12-15", "hidden": false,
   "cycle": [
     { "client": "Northwind", "currency": "CAD", "kind": "month", "from": "2026-12-01", "to": "2026-12-31",
-      "hours": 31.5, "recorded": 30.12, "amount": 3150, "projected": 6510, "projectedHours": 65.1,
+      "hours": 31.5, "manual": 1, "recorded": 30.12, "amount": 3150, "projected": 6510, "projectedHours": 65.1,
       "avgPerDay": 3.5, "daysWorked": 9, "byDay": [{ "date": "2026-12-01", "hours": 4 }] }
   ],
-  "currencies": [{ "currency": "CAD", "hours": 410.25, "recorded": 402.8, "amount": 41025 }],
-  "months": [{ "month": "2026-12", "hours": 31.5, "recorded": 30.12, "amounts": { "CAD": 3150 } }],
-  "clients": [{ "client": "Northwind", "currency": "CAD", "hours": 410.25, "recorded": 402.8, "amount": 41025, "effectiveRate": 101.85 }],
-  "hours": 410.25, "recorded": 402.8, "billedShare": 1.018, "daysWorked": 118, "avgPerDay": 3.48,
+  "currencies": [{ "currency": "CAD", "hours": 410.25, "manual": 12, "recorded": 402.8, "amount": 41025 }],
+  "months": [{ "month": "2026-12", "hours": 31.5, "manual": 1, "recorded": 30.12, "amounts": { "CAD": 3150 } }],
+  "clients": [{ "client": "Northwind", "currency": "CAD", "hours": 410.25, "manual": 12, "recorded": 402.8, "amount": 41025 }],
+  "hours": 410.25, "manual": 12, "recorded": 402.8, "daysWorked": 118, "avgPerDay": 3.48,
   "byWeekday": [80, 92.5, 88, 75.25, 60, 10.5, 4]
 }
 ```
 
-`cycle`: each client's current cycle so far, with `projected` (the amount at this pace by the
-cycle's end). `effectiveRate`: earnings per recorded hour. `byWeekday`: Monday first.
+`cycle`: each client's current cycle so far, with `projected` and `projectedHours` (the amount and
+hours at this pace by the cycle's end), `null` until 5 days are worked in the cycle.
+`byWeekday`: Monday first.
 
 ## Documents
 

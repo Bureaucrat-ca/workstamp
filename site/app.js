@@ -1,5 +1,5 @@
 // The Workstub app at workstub.dev/app: one page, one shell, a screen per #route.
-//   Professional: #overview (also the old #numbers), #work, #entry/<key>, #documents, #make,
+//   Professional: #overview, #overview/analytics (also the old #numbers), #work, #entry/<key>, #documents, #make,
 //     #clients, #clients/<name>, #settings/<business|account|connections|data|preferences>.
 //   Free: #home and #settings/<account|connections|data>; the workspace's routes lead home.
 // It works over the API (lib/api.mjs) with the plan token got at sign-in (/v1, Professional) or
@@ -7,19 +7,20 @@
 // brings you back to the same route. The old /account page's controls live in #settings.
 import { $, el, me, api, call, local, session, loadClients, icon, initials, signInAgain } from "/ws/core.js";
 import * as overview from "/ws/overview.js";
+import * as analysis from "/ws/analysis.js";
 import * as work from "/ws/work.js";
 import * as docs from "/ws/docs.js";
 import * as clientsView from "/ws/clients.js";
 import * as settings from "/ws/settings.js";
 import * as home from "/ws/home.js";
 
-const PRO_ONLY = new Set(["overview", "work", "entry", "documents", "make", "clients", "client"]);
+const PRO_ONLY = new Set(["overview", "analytics", "work", "entry", "documents", "make", "clients", "client"]);
 const SETTINGS = ["business", "account", "connections", "data", "preferences"];
 const PRO_SETTINGS = new Set(["business", "preferences"]);
-const NAV = { entry: "work", make: "documents", client: "clients" };
-const TITLE = { home: "Home", overview: "Overview", work: "Work log", entry: "Work log", documents: "Documents", make: "Create documents", clients: "Clients", client: "Clients", settings: "Settings" };
+const NAV = { analytics: "overview", entry: "work", make: "documents", client: "clients" };
+const TITLE = { home: "Home", overview: "Overview", analytics: "Analytics", work: "Work log", entry: "Work log", documents: "Documents", make: "Create documents", clients: "Clients", client: "Clients", settings: "Settings" };
 const SET_TITLE = { business: "Business", account: "Account & plan", connections: "Connections", data: "Data & privacy", preferences: "Preferences" };
-const SHOW = { home: home.show, overview: overview.show, work: work.show, entry: work.showEntry, documents: docs.showHistory, make: docs.showMake, clients: clientsView.showList, client: clientsView.showClient, settings: settings.show };
+const SHOW = { home: home.show, overview: overview.show, analytics: analysis.show, work: work.show, entry: work.showEntry, documents: docs.showHistory, make: docs.showMake, clients: clientsView.showList, client: clientsView.showClient, settings: settings.show };
 
 // "#clients/Alderbrook%20Market" -> { name: "clients", arg: "Alderbrook Market" }
 function parse(hash) {
@@ -33,7 +34,8 @@ function parse(hash) {
 // and the account's settings, never the Professional workspace).
 export function resolve(hash, pro) {
   let { name, arg } = parse(hash);
-  if (name === "numbers" || name === "") name = pro ? "overview" : "home";
+  if (name === "numbers" || (name === "overview" && arg === "analytics")) { name = "analytics"; arg = null; }
+  if (name === "") name = pro ? "overview" : "home";
   if (name === "home" && pro) name = "overview";
   if (!SHOW[name]) name = pro ? "overview" : "home";
   if (!pro && PRO_ONLY.has(name)) name = "home";
@@ -50,6 +52,7 @@ function route() {
   // The address says where you are: a workspace route on a free account is home, and Settings
   // names its section.
   if (name === "home" && location.hash && location.hash !== "#home") history.replaceState(null, "", "#home");
+  else if (name === "analytics" && location.hash !== "#overview/analytics") history.replaceState(null, "", "#overview/analytics");
   else if (name === "settings" && location.hash !== `#settings/${arg}`) history.replaceState(null, "", `#settings/${arg}`);
   for (const v of document.querySelectorAll("[data-view]")) v.hidden = v.dataset.view !== name;
   const nav = NAV[name] || name;
@@ -60,7 +63,6 @@ function route() {
   if (shown !== location.hash) scrollTo(0, 0);
   shown = location.hash;
   SHOW[name](arg);
-  if (parse(location.hash).name === "numbers") requestAnimationFrame(() => $("analysis").scrollIntoView());
 }
 
 // The account's name, plan and initials wherever the shell shows them.

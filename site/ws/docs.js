@@ -2,6 +2,7 @@
 // you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
 // leave out, which documents, a preview of the invoice's lines and totals (POST /v1/documents,
 // preview: true), then Make (downloads them) and Email to me. Documents go to you only.
+import { number } from "/ws/format.js";
 import { $, el, call, me, enc, monthStart, monthEnd, clients, money, moneyCode, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
 
 const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
@@ -55,11 +56,14 @@ async function loadMake() {
   try {
     const { entries } = await call("GET", `/v1/entries?from=${r.from}&to=${r.to}&client=${enc(r.client)}`);
     $("m-rows").replaceChildren(...entries.map((e) => {
-      const box = el("input", { type: "checkbox", checked: !excluded.has(e.key) });
-      box.setAttribute("aria-label", `Include ${e.date}: ${e.description || "work"}`);
+      // Only billable work of more than 0 h goes into a document (lib/paperwork.mjs: makeDoc):
+      // the rest is shown, never counted as included.
+      const none = !(e.billable && e.hours > 0);
+      const box = el("input", { type: "checkbox", checked: !none && !excluded.has(e.key), disabled: none });
+      box.setAttribute("aria-label", none ? `${e.date}: ${e.description || "work"}, not on documents` : `Include ${e.date}: ${e.description || "work"}`);
       box.addEventListener("change", () => { box.checked ? excluded.delete(e.key) : excluded.add(e.key); preview(); });
       return el("tr", {}, el("td", { className: "c-first" }, box), el("td", { className: "nw c-date", textContent: day(e.date), title: e.date }),
-        el("td", { className: "c-wide", textContent: e.description + (e.billable ? "" : " (not billed)") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
+        el("td", { className: "c-wide", textContent: e.description + (none ? (e.billable ? " (0 h, not on documents)" : " (not billed, not on documents)") : "") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
     }));
     $("m-none").hidden = entries.length > 0;
     await preview();
@@ -76,7 +80,7 @@ function paper(p) {
   if (!p) { $("m-who").textContent = ""; $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
   $("m-who").replaceChildren(el("b", { textContent: me.name || me.email }), el("br"), `Bill to ${p.client}`, el("br"), `${span(p.from, p.to)} · ${p.currency}`);
   const billed = p.lines.filter((l) => l.billable && l.hours > 0);
-  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: l.hours.toFixed(2) }))),
+  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: number(l.hours, 2) }))),
     ...(billed.length > 8 ? [el("tr", {}, el("td", { className: "muted", textContent: `${billed.length - 8} more` }), el("td"))] : []));
   $("m-totals").replaceChildren(row("Hours", hrs(p.hours)), ...(p.subtotal == null ? [] : [row("Subtotal", cash(p.subtotal, p.currency)), ...p.taxes.map((t) => row(`${t.name} ${t.rate}%`, cash(t.amount, p.currency)))]));
   $("m-total").hidden = p.total == null;

@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="app">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Workstub</title>
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
@@ -35,7 +36,8 @@
 #m-rows td{padding-top:9px;padding-bottom:9px}
 .checks{display:grid;gap:6px;margin:8px 0 0}
 .checks label{margin:0;font-size:15px}
-.paper{background:#fff;color:#23332a;border:1px solid #d8dfd7;border-radius:6px;box-shadow:var(--shadow);padding:22px;font-size:13px}
+/* A sheet of paper: light in either theme */
+.paper{--ink:#23332a;--muted:#5b6b62;--line:#d8dfd7;--surface:#fff;--canvas:#f7f8f5;--pos-bg:#e6f2e8;color-scheme:light;background:#fff;color:#23332a;border:1px solid #d8dfd7;border-radius:6px;box-shadow:var(--shadow);padding:22px;font-size:13px}
 .paper h3{margin:0;font-size:22px}
 .paper .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 12px}
 .paper .top span{font:600 11px var(--mono);letter-spacing:.08em;color:var(--muted)}
@@ -52,37 +54,113 @@
 .rowsel .row input[type=number]{flex:0 0 96px}
 .del{min-height:0;padding:4px 8px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:500;text-decoration:underline}
 .del:hover{background:none;color:var(--neg)}
-/* Overview */
-.ready td.c-who b{font-weight:600;white-space:nowrap}
+/* Overview: one large figure (unbilled), then rows; nothing fixed-width, money never overflows */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:3px;gap:2px;flex:none}
+.seg button{min-height:38px;padding:6px 14px;border:0;border-radius:6px;background:none;color:var(--muted);font-weight:600;font-size:14px}
+.seg button:hover{background:var(--soft);color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--soft);color:var(--green)}
+.ov,.ov-body{display:grid;gap:28px;min-width:0}
+.ov-body>section{min-width:0}
+.ov-loading{display:grid;gap:12px}
+.sk{border-radius:var(--r-lg);background:linear-gradient(90deg,var(--soft),var(--canvas),var(--soft));background-size:200% 100%;animation:sk 1.4s ease-in-out infinite}
+.sk-hero{height:150px}.sk-row{height:64px}
+@keyframes sk{from{background-position:100% 0}to{background-position:-100% 0}}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);container-type:inline-size}
+.hero-main,.hero-side{padding:22px 24px;min-width:0;container-type:inline-size}
+.hero-side{border-left:1px solid var(--line)}
+.hero .label{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0;margin:0}
+.hero-amounts{display:grid;gap:2px;margin:10px 0 8px;min-width:0}
+.hero-amt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;min-width:0}
+.hero-amt .big{font-size:clamp(28px,11cqi,48px);font-weight:700;line-height:1.08;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.hero-amt.more .big{font-size:clamp(22px,7.5cqi,32px)}
+.hero-amt .big.zero{color:var(--muted)}
+.hero-amt .code{font-size:14px;font-weight:650;color:var(--muted)}
+.hero-note{font-size:14px;color:var(--muted);margin:0}
+.facts-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:12px 0 12px}
+.facts-row dt{font-size:13px;color:var(--muted)}
+.facts-row dd{margin:2px 0 0;font-size:20px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+.facts-row>div:first-child dd{color:var(--green)}
+.num,.rbs b,.docrows .num{font-variant-numeric:tabular-nums}
+.shead>div p{margin:2px 0 0}
+.rbs{list-style:none;margin:0;padding:0}
+/* A row wraps rather than squeezes: the name keeps 14em, the amount moves under it when both
+   can't fit, the actions take their own line when narrow */
+.rb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px;border-top:1px solid var(--line)}
+.rb-who{flex:1 1 14em;min-width:0}
+.rb-num{flex:0 1 auto;margin-left:auto}
+.rbs>li:first-child{border-top:0}
+.rb-who b{display:block;font-weight:650;overflow-wrap:anywhere}
+.rb-who small,.rb-num small{display:block;color:var(--muted);font-size:13px}
+.rb-who small+small{margin-top:1px}
+.rb-num{text-align:right;min-width:0;max-width:100%}
+.rb-num b{display:block;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.rb-num b:empty{display:none}
+.rb-acts{justify-content:flex-end;flex-wrap:nowrap;flex:0 0 auto}
+.rb-cur{padding:10px 20px 8px;border-top:1px solid var(--line);background:var(--canvas);font:650 12px/1.4 var(--sans);letter-spacing:.06em;color:var(--muted)}
+.rb-empty{padding:16px 20px}
+#o-idle{margin:10px 0 0}
 .docrows{list-style:none;margin:0;padding:0}
-.docrows li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid var(--line)}
+.docrows li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:12px 20px;border-top:1px solid var(--line)}
 .docrows li:first-child{border-top:0}
-.docrows b{display:block;font-weight:600;font-size:14px}
+.docrows li>div:first-child{min-width:0;flex:1 1 14em}
+.docrows b{display:block;font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .docrows small{display:block;color:var(--muted);font-size:13px}
-/* Numbers (site/numbers.js) */
-.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
-#n-cycle .card,.fig{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0;background:var(--surface)}
-#n-cycle .card .head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 8px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0 0 12px}
-.tile{background:var(--soft);border-radius:var(--r);padding:8px 10px}
-.tile span,.tile small{display:block;font-size:12px;color:var(--muted)}
-.tile b{display:block;font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
-#n-overall,#n-clients{display:grid;gap:12px}
-.fig figcaption{font-weight:600;font-size:14px;margin:0 0 6px}
-.tv summary{cursor:pointer;font-size:13px;color:var(--muted);margin:4px 0 0}
-.tv table{font-size:14px;max-width:420px}
-.chart{display:block;max-width:100%;height:auto;overflow:visible;--c-bar:var(--green);--c-grid:var(--line);--c-axis:var(--muted);--c-text:var(--muted);--c-ink:var(--ink)}
+.doc-end{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+.golink{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:14px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);text-decoration:none}
+.golink:hover{border-color:var(--green)}
+.golink b{display:block;color:var(--green)}
+.golink small{display:block;color:var(--muted);font-size:13px}
+.golink .i{color:var(--green);width:20px;height:20px}
+.back{margin:0 0 4px!important;font-size:14px}
+.back a::before{content:"← "}
+@media (max-width:1060px){.rb-acts{flex:1 1 100%;justify-content:flex-start}}
+@media (max-width:860px){.seg button{min-height:44px}}
+@media (max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero-side{border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:640px){
+  .phead .seg{flex:1 1 100%}.seg button{flex:1 1 0}
+  .hero-main,.hero-side{padding:18px 16px}
+  .rb{padding:14px 16px}.rb-cur{padding:10px 16px 8px}
+  .rb-acts .btn{flex:1 1 auto}
+  .docrows li{padding:12px 16px}
+  .golink{padding:12px 16px}
+}
+
+/* Charts (site/ws/charts.js) and Analytics (site/ws/analysis.js) */
+.chartbox{min-width:0}
+#analysis,#n-body{display:grid;gap:16px;min-width:0}
+#n-body>h2{margin:12px 0 0}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+.ccard{padding:16px 18px;min-width:0}
+.ccard header{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:0 0 10px}
+.ccard h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));gap:10px 16px;margin:0 0 12px}
+.stats.wide{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);padding:16px 18px;margin:0}
+.stats dt{font-size:12.5px;color:var(--muted)}
+.stats dd{margin:2px 0 0;font-size:19px;font-weight:650;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stats small{display:block;font-size:12px;color:var(--muted)}
+.figs{display:grid;gap:12px;min-width:0}
+#n-clients td b{overflow-wrap:anywhere}
+.fig{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0;background:var(--surface);min-width:0}
+.fig figcaption{font-weight:650;font-size:14px;margin:0 0 6px}
+.tv summary{cursor:pointer;font-size:13px;color:var(--muted);margin:6px 0 0;min-height:32px;display:flex;align-items:center}
+.tv table{font-size:14px;max-width:460px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:6px}
+.legend .key{width:10px;height:10px;border-radius:2px;background:var(--c-bar)}
+.legend .key.bar2{background:var(--c-bar2)}
+:root{--c-bar:var(--green);--c-bar2:var(--chart-2)}
+.chart{display:block;max-width:100%;height:auto;overflow:visible}
 .chart .bar{fill:var(--c-bar)}
+.chart .bar2{fill:var(--c-bar2)}
 .chart .hit{fill:transparent}
-.chart .hit:hover+.bar,.chart .bar:hover{fill:var(--green-2)}
-.chart .grid{stroke:var(--c-grid);stroke-width:1}
-.chart .axis{stroke:var(--c-axis);stroke-width:1}
-.chart text{font:11px var(--sans);fill:var(--c-text)}
-.chart .peak{font-weight:600;fill:var(--c-ink)}
-.chart .name{font-size:13px;fill:var(--c-ink)}
-@media (forced-colors:active){.chart .bar{fill:CanvasText}}
-#analysis{display:grid;gap:16px}
-#analysis h3{margin:8px 0 0;font-size:16px}
+.chart g:hover .bar,.chart g:hover .bar2{opacity:.8}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{stroke:var(--muted);stroke-width:1}
+.chart text{font:11px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart .peak{font-weight:600;fill:var(--ink)}
+.chart .name{font-size:13px;fill:var(--ink)}
+@media (forced-colors:active){.chart .bar{fill:CanvasText}.chart .bar2{fill:GrayText}.legend .key{forced-color-adjust:none;background:CanvasText}.legend .key.bar2{background:GrayText}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 /* Account */
 #key-made{display:grid;gap:8px}
 #key-made .cmd{margin:0;background:var(--warn-bg)}
@@ -172,36 +250,70 @@
   </div>
 </section>
 
-<!-- Overview -->
+<!-- Overview: unbilled, ready to bill, what to do next -->
 <section data-view="overview" hidden>
-  <div class="phead"><div><h1>Overview</h1><p>Current billing cycles</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
-  <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><p class="muted">Install the plugin, sign your computer in, and work in Claude Code or Codex. Your sessions show up here.</p><div class="acts"><a class="btn" href="/docs#install">Install the plugin</a></div></div></div>
-  <div class="kpis" id="kpis" aria-label="This billing cycle" hidden></div>
-  <p class="err" id="o-err" role="alert"></p>
-  <div class="split" id="o-split" hidden>
-    <div>
-      <div class="shead"><h2>Ready to bill</h2><a href="#clients" class="small arrow">All clients</a></div>
-      <div class="box"><table class="rows-t ready"><thead><tr><th>Client</th><th>Cycle</th><th class="n">Billable</th><th class="n">Unbilled</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="ready"></tbody></table></div>
-    </div>
-    <div>
-      <div class="shead"><h2>Recent documents</h2><a href="#documents" class="small arrow">View all</a></div>
-      <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+  <div class="phead">
+    <div><h1>Overview</h1><p id="o-sub">Current billing cycles</p></div>
+    <div class="seg" role="group" aria-label="Billing period">
+      <button type="button" data-period="current" aria-pressed="true">This cycle</button>
+      <button type="button" data-period="previous" aria-pressed="false">Last cycle</button>
     </div>
   </div>
-  <section id="analysis" aria-labelledby="an-h">
-    <div class="shead" style="margin:8px 0 0"><h2 id="an-h">Analysis</h2></div>
+  <div id="overview-main" class="ov" aria-live="polite" aria-busy="true">
+    <div id="o-loading" class="ov-loading" aria-label="Loading"><div class="sk sk-hero"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div>
+    <div class="box" id="o-failed" hidden><div class="sec"><h2>Couldn't load your numbers</h2><p class="err" id="o-err" role="alert"></p><div class="acts"><button type="button" id="o-retry">Try again</button></div></div></div>
+    <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><p class="muted">Install the plugin, sign your computer in, and work in Claude Code or Codex. Your sessions show up here.</p><div class="acts"><a class="btn" href="/docs#install">Install the plugin</a></div></div></div>
+    <div id="o-body" class="ov-body" hidden>
+      <section class="hero" aria-labelledby="o-unbilled-h">
+        <div class="hero-main">
+          <h2 class="label" id="o-unbilled-h">Unbilled · before taxes</h2>
+          <div id="o-amounts" class="hero-amounts"></div>
+          <p class="hero-note" id="o-hero-note"></p>
+        </div>
+        <div class="hero-side">
+          <h2 class="label">Billable hours</h2>
+          <dl class="facts-row" id="o-facts"></dl>
+          <p class="hero-note" id="o-cycle"></p>
+        </div>
+      </section>
+      <section aria-labelledby="o-ready-h">
+        <div class="shead"><div><h2 id="o-ready-h">Ready to bill</h2><p class="small muted" id="o-ready-cur"></p></div><a href="#make" class="small arrow">Create documents</a></div>
+        <div class="box"><ul class="rbs" id="ready"></ul></div>
+        <p class="small muted" id="o-idle" hidden></p>
+      </section>
+      <section aria-labelledby="o-act-h" id="o-activity">
+        <div class="shead"><h2 id="o-act-h">Billable hours per day</h2></div>
+        <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
+      </section>
+      <section aria-labelledby="o-docs-h">
+        <div class="shead"><h2 id="o-docs-h">Recent documents</h2><a href="#documents" class="small arrow" id="o-docs-all">All documents</a></div>
+        <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+      </section>
+      <a class="golink" href="#overview/analytics"><span><b>Analytics</b><small>Months, weekdays, clients and where each cycle is heading</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<!-- Analytics: the history, from the Overview -->
+<section data-view="analytics" hidden>
+  <div class="phead"><div><p class="back"><a href="#overview">Overview</a></p><h1>Analytics</h1><p id="n-range"></p></div></div>
+  <section id="analysis" aria-label="Analytics" aria-busy="false">
     <form class="filters" id="n-filter">
       <div><label for="n-from">From</label><input type="date" id="n-from" required></div>
       <div><label for="n-to">To</label><input type="date" id="n-to" required></div>
       <div><label for="n-client">Client</label><select id="n-client" data-clients="any"></select></div>
     </form>
     <p class="err" id="n-err" role="alert"></p>
-    <h3>This billing cycle</h3>
-    <div id="n-cycle" class="cards"></div>
-    <h3>Over time</h3>
-    <div id="n-overall"></div>
-    <h3>By client</h3>
-    <div id="n-clients"></div>
+    <div id="n-loading" class="ov-loading" hidden aria-label="Loading"><div class="sk sk-row"></div><div class="sk sk-hero"></div></div>
+    <div class="box" id="n-failed" hidden><div class="sec"><h2>Couldn't load the numbers</h2><p class="err" id="n-failed-msg" role="alert"></p><div class="acts"><button type="button" id="n-retry">Try again</button></div></div></div>
+    <div id="n-body" hidden>
+      <h2>This billing cycle</h2>
+      <div id="n-cycle" class="cards"></div>
+      <h2>Over these dates</h2>
+      <div id="n-overall"></div>
+      <h2>By client</h2>
+      <div id="n-clients"></div>
+    </div>
   </section>
 </section>
 
