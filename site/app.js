@@ -2,6 +2,7 @@
 // the API (lib/api.mjs), with the plan token got with the account sign-in. Chat backups can also
 // be listed and deleted on the account page, which needs no plan (site/chats.js).
 import { chatBackups, deleteChat, listChats } from "/chats.js";
+import { cycleCards, overall } from "/numbers.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
@@ -33,7 +34,7 @@ async function loadClients() {
   clients = (await call("GET", "/v1/clients")).clients.sort((a, b) => a.name.localeCompare(b.name));
   for (const sel of document.querySelectorAll("select[data-clients]")) {
     const keep = sel.value;
-    sel.replaceChildren(...(sel.dataset.clients === "all" ? [el("option", { value: "", textContent: "All" })] : []), ...clients.map((c) => el("option", { value: c.name, textContent: c.name })), ...(sel.dataset.clients === "all" ? [el("option", { value: "none", textContent: "Unassigned" })] : []));
+    sel.replaceChildren(...(sel.dataset.clients ? [el("option", { value: "", textContent: "All" })] : []), ...clients.map((c) => el("option", { value: c.name, textContent: c.name })), ...(sel.dataset.clients === "all" ? [el("option", { value: "none", textContent: "Unassigned" })] : []));
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
   }
   renderClients();
@@ -61,12 +62,13 @@ async function loadEarnings() {
 }
 
 // --- Tabs ---------------------------------------------------------------------------------------
-const TABS = ["work", "make", "settings"];
+const TABS = ["work", "make", "numbers", "settings"];
 function showTab() {
   const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "work";
   for (const t of TABS) { $(`tab-${t}`).setAttribute("aria-selected", t === name); $(t).hidden = t !== name; }
   if (name === "work") loadWork();
   if (name === "make") loadMake();
+  if (name === "numbers") loadNumbers();
   if (name === "settings") loadSettings();
 }
 for (const t of TABS) $(`tab-${t}`).addEventListener("click", () => { location.hash = t; });
@@ -333,6 +335,29 @@ function offerSend(made) {
   $("m-send").hidden = false;
 }
 
+// --- Numbers (GET /v1/analytics) -------------------------------------------------------------------
+// The last twelve months by default (the API takes at most 400 days).
+$("n-from").value = iso(new Date(today.getFullYear(), today.getMonth() - 11, 1)); $("n-to").value = monthEnd;
+$("n-filter").addEventListener("change", loadNumbers);
+$("n-filter").addEventListener("submit", (e) => e.preventDefault());
+let numbers = null;
+async function loadNumbers() {
+  showErr($("n-err"));
+  const [from, to, client] = [$("n-from").value, $("n-to").value, $("n-client").value];
+  if (!from || !to) return;
+  if (to < from) return showErr($("n-err"), new Error("From must come before To."));
+  if ((Date.parse(to) - Date.parse(from)) / 864e5 > 400) return showErr($("n-err"), new Error("Choose at most 400 days."));
+  try { numbers = await call("GET", `/v1/analytics?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`); drawNumbers(); } catch (e) { showErr($("n-err"), e); }
+}
+function drawNumbers() {
+  if (!numbers || $("numbers").hidden) return;
+  const width = $("numbers").clientWidth;
+  cycleCards($("n-cycle"), numbers, width);
+  overall($("n-overall"), $("n-clients"), numbers, width);
+}
+let lastWidth = 0;
+new ResizeObserver(() => { const w = $("numbers").clientWidth; if (w && Math.abs(w - lastWidth) > 8) { lastWidth = w; drawNumbers(); } }).observe($("numbers"));
+
 // --- Settings ---------------------------------------------------------------------------------------
 // A list of small records edited as rows of inputs: tax registrations and taxes.
 const SHAPES = {
@@ -435,8 +460,8 @@ function clientForm(c) {
     el("fieldset", {}, el("legend", { textContent: "Delivery" }),
       el("div", { className: "grid" },
         el("div", {}, el("label", { htmlFor: id("cycle"), textContent: "Billing cycle" }), el("select", { id: id("cycle"), name: "cycle" }, ...CYCLES.map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.cycle || "month") === v })))),
-        input("sendDaysBefore", "Send days before its end", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
-      el("p", { className: "small muted", textContent: "At the end of each cycle (or that many days before), Workstub emails you the timesheet, work report and invoice. Forward them to your client." })),
+        input("sendDaysBefore", "Send days early", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
+      el("p", { className: "small muted", textContent: "At the end of each cycle, or that many days early, Workstub emails you the timesheet, work report and invoice. Forward them to your client." })),
     el("fieldset", {}, el("label", {}, own, " Different taxes for this client"), el("p", { className: "small muted", textContent: "Otherwise your default taxes apply." }), taxBox),
     el("div", { className: "actions" }, el("button", { className: "btn-primary", textContent: "Save" }), del, status),
     err,
@@ -488,6 +513,19 @@ async function start() {
   $("ui").hidden = false;
   try { await loadClients(); } catch (e) { showErr($("w-err"), e); }
   loadEarnings();
+  fromLink();
   showTab();
+}
+
+// The delivery email's link (/app?client=…&from=…&to=…#work): that client's dates in Work, and
+// Resend documents for them once they look right.
+function fromLink() {
+  const q = new URLSearchParams(location.search), client = q.get("client"), from = q.get("from"), to = q.get("to");
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!client || !day.test(from || "") || !day.test(to || "") || !clients.some((c) => c.name === client)) return;
+  $("w-client").value = client; $("w-from").value = from; $("w-to").value = to;
+  const status = el("span", { className: "status", role: "status" });
+  $("w-resend").replaceChildren(resendButton(client, from, to, (m) => { status.textContent = m; }, (e) => showErr($("w-err"), e)), status);
+  $("w-resend").hidden = false;
 }
 start();

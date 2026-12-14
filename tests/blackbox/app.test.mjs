@@ -174,3 +174,67 @@ test("who is this for: unassigned work comes first; a new client is named there;
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("settings on a phone: a client's delivery is one setting; the client's email is for the invoice only", async () => {
+  const p = await page({ width: 390 });
+  await p.goto(url + "#settings");
+  await p.locator("#s-clients summary", { hasText: "Alderbrook" }).click();
+  const form = p.locator("#s-clients details[open] form");
+  await form.getByLabel("Email (on the invoice)").waitFor();
+  assert.equal(await p.getByText(/copy to the client|\bCc\b/).count(), 0, "nothing is sent to clients");
+  assert.equal(await form.locator("select").count(), 2, "language and billing cycle, nothing per document");
+  await form.getByLabel("Billing cycle").selectOption("week");
+  await form.getByLabel("Send days early").fill("2");
+  assert.equal(await form.getByLabel("Different taxes for this client").isChecked(), false);
+  await form.getByText("Otherwise your default taxes apply.").waitFor();
+  await form.getByRole("button", { name: "Save" }).click();
+  await form.locator(".status:has-text('Saved')").waitFor();
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "fits 390 px");
+  await p.reload();
+  await p.locator("#s-clients summary", { hasText: "Alderbrook" }).click();
+  const again = p.locator("#s-clients details[open] form");
+  assert.equal(await again.getByLabel("Billing cycle").inputValue(), "week");
+  assert.equal(await again.getByLabel("Send days early").inputValue(), "2");
+  await again.getByLabel("Billing cycle").selectOption("month");
+  await again.getByLabel("Send days early").fill("0");
+  await again.getByRole("button", { name: "Save" }).click();
+  await again.locator(".status:has-text('Saved')").waitFor();
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("numbers: this cycle per client and the dates' work, drawn and as tables, by client", async () => {
+  const p = await page({ width: 390 });
+  await p.goto(url + "#numbers");
+  const card = p.locator("#n-cycle .card", { hasText: "Alderbrook" });
+  await card.waitFor();
+  assert.match(await card.textContent(), /h\b/);
+  assert.match(await card.textContent(), /\$/, "earnings so far, at the client's rate");
+  assert.match(await card.textContent(), /By the end/i, "a projection to the cycle's end");
+  const charts = p.locator("#numbers svg[role=img]");
+  assert.ok(await charts.count() >= 4, "per-day, per-month, by client and weekday charts");
+  for (const svg of await charts.all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
+  assert.ok(await p.locator("#numbers svg rect title, #numbers svg path title").count() > 0, "every mark tells its value on hover");
+  assert.ok(await p.locator("#numbers details table").count() >= 4, "each chart can be read as a table");
+  await p.selectOption("#n-client", "Alderbrook");
+  await p.waitForFunction(() => !document.querySelector("#n-clients")?.textContent.includes("Birchwood"));
+  await p.fill("#n-from", "2020-01-01");
+  await p.locator("#n-from").dispatchEvent("change");
+  await p.waitForSelector("#n-err:has-text('400')");
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "fits 390 px");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the email's link opens that client's dates in Work, with a way to resend the documents", async () => {
+  const d = (n) => { const x = day(n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+  const p = await page();
+  await p.goto(`${url}?client=Alderbrook&from=${d(1)}&to=${d(2)}#work`);
+  await p.locator("#w-rows tr").first().waitFor();
+  assert.deepEqual([await p.inputValue("#w-client"), await p.inputValue("#w-from"), await p.inputValue("#w-to")], ["Alderbrook", d(1), d(2)]);
+  p.once("dialog", (x) => x.accept());
+  await p.locator("#w-resend").getByRole("button", { name: /^Resend documents/ }).click();
+  await p.waitForSelector("#w-resend :text('Emailed to')");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
