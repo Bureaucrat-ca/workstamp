@@ -11,10 +11,10 @@ import { home, secureHome } from "../lib/store.mjs";
 import { migrate, migrationNote, recoveryCodePath } from "../lib/home.mjs";
 import { nearNames, sameName } from "../lib/names.mjs";
 import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
-import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
-import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
+import { assignments, clients, computers, saveAssignments, saveClients, saveComputers, summaryOf, summaryPath, thisComputer } from "../lib/clients.mjs";
+import { Invalid, answerOf, assign as choose, clientFor, clientName, folderRule, learned, parseComputer, setComputer } from "../lib/book.mjs";
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
-import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
+import { device, pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { netFetch } from "../lib/net.mjs";
 import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
@@ -41,6 +41,8 @@ documents: it uses your account through the MCP server. This helper does what ha
                                  ~/.codex/config.toml; Codex runs: workstub statusline --mcp)
   workstub key [--use <code>] [--save [file]] [--new [--yes]]   this computer's record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
+  workstub assign --computer [<client>|several|none|--clear]   who this computer's work is for
+  workstub assign --folder <client>|--none|--clear [--cwd DIR | --of <session>]   a rule for a folder
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
   workstub sessions [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--client NAME|none] [--agent claude-code|codex]
                     [--grep TEXT [--chats]] [--limit N] [--json]
@@ -74,37 +76,65 @@ const fmtDur = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(
 const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "2-digit" });
 
 // Who each session is for (lib/book.mjs: clientFor): { client: name | false | null, clientHow }.
+// Every session here was recorded by this computer, so this computer's answer covers them.
 function whoFor() {
   clients(); // moves clients from folders to choices, once
-  const chosen = assignments(), known = learned(chosen);
-  return (s) => clientFor(s.id, placeOf(s.cwd), chosen, known);
+  const chosen = assignments(), known = learned(chosen), mine = thisComputer();
+  return (s) => clientFor(s.id, placeOf(s.cwd), chosen, known, mine);
 }
-const label = ({ client, clientHow }) => (client ? client : client === false ? "not client" : "unassigned") + (clientHow === "auto" ? " (auto)" : "");
+const label = ({ client, clientHow }) => (client ? client : client === false ? "not client" : "unassigned") + (clientHow === "auto" ? " (folder)" : "");
 
-// Who a session is for: a client (added if new), not client work (--none), or back to what was
-// learned for its folder (--clear).
-// A name that is an existing client's but for case or spacing is that client; one close to an
-// existing client's (lib/names.mjs) is refused, naming it, unless --new says it really is another.
+// A client by name, added if new. A name that is an existing client's but for case or spacing is
+// that client; one close to an existing client's (lib/names.mjs) is refused, naming it, unless
+// --new says it really is another.
+function clientNamed(name, isNew) {
+  const all = clients();
+  let client;
+  try { client = clientName(name); } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
+  client = sameName(client, Object.keys(all)) ?? client;
+  const near = all[client] || isNew ? [] : nearNames(client, Object.keys(all));
+  if (near.length) fail(`${client} isn't a client yet, but ${near.map((n) => `"${n}"`).join(" and ")} ${near.length === 1 ? "is" : "are"}. Assign to ${near.length === 1 ? "it" : "one of them"}, or add ${client} as a new client with --new.`);
+  if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
+  return client;
+}
+
+// Who a session is for: a client (added if new), not client work (--none), or back to its folder's
+// rule or this computer's answer (--clear). A choice for a session makes no rule for its folder.
+//   --computer: who this computer's work is for: a client, several (each session is asked), none.
+//   --folder: a rule for a folder (this one, --cwd's, or --of a session's), over the computer's answer.
 function assignCmd() {
-  const none = has("none"), clear = has("clear"), isNew = has("new");
-  const s = findSession(args[1]);
-  const ref = args[1], name = args.slice(2).join(" ").trim();
+  const none = has("none"), clear = has("clear"), isNew = has("new"), computer = has("computer"), folder = has("folder");
+  const cwd = flag("cwd"), of = flag("of");
+  const name = args.slice(computer || folder ? 1 : 2).join(" ").trim();
+  const at = new Date().toISOString();
+  if (computer) {
+    const id = device().id;
+    if (!name && !clear) return console.log(`This computer: ${computerText(thisComputer())}`);
+    const answer = clear ? {} : /^several$/i.test(name) ? { several: true } : /^none$/i.test(name) ? { client: null } : parseComputer(clientNamed(name, isNew));
+    saveComputers(setComputer(computers(), id, answer, at));
+    return console.log(`This computer: ${computerText(answer)}`);
+  }
+  if (folder) {
+    if (!none && !clear && !name) fail("usage: workstub assign --folder <client> [--new] | --none | --clear [--cwd DIR | --of <session>]");
+    const s = of ? findSession(of, cwd) : null;
+    if (of && !s) fail(`no session ${of}`);
+    const place = placeOf(s ? s.cwd : cwd || process.env.WORKSTUB_CWD || process.cwd());
+    if (!place) fail("that session has no folder");
+    const client = clear ? undefined : none ? null : clientNamed(name, isNew);
+    saveAssignments(folderRule(assignments(), place, client, at));
+    return console.log(`This folder: ${client === undefined ? "no rule" : client === null ? "not client work" : client}`);
+  }
+  const s = findSession(args[1], cwd);
+  const ref = args[1];
   if (!ref || (!none && !clear && !name)) fail("usage: workstub assign <session|latest> <client> [--new] | --none | --clear");
   if (!s) fail(`no session ${ref}`);
-  const all = clients();
-  let client = clear ? undefined : null;
-  if (!none && !clear) {
-    try { client = clientName(name); } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
-    client = sameName(client, Object.keys(all)) ?? client;
-    const near = all[client] || isNew ? [] : nearNames(client, Object.keys(all));
-    if (near.length) fail(`${client} isn't a client yet, but ${near.map((n) => `"${n}"`).join(" and ")} ${near.length === 1 ? "is" : "are"}. Assign to ${near.length === 1 ? "it" : "one of them"}, or add ${client} as a new client with --new.`);
-    if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
-  }
-  saveAssignments(choose(assignments(), s.id, placeOf(s.cwd), client, new Date().toISOString()));
+  const client = clear ? undefined : none ? null : clientNamed(name, isNew);
+  saveAssignments(choose(assignments(), s.id, undefined, client, at));
   console.log(`${shortId(s)}: ${label(whoFor()(s))}`);
 }
+const computerText = (c) => { const a = answerOf(c); return a === "several" ? "several clients" : a === false ? "not client work" : a ?? "not answered"; };
 
-const findSession = (ref) => findLocal(ref, { cwd: flag("cwd") });
+const findSession = (ref, cwd = flag("cwd")) => findLocal(ref, { cwd });
 
 // --- Reading past sessions back (lib/review.mjs): for the agent to check what was done -------------
 const DAY_ARG = /^\d{4}-\d\d-\d\d$/;
@@ -356,7 +386,7 @@ function byFolder() {
     list.sort((a, b) => a.start.localeCompare(b.start));
     const name = String(list[0].cwd || "").split(/[\\/]/).filter(Boolean).at(-1) || "(no folder)";
     const total = list.reduce((a, s) => a + s.active, 0);
-    console.log(`  ${JSON.stringify(name)}: ${plural(list.length, "session")}, ${day(list[0].start)} to ${day(list.at(-1).end)}, ${fmtDur(total)}; assign ${shortId(list.at(-1))} "<client>" | --none`);
+    console.log(`  ${JSON.stringify(name)}: ${plural(list.length, "session")}, ${day(list[0].start)} to ${day(list.at(-1).end)}, ${fmtDur(total)}; assign --folder "<client>" --of ${shortId(list.at(-1))}`);
   }
 }
 

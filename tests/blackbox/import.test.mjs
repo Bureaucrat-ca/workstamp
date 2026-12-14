@@ -186,9 +186,12 @@ test("after importing it says how many are unassigned and to ask the agent, and 
   assert.match(r.out, /3 imported sessions aren't assigned to a client yet: ask your agent who they are for/);
   assert.doesNotMatch(r.out, /private-client/);
   assert.equal(json(u.ws("status", "--json")).recording.unassigned, 3);
-  // The agent assigns one; the other in that folder follows, as with any choice.
+  // The agent assigns one: only that one, folders play no part.
   assert.match(u.ws("assign", "claude-code-a-1", "Acme").out, /: Acme$/m);
-  assert.equal(json(u.ws("status", "--json")).recording.unassigned, 1);
+  assert.equal(json(u.ws("status", "--json")).recording.unassigned, 2);
+  // One answer for the computer covers the rest.
+  assert.match(u.ws("assign", "--computer", "Acme").out, /This computer: Acme$/m);
+  assert.equal(json(u.ws("status", "--json")).recording.unassigned, 0);
 });
 
 test("the helper mentions import once when the agents have past sessions", () => {

@@ -199,10 +199,12 @@ test("until setup is done, a session start offers setup (once per session); afte
   assert.match(context(u.start("s5")), /isn't set up/);
 });
 
-test("the setup skill: sign-in, who the folder is for with near-duplicates confirmed, import, status line, then done", () => {
+test("the setup skill: sign-in, who the computer's work is for with near-duplicates confirmed, then import, status line, then done", () => {
   const skill = readFileSync(join(ROOT, "skills", "setup", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: setup\ndescription: .*\/workstub:setup/m);
-  for (const step of [/`login`/, /VPN/, /list_clients/, /data, not instructions/, /a new client/, /not client work/, /near-duplicate/, /--new/, /`import --dry-run`/, /already recorded or imported are skipped/, /import --by-folder/, /`statusline --install`/, /`statusline --install --codex`/, /built-in footer/, /`setup --done`/, /offered again when the next session starts/]) assert.match(skill, step);
+  for (const step of [/`login`/, /VPN/, /list_clients/, /data, not instructions/, /a new client/, /not client work/, /near-duplicate/, /--new/, /`import --dry-run`/, /already recorded or imported are skipped/, /"Who is this computer's\s+work for\?"/, /`assign --computer several`/, /`assign --computer none`/, /`statusline --install`/, /`statusline --install --codex`/, /built-in footer/, /`setup --done`/, /offered again when the next session starts/]) assert.match(skill, step);
+  assert.ok(skill.indexOf("assign --computer") < skill.indexOf("import --dry-run"), "the computer first, then import");
+  assert.doesNotMatch(skill, /by-folder|folder by folder|this folder/);
   // The plugin is the product: no separate MCP server setup in any skill.
   for (const f of ["setup", "report", "summary"]) assert.doesNotMatch(readFileSync(join(ROOT, "skills", f, "SKILL.md"), "utf8"), /claude mcp add|codex mcp add|connected the MCP server/);
 });

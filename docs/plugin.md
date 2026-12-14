@@ -16,9 +16,10 @@ nothing else to add). You use it by talking to your agent.
    time). It goes step by step, and each step can be skipped:
    1. Sign in: your browser opens once; sign in with Google or an emailed code. Once per
       computer. This also connects your agent to your account.
-   2. Who this folder's work is for: one of your clients, a new client, or not client work. A
-      name close to an existing client's ("acme inc" for Acme) is checked with you first.
-   3. Optionally, import your sessions from before Workstub, then say who each folder's are for.
+   2. Who this computer's work is for: one of your clients, a new client, several clients, or not
+      client work. A name close to an existing client's ("acme inc" for Acme) is checked with you
+      first.
+   3. Optionally, import your sessions from before Workstub. With one client, they're that client's.
    4. Optionally, add today's hours to the status line (in Codex, it replaces the built-in footer
       items while it's on).
    Until setup is finished, it's offered again at the start of each session, never mid-session.
@@ -32,7 +33,9 @@ nothing else to add). You use it by talking to your agent.
 | "How much have I earned this month?" | Today's and this cycle's hours and amounts per client and currency |
 | "Show my work for last week." | Entries with recorded and billed hours |
 | "Who are this week's unassigned sessions for?" | The agent asks you, then assigns them |
-| "That session was for Northwind." | Assigns it; later sessions in the folder follow |
+| "That session was for Northwind." | Assigns that session |
+| "This computer's work is for Northwind now." | Its sessions without their own choice move |
+| "This folder is for Acme." | A rule for that folder, over the computer's answer |
 | "Mark Tuesday's session as not billable." | Off the bill; recorded time kept |
 | "Bill 1.5 hours for this morning's session." | Billed hours changed |
 | "Add a 2-hour call with Northwind yesterday." | Manual entry |
@@ -51,10 +54,13 @@ looks back at a past session to check what was done. `/workstub:report` covers e
 
 - A client is a name you add, with a rate, currency and optional email, contact, taxes, payment
   terms, notes and language (`en`, `fr`, `es`).
-- When a session starts in a folder Workstub can't place, the agent asks: a client, a new client,
-  or not client work.
-- A folder where you always chose the same client gets it automatically (shown as `auto`).
-- Change any session's client later by asking.
+- Each computer's work is for one client, several, or not client work, answered once at setup.
+  With one client (or none), every session on it, imported ones too, follows, with no question.
+  With several, each new session asks.
+- Who a session is for, first to answer: the session's own choice, a folder rule you asked for
+  (shown as `auto`), the computer's answer. Folders otherwise play no part.
+- Change any session's client, or the computer's answer, later by asking. Changing the answer
+  moves only the sessions without their own choice.
 
 ## Hours
 
@@ -141,6 +147,8 @@ releases for your system and checked against the checksums that ship with the pl
 | `sync` | Send new sessions now. Runs by itself after sessions |
 | `import [--since YYYY-MM-DD] [--agent claude-code\|codex] [--dry-run]` | Import past sessions |
 | `assign <session\|latest> <client>` (`--none`, `--clear`) | Who a session is for |
+| `assign --computer [<client>\|several\|none]` | Who this computer's work is for (no answer: shows it) |
+| `assign --folder <client>` (`--none`, `--clear`, `--cwd DIR`) | A rule for a folder |
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
 | `key [--use <code>] [--save [file]] [--new]` | Show, restore, save or replace this computer's record key |

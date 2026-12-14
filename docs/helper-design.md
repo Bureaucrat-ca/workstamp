@@ -17,7 +17,7 @@ Only what can't run anywhere else:
 | `statusline --mcp` | Codex's status line: a local MCP server Codex starts (it takes no remote one for this) |
 | `key [--use\|--save\|--new]` | this computer's record key never leaves it |
 | `status` | is it recording, signed in, syncing, are the records intact |
-| `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
+| `assign <session> <client>`, `--computer`, `--folder` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
 | `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computer that recorded them holds |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
@@ -84,6 +84,30 @@ Accounts from before (migration, nothing rewritten):
   key there and asked for another computer's code when it wasn't theirs; now an old helper on a new
   computer makes its own key and syncs. Its `key --new` sends no device and is told to update the
   plugin; nothing is deleted.
+
+## Who the work is for: by computer
+
+Decided 2026-12-14. Before, the choice made for a session was remembered for its folder, and a new
+folder asked again. On a second computer, importing 98 sessions left 94 unassigned across 10
+folders, 46 with no folder at all. Now each computer is answered once, at setup: one client,
+several, or not client work.
+
+- Stored per computer, keyed by its device id (`keys.json` device, the one sync signs with), in
+  the account's settings: `config.computers = { "<device id>": { client: "<name>" | null } |
+  { several: true } | {}, at }`, merged per computer, the newest answer winning (like
+  `assignments`). Locally `computers.json`. API `GET /v1/computers`, `PUT /v1/computers/<id>`;
+  MCP `set_computer`; helper `assign --computer`.
+- Resolved on every read (lib/book.mjs: clientFor), the first that answers: the session's own
+  choice (`"you"`), a folder rule (`"auto"`), the answer of the computer that recorded it (entries
+  carry `device`; `"computer"`), else unassigned. So an answer covers past and imported sessions,
+  and changing it moves only sessions without a choice of their own. Nothing is rewritten.
+- Folder rules are opt-in: a session's choice no longer carries its folder. A rule the user asks
+  for (`assign --folder`, `folder: true` on PATCH /v1/entries) is `assignments["folder-<place>"]`;
+  it decides its folder over older choices there. Choices from before carry `place` and keep
+  their rule where they agree.
+- The recorder reads `places.tsv`, which now also holds `computer\t<client|-none|-several>`: a
+  session with no choice or rule asks who the computer's work is for when there's no line, asks
+  for the session with `-several`, and says nothing otherwise.
 
 ## Runtime: a per-platform binary, fetched and checked on first use
 
@@ -293,10 +317,9 @@ Decided 2026-12-13. Plugins can't run anything at install, so setup starts with 
 while `setup-done` is missing from the Workstub folder, the recorder's SessionStart output
 (`hooks/record.awk: setup`, `record.ps1: Setup`) asks the agent to offer setup in its first reply,
 without holding up the user's request, instead of asking who the session is for. The skill
-(`skills/setup`, `/workstub:setup`) signs in, asks who the folder's work is for (near-duplicate
-names are confirmed: `lib/names.mjs`, and `assign` refuses them without `--new`), offers import
-(`import --by-folder` groups what has no client by folder, naming only the folder's last part) and
-the status line, then runs `setup --done`. Skipped, it's offered at the next session start only
+(`skills/setup`, `/workstub:setup`) signs in, asks who this computer's work is for (near-duplicate
+names are confirmed: `lib/names.mjs`, and `assign` refuses them without `--new`), then offers
+import (with one client, nothing more to ask) and the status line, then runs `setup --done`. Skipped, it's offered at the next session start only
 (the note is SessionStart's). Signing out removes the flag. Codex reads the same SessionStart
 output and the same skills.
 

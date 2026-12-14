@@ -7,6 +7,14 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Who the work is for is answered once per computer, at setup: one client, several, or not client
+  work. With one, every session on that computer, imported ones too, is that client's, with no
+  question. With several, each session asks. Folders no longer decide.
+- `assign --computer <client|several|none>` changes it; only sessions without their own choice move.
+  Also on the API (`PUT /v1/computers/<id>`) and the MCP server (`set_computer`).
+- A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
+  on `update_entry`. Rules from before keep working.
+
 - Each computer has its own record key, made at its first sync. A second computer syncs at once,
   with no recovery code to enter. A session's record and chat can only be read on the computer that
   recorded it; elsewhere `session` shows its client and hours.

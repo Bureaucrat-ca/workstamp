@@ -38,7 +38,7 @@ codex plugin add workstub@workstub
 ```
 
 Recording starts with your next session. In it, your agent offers to set Workstub up (or run
-`/workstub:setup`): one browser sign-in (Google or an emailed code), who the folder's work is for,
+`/workstub:setup`): one browser sign-in (Google or an emailed code), who this computer's work is for,
 and optionally your past sessions and the status line. Free account, no card. No Node.js, MCP
 server or anything else to install or connect. Setup also offers to keep it updated automatically in
 Claude Code; in Codex, your agent tells you when a new version is out. Details: [Install, update and uninstall](docs/install.md).
@@ -77,11 +77,11 @@ Workstub server seeded with sample sessions; the freelancer and clients are made
 | "Add my hours to the status line." | Today's hours and the cycle's unbilled amount, always visible |
 | "Preview Northwind's November invoice." | Totals, and PDFs marked PREVIEW |
 | "Make it and email it to them." | The real documents, sent after you confirm the recipients (Professional) |
-| `/workstub:setup` | Sign-in, who this folder's work is for, past sessions, status line |
+| `/workstub:setup` | Sign-in, who this computer's work is for, past sessions, status line |
 | `/workstub:summary` | A client-facing summary of the current session, saved with its record |
 
-When a session starts in a folder Workstub can't place, your agent asks who it's for. Folders where
-you always chose the same client get it automatically.
+Each computer's work is for one client, not client work, or several clients: you say which once,
+at setup. With several, each session asks.
 
 <img src="brand/readme/statusline.png" alt="Claude Code's status line: Today 2 h · $240.00 │ Dec 16.3 h · $1,230.00 + US$570.00 unbilled" width="100%">
 

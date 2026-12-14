@@ -18,6 +18,7 @@ before(async () => {
   u.record({ id: "alpha", cwd: folder, start: day(1), minutes: 50, files: ["src/cart.ts"] });
   u.record({ id: "beta", cwd: folder, start: day(2), minutes: 95, files: ["src/api.ts"] });
   assert.equal(u.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
+  assert.equal(u.ws("assign", "--folder", "Alderbrook", "--cwd", folder).code, 0); // beta follows its folder
   u.record({ id: "gamma", cwd: u.work("elsewhere"), start: day(3), minutes: 30, files: ["notes.md"] });
   await signIn(server, u, "maya@example.com");
   const api = accountApi(server, u);

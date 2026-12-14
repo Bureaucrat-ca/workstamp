@@ -22,6 +22,7 @@ before(async () => {
   writeFileSync(chat, JSON.stringify({ type: "user", message: "hello" }) + "\n");
   for (const hook_event_name of ["SessionStart", "SessionEnd"]) pro.hook("claude-code", { session_id: "0730e771-4c1a-4b5e-9d1f-2a7e5c3b9f10", cwd: folder, transcript_path: chat, hook_event_name, source: "startup", reason: "exit" });
   assert.equal(pro.ws("assign", "claude-code-alpha", "Alderbrook Market").code, 0);
+  assert.equal(pro.ws("assign", "--folder", "Alderbrook Market", "--cwd", folder).code, 0);
   await signIn(server, pro, "maya@example.com");
   const api = accountApi(server, pro);
   assert.equal((await api("PUT", "/v1/clients/Alderbrook%20Market", { rate: 100 })).status, 200);
