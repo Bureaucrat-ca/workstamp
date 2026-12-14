@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- The status line on a Mac: it always said Unassigned (a line the Mac's awk can't read), and a
+  client with no rate showed every client's figures. It now shows the session's client.
+
 ## [0.6.8] - 2026-12-14
 
 ### Fixed

@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get update -qq >/dev/null && sudo apt-get install -y -qq original-awk >/dev/null
           mkdir -p "$RUNNER_TEMP/bsd" && ln -sf "$(command -v original-awk)" "$RUNNER_TEMP/bsd/awk"
-          PATH="$RUNNER_TEMP/bsd:$PATH" node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs
+          PATH="$RUNNER_TEMP/bsd:$PATH" node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs tests/statusline.test.mjs
       - if: startsWith(matrix.suite, 'blackbox')
         run: WORKSTUB_DEV=1 sh scripts/with-tmp.sh node --test --test-concurrency=6 --test-timeout=90000 --test-shard=$SHARD tests/blackbox/*.test.mjs
         env:
