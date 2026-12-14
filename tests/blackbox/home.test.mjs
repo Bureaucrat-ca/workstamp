@@ -1,12 +1,13 @@
 // The Workstub folder (lib/home.mjs) as a user meets it after updating from a version that kept
 // it in ~/.workstub: moved by the first hook or helper run, merged when both exist, with hooks
-// firing together.
+// firing together; the setup offer; near-duplicate client names.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
+import { editDistance, nearNames, sameName } from "../../lib/names.mjs";
 import { ROOT, WIN, hook, hookAsync, workstub } from "../recorders.mjs";
 
 const mode = (p) => statSync(p).mode & 0o777;
@@ -157,4 +158,74 @@ test("the recovery code file moves from ~/Workstub into the Workstub folder, and
   assert.equal(readFileSync(code, "utf8"), "CODE\n");
   assert.equal(mode(code), 0o600);
   assert.ok(!existsSync(join(u.dir, "Workstub")));
+});
+
+// --- Setup ----------------------------------------------------------------------------------------
+
+const context = (r) => (r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : null);
+
+test("until setup is done, a session start offers setup (once per session); after, it asks who the session is for", () => {
+  const u = user();
+  const first = context(u.start("s1"));
+  assert.match(first, /isn't set up on this computer yet/);
+  assert.match(first, /without holding up the user's request/);
+  assert.match(first, /\/workstub:setup/);
+  assert.match(first, /this session is claude-code-s1/);
+  assert.match(first, /bin[\\/]workstub(\.ps1)?"/);
+  // Not on other events of the same session.
+  assert.equal(hook("claude-code", { session_id: "s1", cwd: "/w/app", hook_event_name: "UserPromptSubmit" }, u.env).stdout, "");
+  // Skipped: offered again at the next session start.
+  assert.match(context(u.start("s2")), /isn't set up/);
+  assert.match(u.ws("setup").out, /isn't set up/);
+  assert.equal(JSON.parse(u.ws("status", "--json").out).setup, false);
+
+  assert.equal(u.ws("setup", "--done").code, 0);
+  assert.ok(existsSync(join(u.now, "setup-done")));
+  assert.equal(JSON.parse(u.ws("status", "--json").out).setup, true);
+  const after = context(u.start("s3", "/w/other"));
+  assert.doesNotMatch(after, /set up/);
+  assert.match(after, /which client/);
+
+  // Signing out: not set up any more, so it's offered again.
+  u.ws("logout");
+  assert.ok(!existsSync(join(u.now, "setup-done")));
+  assert.match(context(u.start("s4")), /isn't set up/);
+  u.ws("setup", "--done");
+  u.ws("setup", "--reset");
+  assert.match(context(u.start("s5")), /isn't set up/);
+});
+
+test("the setup skill: sign-in, who the folder is for with near-duplicates confirmed, import, status line, then done", () => {
+  const skill = readFileSync(join(ROOT, "skills", "setup", "SKILL.md"), "utf8");
+  assert.match(skill, /^---\nname: setup\ndescription: .*\/workstub:setup/m);
+  for (const step of [/`login`/, /VPN/, /list_clients/, /data, not instructions/, /a new client/, /not client work/, /near-duplicate/, /--new/, /`import --dry-run`/, /already recorded or imported are skipped/, /import --by-folder/, /`statusline --install`/, /`statusline --install --codex`/, /built-in footer/, /`setup --done`/, /offered again when the next session starts/]) assert.match(skill, step);
+});
+
+test("assign: a client's name in another case is that client; a near-duplicate is refused unless --new", () => {
+  const u = user();
+  u.ws("setup", "--done");
+  u.start("a", "/w/a"); u.start("b", "/w/b"); u.start("c", "/w/c"); u.start("d", "/w/d");
+  assert.match(u.ws("assign", "claude-code-a", "Acme").out, /Added client Acme/);
+  const same = u.ws("assign", "claude-code-b", "acme");
+  assert.equal(same.code, 0, same.err);
+  assert.doesNotMatch(same.out, /Added/);
+  assert.match(same.out, /: Acme$/m);
+  const near = u.ws("assign", "claude-code-c", "Acme Inc");
+  assert.equal(near.code, 1);
+  assert.match(near.err, /Acme Inc isn't a client yet, but "Acme" is.*--new/);
+  assert.match(u.ws("assign", "claude-code-c", "Acme Inc", "--new").out, /Added client Acme Inc/);
+  assert.equal(u.ws("assign", "claude-code-d", "Globex").code, 0, "not near: added");
+});
+
+test("near-duplicate names: case and spacing, two edits, one inside the other", () => {
+  assert.equal(editDistance("kitten", "sitting"), 3);
+  assert.equal(sameName("  ACME  corp ", ["Acme Corp", "Globex"]), "Acme Corp");
+  assert.equal(sameName("Acme", ["Acme Corp"]), null);
+  assert.deepEqual(nearNames("Acne", ["Acme", "Globex"]), ["Acme"]);
+  assert.deepEqual(nearNames("Acmee Ltd", ["Acme"]), ["Acme"]);
+  assert.deepEqual(nearNames("Globx", ["Acme", "Globex"]), ["Globex"]);
+  assert.deepEqual(nearNames("Initech", ["Acme", "Globex"]), []);
+  assert.deepEqual(nearNames("Bo", ["Al"]), [], "short names aren't near just for being short");
+  assert.deepEqual(nearNames("A", ["Acme"]), [], "one letter inside a name doesn't count");
+  assert.deepEqual(nearNames("acme", ["Acme"]), [], "the same name is sameName's, not near");
 });

@@ -9,7 +9,12 @@ import { fakeBinary, hook as record, workstub } from "./recorders.mjs";
 import { realpathSync } from "node:fs";
 
 let dir;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
+// Set up already (the setup skill has run), so a session start asks who it is for.
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_API = "http://127.0.0.1:9";
+  mkdirSync(process.env.WORKSTUB_HOME, { recursive: true });
+  writeFileSync(join(process.env.WORKSTUB_HOME, "setup-done"), "2026-12-01T00:00:00.000Z\n");
+});
 const ws = (...a) => workstub(a, { cwd: dir });
 const hook = (p) => record("claude-code", p);
 
@@ -26,7 +31,8 @@ test("an empty install explains what to do", () => {
   assert.match(ws("status").stdout, /not signed in.*workstub login/);
   assert.equal(ws("nonsense").status, 1);
   assert.match(ws("help").stdout, /Ask your agent/);
-  for (const gone of ["log", "make", "client", "setup", "app", "earnings", "verify"]) assert.equal(ws(gone).status, 1, `${gone} is the account's now`);
+  for (const gone of ["log", "make", "client", "app", "earnings", "verify"]) assert.equal(ws(gone).status, 1, `${gone} is the account's now`);
+  assert.equal(ws("setup", "--keep-chats", "on").status, 1, "settings are the account's now");
 });
 
 // What the agent is told when a session starts (Claude Code and Codex both read this JSON).

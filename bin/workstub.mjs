@@ -2,13 +2,14 @@
 // The Workstub plugin's helper: what has to run on this computer. The recorder (hooks/) and the
 // skill run it; the agent works on the account through the MCP server (workstub.dev/mcp). It
 // makes no documents: those are made on the account. See docs/helper-design.md.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { home, secureHome } from "../lib/store.mjs";
 import { migrate, migrationNote, recoveryCodePath } from "../lib/home.mjs";
+import { nearNames, sameName } from "../lib/names.mjs";
 import { placeOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
@@ -29,6 +30,7 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub sync [--quiet]        send new sessions to your account (runs by itself after sessions)
   workstub import [--since 2026-11-01] [--agent claude-code|codex] [--dry-run]
                                  sessions from before Workstub, from the agents' transcripts
+  workstub import --by-folder    imported sessions without a client, grouped by folder
   workstub statusline [--install|--uninstall]   today's hours and earnings for Claude Code's
                                  status line (from the last sync; never the network)
   workstub statusline --install|--uninstall --codex   the same in Codex's footer (in
@@ -36,6 +38,7 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub key [--use <code>] [--save [file]] [--new [--yes]]   your record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
+  workstub setup --done|--reset  setup finished (the agent stops offering it) or to offer again
 
 Records: ${home()}`;
 
@@ -63,16 +66,21 @@ const label = ({ client, clientHow }) => (client ? client : client === false ? "
 
 // Who a session is for: a client (added if new), not client work (--none), or back to what was
 // learned for its folder (--clear).
+// A name that is an existing client's but for case or spacing is that client; one close to an
+// existing client's (lib/names.mjs) is refused, naming it, unless --new says it really is another.
 function assignCmd() {
-  const none = has("none"), clear = has("clear");
+  const none = has("none"), clear = has("clear"), isNew = has("new");
+  const s = findSession(args[1]);
   const ref = args[1], name = args.slice(2).join(" ").trim();
-  if (!ref || (!none && !clear && !name)) fail("usage: workstub assign <session|latest> <client> | --none | --clear");
-  const s = findSession(ref);
+  if (!ref || (!none && !clear && !name)) fail("usage: workstub assign <session|latest> <client> [--new] | --none | --clear");
   if (!s) fail(`no session ${ref}`);
   const all = clients();
   let client = clear ? undefined : null;
   if (!none && !clear) {
     try { client = clientName(name); } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
+    client = sameName(client, Object.keys(all)) ?? client;
+    const near = all[client] || isNew ? [] : nearNames(client, Object.keys(all));
+    if (near.length) fail(`${client} isn't a client yet, but ${near.map((n) => `"${n}"`).join(" and ")} ${near.length === 1 ? "is" : "are"}. Assign to ${near.length === 1 ? "it" : "one of them"}, or add ${client} as a new client with --new.`);
     if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
   }
   saveAssignments(choose(assignments(), s.id, placeOf(s.cwd), client, new Date().toISOString()));
@@ -81,8 +89,8 @@ function assignCmd() {
 
 function findSession(ref) {
   const list = sessions();
+  const cwd = flag("cwd");
   if (ref === "latest") {
-    const cwd = flag("cwd");
     const mine = cwd ? list.filter((s) => sameFolder(s.cwd, cwd)) : list;
     return mine.sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   }
@@ -234,6 +242,7 @@ async function logout() {
     try { await Promise.race([call("POST", "/api/logout", {}, session), gaveUp]); } catch (e) { if (!(e instanceof AccountError)) throw e; }
   }
   saveAccount({});
+  rmSync(join(home(), "setup-done"), { force: true });
   console.log("Signed out. This computer keeps recording; nothing is sent to your account until you sign in again.");
 }
 
@@ -256,6 +265,7 @@ async function status() {
     recording: { sessions: list.length, last: last ? { at: last.end, agent: last.agent } : null, intact: list.length - broken, broken, unassigned },
     account: signedIn ? { email: a.email, plan: plan?.name ? "professional" : plan?.unknown ? "unknown" : "free", ...(plan?.until ? { until: plan.until } : {}) } : null,
     sync: signedIn ? { last: st.at || null, waiting } : null,
+    setup: setupDone(),
   };
   if (asJson) return console.log(JSON.stringify(body, null, 2));
   const hint = importHint();
@@ -299,7 +309,27 @@ function statusline() {
 const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
 // Questions are asked in a terminal (or with WORKSTUB_TTY=1, answers piped one per line).
 
+// import --by-folder: imported sessions with no client yet, one line per folder (its last part
+// only), for the setup skill to ask about; one assignment teaches Workstub the whole folder.
+function byFolder() {
+  const who = whoFor(), groups = new Map();
+  for (const s of sessions().filter((s) => s.imported && who(s).client === null)) {
+    const k = placeOf(s.cwd) ?? "";
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s);
+  }
+  if (!groups.size) return console.log("Every imported session has a client.");
+  console.log("Imported sessions without a client, by folder:");
+  for (const list of groups.values()) {
+    list.sort((a, b) => a.start.localeCompare(b.start));
+    const name = String(list[0].cwd || "").split(/[\\/]/).filter(Boolean).at(-1) || "(no folder)";
+    const total = list.reduce((a, s) => a + s.active, 0);
+    console.log(`  ${JSON.stringify(name)}: ${plural(list.length, "session")}, ${day(list[0].start)} to ${day(list.at(-1).end)}, ${fmtDur(total)}; assign ${shortId(list.at(-1))} "<client>" | --none`);
+  }
+}
+
 async function importCmd() {
+  if (has("by-folder")) return byFolder();
   const since = flag("since"), agent = flag("agent"), dryRun = has("dry-run");
   if (agent !== undefined && !AGENTS.includes(agent)) fail(`--agent is ${AGENTS.join(" or ")}`);
   if (since !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(since) || isNaN(Date.parse(since)))) fail("--since takes a date like 2026-11-01");
@@ -329,6 +359,18 @@ async function importCmd() {
 }
 
 
+// --- Setup: the setup skill (skills/setup) runs the steps; this only keeps whether it's done --------
+// setup-done in the Workstub folder: while it's missing, the recorder asks the agent to offer setup
+// when a session starts (hooks/record.awk: setup). Signing out removes it.
+const setupFlag = () => join(home(), "setup-done");
+const setupDone = () => existsSync(setupFlag());
+function setup() {
+  if (has("done")) { mkdirSync(home(), { recursive: true, mode: 0o700 }); writeFileSync(setupFlag(), new Date().toISOString() + "\n"); return console.log("Workstub is set up on this computer."); }
+  if (has("reset")) { rmSync(setupFlag(), { force: true }); return console.log("Workstub will offer setup again when the next session starts."); }
+  if (args.length > 1) fail("usage: workstub setup [--done | --reset]");
+  console.log(setupDone() ? "Workstub is set up on this computer." : "Workstub isn't set up on this computer yet.");
+}
+
 // The folder moved from ~/.workstub (lib/home.mjs): a status line installed from there is pointed
 // at the new place. Said on stderr, which never mixes with what a status line or headersHelper reads.
 function moveHome() {
@@ -340,7 +382,7 @@ function moveHome() {
   } catch (e) { process.stderr.write(`workstub: couldn't move the Workstub folder to ${home()}: ${e.message}\n`); }
 }
 
-const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary };
+const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

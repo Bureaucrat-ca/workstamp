@@ -503,6 +503,14 @@ function Ask([string]$cli, [string]$id) {
   return '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":' + (Enc $t) + '}}'
 }
 
+# Not set up yet (no setup-done): the agent offers, once, to set Workstub up with the setup skill.
+# The same text as record.awk's setup().
+function Setup([string]$cli, [string]$id) {
+  $t = "Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " + $id + " and the plugin's helper runs as: " + $cli + "`n" +
+    "If they say no or don't answer, carry on and don't offer it again in this session."
+  return '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":' + (Enc $t) + '}}'
+}
+
 # --- The hook ------------------------------------------------------------------------------
 
 function ReadText([string]$path) { if ([IO.File]::Exists($path)) { return $L1.GetString([IO.File]::ReadAllBytes($path)) }; return $null }
@@ -601,8 +609,9 @@ try {
   } finally { try { [IO.File]::Delete($lock) } catch {} }
 
   $stdout = [Console]::OpenStandardOutput()
-  # A new session whose client isn't known yet (neither it nor its folder is in places.tsv, which
-  # the CLI keeps): ask the agent to find out from the user.
+  # When a session starts: not set up yet (no setup-done), the agent offers to set Workstub up;
+  # otherwise, for a new session whose client isn't known yet (neither it nor its folder is in
+  # places.tsv, which the helper keeps), it finds out from the user. As record.sh does.
   if ($out.Count -ge 3 -and $out[2] -cne '') {
     $id = $name.Substring(0, $name.Length - 6)
     $place = (Sha $out[2]).Substring(0, 16)
@@ -611,10 +620,12 @@ try {
     if ($null -ne $tsv) {
       foreach ($l in $tsv.Split([char]"`n")) { $k = $l.Split([char]"`t")[0]; if ($k -ceq $place -or $k -ceq $id) { $known = $true; break } }
     }
-    if (-not $known) {
+    $done = [IO.File]::Exists((JoinP $home_ 'setup-done'))
+    if (-not $done -or -not $known) {
       $root = [IO.Path]::GetDirectoryName($here)
       $cli = if ($Win) { 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (JoinP (JoinP $root 'bin') 'workstub.ps1') + '"' } else { 'sh "' + $root + '/bin/workstub"' }
-      $b = $L1.GetBytes((Ask (& $toL1 $cli) $id) + "`n")
+      $text = if ($done) { Ask (& $toL1 $cli) $id } else { Setup (& $toL1 $cli) $id }
+      $b = $L1.GetBytes($text + "`n")
       $stdout.Write($b, 0, $b.Length); $stdout.Flush()
     }
   }

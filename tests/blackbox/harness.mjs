@@ -7,7 +7,7 @@
 // into every CLI run, the clock of every user of that server, so schedules come due and plans
 // and sign-ins lapse the way they would days later.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAKE_GSI } from "../../server/fakes.mjs";
@@ -51,6 +51,9 @@ export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
   // The agents' own folders (their transcripts, for workstub import) are the user's too, never this computer's.
   const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex") };
+  // Set up already (the setup skill has run): a session start asks who it is for.
+  mkdirSync(env.WORKSTUB_HOME, { recursive: true });
+  writeFileSync(join(env.WORKSTUB_HOME, "setup-done"), "2026-12-01T00:00:00.000Z\n");
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
   const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTUB_TEST_CLOCK: String(server.offset()) } : env);
   // run({ input, env }, ...args): with what is typed (stdin) and extra environment.

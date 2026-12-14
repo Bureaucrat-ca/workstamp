@@ -28,7 +28,7 @@ NR == 1 { sub(/^[^{]*/, "") }
 # strings), and macOS's 2020 awk can't parse a payload that keeps them: lines are joined with a
 # space and carriage returns dropped.
 { gsub(/\r/, ""); src = src (NR > 1 ? " " : "") $0 }
-END { if (mode == "ask") ask(); else { parse(src); emit() } }
+END { if (mode == "ask") ask(); else if (mode == "setup") setup(); else { parse(src); emit() } }
 
 # --- JSON in ---------------------------------------------------------------------------------
 # Escaped backslashes and quotes are set aside first, so splitting on '"' separates strings
@@ -407,5 +407,15 @@ function ask(   cli, id, t) {
     cli " assign " id " " Q "<client name>" Q "   (a new name adds the client)\n" \
     cli " assign " id " --none   (not client work)\n" \
     "Workstub remembers the answer for this folder."
+  print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q "SessionStart" Q "," Q "additionalContext" Q ":" enc(t) "}}"
+}
+
+# Run with -v mode=setup when a session starts on a computer where Workstub isn't set up (no
+# setup-done in its folder): the agent offers to set it up, once, and the setup skill does it,
+# asking who the session is for along the way.
+function setup(   cli, t) {
+  cli = "sh " Q ENVIRON["WS_CLI"] Q
+  t = "Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " ENVIRON["WS_ID"] " and the plugin's helper runs as: " cli "\n" \
+    "If they say no or don't answer, carry on and don't offer it again in this session."
   print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q "SessionStart" Q "," Q "additionalContext" Q ":" enc(t) "}}"
 }

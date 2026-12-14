@@ -64,14 +64,18 @@ h=$(printf '%s%s' "$prev" "$event" | sha)
 case $h in [0-9a-f]*) printf '%s,"prev":"%s","h":"%s"}\n' "${event%\}}" "$prev" "$h" >> "$file" ;; esac
 rm -f "$lock"
 
-# A new session whose client isn't known yet (neither it nor its folder is in places.tsv, which
-# the CLI keeps): ask the agent to find out from the user. The folder is looked up by the same
-# short hash the entries carry (lib/sessions.mjs: placeOf).
+# When a session starts: on a computer where Workstub isn't set up yet (no setup-done, which the
+# setup skill leaves once it has run through, and signing out removes), the agent is asked to
+# offer setting it up. Otherwise, for a new session whose client isn't known yet (neither it nor
+# its folder is in places.tsv, which the helper keeps), to find out from the user. The folder is
+# looked up by the same short hash the entries carry (lib/sessions.mjs: placeOf).
 cwd=$(printf '%s\n' "$out" | sed -n 3p)
 if [ -n "$cwd" ]; then
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)
-  if ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
+  if [ ! -f "$home/setup-done" ]; then
+    WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=setup -f "$dir/record.awk" </dev/null 2>/dev/null
+  elif ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
     WS_ID=$id WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" </dev/null 2>/dev/null
   fi
 fi

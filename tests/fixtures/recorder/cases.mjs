@@ -179,4 +179,18 @@ export const cases = [
       tool("q", "Write", { file_path: "/srv/www/site2024/assets/img/logo/Header.png" }),
     ],
   },
+  {
+    // No setup-done in the Workstub folder: setup is offered (it asks who the session is for), at
+    // each session start but not on compaction or other events, whether the folder is known or not.
+    name: "not set up yet: setup offered when a session starts",
+    agent: "claude-code",
+    setUp: false,
+    files: { "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [
+      step({ session_id: "first", cwd: "/w", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "first", cwd: "/w", hook_event_name: "UserPromptSubmit" }),
+      step({ session_id: "first", cwd: "/w", hook_event_name: "SessionStart", source: "compact" }),
+      step({ session_id: "known", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+    ],
+  },
 ];

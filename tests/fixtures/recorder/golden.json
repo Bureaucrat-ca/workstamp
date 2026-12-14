@@ -179,5 +179,17 @@
       "",
       ""
     ]
+  },
+  "not set up yet: setup offered when a session starts": {
+    "files": {
+      "2026-12/claude-code-first.jsonl": "{\"agent\":\"claude-code\",\"cwd\":\"/w\",\"ev\":\"start\",\"session\":\"first\",\"source\":\"startup\",\"t\":\"2026-12-08T15:36:00.000Z\",\"z\":\"-0500\",\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"h\":\"5b2d3ad3c6805ccb71ff42986ab2c75eef322ef13b9d1aed14feb771d2df6230\"}\n{\"agent\":\"claude-code\",\"cwd\":\"/w\",\"ev\":\"prompt\",\"session\":\"first\",\"t\":\"2026-12-08T15:37:00.000Z\",\"z\":\"-0500\",\"prev\":\"5b2d3ad3c6805ccb71ff42986ab2c75eef322ef13b9d1aed14feb771d2df6230\",\"h\":\"4ef6fd43c35f442365336035b11669ccf3bfba4e4956bb6e3ae36b690e20e9f6\"}\n{\"agent\":\"claude-code\",\"cwd\":\"/w\",\"ev\":\"start\",\"session\":\"first\",\"source\":\"compact\",\"t\":\"2026-12-08T15:38:00.000Z\",\"z\":\"-0500\",\"prev\":\"4ef6fd43c35f442365336035b11669ccf3bfba4e4956bb6e3ae36b690e20e9f6\",\"h\":\"2ea6659249f4a8bab169ca3b48ebead4a7c267010f58abc0852e0ecc8543e8fd\"}\n",
+      "2026-12/claude-code-known.jsonl": "{\"agent\":\"claude-code\",\"cwd\":\"/known/folder\",\"ev\":\"start\",\"session\":\"known\",\"source\":\"startup\",\"t\":\"2026-12-08T15:39:00.000Z\",\"z\":\"-0500\",\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"h\":\"f5e2bb1fb2a417f337f4c5528ab5de45d38874249660b3d57aa6ba897c25d1a8\"}\n"
+    },
+    "stdout": [
+      "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is claude-code-first and the plugin's helper runs as: <cli>\\nIf they say no or don't answer, carry on and don't offer it again in this session.\"}}\n",
+      "",
+      "",
+      "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is claude-code-known and the plugin's helper runs as: <cli>\\nIf they say no or don't answer, carry on and don't offer it again in this session.\"}}\n"
+    ]
   }
 }
