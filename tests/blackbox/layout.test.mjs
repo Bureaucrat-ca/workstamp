@@ -1,6 +1,6 @@
-// How the signed-in pages look, checked in a real browser: what's hidden stays hidden, the
-// header stops offering Professional to those who have it, and on a phone every table fits the
-// screen with its dates on one line and its hours in view.
+// How the signed-in pages look, checked in a real browser: what's hidden stays hidden, cards side
+// by side are as tall, and at every width every table fits the screen with its dates on one line
+// and, on a phone, its hours in view.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,6 +40,7 @@ after(async () => { server.stop(); await closeBrowser(); });
 async function page(u, opts) {
   const p = await newPage(opts);
   await p.goto(server.url + "/contact");
+  await p.evaluate(() => localStorage.setItem("ws-consent", "no"));
   if (u) await p.evaluate((s) => localStorage.setItem("ws-session", s), await siteSessionOf(server, u));
   return p;
 }
@@ -48,37 +49,27 @@ const settle = (p) => p.waitForLoadState("networkidle");
 // Every element with the hidden attribute is out of the layout (a display rule can't undo it).
 const hiddenShown = (p) => p.evaluate(() => [...document.querySelectorAll("[hidden]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.outerHTML.slice(0, 80)));
 
-test("a free account's page offers no plan to manage, and hidden things stay hidden", async () => {
+test("a free account's pages offer no plan to manage, and hidden things stay hidden", async () => {
   const p = await page(free, { width: 390 });
-  await p.goto(server.url + "/account");
-  await p.waitForSelector("#s-plan:not([hidden])");
-  await settle(p);
+  for (const path of ["/app", "/app#settings/account", "/app#settings/connections", "/app#settings/data"]) {
+    await p.goto(server.url + path);
+    await p.waitForSelector("[data-view]:not([hidden])");
+    await settle(p);
+    assert.deepEqual(await hiddenShown(p), [], path);
+  }
   assert.equal(await p.isVisible("#manage"), false, "Manage or cancel is for a plan");
-  assert.equal(await p.isVisible("[data-plan=pro]"), true);
-  assert.deepEqual(await hiddenShown(p), []);
-  await p.goto(server.url + "/app");
-  await p.waitForSelector("#gate:not([hidden])");
-  assert.deepEqual(await hiddenShown(p), []);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("the header offers Professional to free accounts, not to those who have it", async () => {
-  const cta = async (p) => p.isVisible(".site-h .cta");
-  const menu = async (p) => { await p.click(".more summary"); const v = await p.isVisible(".more-menu [data-track=trial_click]"); await p.click(".more summary"); return v; };
-  for (const path of ["/account", "/app"]) {
-    const f = await page(free, { width: 1280 });
-    await f.goto(server.url + path); await settle(f);
-    assert.equal(await cta(f), true, `free ${path}`);
-    const p = await page(pro, { width: 1280 });
-    await p.goto(server.url + path); await settle(p);
-    assert.equal(await cta(p), false, `Professional ${path}`);
-    const phone = await page(pro, { width: 390 });
-    await phone.goto(server.url + path); await settle(phone);
-    assert.equal(await menu(phone), false, `Professional ${path}, the phone's menu`);
-    assert.deepEqual(await hiddenShown(p), []);
-    for (const x of [f, p, phone]) { assert.deepEqual(x.errors, []); await x.close(); }
-  }
+test("cards side by side are as tall as each other", async () => {
+  const p = await page(free, { width: 1280 });
+  await p.goto(server.url + "/app");
+  await p.waitForSelector("[data-view=home]:not([hidden])");
+  const heights = await p.$$eval("[data-view=home] .split.even > .card", (cs) => cs.map((c) => Math.round(c.getBoundingClientRect().height)));
+  assert.equal(heights.length, 2);
+  assert.equal(heights[0], heights[1]);
+  await p.close();
 });
 
 // Inside main: cells and buttons that stick out of the screen or out of a box that clips them,
@@ -109,25 +100,30 @@ const problems = (p) => p.evaluate(() => {
 });
 const inView = (p, sel) => p.$$eval(sel, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -0.5 && r.right <= innerWidth + 0.5; }));
 
-for (const width of [390, 1280]) test(`at ${width}px the app's tables, the account and a checked document fit, dates on one line`, async () => {
+// Every screen at every width: nothing sticks out, nothing scrolls the page sideways, dates whole,
+// and on a phone the columns that matter (hours, Resend, Open) in view.
+const SCREENS = [
+  ["/app#overview", "#ready tr"], ["/app#work", "#w-rows tr"], ["/app#documents", "#d-rows tr"], ["/app#make", "#m-rows tr"], ["/app#clients", "#c-rows tr"],
+  ["/app#clients/Alderbrook%20Market", "#cl-form form"], ["/app#settings/business", "#s-biz [data-rows] button"], ["/app#settings/account", "#plan-title:not(:empty)"],
+  ["/app#settings/connections", "#key-list li"], ["/app#settings/data", "#chat-list tr"], ["/app#settings/preferences", "#s-hide"],
+];
+for (const width of [390, 768, 1280, 1440]) test(`at ${width}px every screen of the app, and a checked document, fits, dates on one line`, async () => {
   const p = await page(pro, { width });
-  await p.goto(server.url + "/app#work");
-  await p.locator("#w-rows tr").first().waitFor(); await settle(p);
-  assert.deepEqual(await problems(p), [], "work");
-  if (width === 390) {
-    const hours = await inView(p, "#w-rows td.rec:not(:empty), #w-rows .hours input");
-    assert.ok(hours.length >= 4 && hours.every(Boolean), "recorded and billed hours show on a phone");
+  for (const [path, ready] of SCREENS) {
+    await p.goto(server.url + path);
+    await p.locator(ready).first().waitFor(); await settle(p);
+    assert.deepEqual(await problems(p), [], path);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${path} scrolls sideways`);
   }
-  await p.goto(server.url + "/app#make");
-  await p.locator("#d-rows tr").first().waitFor(); await settle(p);
-  assert.deepEqual(await problems(p), [], "make");
-  if (width === 390) assert.ok((await inView(p, "#d-rows button")).every(Boolean), "Resend shows on a phone");
-  await p.goto(server.url + "/app#settings");
-  await p.locator("#s-chats tr").first().waitFor(); await settle(p);
-  assert.deepEqual(await problems(p), [], "settings");
-  await p.goto(server.url + "/account");
-  await p.locator("#chat-list tr").first().waitFor(); await settle(p);
-  assert.deepEqual(await problems(p), [], "account");
+  if (width === 390) {
+    await p.goto(server.url + "/app#work");
+    await p.locator("#w-rows tr").first().waitFor(); await settle(p);
+    const hours = await inView(p, "#w-rows td.c-rec:not(:empty), #w-rows td.c-billed");
+    assert.ok(hours.length >= 4 && hours.every(Boolean), "recorded and billed hours show on a phone");
+    await p.goto(server.url + "/app#documents");
+    await p.locator("#d-rows tr").first().waitFor();
+    assert.ok((await inView(p, "#d-rows button")).every(Boolean), "Resend shows on a phone");
+  }
   await p.goto(server.url + "/verify");
   await p.setInputFiles("#file", { name: "invoice.pdf", mimeType: "application/pdf", buffer: invoice });
   await p.waitForSelector("#lines tr");

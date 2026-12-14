@@ -208,13 +208,15 @@ const answer = (p, yes) => new Promise((ok) => p.once("dialog", async (d) => { c
 
 test("the app: a session with a chat backup has Delete chat, confirmed; Settings lists every chat with Delete and Delete all", async () => {
   const { p, kept } = await keeping("app-chats@example.com");
-  await p.goto(server.url + "/app");
+  await p.goto(server.url + "/app#work");
   const row = p.locator("#w-rows tr", { hasText: "Acme" }).first();
   await row.waitFor();
-  const del = row.getByRole("button", { name: /^Delete chat/ });
-  await del.waitFor();
-  // Sessions waiting for a client show it too.
+  // Sessions waiting for a client show it in the list.
   assert.equal(await p.locator("#w-ask-rows").getByRole("button", { name: /^Delete chat/ }).count(), 2);
+  // An assigned session shows it on its entry's screen.
+  await row.getByRole("link", { name: /^Edit/ }).click();
+  const del = p.getByRole("button", { name: "Delete chat backup" });
+  await del.waitFor();
 
   // Cancelled: nothing goes. Confirmed: that chat goes, and its button with it.
   let asked = answer(p, false);
@@ -224,12 +226,12 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
   asked = answer(p, true);
   await del.click();
   await asked;
-  await del.waitFor({ state: "detached" });
+  await del.waitFor({ state: "hidden" });
   assert.deepEqual(await kept(), ["claude-code-w2", "claude-code-w3"]);
 
   // Settings: the list, with each chat's session, client, day and size.
-  await p.goto(server.url + "/app#settings");
-  const list = p.locator("#s-chats");
+  await p.goto(server.url + "/app#settings/data");
+  const list = p.locator("#chat-list");
   await list.locator("tbody tr").first().waitFor();
   assert.equal(await list.locator("tbody tr").count(), 2);
   const first = list.locator("tbody tr", { has: p.locator("[title=claude-code-w2]") });
@@ -238,7 +240,7 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
   asked = answer(p, true);
   await first.getByRole("button", { name: /^Delete/ }).click();
   await asked;
-  await p.waitForFunction(() => document.querySelectorAll("#s-chats tbody tr").length === 1);
+  await p.waitForFunction(() => document.querySelectorAll("#chat-list tbody tr").length === 1);
   assert.deepEqual(await kept(), ["claude-code-w3"]);
   asked = answer(p, false);
   await list.getByRole("button", { name: "Delete all chats" }).click();
@@ -249,20 +251,20 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
   await asked;
   await list.getByText("No chat backups").waitFor();
   assert.deepEqual(await kept(), []);
-  assert.match(await p.textContent("#settings"), /delete them/);
-  assert.doesNotMatch(await p.textContent("#settings"), /support@workstub\.dev/);
+  assert.match(await p.textContent("[data-view=settings]"), /delete them/);
+  assert.doesNotMatch(await p.textContent("[data-view=settings]"), /support@workstub\.dev/);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("the account page lists and deletes chat backups after Professional ends, when the app is closed to the account", async () => {
+test("Settings lists and deletes chat backups after Professional ends, when the rest of the app is closed to the account", async () => {
   const { u, p, kept } = await keeping("lapsed-chats@example.com");
   const manage = (await server.api("POST", "/api/portal", null, await siteSessionOf(server, u))).body.url;
   assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   await p.goto(server.url + "/app");
-  await p.locator("#gate").waitFor();
+  await p.locator("[data-view=home]:not([hidden])").waitFor();
 
-  await p.goto(server.url + "/account");
+  await p.goto(server.url + "/app#settings/data");
   const list = p.locator("#chat-list");
   await list.locator("tbody tr").first().waitFor();
   assert.equal(await list.locator("tbody tr").count(), 3);

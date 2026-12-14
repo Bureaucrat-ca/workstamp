@@ -2,272 +2,481 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>App · Workstub</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Workstub</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
-.app{padding-top:24px}
-.app h2{font-size:18px;margin:24px 0 8px}
-.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:0 0 12px}
-.bar label{margin:0 0 4px}
-.bar>div{flex:1 1 140px;max-width:220px}
-.app table input:not([type=checkbox]){padding:4px 8px;font-size:15px}
-.app td{vertical-align:middle}
-.app input:not([type=checkbox]),.app select{height:44px}
-.app table input:not([type=checkbox]),.app table select{height:36px;min-height:0}
-.app table select{min-width:150px;width:auto}
-.app table button{white-space:nowrap}
-.app table select{padding:0 6px;font-size:15px}
-td.n,th.n{text-align:right;white-space:nowrap}
-.nw{white-space:nowrap}
-.desc{min-width:200px}
-.desc input{min-width:180px}
-#d-rows .files{overflow-wrap:anywhere}
-.hours input{width:84px}
-.edited input:not([type=checkbox]){background:#fff8c5}
-.reset,.del{min-height:0;padding:0 6px;border:0;background:none;color:var(--muted);font-size:13px}
-.reset:hover,.del:hover{background:none;color:var(--fg)}
-.fld{display:flex;align-items:center;gap:2px}
-.tag{display:block;font-size:12px;color:var(--muted)}
-.fld .tag{flex:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 16px;max-width:800px}
-.grid .wide{grid-column:1/-1}
-.rows{display:grid;gap:6px;max-width:800px}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.row input{flex:1 1 180px}
-.row input[type=number]{flex:0 0 96px}
-fieldset{border:0;padding:0;margin:12px 0 0}
-legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
-.checks{display:flex;flex-wrap:wrap;gap:4px 16px}
-.checks label{margin:0;font-weight:400}
-.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
-#s-clients details{border:1px solid var(--border);border-radius:var(--r);margin:0 0 8px}
-#s-clients summary{cursor:pointer;padding:8px 12px;font-weight:500}
-#s-clients details>form{padding:0 12px 12px}
-.totals{max-width:360px;margin:12px 0}
-.totals td{padding:4px 0}
-.totals tr:last-child td{font-weight:600}
-.status{color:var(--muted);font-size:14px}
-.app table button{min-height:32px;padding:4px 10px}
-.sum{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;color:var(--muted);margin:0 0 8px}
-.sum:empty{display:none}
-.sum b{color:var(--ink);font-variant-numeric:tabular-nums}
-.sum a{margin-left:auto}
-/* Earnings: one card per client, side by side when they fit, as tall as the row, the link at the bottom */
-.earn{display:grid;gap:8px;margin:0 0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
-.earn .c{display:flex;flex-direction:column;gap:2px;border:1px solid var(--border);border-radius:var(--r);padding:12px 14px}
-.earn .c b{color:var(--ink)}
-.earn .c span{color:var(--muted);font-variant-numeric:tabular-nums}
-.earn .c a{margin-top:auto;padding-top:8px;align-self:flex-start}
-.empty{border:1px dashed var(--border);border-radius:var(--r-lg);padding:20px;margin:12px 0;max-width:720px}
-.empty p{margin:4px 0 0}
-#s-chats{max-width:720px}
+/* Commands wrap rather than scroll in the app's narrow cards */
+.ws .cmd code{white-space:normal;overflow-wrap:anywhere}
+/* Work log */
+.c-work .desc{overflow-wrap:anywhere}
+.c-rec,.c-billed{font-variant-numeric:tabular-nums}
+#w-ask .fld{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#w-ask .fld select{width:auto;min-width:160px;flex:1 1 160px}
+#w-ask .fld input{flex:1 1 140px}
+#w-add-box .fields{margin-top:4px}
+.tag{font-size:12px;color:var(--muted)}
+/* Entry */
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:12px 0 0;font-size:14px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.with-reset{display:flex;gap:6px;align-items:center}
+.reset{min-height:0;padding:4px 8px;font-size:13px;font-weight:500;color:var(--muted);border:0;background:none;text-decoration:underline}
+.reset:hover{background:none;color:var(--ink)}
+.edited input,.edited textarea{background:var(--warn-bg)}
+/* Make */
+.make{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+.make .box+.box{margin-top:16px}
+#m-rows td:first-child{width:1%}
+#m-rows input{vertical-align:middle}
+.make .filters>div{max-width:none}
+#m-rows td{padding-top:9px;padding-bottom:9px}
+.checks{display:grid;gap:6px;margin:8px 0 0}
+.checks label{margin:0;font-size:15px}
+.paper{background:#fff;color:#23332a;border:1px solid #d8dfd7;border-radius:6px;box-shadow:var(--shadow);padding:22px;font-size:13px}
+.paper h3{margin:0;font-size:22px}
+.paper .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 12px}
+.paper .top span{font:600 11px var(--mono);letter-spacing:.08em;color:var(--muted)}
+.paper table{font-size:12.5px}
+.paper th,.paper td{padding:6px 0;background:none}
+.paper .total{display:flex;justify-content:space-between;background:var(--pos-bg);padding:10px 12px;margin-top:12px;font-weight:700;font-size:17px}
+.paper .lines td:last-child,.paper .lines th:last-child{text-align:right}
+#m-totals td{padding:4px 0;border:0}
+#m-totals td.n{text-align:right}
+/* Clients */
+.rowsel{display:grid;gap:6px}
+.rowsel .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rowsel .row input{flex:1 1 160px}
+.rowsel .row input[type=number]{flex:0 0 96px}
+.del{min-height:0;padding:4px 8px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:500;text-decoration:underline}
+.del:hover{background:none;color:var(--neg)}
+/* Overview */
+.ready td.c-who b{font-weight:600;white-space:nowrap}
+.docrows{list-style:none;margin:0;padding:0}
+.docrows li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid var(--line)}
+.docrows li:first-child{border-top:0}
+.docrows b{display:block;font-weight:600;font-size:14px}
+.docrows small{display:block;color:var(--muted);font-size:13px}
+/* Numbers (site/numbers.js) */
 .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
-.card,.fig{border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin:0}
-.card .head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 8px}
+#n-cycle .card,.fig{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0;background:var(--surface)}
+#n-cycle .card .head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0 0 12px}
-.tile{background:var(--subtle);border-radius:var(--r);padding:8px 10px}
+.tile{background:var(--soft);border-radius:var(--r);padding:8px 10px}
 .tile span,.tile small{display:block;font-size:12px;color:var(--muted)}
-.tile b{display:block;font-size:20px;color:var(--accent);font-variant-numeric:tabular-nums}
+.tile b{display:block;font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
 #n-overall,#n-clients{display:grid;gap:12px}
 .fig figcaption{font-weight:600;font-size:14px;margin:0 0 6px}
 .tv summary{cursor:pointer;font-size:13px;color:var(--muted);margin:4px 0 0}
 .tv table{font-size:14px;max-width:420px}
-.chart{display:block;max-width:100%;height:auto;overflow:visible;--c-bar:var(--accent);--c-grid:var(--border);--c-axis:var(--muted);--c-text:var(--muted);--c-ink:var(--ink)}
+.chart{display:block;max-width:100%;height:auto;overflow:visible;--c-bar:var(--green);--c-grid:var(--line);--c-axis:var(--muted);--c-text:var(--muted);--c-ink:var(--ink)}
 .chart .bar{fill:var(--c-bar)}
 .chart .hit{fill:transparent}
-.chart .hit:hover+.bar,.chart .bar:hover{fill:var(--dark)}
+.chart .hit:hover+.bar,.chart .bar:hover{fill:var(--green-2)}
 .chart .grid{stroke:var(--c-grid);stroke-width:1}
 .chart .axis{stroke:var(--c-axis);stroke-width:1}
 .chart text{font:11px var(--sans);fill:var(--c-text)}
 .chart .peak{font-weight:600;fill:var(--c-ink)}
 .chart .name{font-size:13px;fill:var(--c-ink)}
 @media (forced-colors:active){.chart .bar{fill:CanvasText}}
-.gate{max-width:820px;padding:32px 0}
-.gate .panel{margin:0 0 20px}
-.gate .panel h2{font-size:20px;margin:0 0 4px}
-@media (max-width:720px){.gate .panel{border:1px solid var(--border);padding:20px}}
-@media (max-width:900px){
-  /* Rows as cards (table.cardrows in site.css): date and recorded time first, then what fills a line */
-  .cardrows td.first{order:-2}
-  .cardrows td.rec{order:-1;margin-left:auto}
-  .cardrows td.who{order:-3;font-weight:600;color:var(--ink)}
-  .cardrows td.files{font-size:13px;color:var(--muted)}
-  .cardrows .desc,.cardrows .desc input{min-width:0}
-  .cardrows td.full .fld{flex:1}
-  .cardrows td.full select{width:100%}
+#analysis{display:grid;gap:16px}
+#analysis h3{margin:8px 0 0;font-size:16px}
+/* Account */
+#key-made{display:grid;gap:8px}
+#key-made .cmd{margin:0;background:var(--warn-bg)}
+.planrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 16px}
+.planrow h2{margin:0}
+.planrow p{margin:2px 0 0;color:var(--muted)}
+#buy{margin-top:14px}
+#buy p{margin:8px 0 0}
+#del-form{display:grid;gap:4px;max-width:440px;margin:12px 0 0}
+#del-form p{margin:0 0 8px}
+#del-form button{justify-self:start;margin-top:10px}
+@media (max-width:1060px){.make{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .facts{grid-template-columns:minmax(0,1fr);gap:0}
+  .facts dd{margin-bottom:6px}
+  .paper{padding:16px}
 }
 </style>
 </head>
-<body>
+<body class="ws">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-h"><div class="wrap">
-  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
-  <nav aria-label="Main"><a href="/app" aria-current="page">App</a><a href="/docs">Docs</a><a href="/#pricing">Pricing</a><a class="wide" href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
-  <a class="btn btn-primary cta" href="/account" data-track="trial_click">Get Professional</a>
-  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/account" data-track="trial_click">Get Professional</a></div></details>
-</div></header>
-<main id="main" class="wrap app">
-<div id="gate" class="gate" hidden>
-  <h1>The Workstub app</h1>
-  <p class="lead">See and change your hours, make documents and manage your clients.</p>
-  <div class="panel">
-    <h2>Workstub Professional</h2>
-    <p class="muted">All your computers' work, from anywhere: your numbers, documents emailed to you each billing cycle, clients and settings.</p>
-    <a class="btn btn-primary" id="gate-link" href="/account">Sign in</a>
-  </div>
-  <p class="muted">Free, without the app: ask your agent for your hours, earnings and clients through the Workstub plugin, and preview your documents. <span data-price="19" data-currency="USD">US$19</span> a month, cancel anytime; your records stay yours.</p>
-  <p class="muted">Not installed yet? <a href="/docs#install">Install the plugin</a>, or <a href="/#demo">see what it does with sample data</a>.</p>
-</div>
-<div id="ui" hidden>
-  <section id="earn" class="earn" aria-label="Earnings" hidden></section>
-  <div class="tabs" role="tablist" aria-label="Workstub">
-    <button type="button" role="tab" id="tab-work" aria-controls="work" aria-selected="true">Work</button>
-    <button type="button" role="tab" id="tab-make" aria-controls="make" aria-selected="false">Make</button>
-    <button type="button" role="tab" id="tab-numbers" aria-controls="numbers" aria-selected="false">Numbers</button>
-    <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false">Settings</button>
-  </div>
-
-  <section role="tabpanel" id="work" aria-labelledby="tab-work">
-    <form class="bar" id="w-filter">
-      <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
-      <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
-      <div><label for="w-client">Client</label><select id="w-client" data-clients="all"></select></div>
-    </form>
-    <p class="sum" id="w-sum" role="status"></p>
-    <p class="err" id="w-err" role="alert"></p>
-    <div id="w-ask" hidden>
-      <h2>Who is this for?</h2>
-      <div class="scroll">
-        <table class="cardrows">
-          <thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th><th><span class="trap">Actions</span></th></tr></thead>
-          <tbody id="w-ask-rows"></tbody>
-        </table>
-      </div>
+<div class="shell" id="shell" hidden>
+  <aside class="side" aria-label="Workspace">
+    <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
+    <div class="me"><span class="avatar" data-initials aria-hidden="true"></span><div><b data-name></b><small data-plan-name></small></div></div>
+    <div>
+      <p class="nav-h" data-pro>Workspace</p><p class="nav-h" data-free>Account</p>
+      <nav aria-label="Workspace" id="side-nav">
+        <a href="#overview" data-route="overview" data-pro data-icon="overview">Overview</a>
+        <a href="#home" data-route="home" data-free data-icon="home">Home</a>
+        <a href="#work" data-route="work" data-pro data-icon="work">Work log</a>
+        <a href="#documents" data-route="documents" data-pro data-icon="documents">Documents</a>
+        <a href="#clients" data-route="clients" data-pro data-icon="clients">Clients</a>
+        <a href="#settings" data-route="settings" data-icon="settings">Settings</a>
+      </nav>
     </div>
-    <div class="actions" id="w-resend" hidden></div>
-    <div class="scroll">
-      <table class="cardrows">
-        <thead><tr><th>Date</th><th>Client</th><th>Description</th><th class="n">Recorded</th><th class="n">Billed</th><th>Billable</th><th><span class="trap">Actions</span></th></tr></thead>
-        <tbody id="w-rows"></tbody>
-      </table>
-    </div>
-    <div class="empty" id="w-none" hidden><b>No work in these dates.</b><p class="muted">Sessions show up here after you work in Claude Code or Codex with the Workstub plugin installed. Change the dates, or <a href="https://workstub.dev/docs#install">install the plugin</a>. Calls and other work can be added below.</p></div>
-    <h2>Add work</h2>
-    <form class="grid" id="w-add">
-      <div><label for="a-client">Client</label><select id="a-client" data-clients required></select></div>
-      <div><label for="a-date">Date</label><input type="date" id="a-date" required></div>
-      <div><label for="a-hours">Hours</label><input type="number" id="a-hours" min="0" max="24" step="0.25" required></div>
-      <div class="wide"><label for="a-desc">Description</label><input id="a-desc" maxlength="2000"></div>
-      <div class="actions wide"><button class="btn-primary">Add</button></div>
-    </form>
-  </section>
-
-  <section role="tabpanel" id="make" aria-labelledby="tab-make" hidden>
-    <form class="bar" id="m-range">
-      <div><label for="m-client">Client</label><select id="m-client" data-clients required></select></div>
-      <div><label for="m-from">From</label><input type="date" id="m-from" required></div>
-      <div><label for="m-to">To</label><input type="date" id="m-to" required></div>
-    </form>
-    <div class="scroll">
-      <table>
-        <thead><tr><th><span class="trap">Include</span></th><th>Date</th><th>Description</th><th class="n">Hours</th></tr></thead>
-        <tbody id="m-rows"></tbody>
-      </table>
-    </div>
-    <p class="muted" id="m-none" hidden>No work in these dates.</p>
-    <table class="totals"><tbody id="m-totals"></tbody></table>
-    <form id="m-make">
-      <fieldset><legend>Documents</legend>
-        <div class="checks">
-          <label><input type="checkbox" name="doc" value="timesheet" checked> Timesheet</label>
-          <label><input type="checkbox" name="doc" value="report" checked> Work report</label>
-          <label><input type="checkbox" name="doc" value="invoice" checked> Invoice</label>
+    <div class="foot"><a href="/docs" data-icon="help">Help &amp; docs</a><a href="#" data-consent>Analytics</a></div>
+  </aside>
+  <div class="main-col">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
+      <p class="crumb"><span data-pro>Workspace</span><span data-free>Account</span><span aria-hidden="true">/</span><b id="crumb"></b></p>
+      <details class="usermenu">
+        <summary aria-label="Your account"><span class="avatar" data-initials aria-hidden="true"></span></summary>
+        <div class="more-menu">
+          <b data-email></b><small data-plan-name></small>
+          <a href="#settings/account">Account &amp; plan</a>
+          <a href="/docs">Help &amp; docs</a>
+          <a href="#" data-consent>Analytics</a>
+          <button type="button" data-signout>Sign out</button>
         </div>
-      </fieldset>
-      <div class="actions"><button class="btn-primary" id="m-go">Make</button><span class="status" id="m-status" role="status"></span></div>
-      <div class="actions" id="m-send" hidden></div>
-    </form>
-    <p class="err" id="m-err" role="alert"></p>
-    <h2>Documents</h2>
-    <div class="scroll">
-      <table class="cardrows">
-        <thead><tr><th>Made</th><th>Client</th><th>Dates</th><th>Files</th><th>Emailed to you</th><th><span class="trap">Actions</span></th></tr></thead>
-        <tbody id="d-rows"></tbody>
-      </table>
-    </div>
-  </section>
+      </details>
+    </header>
+    <main id="main" class="content" tabindex="-1">
 
-  <section role="tabpanel" id="numbers" aria-labelledby="tab-numbers" hidden>
-    <h2>This billing cycle</h2>
-    <div id="n-cycle" class="cards"></div>
-    <h2>Over time</h2>
-    <form class="bar" id="n-filter">
+<!-- Free account: its home -->
+<section data-view="home" hidden>
+  <div class="phead"><div><h1>Your account</h1><p data-email></p></div></div>
+  <div class="split even">
+    <div class="card">
+      <p class="eyebrow">Workstub Professional</p>
+      <h2>Your paperwork, done for you.</h2>
+      <p class="muted">Timesheets, work reports and invoices with a proof, emailed to you each billing cycle, and this app.</p>
+      <div class="acts"><button type="button" class="btn-primary" data-plan="pro" data-track="trial_click"><span>Get Professional · <span data-price="19" data-currency="USD">US$19</span>/month</span></button></div>
+      <p class="small muted" style="margin:10px 0 0">Charged when you start. Cancel anytime.</p>
+    </div>
+    <div class="card">
+      <h2>Connect a computer</h2>
+      <p class="muted">Ask your agent:</p>
+      <div class="cmd"><code>Sign Workstub in on this computer.</code><button class="copy" type="button" aria-label="Copy"><svg class="i cp" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
+      <p class="small muted" style="margin:0">Not installed yet? <a href="/docs#install">Install the plugin</a>.</p>
+    </div>
+  </div>
+  <div class="box">
+    <div class="box-head"><div><h2>Preview your documents</h2><p class="small muted">Marked PREVIEW. No proof or invoice number.</p></div></div>
+    <form class="sec" id="p-form">
+      <div class="filters">
+        <div><label for="p-client">Client</label><select id="p-client" data-clients required></select></div>
+        <div><label for="p-from">From</label><input type="date" id="p-from" required></div>
+        <div><label for="p-to">To</label><input type="date" id="p-to" required></div>
+        <div><button class="btn" id="p-go">Download previews</button></div>
+      </div>
+      <p class="muted" id="p-none" hidden style="margin:12px 0 0">No clients yet. Ask your agent who a session was for.</p>
+      <p class="status" id="p-status" role="status" style="margin:12px 0 0"></p>
+      <p class="err" id="p-err" role="alert" style="margin:12px 0 0"></p>
+    </form>
+  </div>
+</section>
+
+<!-- Overview -->
+<section data-view="overview" hidden>
+  <div class="phead"><div><h1>Overview</h1><p>Current billing cycles</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
+  <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><p class="muted">Install the plugin, sign your computer in, and work in Claude Code or Codex. Your sessions show up here.</p><div class="acts"><a class="btn" href="/docs#install">Install the plugin</a></div></div></div>
+  <div class="kpis" id="kpis" aria-label="This billing cycle" hidden></div>
+  <p class="err" id="o-err" role="alert"></p>
+  <div class="split" id="o-split" hidden>
+    <div>
+      <div class="shead"><h2>Ready to bill</h2><a href="#clients" class="small arrow">All clients</a></div>
+      <div class="box"><table class="rows-t ready"><thead><tr><th>Client</th><th>Cycle</th><th class="n">Billable</th><th class="n">Unbilled</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="ready"></tbody></table></div>
+    </div>
+    <div>
+      <div class="shead"><h2>Recent documents</h2><a href="#documents" class="small arrow">View all</a></div>
+      <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+    </div>
+  </div>
+  <section id="analysis" aria-labelledby="an-h">
+    <div class="shead" style="margin:8px 0 0"><h2 id="an-h">Analysis</h2></div>
+    <form class="filters" id="n-filter">
       <div><label for="n-from">From</label><input type="date" id="n-from" required></div>
       <div><label for="n-to">To</label><input type="date" id="n-to" required></div>
       <div><label for="n-client">Client</label><select id="n-client" data-clients="any"></select></div>
     </form>
     <p class="err" id="n-err" role="alert"></p>
+    <h3>This billing cycle</h3>
+    <div id="n-cycle" class="cards"></div>
+    <h3>Over time</h3>
     <div id="n-overall"></div>
-    <h2>By client</h2>
+    <h3>By client</h3>
     <div id="n-clients"></div>
   </section>
+</section>
 
-  <section role="tabpanel" id="settings" aria-labelledby="tab-settings" hidden>
-    <h2>Your business</h2>
-    <form id="s-biz">
-      <div class="grid">
-        <div><label for="s-name">Name</label><input id="s-name" name="name" maxlength="120"></div>
-        <div><label for="s-email">Email</label><input type="email" id="s-email" name="email" maxlength="200"></div>
-        <div><label for="s-phone">Phone</label><input type="tel" id="s-phone" name="phone" maxlength="60"></div>
-        <div class="wide"><label for="s-address">Address</label><textarea id="s-address" name="address" rows="3" maxlength="400"></textarea></div>
-        <div><label for="s-currency">Currency</label><input id="s-currency" name="currency" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="CAD"></div>
-        <div><label for="s-terms">Payment terms (days)</label><input type="number" id="s-terms" name="paymentTermsDays" min="0" max="365" step="1"></div>
-        <div><label for="s-locale">Locale</label><select id="s-locale" name="locale"></select></div>
+<!-- Work log -->
+<section data-view="work" hidden>
+  <div class="phead"><div><h1>Work log</h1><p>Recorded time, and what you bill.</p></div><div class="acts"><a class="btn" href="#make" id="w-make">Create documents</a><button type="button" class="btn-primary" id="w-add-open">Add work</button></div></div>
+  <form class="filters" id="w-filter">
+    <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
+    <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
+    <div><label for="w-client">Client</label><select id="w-client" data-clients="all"></select></div>
+    <div><label for="w-status">Status</label><select id="w-status"><option value="">All entries</option><option value="billable">Billed</option><option value="off">Not billed</option></select></div>
+  </form>
+  <p class="small muted" id="w-sum" role="status"></p>
+  <p class="err" id="w-err" role="alert"></p>
+  <div class="box" id="w-resend-box" hidden><div class="sec acts" id="w-resend"></div></div>
+  <div class="box" id="w-add-box" hidden>
+    <div class="box-head"><h2>Add work</h2></div>
+    <form class="sec" id="w-add">
+      <div class="fields">
+        <div><label for="a-client">Client</label><select id="a-client" data-clients required></select></div>
+        <div class="fields" style="gap:0 12px"><div><label for="a-date">Date</label><input type="date" id="a-date" required></div><div><label for="a-hours">Hours</label><input type="number" id="a-hours" min="0" max="24" step="0.25" required></div></div>
+        <div class="wide"><label for="a-desc">Description</label><input id="a-desc" maxlength="2000"></div>
       </div>
-      <fieldset><legend>Tax registrations</legend><div class="rows" data-rows="taxIds"></div></fieldset>
-      <fieldset><legend>Taxes</legend><div class="rows" data-rows="taxes"></div></fieldset>
-      <div class="grid"><div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div></div>
-      <fieldset><legend>Amounts</legend>
-        <label><input type="checkbox" id="s-hide" name="hideAmounts"> Hide amounts</label>
-        <p class="small muted">Money shows as •••• at the top of the app, in your agent's earnings and in the status line, for when others can see your screen.</p>
-      </fieldset>
-      <fieldset><legend>Chats</legend>
-        <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
-        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them in Chat backups below, or on your <a href="/account">account page</a>, with or without a plan.</p>
-      </fieldset>
-      <div class="actions"><button class="btn-primary">Save</button><span class="status" role="status"></span></div>
-      <p class="err" role="alert"></p>
+      <div class="acts" style="margin-top:14px"><button class="btn-primary">Add</button><button type="button" id="w-add-cancel">Cancel</button></div>
     </form>
+  </div>
+  <div class="box" id="w-ask" hidden>
+    <div class="box-head"><div><h2>Who is this for?</h2><p class="small muted">Later sessions in the same folder follow your choice.</p></div></div>
+    <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-ask-rows"></tbody></table>
+  </div>
+  <div class="box" id="w-list">
+    <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th class="n">Billed</th><th>Source</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-rows"></tbody></table>
+  </div>
+  <div class="empty" id="w-none" hidden><b>No work in these dates.</b><p class="muted">Change the dates, or add work by hand.</p></div>
+</section>
 
-    <h2>Chat backups</h2>
-    <div id="s-chats"></div>
+<!-- One entry -->
+<section data-view="entry" hidden>
+  <div class="phead"><div><h1>Edit work</h1><p id="e-sub"></p></div><a class="btn" href="#work">Back to work log</a></div>
+  <p class="err" id="e-missing" hidden>This entry isn't in the dates the work log shows. <a href="#work">Back to work log</a></p>
+  <form class="box" id="e-form" style="max-width:760px" novalidate>
+    <div class="sec">
+      <h2>Recorded</h2>
+      <dl class="facts" id="e-facts"></dl>
+    </div>
+    <div class="sec">
+      <h2>Billed</h2>
+      <div class="fields">
+        <div><label for="e-client">Client</label><div id="e-client-box"></div></div>
+        <div id="e-hours-box"><label for="e-hours">Billed hours</label><div class="with-reset"><input type="number" id="e-hours" min="0" max="24" step="0.25"><button type="button" class="reset" id="e-hours-reset" hidden>Back to recorded hours</button></div></div>
+        <div class="wide" id="e-desc-box"><label for="e-desc">Description</label><textarea id="e-desc" rows="3" maxlength="2000"></textarea><button type="button" class="reset" id="e-desc-reset" hidden>Back to recorded description</button></div>
+        <div class="wide"><label><input type="checkbox" id="e-billable"> Billable</label></div>
+      </div>
+    </div>
+    <div class="box-foot" style="justify-content:space-between">
+      <div class="acts"><button type="button" class="btn-danger" id="e-delete" hidden>Delete</button><button type="button" id="e-chat" hidden>Delete chat backup</button></div>
+      <div class="acts"><a class="btn" href="#work">Cancel</a><button class="btn-primary" id="e-save">Save</button></div>
+    </div>
+    <p class="err" id="e-err" role="alert" style="margin:0;padding:0 22px 14px"></p>
+  </form>
+</section>
 
-    <h2>Recovery code</h2>
-    <div id="s-recovery">
-      <p class="small muted">Your record key's recovery code is kept only on your computers; Workstub never has it. Ask your agent on a computer that syncs to show it (the plugin runs <code>workstub key</code>). Lost it, with no computer still syncing? <code>workstub key --new</code>, run the same way, starts over with a new key; backups made with the old one are deleted.</p>
+<!-- Documents: what was made -->
+<section data-view="documents" hidden>
+  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only. Forward them to your client.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
+  <form class="filters" id="d-filter">
+    <div><label for="d-client">Client</label><select id="d-client" data-clients="any"></select></div>
+    <div><label for="d-sent">Email</label><select id="d-sent"><option value="">All</option><option value="sent">Emailed</option><option value="scheduled">Scheduled</option><option value="none">Not emailed</option></select></div>
+  </form>
+  <p class="status" id="d-status" role="status"></p>
+  <p class="err" id="d-err" role="alert"></p>
+  <div class="box"><table class="rows-t"><thead><tr><th>Client and dates</th><th>Invoice</th><th class="n">Total</th><th>Made</th><th>Email</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="d-rows"></tbody></table></div>
+  <div class="empty" id="d-none" hidden><b>No documents yet.</b></div>
+  <div class="box"><div class="box-head"><div><h2>Scheduled delivery</h2><p class="small muted">All three documents, emailed to you each billing cycle.</p></div></div><ul class="list" id="d-sched"></ul></div>
+</section>
+
+<!-- Make documents -->
+<section data-view="make" hidden>
+  <div class="phead"><div><h1>Create documents</h1><p id="m-sub"></p></div><a class="btn" href="#documents">Document history</a></div>
+  <div class="make">
+    <div>
+      <div class="box">
+        <div class="box-head"><h2>1. Work</h2></div>
+        <form class="sec" id="m-range">
+          <div class="filters">
+            <div><label for="m-client">Client</label><select id="m-client" data-clients required></select></div>
+            <div><label for="m-from">From</label><input type="date" id="m-from" required></div>
+            <div><label for="m-to">To</label><input type="date" id="m-to" required></div>
+          </div>
+        </form>
+        <table class="rows-t"><thead><tr><th><span class="vh">Include</span></th><th>Date</th><th>Work</th><th class="n">Billed</th></tr></thead><tbody id="m-rows"></tbody></table>
+        <p class="muted sec" id="m-none" hidden>No work in these dates.</p>
+      </div>
+      <form class="box" id="m-make">
+        <div class="sec">
+          <h2>2. Documents</h2>
+          <div class="checks">
+            <label><input type="checkbox" name="doc" value="timesheet" checked> Timesheet</label>
+            <label><input type="checkbox" name="doc" value="report" checked> Work report</label>
+            <label><input type="checkbox" name="doc" value="invoice" checked> Invoice</label>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="acts"><button class="btn-primary" id="m-go">Make</button><span id="m-send" hidden></span></div>
+          <p class="status" id="m-status" role="status" style="margin:10px 0 0"></p>
+          <p class="err" id="m-err" role="alert" style="margin:10px 0 0"></p>
+        </div>
+      </form>
+    </div>
+    <div>
+      <div class="shead"><h2>Preview</h2></div>
+      <div class="paper" id="m-paper">
+        <div class="top"><h3>Invoice</h3><span>PREVIEW</span></div>
+        <p id="m-who" style="margin:0 0 10px"></p>
+        <table class="lines"><thead><tr><th>Work</th><th>Hours</th></tr></thead><tbody id="m-lines"></tbody></table>
+        <table><tbody id="m-totals"></tbody></table>
+        <div class="total" id="m-total" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Clients -->
+<section data-view="clients" hidden>
+  <div class="phead"><div><h1>Clients</h1><p>Rates, billing cycles and what goes on their documents.</p></div></div>
+  <div class="box">
+    <div class="box-head">
+      <form class="acts" id="s-add" style="flex:1 1 auto"><label for="c-new" class="vh">New client</label><input id="c-new" maxlength="80" required placeholder="New client" style="max-width:280px"><button>Add client</button></form>
+    </div>
+    <table class="rows-t"><thead><tr><th>Client</th><th class="n">Rate</th><th>Billing cycle</th><th>Email</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="c-rows"></tbody></table>
+    <p class="muted sec" id="c-none" hidden>No clients yet.</p>
+  </div>
+  <p class="err" id="c-err" role="alert"></p>
+</section>
+
+<!-- One client -->
+<section data-view="client" hidden>
+  <div class="phead"><div><h1 id="cl-name"></h1><p>Client settings</p></div><div class="acts"><a class="btn" id="cl-work" href="#work">Work log</a><a class="btn" href="#clients">All clients</a></div></div>
+  <div id="cl-form" style="max-width:860px"></div>
+</section>
+
+<!-- Settings -->
+<section data-view="settings" hidden>
+  <div class="phead"><div><h1>Settings</h1></div></div>
+  <p class="err" id="err" role="alert"></p>
+  <div class="setlayout">
+    <nav class="setnav" aria-label="Settings">
+      <a href="#settings/business" data-set="business" data-pro>Business</a>
+      <a href="#settings/account" data-set="account">Account &amp; plan</a>
+      <a href="#settings/connections" data-set="connections">Connections</a>
+      <a href="#settings/data" data-set="data">Data &amp; privacy</a>
+      <a href="#settings/preferences" data-set="preferences" data-pro>Preferences</a>
+    </nav>
+
+    <div class="setpanel" data-set-panel="business" hidden>
+      <h2>Business</h2>
+      <form class="box" id="s-biz">
+        <div class="sec">
+          <h2>Business details</h2>
+          <p class="small muted">On your invoices and reports.</p>
+          <div class="fields">
+            <div><label for="s-name">Name</label><input id="s-name" name="name" maxlength="120"></div>
+            <div><label for="s-email">Email</label><input type="email" id="s-email" name="email" maxlength="200"></div>
+            <div><label for="s-phone">Phone</label><input type="tel" id="s-phone" name="phone" maxlength="60"></div>
+            <div><label for="s-currency">Currency</label><input id="s-currency" name="currency" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="CAD"></div>
+            <div class="wide"><label for="s-address">Address</label><textarea id="s-address" name="address" rows="3" maxlength="400"></textarea></div>
+          </div>
+        </div>
+        <div class="sec">
+          <h2>Invoice defaults</h2>
+          <div class="fields">
+            <div><label for="s-terms">Payment terms (days)</label><input type="number" id="s-terms" name="paymentTermsDays" min="0" max="365" step="1"></div>
+            <div><label for="s-locale">Document language</label><select id="s-locale" name="locale"></select></div>
+            <div class="wide"><label for="s-notes">Invoice notes</label><textarea id="s-notes" name="notes" rows="3" maxlength="1000"></textarea></div>
+          </div>
+          <fieldset><legend>Tax registrations</legend><div class="rowsel" data-rows="taxIds"></div></fieldset>
+          <fieldset><legend>Taxes</legend><div class="rowsel" data-rows="taxes"></div></fieldset>
+        </div>
+        <div class="box-foot"><span class="status" role="status"></span><p class="err" role="alert" style="margin:0"></p><button class="btn-primary">Save</button></div>
+      </form>
     </div>
 
-    <h2>Clients</h2>
-    <div id="s-clients"></div>
-    <form class="bar" id="s-add">
-      <div><label for="c-new">New client</label><input id="c-new" maxlength="80" required></div>
-      <button>Add</button>
-    </form>
-    <p class="err" id="c-err" role="alert"></p>
-  </section>
-</div>
-</main>
-<footer class="site-f"><div class="wrap">
-  <div><a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a><p>Timesheets and invoices from your coding sessions. Open source (MIT), published by Bureaucrat Inc.</p></div>
-  <nav aria-label="Site">
-    <div><b>Product</b><a href="/docs">Documentation</a><a href="/#pricing">Pricing</a><a href="/app">App</a><a href="/verify">Verify a document</a></div>
-    <div><b>Open source</b><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a></div>
-    <div><b>Company</b><a href="/account">Account</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></div>
+    <div class="setpanel" data-set-panel="preferences" hidden>
+      <h2>Preferences</h2>
+      <form class="box" id="s-prefs">
+        <div class="sec">
+          <label><input type="checkbox" id="s-hide" name="hideAmounts"> Hide amounts</label>
+          <p class="hint">Money shows as •••• in this app, your agent's earnings and the status line.</p>
+        </div>
+        <div class="box-foot"><span class="status" role="status"></span><p class="err" role="alert" style="margin:0"></p><button class="btn-primary">Save</button></div>
+      </form>
+    </div>
+
+    <div class="setpanel" data-set-panel="account" hidden>
+      <h2>Account &amp; plan</h2>
+      <div class="box">
+        <div class="sec"><h2>Signed in as</h2><p class="muted" id="who" style="margin:0"></p></div>
+        <div class="sec" id="s-plan">
+          <div class="planrow"><div><h2 id="plan-title"></h2><p id="plan-text"></p></div><span class="badge good" id="plan-badge" hidden>Active</span></div>
+          <div id="buy" hidden>
+            <button type="button" class="btn-primary" data-plan="pro" data-track="trial_click">Start Workstub Professional</button>
+            <p class="small muted"><span data-price="19" data-currency="USD">US$19</span> a month, charged when you start. Cancel anytime; your records stay yours.</p>
+          </div>
+          <div class="acts" style="margin-top:14px"><button type="button" id="manage" hidden>Manage or cancel</button></div>
+        </div>
+        <div class="sec">
+          <h2>Sign-in</h2>
+          <div class="acts"><button type="button" id="out" data-signout>Sign out</button><button type="button" id="out-all">Sign out everywhere</button></div>
+          <p class="small muted" id="out-all-note" style="margin:10px 0 0">Every browser, computer and app must sign in again. API keys keep working.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="setpanel" data-set-panel="connections" hidden>
+      <h2>Connections</h2>
+      <div class="box">
+        <div class="box-head"><div><h2>Connected apps</h2><p class="small muted">Apps signed in to your account. The address is where each sent you back.</p></div></div>
+        <ul class="list" id="conn-list"></ul>
+      </div>
+      <div class="box" id="keys">
+        <div class="box-head"><div><h2>API keys</h2><p class="small muted">For scripts.</p></div></div>
+        <form class="sec acts" id="key-new"><label for="key-name" class="vh">Name</label><input id="key-name" maxlength="60" placeholder="Name, like Script" style="flex:1 1 200px;max-width:320px"><button>Make a key</button></form>
+        <div class="sec" id="key-made" hidden>
+          <div class="cmd"><code id="key-value"></code><button class="copy" type="button" aria-label="Copy the key"><svg class="i cp" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
+          <div class="acts"><span class="small muted" style="flex:1 1 16em">Copy it now; it won't be shown again.</span><button type="button" class="btn-sm" id="key-done">Done</button></div>
+        </div>
+        <ul class="list" id="key-list" style="border-top:1px solid var(--line)"></ul>
+      </div>
+      <p class="small muted" style="margin:0">To sync a computer, ask your agent to sign it in to Workstub.</p>
+    </div>
+
+    <div class="setpanel" data-set-panel="data" hidden>
+      <h2>Data &amp; privacy</h2>
+      <div class="box">
+        <div class="sec"><h2>Your data</h2><p class="small muted">Everything your account holds, as JSON.</p><button type="button" id="export">Download your data</button></div>
+        <div class="sec" id="s-chatsec">
+          <h2>Chat backups</h2>
+          <form id="s-keep" data-pro>
+            <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
+            <p class="hint">Encrypted on your computer; only you can read it. Off stops new ones; delete them below.</p>
+            <div class="acts" style="margin:10px 0 14px"><button class="btn-sm">Save</button><span class="status" role="status"></span><p class="err" role="alert" style="margin:0"></p></div>
+          </form>
+          <div id="chat-list"></div>
+        </div>
+        <div class="sec" id="s-recovery"><h2>Recovery code</h2><p class="small muted">Your record key's recovery code is kept only on your computers; Workstub never has it. Ask your agent on a computer that syncs to show it (the plugin runs <code>workstub key</code>). Lost it, with no computer still syncing? <code>workstub key --new</code>, run the same way, starts over with a new key; backups made with the old one are deleted.</p></div>
+        <div class="sec">
+          <h2>Delete account</h2>
+          <p class="small muted">Cancels Workstub Professional and deletes everything your account holds.</p>
+          <button type="button" class="btn-danger" id="del">Delete account</button>
+          <form id="del-form" hidden>
+            <p>This cancels Workstub Professional if you have it and deletes everything we hold for your account, now. It can't be undone.</p>
+            <label for="del-email">Type your email to confirm</label>
+            <input id="del-email" type="email" autocomplete="off" required>
+            <button type="submit" class="btn-danger">Delete everything</button>
+            <p class="err" id="del-err" role="alert"></p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+    </main>
+  </div>
+  <nav class="tabbar" aria-label="Workspace, short">
+    <a href="#overview" data-route="overview" data-pro data-icon="overview">Overview</a>
+    <a href="#home" data-route="home" data-free data-icon="home">Home</a>
+    <a href="#work" data-route="work" data-pro data-icon="work">Work</a>
+    <a href="#documents" data-route="documents" data-pro data-icon="documents">Documents</a>
+    <a href="#clients" data-route="clients" data-pro data-icon="clients">Clients</a>
+    <a href="#settings" data-route="settings" data-icon="settings">Settings</a>
+    <a href="/docs" data-free data-icon="help">Help</a>
   </nav>
-</div></footer>
+</div>
+<script src="/site.js" defer></script>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

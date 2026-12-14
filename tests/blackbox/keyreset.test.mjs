@@ -166,7 +166,7 @@ test("the hosted app can't show the recovery code: it says where it is and how t
   const p = await page();
   await p.goto(server.url + "/account");
   await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
-  await p.goto(server.url + "/app#settings");
+  await p.goto(server.url + "/app#settings/data");
   const box = p.locator("#s-recovery");
   await box.waitFor();
   assert.match(await box.textContent(), /workstub key/);

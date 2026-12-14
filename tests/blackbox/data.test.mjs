@@ -104,7 +104,10 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   await p.waitForSelector("#code:visible");
   await p.fill("#code", (await (await server.fake("/fake/mail?to=" + email)).json()).code);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
+  await p.waitForURL(/\/app$/);
+  await p.goto(server.url + "/app#settings/account");
   await p.waitForSelector("#plan-title:has-text('Professional')");
+  await p.locator(".setnav").getByRole("link", { name: /Data/ }).click();
 
   const download = p.waitForEvent("download");
   await p.getByRole("button", { name: "Download your data" }).click();
@@ -118,7 +121,7 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   assert.match(await p.textContent("#del-form"), /cancels Workstub Professional.*can't be undone/s);
   await p.fill("#del-email", "RUI@example.co");
   await p.getByRole("button", { name: "Delete everything" }).click();
-  await p.waitForSelector("#err:has-text('Type your email')");
+  await p.waitForSelector("#del-err:has-text('Type your email')");
   assert.notDeepEqual(await heldFor(email, h), nothing, "nothing deleted on a wrong email");
   await p.fill("#del-email", " RUI@example.com ");
   await p.getByRole("button", { name: "Delete everything" }).click();

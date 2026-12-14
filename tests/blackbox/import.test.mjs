@@ -232,18 +232,18 @@ test("the app shows imported work as imported", async () => {
   try {
     await p.goto(server.url + "/account");
     await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
-    await p.goto(server.url + "/app");
+    await p.goto(server.url + "/app#work");
     // Both unassigned: they wait in "who is this for" first.
     await p.locator("#w-ask-rows tr").nth(1).waitFor();
-    const tags = () => p.locator("#w-ask-rows tr, #w-rows tr").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".desc .tag")].map((t) => t.textContent).join("|")));
+    const tags = () => p.locator("#w-ask-rows tr, #w-rows tr").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".tags .badge")].map((t) => t.textContent).join("|")));
     assert.deepEqual((await tags()).sort(), ["", "imported"]);
     // Assigned, it stays marked.
     assert.equal(u.ws("assign", "claude-code-app-1", "Acme").code, 0);
     assert.equal(u.ws("sync").code, 0);
     await p.reload();
     await p.locator("#w-rows tr").first().waitFor();
-    assert.ok((await p.locator("#w-rows tr .desc .tag").allTextContents()).includes("imported"));
-    assert.deepEqual(await p.locator("#w-ask-rows tr .desc .tag").allTextContents(), [], "the live session isn't marked");
+    assert.ok((await p.locator("#w-rows tr .c-src").allTextContents()).includes("Imported"));
+    assert.deepEqual(await p.locator("#w-ask-rows tr .tags .badge").allTextContents(), [], "the live session isn't marked");
     assert.deepEqual(p.errors, []);
   } finally { await p.close(); }
 });

@@ -4,11 +4,12 @@
 // aria-label, a native tooltip on each mark, and a table under "Table". Colours come from CSS
 // variables (app.html), so the charts follow the page's light or dark colours.
 const SVG = "http://www.w3.org/2000/svg";
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset || {}); e.append(...kids.filter((k) => k != null)); return e; };
 const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids.filter((k) => k != null)); return e; };
 const title = (text) => svgEl("title", {}, text);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const HEAD = ["Client", "Billed", "Recorded", "Earned", "Per recorded hour"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dayLabel = (d) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
 const monthLabel = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]}${m.slice(5, 7) === "01" ? ` ${m.slice(0, 4)}` : ""}`;
@@ -114,6 +115,7 @@ export function overall(box, clientsBox, data, width) {
   });
   const rows = data.clients.map((c) => [c.client, h(c.hours), h(c.recorded), data.hidden ? "••••" : c.amount == null ? "—" : money(c.amount, c.currency), data.hidden ? "••••" : c.effectiveRate == null ? "—" : money(c.effectiveRate, c.currency)]);
   clientsBox.replaceChildren(...groups,
-    el("div", { className: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Client", "Billed", "Recorded", "Earned", "Per recorded hour"].map((t, i) => el("th", { className: i ? "n" : "", textContent: t })))),
-      el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((t, i) => el("td", { className: i ? "n" : "", textContent: t }))))))));
+    // One block per client on a phone (table.rows-t in site.css), each number named.
+    el("div", { className: "box" }, el("table", { className: "rows-t" }, el("thead", {}, el("tr", {}, ...HEAD.map((t, i) => el("th", { className: i ? "n" : "", textContent: t })))),
+      el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((t, i) => i ? el("td", { className: "n", textContent: t, dataset: { label: HEAD[i] } }) : el("td", { className: "c-first c-wide" }, el("b", { textContent: t })))))))));
 }

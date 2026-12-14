@@ -1,0 +1,42 @@
+// Form pieces shared by Settings and Clients: lists of small records edited as rows of inputs
+// (tax registrations, taxes), and the documents' locales.
+import { el } from "/ws/core.js";
+
+const SHAPES = {
+  taxIds: [["name", "Name", "text"], ["number", "Number", "text"]],
+  taxes: [["name", "Name", "text"], ["rate", "Rate %", "number"], ["number", "Number", "text"]],
+};
+export function rows(box, shape, list = []) {
+  box.replaceChildren();
+  const add = (item = {}) => {
+    const row = el("div", { className: "row" }, ...SHAPES[shape].map(([k, label, type]) => {
+      const i = el("input", { type, name: k, placeholder: label, value: item[k] ?? "" });
+      if (type === "number") Object.assign(i, { min: 0, max: 100, step: "any" });
+      i.setAttribute("aria-label", label);
+      return i;
+    }));
+    const rm = el("button", { type: "button", className: "del", textContent: "Remove" });
+    rm.addEventListener("click", () => row.remove());
+    row.append(rm);
+    plus.before(row);
+  };
+  const plus = el("button", { type: "button", className: "btn-sm", textContent: shape === "taxes" ? "Add a tax" : "Add a registration" });
+  plus.style.justifySelf = "start";
+  plus.addEventListener("click", () => add());
+  box.append(plus);
+  list.forEach(add);
+}
+export const readRows = (box, shape) => [...box.querySelectorAll(".row")].map((r) => Object.fromEntries(SHAPES[shape].map(([k, , type]) => {
+  const v = r.querySelector(`[name=${k}]`).value.trim();
+  return [k, type === "number" ? Number(v) : v || undefined];
+}))).filter((x) => x.name);
+
+// Locales for documents: the language (English, French or Spanish) and how dates, numbers and
+// money are written. "" is the default: yours for a client, en-CA for your settings.
+const LOCALES = ["en-CA", "en-US", "en-GB", "fr-CA", "fr-FR", "es-ES", "es-MX"];
+export const localeName = (l) => new Intl.DisplayNames(["en"], { type: "language" }).of(l);
+export function localeOptions(sel, current, blank) {
+  const list = current && !LOCALES.includes(current) ? [...LOCALES, current] : LOCALES;
+  sel.replaceChildren(el("option", { value: "", textContent: blank }), ...list.map((l) => el("option", { value: l, textContent: localeName(l), selected: l === current })));
+  return sel;
+}

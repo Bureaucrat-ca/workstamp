@@ -55,9 +55,10 @@ test("the account page signs in with Google's button and goes on to start Profes
   assert.ok(await top(button) < await top(p.locator("#email")), "Google's button is above the email form");
   await p.getByText("or", { exact: true }).waitFor();
   await button.click();
-  await p.waitForSelector("text=Signed in as ada@example.com");
-  await p.click("[data-plan=pro]");
-  await p.waitForURL(/\/account\?paid=1/);
+  await p.waitForURL(/\/app$/);
+  await p.waitForFunction(() => [...document.querySelectorAll("[data-email]")].some((e) => e.textContent === "ada@example.com"));
+  await p.click("[data-view=home] [data-plan=pro]");
+  await p.waitForURL(/\/app#settings\/account$/);
   await p.waitForSelector("#plan-title:has-text('Professional')");
   assert.deepEqual(p.errors, []);
   await p.close();

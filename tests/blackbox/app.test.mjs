@@ -1,6 +1,6 @@
 // The app at workstub.dev/app (Professional), driven in a real browser on a signed-in account
-// with this computer's work synced: change recorded work, add work by hand, choose what goes on
-// an invoice and download it, change your business details.
+// with this computer's work synced: change recorded work on its own screen, add work by hand,
+// choose what goes on an invoice and download it, change your business details.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,111 +33,131 @@ after(async () => { server.stop(); await closeBrowser(); });
 async function page(opts) {
   const p = await newPage(opts);
   await p.goto(server.url + "/account");
-  await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, sessionOf(u));
   return p;
 }
 
 const saved = (p, method) => p.waitForResponse((r) => r.url().includes("/v1/") && r.request().method() === method);
+const workShown = (p) => p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
 
-test("work: change a description and billed hours, they stay after reload; add work by hand", async () => {
+test("work: change a description and billed hours on the entry's screen, they stay after reload; add work by hand", async () => {
   const p = await page();
-  await p.goto(url);
+  await p.goto(url + "#work");
   const first = p.locator("#w-rows tr").first();
   await first.waitFor();
   assert.equal(await p.locator("#w-rows tr").count(), 2);
-  assert.equal(await first.locator("td").nth(3).textContent(), "0:50");
+  assert.equal(await first.locator("td.c-rec").textContent(), "0h 50m");
 
-  let r = saved(p, "PATCH");
-  await first.getByLabel(/^Description/).fill("Fixed the cart total");
-  await first.getByLabel(/^Description/).press("Tab");
+  await first.getByRole("link", { name: /^Edit/ }).click();
+  await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
+  await p.fill("#e-desc", "Fixed the cart total");
+  await p.fill("#e-hours", "1.25");
+  const r = saved(p, "PATCH");
+  await p.click("#e-save");
   await r;
-  r = saved(p, "PATCH");
-  await p.locator("#w-rows tr").first().getByLabel(/^Billed hours/).fill("1.25");
-  await p.locator("#w-rows tr").first().getByLabel(/^Billed hours/).press("Tab");
-  await r;
+  await workShown(p);
 
   await p.reload();
   const row = p.locator("#w-rows tr").first();
   await row.waitFor();
-  assert.equal(await row.getByLabel(/^Description/).inputValue(), "Fixed the cart total");
-  assert.equal(await row.getByLabel(/^Billed hours/).inputValue(), "1.25");
-  assert.equal(await row.locator(".edited").count(), 2, "both changes are marked");
-  assert.equal(await row.getByRole("button", { name: /^Delete/ }).count(), 0, "recorded work can't be deleted");
+  assert.equal(await row.locator(".desc").textContent(), "Fixed the cart total");
+  assert.equal(await row.locator("td.c-billed").textContent(), "1.25 h");
+  assert.equal(await row.locator(".c-src").textContent(), "Edited", "the change is marked");
+  await row.getByRole("link", { name: /^Edit/ }).click();
+  await p.locator("#e-hours-reset").waitFor();
+  assert.equal(await p.isVisible("#e-delete"), false, "recorded work can't be deleted");
 
-  // Back to the recorded hours, then add an hour by hand.
-  r = saved(p, "PATCH");
-  await row.getByRole("button", { name: "Back to recorded hours" }).click();
-  await r;
-  assert.equal(await p.locator("#w-rows tr").first().getByLabel(/^Billed hours/).inputValue(), "0.75");
+  // Back to the recorded hours, then add half an hour by hand.
+  const back = saved(p, "PATCH");
+  await p.getByRole("button", { name: "Back to recorded hours" }).click();
+  await back;
+  await p.waitForFunction(() => document.querySelector("#e-hours").value === "0.75");
+  await p.goto(url + "#work");
+  await p.click("#w-add-open");
   await p.selectOption("#a-client", "Alderbrook");
   await p.fill("#a-hours", "0.5");
   await p.fill("#a-desc", "Call about the launch");
-  await p.getByRole("button", { name: "Add", exact: true }).click();
-  await p.waitForSelector("#w-rows :text('added by hand')");
+  await p.locator("#w-add").getByRole("button", { name: "Add", exact: true }).click();
+  await p.waitForSelector("#w-rows :text('Added by hand')");
   assert.equal(await p.locator("#w-rows tr").count(), 3);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("the top shows today and this cycle per client, follows changes, and leads to making documents", async () => {
+// Billable on or off for the first entry in Work, on its screen.
+async function billable(p, on) {
+  await p.goto(url + "#work");
+  await p.locator("#w-rows tr").first().getByRole("link", { name: /^Edit/ }).click();
+  await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
+  await p.setChecked("#e-billable", on);
+  const r = saved(p, "PATCH");
+  await p.click("#e-save");
+  await r;
+  await workShown(p);
+}
+
+test("the overview shows each client's cycle, follows changes, and leads to making documents", async () => {
   const p = await page();
   await p.goto(url);
-  const strip = p.locator("#earn .c", { hasText: "Alderbrook" });
-  await strip.waitFor();
-  assert.match(await strip.textContent(), /billable/);
-  assert.match(await strip.textContent(), /unbilled \(.*\d/);
-  const before = await strip.textContent();
-  await p.locator("#w-rows tr").first().waitFor();
-  const r = saved(p, "PATCH");
-  await p.locator("#w-rows tr").first().getByLabel(/^Billable/).uncheck();
-  await r;
-  await p.waitForFunction((b) => document.querySelector("#earn .c")?.textContent !== b, before);
-  await p.locator("#w-rows tr").first().getByLabel(/^Billable/).check();
-  await strip.getByRole("link", { name: "Make documents" }).click();
-  await p.waitForFunction(() => !document.querySelector("#make").hidden && document.querySelector("#m-client").value === "Alderbrook");
+  const row = p.locator("#ready tr", { hasText: "Alderbrook" });
+  await row.waitFor();
+  assert.match(await row.textContent(), /\d h/);
+  assert.match(await row.textContent(), /\$/, "unbilled, at the client's rate");
+  const before = await row.textContent();
+  await billable(p, false);
+  await p.goto(url + "#overview");
+  await p.waitForFunction((b) => { const r = [...document.querySelectorAll("#ready tr")].find((t) => t.textContent.includes("Alderbrook")); return r && r.textContent !== b; }, before);
+  await billable(p, true);
+  await p.goto(url + "#overview");
+  await row.getByRole("link", { name: "Make Alderbrook's documents" }).click();
+  await p.waitForFunction(() => !document.querySelector("[data-view=make]").hidden && document.querySelector("#m-client").value === "Alderbrook");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("make: leave an entry out, totals follow; the invoice downloads", async () => {
+test("make: leave an entry out, the total follows; the invoice downloads", async () => {
   const p = await page({ width: 390 });
-  await p.goto(url);
-  await p.click("#tab-make");
+  await p.goto(url + "#make");
   await p.waitForSelector("#m-totals tr");
-  const total = () => p.locator("#m-totals tr").last().locator("td").last().textContent();
+  await p.waitForFunction(() => document.querySelector("#m-total").textContent);
+  const total = () => p.textContent("#m-total");
   const before = await total();
   const r = saved(p, "POST");
   await p.locator("#m-rows input[type=checkbox]").first().uncheck();
   await r;
-  await p.waitForFunction((b) => document.querySelector("#m-totals tr:last-child td:last-child").textContent !== b, before);
+  await p.waitForFunction((b) => document.querySelector("#m-total").textContent !== b, before);
   assert.notEqual(await total(), before);
 
   await p.getByRole("checkbox", { name: "Timesheet" }).uncheck();
   await p.getByRole("checkbox", { name: "Work report" }).uncheck();
   const download = p.waitForEvent("download");
-  await p.getByRole("button", { name: "Make" }).click();
+  await p.getByRole("button", { name: "Make", exact: true }).click();
   const file = await download;
   assert.match(file.suggestedFilename(), /\.pdf$/);
-  await p.waitForSelector("#d-rows tr:has-text('Alderbrook')");
-  assert.match(await p.textContent("#d-rows tr"), /invoice-.*\.pdf/, "what was made is listed");
+  await p.waitForSelector("#m-status:has-text('invoice-')");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("settings: change the business name", async () => {
+test("settings: change the business name; keep each session's chat", async () => {
   const p = await page();
-  await p.goto(url);
-  await p.click("#tab-settings");
+  await p.goto(url + "#settings/business");
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Maya Lindqvist");
   await p.fill("#s-name", "Lindqvist Studio");
-  assert.equal(await p.getByRole("checkbox", { name: "Keep each session's chat" }).isChecked(), false, "off by default");
-  await p.getByRole("checkbox", { name: "Keep each session's chat" }).check();
-  await p.getByRole("button", { name: "Save" }).first().click();
+  await p.locator("#s-biz").getByRole("button", { name: "Save" }).click();
   await p.waitForSelector("#s-biz .status:has-text('Saved')");
+  await p.goto(url + "#settings/data");
+  const keep = p.getByRole("checkbox", { name: "Keep each session's chat" });
+  await keep.waitFor();
+  assert.equal(await keep.isChecked(), false, "off by default");
+  await keep.check();
+  await p.locator("#s-keep").getByRole("button", { name: "Save" }).click();
+  await p.waitForSelector("#s-keep .status:has-text('Saved')");
   await p.reload();
+  await p.waitForFunction(() => document.querySelector("#s-keepchats").checked);
+  await p.goto(url + "#settings/business");
   await p.waitForFunction(() => document.querySelector("#s-name").value === "Lindqvist Studio");
-  assert.equal(await p.getByRole("checkbox", { name: "Keep each session's chat" }).isChecked(), true);
   assert.equal(u.ws("sync").code, 0);
   const here = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "profile.json"), "utf8"));
   assert.deepEqual([here.from, here.keepChats], ["Lindqvist Studio", true], "the computer takes the settings on sync");
@@ -147,12 +167,12 @@ test("settings: change the business name", async () => {
 
 test("who is this for: unassigned work comes first; a new client is named there; any entry's client can change", async () => {
   const p = await page();
-  await p.goto(url);
+  await p.goto(url + "#work");
   const ask = p.locator("#w-ask-rows tr");
   await ask.first().waitFor();
   assert.equal(await ask.count(), 1, "only the session from a folder with no choice yet");
   assert.equal(await p.locator("#w-rows tr").count(), 3, "beta followed alpha automatically");
-  assert.equal(await p.locator("#w-rows .tag:text-is('auto')").count(), 1);
+  assert.equal(await p.locator("#w-rows .tags .badge:text-is('auto')").count(), 1);
 
   await ask.first().getByLabel(/^Who is this for/).selectOption({ label: "New client…" });
   await ask.first().getByLabel(/^New client,/).fill("Birchwood");
@@ -164,22 +184,24 @@ test("who is this for: unassigned work comes first; a new client is named there;
   assert.ok((await p.locator("#a-client option").allTextContents()).includes("Birchwood"), "the new client is everywhere");
 
   // Its entry's client can change again: not client work.
-  const row = p.locator("#w-rows tr", { has: p.locator("option:checked", { hasText: "Birchwood" }) });
+  await p.locator("#w-rows tr", { has: p.locator("small", { hasText: "Birchwood" }) }).getByRole("link", { name: /^Edit/ }).click();
+  await p.waitForFunction(() => document.querySelector("#e-client")?.value === "Birchwood");
+  await p.selectOption("#e-client", { label: "Not client work" });
   r = saved(p, "PATCH");
-  await row.getByLabel(/^Client,/).selectOption({ label: "Not client work" });
+  await p.click("#e-save");
   await r;
-  await p.waitForFunction(() => [...document.querySelectorAll("#w-rows select")].some((s) => s.selectedOptions[0]?.textContent === "Not client work"));
+  await workShown(p);
+  await p.waitForSelector("#w-rows small:text-is('Not client work')");
   assert.equal(u.ws("sync").code, 0);
   assert.equal(JSON.parse(u.ws("status", "--json").out).recording.unassigned, 0, "the choice came back to the computer");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
 
-test("settings on a phone: a client's delivery is one setting; the client's email is for the invoice only", async () => {
+test("a client on a phone: delivery is one setting; the client's email is for the invoice only", async () => {
   const p = await page({ width: 390 });
-  await p.goto(url + "#settings");
-  await p.locator("#s-clients summary", { hasText: "Alderbrook" }).click();
-  const form = p.locator("#s-clients details[open] form");
+  await p.goto(url + "#clients/Alderbrook");
+  const form = p.locator("#cl-form form");
   await form.getByLabel("Email (on the invoice)").waitFor();
   assert.equal(await p.getByText(/copy to the client|\bCc\b/).count(), 0, "nothing is sent to clients");
   assert.equal(await form.locator("select").count(), 2, "language and billing cycle, nothing per document");
@@ -191,8 +213,8 @@ test("settings on a phone: a client's delivery is one setting; the client's emai
   await form.locator(".status:has-text('Saved')").waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "fits 390 px");
   await p.reload();
-  await p.locator("#s-clients summary", { hasText: "Alderbrook" }).click();
-  const again = p.locator("#s-clients details[open] form");
+  const again = p.locator("#cl-form form");
+  await again.getByLabel("Billing cycle").waitFor();
   assert.equal(await again.getByLabel("Billing cycle").inputValue(), "week");
   assert.equal(await again.getByLabel("Send days early").inputValue(), "2");
   await again.getByLabel("Billing cycle").selectOption("month");
@@ -211,11 +233,11 @@ test("numbers: this cycle per client and the dates' work, drawn and as tables, b
   assert.match(await card.textContent(), /h\b/);
   assert.match(await card.textContent(), /\$/, "earnings so far, at the client's rate");
   assert.match(await card.textContent(), /By the end/i, "a projection to the cycle's end");
-  const charts = p.locator("#numbers svg[role=img]");
+  const charts = p.locator("#analysis svg[role=img]");
   assert.ok(await charts.count() >= 4, "per-day, per-month, by client and weekday charts");
   for (const svg of await charts.all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
-  assert.ok(await p.locator("#numbers svg rect title, #numbers svg path title").count() > 0, "every mark tells its value on hover");
-  assert.ok(await p.locator("#numbers details table").count() >= 4, "each chart can be read as a table");
+  assert.ok(await p.locator("#analysis svg rect title, #analysis svg path title").count() > 0, "every mark tells its value on hover");
+  assert.ok(await p.locator("#analysis details table").count() >= 4, "each chart can be read as a table");
   await p.selectOption("#n-client", "Alderbrook");
   await p.waitForFunction(() => !document.querySelector("#n-clients")?.textContent.includes("Birchwood"));
   await p.fill("#n-from", "2020-01-01");

@@ -1,0 +1,114 @@
+// Documents (Professional). History: what was made (GET /v1/documents), whether it was emailed to
+// you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
+// leave out, which documents, a preview of the invoice's lines and totals (POST /v1/documents,
+// preview: true), then Make (downloads them) and Email to me. Documents go to you only.
+import { $, el, call, me, enc, monthStart, monthEnd, clients, money, moneyCode, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
+
+const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
+export const cycleText = (c) => CYCLE[c.cycle || "month"];
+const cash = (n, cur) => (me.hide ? "••••" : n == null ? "—" : money(n, cur));
+
+// --- History ------------------------------------------------------------------------------------
+$("d-filter").addEventListener("change", showHistory);
+$("d-filter").addEventListener("submit", (e) => e.preventDefault());
+export async function showHistory() {
+  showErr($("d-err"));
+  let documents;
+  try { ({ documents } = await call("GET", "/v1/documents")); } catch (e) { return showErr($("d-err"), e); }
+  const client = $("d-client").value, sent = $("d-sent").value;
+  const list = documents.filter((d) => (!client || d.client === client) && (!sent || (sent === "none" ? !d.sent : sent === "scheduled" ? d.sent && d.scheduled : d.sent && !d.scheduled)));
+  $("d-rows").replaceChildren(...list.map((d) => el("tr", {},
+    el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
+    el("td", { className: "nw", textContent: d.number || "—", dataset: { label: "Invoice" } }),
+    el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : moneyCode(d.total, d.currency) }),
+    el("td", { className: "nw", textContent: day(d.made), title: d.made.slice(0, 10), dataset: { label: "Made" } }),
+    el("td", {}, d.sent ? el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }) : el("span", { className: "badge", textContent: "Not emailed" })),
+    el("td", { className: "c-act c-push" }, resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e))))));
+  $("d-rows").closest(".box").hidden = !list.length;
+  $("d-none").hidden = list.length > 0;
+  $("d-sched").replaceChildren(...(clients.length ? clients.map((c) => el("li", {},
+    el("span", {}, el("b", { textContent: c.name }), el("small", { textContent: c.cycle === "off" ? "No email" : `${cycleText(c)}${c.sendDaysBefore ? `, ${c.sendDaysBefore} ${c.sendDaysBefore === 1 ? "day" : "days"} early` : ", when the cycle ends"}` })),
+    el("a", { className: "btn btn-sm", href: `#clients/${enc(c.name)}`, textContent: "Change", ariaLabel: `Change ${c.name}'s delivery` }))) : [el("li", { className: "muted", textContent: "No clients yet." })]));
+}
+
+// --- Create -------------------------------------------------------------------------------------
+$("m-from").value = monthStart; $("m-to").value = monthEnd;
+const excluded = new Set();
+$("m-range").addEventListener("change", () => { excluded.clear(); loadMake(); });
+$("m-range").addEventListener("submit", (e) => e.preventDefault());
+const range = () => ({ client: $("m-client").value, from: $("m-from").value, to: $("m-to").value, exclude: [...excluded] });
+
+// Opens Create on a client's dates (Overview's Make, the work log's Create documents).
+export function setMake({ client, from, to }) {
+  if (client) $("m-client").value = client;
+  if (from) $("m-from").value = from;
+  if (to) $("m-to").value = to;
+  excluded.clear();
+}
+export const showMake = () => loadMake();
+
+async function loadMake() {
+  showErr($("m-err")); say($("m-status")); $("m-send").hidden = true;
+  const r = range();
+  $("m-sub").textContent = r.client;
+  if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); paper(null); return; }
+  try {
+    const { entries } = await call("GET", `/v1/entries?from=${r.from}&to=${r.to}&client=${enc(r.client)}`);
+    $("m-rows").replaceChildren(...entries.map((e) => {
+      const box = el("input", { type: "checkbox", checked: !excluded.has(e.key) });
+      box.setAttribute("aria-label", `Include ${e.date}: ${e.description || "work"}`);
+      box.addEventListener("change", () => { box.checked ? excluded.delete(e.key) : excluded.add(e.key); preview(); });
+      return el("tr", {}, el("td", { className: "c-first" }, box), el("td", { className: "nw c-date", textContent: day(e.date), title: e.date }),
+        el("td", { className: "c-wide", textContent: e.description + (e.billable ? "" : " (not billed)") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
+    }));
+    $("m-none").hidden = entries.length > 0;
+    await preview();
+  } catch (e) { showErr($("m-err"), e); }
+}
+
+// The invoice as it would be: its lines and totals, from the account (nothing saved or numbered).
+async function preview() {
+  showErr($("m-err"));
+  try { paper(await call("POST", "/v1/documents", { ...range(), preview: true })); } catch (e) { paper(null); showErr($("m-err"), e); }
+}
+function paper(p) {
+  const row = (k, v) => el("tr", {}, el("td", { textContent: k }), el("td", { className: "n", textContent: v }));
+  if (!p) { $("m-who").textContent = ""; $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
+  $("m-who").replaceChildren(el("b", { textContent: me.name || me.email }), el("br"), `Bill to ${p.client}`, el("br"), `${span(p.from, p.to)} · ${p.currency}`);
+  const billed = p.lines.filter((l) => l.billable && l.hours > 0);
+  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: l.hours.toFixed(2) }))),
+    ...(billed.length > 8 ? [el("tr", {}, el("td", { className: "muted", textContent: `${billed.length - 8} more` }), el("td"))] : []));
+  $("m-totals").replaceChildren(row("Hours", hrs(p.hours)), ...(p.subtotal == null ? [] : [row("Subtotal", cash(p.subtotal, p.currency)), ...p.taxes.map((t) => row(`${t.name} ${t.rate}%`, cash(t.amount, p.currency)))]));
+  $("m-total").hidden = p.total == null;
+  $("m-total").replaceChildren(el("span", { textContent: "Total" }), el("span", { textContent: `${p.currency} ${cash(p.total, p.currency)}` }));
+}
+
+$("m-make").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  showErr($("m-err")); say($("m-status")); $("m-send").hidden = true;
+  const make = [...document.querySelectorAll("#m-make [name=doc]:checked")].map((b) => b.value);
+  if (!make.length) return showErr($("m-err"), "Choose at least one document.");
+  $("m-go").disabled = true;
+  try {
+    const made = { ...range(), make };
+    const { files } = await call("POST", "/v1/documents", made);
+    files.forEach(download);
+    say($("m-status"), `Downloaded ${files.map((f) => f.name).join(", ")}`);
+    offerSend(made);
+  } catch (e) { showErr($("m-err"), e); }
+  $("m-go").disabled = false;
+});
+
+// After making: the same documents emailed to you, once you say yes. Never to the client.
+function offerSend(made) {
+  const b = el("button", { type: "button", textContent: "Email to me" });
+  b.addEventListener("click", async () => {
+    if (!confirm(`Email the documents to ${me.email}?`)) return;
+    showErr($("m-err")); say($("m-status"));
+    b.disabled = true;
+    try { const { document: d } = await call("POST", "/v1/documents", { ...made, send: "me" }); say($("m-status"), `Emailed to ${d.sent.to}`); } catch (e) { showErr($("m-err"), e); }
+    b.disabled = false;
+  });
+  $("m-send").replaceChildren(b);
+  $("m-send").hidden = false;
+}

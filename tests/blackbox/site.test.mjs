@@ -35,14 +35,15 @@ test("a visitor signs in on the site, starts Professional, and manages the plan"
   await p.waitForSelector("#err:has-text('isn')");
   await p.fill("#code", code);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
-  await p.waitForSelector("text=Signed in as web@example.com");
-  await p.click("[data-plan=pro]");
-  await p.waitForURL(/\/account\?paid=1/);
+  await p.waitForURL(/\/app$/);
+  await p.click("[data-view=home] [data-plan=pro]");
+  await p.waitForURL(/\/app#settings\/account$/);
   await p.waitForSelector("#plan-title:has-text('Professional')");
   assert.match(await p.textContent("#plan-text"), /Active until/);
   assert.doesNotMatch(await p.textContent("main"), /trial|free until|days free/i);
   await p.click("#manage");
-  await p.waitForFunction(() => /Choose a plan|Start Workstub Professional/.test(document.querySelector("#plan-title")?.textContent || ""));
+  await p.waitForSelector("[data-view=home]:not([hidden])");
+  await p.goto(server.url + "/app#settings/account");
   await p.click("#out");
   await p.waitForSelector("#email:visible");
   // The one wrong code above is answered 400; the browser logs that, nothing else may fail.
@@ -82,7 +83,7 @@ test("one price: every page that names the price says what the pricing section s
   }
 });
 
-test("the demo's tabs work with the keyboard, and a phone reaches GitHub and Professional from the menu", async () => {
+test("the demo's tabs work with the keyboard, and a phone reaches GitHub, pricing and the install from the menu", async () => {
   const p = await page({ width: 390 });
   await p.goto(server.url + "/");
   const tab = (name) => p.getByRole("tab", { name });
@@ -96,7 +97,7 @@ test("the demo's tabs work with the keyboard, and a phone reaches GitHub and Pro
   await p.keyboard.press("ArrowLeft");
   assert.match(await p.textContent("#demo-make"), /invoice-2026-0001\.pdf/);
   await p.getByLabel("More links").click();
-  assert.ok(await p.getByRole("link", { name: "Get Professional" }).first().isVisible());
+  for (const name of ["GitHub", "Pricing", "Install free"]) assert.ok(await p.locator(".more-menu").getByRole("link", { name }).isVisible(), name);
   await p.keyboard.press("Escape");
   assert.deepEqual(p.errors, []);
   await p.close();

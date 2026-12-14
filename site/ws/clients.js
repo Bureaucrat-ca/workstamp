@@ -1,0 +1,93 @@
+// Clients (Professional): the list (GET /v1/clients) and one client's settings (PUT
+// /v1/clients/<name>): what goes on their invoice, their rate, terms and language, their delivery
+// (billing cycle and days early: the three documents emailed to you), and their own taxes.
+// Deleting a client keeps its work in the record.
+import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull } from "/ws/core.js";
+import { rows, readRows, localeOptions, localeName } from "/ws/forms.js";
+import { cycleText } from "/ws/docs.js";
+import { setWork } from "/ws/work.js";
+
+export async function showList() {
+  showErr($("c-err"));
+  try { await loadClients(); } catch (e) { return showErr($("c-err"), e); }
+  $("c-rows").replaceChildren(...clients.map((c) => {
+    const open = el("a", { className: "btn btn-sm", href: `#clients/${enc(c.name)}`, textContent: "Open" });
+    open.setAttribute("aria-label", `Open ${c.name}`);
+    return el("tr", {},
+      el("td", { className: "c-who c-first" }, el("b", { textContent: c.name })),
+      el("td", { className: "n c-end", textContent: c.rate ? `${me.hide ? "••••" : money(c.rate, c.currency || defaults.currency)}/h` : "No rate" }),
+      el("td", { className: "nw", textContent: cycleText(c) + (c.cycle !== "off" && c.sendDaysBefore ? `, ${c.sendDaysBefore} d early` : ""), dataset: { label: "Billing" } }),
+      el("td", { className: "c-wide muted", textContent: c.email || "" }),
+      el("td", { className: "c-act c-push" }, open));
+  }));
+  $("c-rows").closest("table").hidden = !clients.length;
+  $("c-none").hidden = clients.length > 0;
+}
+
+$("s-add").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); showErr($("c-err"));
+  const name = $("c-new").value.trim();
+  try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; await loadClients(); location.hash = `#clients/${enc(name)}`; } catch (e) { showErr($("c-err"), e); }
+});
+
+// Your settings' currency and language: what a client without its own uses.
+export const defaults = { currency: "CAD", locale: "" };
+
+const CYCLES = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off: no email"]];
+export async function showClient(name) {
+  $("cl-name").textContent = name;
+  try { await loadClients(); } catch {}
+  const c = clients.find((x) => x.name === name);
+  if (!c) { $("cl-form").replaceChildren(el("p", { className: "err", textContent: "No such client. " }, el("a", { href: "#clients", textContent: "All clients" }))); return; }
+  $("cl-work").onclick = () => setWork({ client: c.name });
+  $("cl-form").replaceChildren(clientForm(c));
+}
+
+function clientForm(c) {
+  const id = (k) => `cl-${k}`;
+  const field = (k, label, props = {}, wide = false) => el("div", wide ? { className: "wide" } : {}, el("label", { htmlFor: id(k), textContent: label }), el(props.rows ? "textarea" : "input", { id: id(k), name: k, value: c[k] ?? "", ...props }));
+  const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
+  const taxBox = el("div", { className: "rowsel" });
+  rows(taxBox, "taxes", c.taxes || []);
+  taxBox.hidden = !own.checked;
+  own.addEventListener("change", () => { taxBox.hidden = !own.checked; });
+  const status = el("span", { className: "status", role: "status" });
+  const err = el("p", { className: "err", role: "alert", style: "margin:0" });
+  const del = el("button", { type: "button", className: "btn-danger", textContent: "Delete client" });
+  const sec = (title, ...kids) => el("div", { className: "sec" }, el("h2", { textContent: title }), ...kids);
+  const form = el("form", { className: "box" },
+    sec("On the invoice", el("div", { className: "fields" },
+      field("email", "Email (on the invoice)", { type: "email" }),
+      field("contact", "Contact (Attn)", { maxLength: 120 }),
+      field("taxId", "Tax ID"),
+      field("address", "Address", { rows: 3, maxLength: 400 }, true))),
+    sec("Billing", el("div", { className: "fields" },
+      field("rate", "Rate per hour", { type: "number", min: 0, step: "any" }),
+      field("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaults.currency }),
+      field("paymentTermsDays", "Payment terms (days)", { type: "number", min: 0, max: 365, step: 1 }),
+      el("div", {}, el("label", { htmlFor: id("locale"), textContent: "Language" }), localeOptions(el("select", { id: id("locale"), name: "locale" }), c.locale, defaults.locale ? `Yours (${localeName(defaults.locale)})` : "Yours")),
+      field("notes", "Invoice notes (instead of yours)", { rows: 2, maxLength: 1000 }, true))),
+    sec("Delivery", el("div", { className: "fields" },
+      el("div", {}, el("label", { htmlFor: id("cycle"), textContent: "Billing cycle" }), el("select", { id: id("cycle"), name: "cycle" }, ...CYCLES.map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.cycle || "month") === v })))),
+      field("sendDaysBefore", "Send days early", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
+      el("p", { className: "hint", textContent: "Timesheet, work report and invoice, emailed to you. Forward them to your client." })),
+    sec("Taxes", el("label", {}, own, "Different taxes for this client"), el("p", { className: "hint", textContent: "Otherwise your default taxes apply." }), taxBox),
+    el("div", { className: "box-foot", style: "justify-content:space-between" }, del, el("div", { className: "acts" }, status, err, el("button", { className: "btn-primary", textContent: "Save" }))));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault(); showErr(err); status.textContent = "";
+    const f = form.elements, v = (k) => blankNull(f[k].value.trim());
+    const body = {
+      rate: v("rate") == null ? null : Number(v("rate")), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
+      contact: v("contact"), notes: v("notes"), locale: v("locale"),
+      paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
+      cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
+      taxes: own.checked ? readRows(taxBox, "taxes") : null,
+    };
+    try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); status.textContent = "Saved."; } catch (e) { showErr(err, e); }
+  });
+  del.addEventListener("click", async () => {
+    if (!confirm(`Delete ${c.name}? Their work stays in the record.`)) return;
+    try { await call("DELETE", `/v1/clients/${enc(c.name)}`); await loadClients(); location.hash = "#clients"; } catch (e) { showErr(err, e); }
+  });
+  return form;
+}
