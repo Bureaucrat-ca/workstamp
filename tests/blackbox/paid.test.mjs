@@ -28,6 +28,14 @@ const weekOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.getDa
 // Text of every XML part of an .xlsx (a zip), to read a timesheet the way a spreadsheet app would.
 const xlsxText = (file) => execFileSync("unzip", ["-p", file], { encoding: "utf8" });
 const recoveryCode = (out) => /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(out)?.[1];
+// workstub key, run as an agent runs it (not in a terminal): the code is saved to a file only the
+// user can read, never printed.
+const codeIn = (u) => {
+  const r = u.ws("key");
+  assert.equal(recoveryCode(r.out), undefined, "printed: " + r.out);
+  assert.match(r.out, /saved in .*workstub-recovery-code\.txt/);
+  return recoveryCode(readFileSync(join(u.out, "workstub-recovery-code.txt"), "utf8"));
+};
 const ok = async (r) => { const x = await r; assert.equal(x.status, 200, JSON.stringify(x.body)); return x.body; };
 // Documents made by the account, written to the user's folder like a download.
 async function make(api, u, body) {
@@ -59,7 +67,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.match(login.out, /Made your record key/);
   assert.match(login.out, /Sent 3 sessions/);
   assert.match(u.ws("sync").out, /up to date/);
-  const code = recoveryCode(u.ws("key").out);
+  const code = codeIn(u);
   assert.ok(code, "workstub key shows the recovery code");
   assert.match(u.ws("status").out, /Account: lena@example.com, free/);
 
@@ -207,7 +215,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   laptop.ws("key", "--use", "0".repeat(52));
   assert.match(laptop.ws("sync").out, /isn't your account's/);
   assert.match(laptop.ws("key", "--use", code.toLowerCase()).out, /Record key saved/);
-  assert.equal(recoveryCode(laptop.ws("key").out), code);
+  assert.equal(codeIn(laptop), code);
   const joined = laptop.ws("sync");
   assert.equal(joined.code, 0, joined.out);
   assert.match(joined.out, /Settings updated from your account/);

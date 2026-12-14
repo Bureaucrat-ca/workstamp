@@ -123,9 +123,15 @@ function lines() {
 }
 
 const codeFile = () => join(outRoot(), "workstub-recovery-code.txt");
+const KEEP = "Keep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.";
+// The recovery code is shown only in a terminal. Run by an agent, the output goes into its
+// context and transcript: the code is saved to a file only the user can read, and the path shown.
+const terminal = () => !!process.stdout.isTTY;
+const savedCode = () => console.log(`Your record key's recovery code is saved in ${writeRecoveryCode(codeFile())} (only you can read it). ${KEEP}\nTo see it, run in your own terminal: workstub key`);
 // A new recovery code: shown, and offered to be saved to a file when someone is there to answer.
 async function showCode(code, ask) {
-  console.log(`\nRecovery code for your record key:\n\n  ${code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.`);
+  if (!terminal()) { ask?.close(); return savedCode(); }
+  console.log(`\nRecovery code for your record key:\n\n  ${code}\n\n${KEEP}`);
   if (!ask) return console.log(`Save it to a file: workstub key --save [file]   (${codeFile()})`);
   const a = await ask(`Save it to ${codeFile()}? [Y/n] `);
   ask.close();
@@ -144,7 +150,8 @@ async function key() {
   }
   const k = recordKey();
   if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstub sync), or entered with: workstub key --use <code>");
-  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\nKeep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.\nSave it to a file: workstub key --save [file]`);
+  if (!terminal()) return savedCode();
+  console.log(`Recovery code for your record key:\n\n  ${k.code}\n\n${KEEP}\nSave it to a file: workstub key --save [file]`);
 }
 
 // workstub key --new (Professional): starting over after losing the recovery code.

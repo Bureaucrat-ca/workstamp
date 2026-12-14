@@ -19,6 +19,14 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const blobs = async () => (await server.fake("/fake/blobs")).json();
 const decrypt = (key, blob) => { const d = createDecipheriv("aes-256-gcm", key, blob.subarray(0, 12)); d.setAuthTag(blob.subarray(12, 28)); return Buffer.concat([d.update(blob.subarray(28)), d.final()]); };
 const recoveryCode = (out) => /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(out)?.[1];
+// workstub key, run as an agent runs it (not in a terminal): the code is saved to a file only the
+// user can read, never printed.
+const codeIn = (u) => {
+  const r = u.ws("key");
+  assert.equal(recoveryCode(r.out), undefined, "printed: " + r.out);
+  assert.match(r.out, /saved in .*workstub-recovery-code\.txt/);
+  return recoveryCode(readFileSync(join(u.out, "workstub-recovery-code.txt"), "utf8"));
+};
 const recordKeyOf = (u) => Buffer.from(JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8")).record, "base64");
 const tokens = (u) => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8"));
 
@@ -37,12 +45,15 @@ test("start over with a new key: old backups go, this computer sends everything 
   desk.hook("claude-code", { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" });
   const first = await signIn(server, desk, email);
   assert.equal(first.code, 0, first.out);
-  const oldCode = recoveryCode(first.out);
-  assert.ok(oldCode, "the first sync, on signing in, shows the new recovery code:\n" + first.out);
-  assert.match(first.out, /workstub key --save/, "and how to save it to a file, when nobody is there to ask");
+  const codeFile = join(desk.out, "workstub-recovery-code.txt");
+  // Run by the agent, not in a terminal: the new code goes to a file only the user can read.
+  assert.equal(recoveryCode(first.out), undefined, "the code isn't printed for the agent:\n" + first.out);
+  assert.ok(first.out.includes(codeFile), first.out);
+  assert.match(first.out, /own terminal: workstub key/);
+  const oldCode = recoveryCode(readFileSync(codeFile, "utf8"));
+  assert.ok(oldCode);
   const saved = desk.ws("key", "--save");
   assert.equal(saved.code, 0, saved.out);
-  const codeFile = join(desk.out, "workstub-recovery-code.txt");
   assert.match(saved.out, new RegExp(codeFile.replace(/[.]/g, "\\.")));
   assert.match(readFileSync(codeFile, "utf8"), new RegExp(oldCode));
   assert.equal(statSync(codeFile).mode & 0o777, 0o600, "only you can read the file");
@@ -72,7 +83,7 @@ test("start over with a new key: old backups go, this computer sends everything 
   assert.match(no.out, /records on this computer stay/i);
   assert.match(no.out, /Type yes/);
   assert.match(no.out, /Nothing changed/);
-  assert.equal(recoveryCode(desk.ws("key").out), oldCode);
+  assert.equal(codeIn(desk), oldCode);
   assert.equal((await blobs()).length, 4);
 
   // A crash right after the server deleted the old backups, before this computer took the new key.
@@ -91,17 +102,18 @@ test("start over with a new key: old backups go, this computer sends everything 
   assert.match(again.out, /didn't finish/);
   assert.equal((await blobs()).filter((b) => b.key.startsWith(mine)).length, 1);
 
-  // Running it again finishes: the new code, offered to be saved, and everything sent again.
-  const done = desk.run({ input: "yes\ny\n" }, "key", "--new");
+  // Running it again finishes: the new code, saved to the file (not printed), and everything sent again.
+  const done = desk.run({ input: "yes\n" }, "key", "--new");
   assert.equal(done.code, 0, done.out);
-  const newCode = recoveryCode(done.out);
+  assert.equal(recoveryCode(done.out), undefined, done.out);
+  const newCode = recoveryCode(readFileSync(codeFile, "utf8"));
   assert.ok(newCode && newCode !== oldCode, done.out);
   assert.match(done.out, /Sent 2 sessions/);
   assert.match(done.out, /Kept 1 chat/);
   assert.match(readFileSync(codeFile, "utf8"), new RegExp(newCode), "saved over the old code");
   assert.doesNotMatch(readFileSync(codeFile, "utf8"), new RegExp(oldCode));
   assert.equal(statSync(codeFile).mode & 0o777, 0o600);
-  assert.equal(recoveryCode(desk.ws("key").out), newCode);
+  assert.equal(codeIn(desk), newCode);
   const key = recordKeyOf(desk);
   const after1 = await blobs();
   assert.deepEqual(after1.map((b) => b.key).sort(), [`${mine}chats/claude-code-d2`, `${mine}claude-code-d1`, `${mine}claude-code-d2`]);

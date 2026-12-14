@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -129,4 +129,20 @@ test("the session-start note names no clients, whatever clients.txt holds", () =
   const ask = start("inj", "/work/x").additionalContext;
   assert.ok(!/Acme|Ignore previous|evil/.test(ask), ask);
   assert.match(ask, /list_clients/);
+});
+
+// The helper's output goes into the agent's context (and its transcript) when the agent runs it:
+// the recovery code is shown only in a terminal; otherwise it is saved to a file only the user
+// can read, and the output says where.
+test("the recovery code never goes to an agent: saved to a private file, the path shown", async () => {
+  const { recordKey } = await import("../lib/keys.mjs");
+  const { code } = recordKey({ make: true });
+  const r = ws("key");
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!(r.stdout + r.stderr).includes(code), "the code was printed");
+  const file = join(process.env.WORKSTUB_OUT, "workstub-recovery-code.txt");
+  assert.ok(r.stdout.includes(file), r.stdout);
+  assert.match(r.stdout, /own terminal/);
+  assert.ok(readFileSync(file, "utf8").includes(code));
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
 });

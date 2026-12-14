@@ -14,7 +14,7 @@ Workstub has two parts:
   - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks.
   - `statusline --install` / `--uninstall`: today's hours and this cycle's unbilled amount in Claude Code's status line, after the user's own status line if they have one. It reads what the last sync kept and never uses the network.
   - `statusline --install --codex` / `--uninstall --codex`: the same line in Codex's footer. Ask first: it edits `~/.codex/config.toml` (marked lines, put back exactly on uninstall) and, while on, replaces Codex's built-in footer items. The user restarts Codex to see it.
-  - `key`: the recovery code for the record key, which other computers need (`key --use <code>` on them).
+  - `key`: the recovery code for the record key, which other computers need. Run by you, it never shows the code: it saves it to a file only the user can read and says where. To see the code, the user runs the same command in their own terminal (give them the full command, with the plugin's path). Never ask the user to paste the code into this conversation; they enter it on another computer themselves (`key --use <code>`, in that computer's terminal).
 
 Examples:
 - "How much have I made this month?": `earnings`.
