@@ -238,7 +238,7 @@ body.ws{background:var(--canvas);font-size:15px}
 .shead h2{margin:0}
 .split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
 .split.even{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
-@media (max-width:1360px){#o-split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1600px){#o-split{grid-template-columns:minmax(0,1fr)}}
 .split.even>*{display:flex;flex-direction:column}
 .tabbar{display:none}
 .filters{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
@@ -374,3 +374,6 @@ body.ws{background:var(--canvas);font-size:15px}
   .brand svg{width:24px;height:24px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Ready to bill beside Recent documents: its buttons may stack rather than push the table wider. */
+.rows-t.ready td.c-act{white-space:normal}
+.rows-t.ready .acts{flex-wrap:wrap;justify-content:flex-end}
