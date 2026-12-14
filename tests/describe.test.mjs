@@ -128,6 +128,41 @@ test("saving descriptions: one line per session, never over one already written,
   assert.deepEqual(ids(await undescribed({ now: NOW + 31 * MIN })), [b]);
 });
 
+// Tasks name their own work (workstub task): only a stretch no task line names is described, and
+// its chat is the part said before the first task.
+function withTasks(id, { unnamed = true } = {}) {
+  const t0 = Date.parse(T(0)), cwd = "/w/acme", path = join(dir, `${id}.jsonl`);
+  writeFileSync(path, claudeLines([you(0, "Why does the deploy fail?"), agent(1, [{ type: "text", text: "Its TLS check rejects the new host." }]), you(30, "Add French invoices"), agent(59, [{ type: "text", text: "Added French invoices." }])]));
+  const items = [], add = (p, m) => { const ms = t0 + m * MIN; items.push({ ms, zone: offsetAt(ms), p: { session_id: id, ...(p.hook_event_name === "WorkstubTask" ? {} : { cwd, transcript_path: path }), ...p } }); };
+  add({ hook_event_name: "SessionStart", source: "startup" }, 0);
+  add({ hook_event_name: "UserPromptSubmit", prompt: "go" }, 0);
+  if (!unnamed) add({ hook_event_name: "WorkstubTask", task: "Explained the failing deploy" }, 0);
+  for (let m = 4; m < 29; m += 4) add({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }, m);
+  add({ hook_event_name: "Stop" }, 29);
+  add({ hook_event_name: "UserPromptSubmit", prompt: "more" }, 30);
+  add({ hook_event_name: "WorkstubTask", task: "Add French invoices" }, 31);
+  for (let m = 32; m < 60; m += 4) add({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }, m);
+  add({ hook_event_name: "SessionEnd", reason: "exit" }, 60);
+  recordPayloads("claude-code", items);
+  return `claude-code-${id}`;
+}
+
+test("with task lines, only the stretch no task names is described, from what was said before the first task", async () => {
+  const mixed = withTasks("mixed"), named = withTasks("named", { unnamed: false });
+  const all = await undescribed({ now: NOW });
+  assert.deepEqual(ids(all), [mixed], "a session its tasks name throughout has nothing to describe");
+  assert.equal(all[0].hours, 0.5, "the unnamed stretch's hours, not the session's");
+  const { sessions: [s] } = await toDescribe({ now: NOW });
+  assert.match(s.chat, /Why does the deploy fail\?/);
+  assert.doesNotMatch(s.chat, /French/, "the task's part of the chat is the task's");
+  // A description written for a task's entry is the task's; one for the stretch describes it.
+  write("adjustments.json", { [`${mixed}|2026-12-10|1`]: { description: "Added French invoices for Acme" } });
+  assert.deepEqual(ids(await undescribed({ now: NOW + 31 * MIN })), [mixed]);
+  write("adjustments.json", { [`${mixed}|2026-12-10`]: { description: "Explained the failing deploy" } });
+  assert.deepEqual(ids(await undescribed({ now: NOW + 31 * MIN })), []);
+  void named;
+});
+
 test("a description is one short client-facing line", () => {
   for (const ok of ["Fixed the deploy script's TLS check", "Moved CI/CD to the new runners", "Added French invoices (fr-CA)"]) assert.equal(descriptionProblem(ok), null, ok);
   for (const [bad, why] of [
