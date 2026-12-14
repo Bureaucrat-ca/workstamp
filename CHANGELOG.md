@@ -27,6 +27,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Added
 
+- The MCP server does what the app does: `list_documents` (what was made and when it was
+  emailed), `delete_client`, and `hideAmounts` and `keepChats` in `update_settings`. A test fails
+  if the app gains an action the MCP tools can't reach.
 - Every session that did billable work gets a one-line description of what it did, written by your
   own agent from the session's chat on this computer, instead of "N tool calls across M files".
   After an import the agent describes the imported sessions; a session that ends without one is

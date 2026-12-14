@@ -129,6 +129,7 @@ Annotations:
 |---|---|---|---|
 | `list_clients` | read | any | `GET /v1/clients` |
 | `update_client` | write | any | `PUT /v1/clients/<name>` |
+| `delete_client` | destructive | any | `DELETE /v1/clients/<name>` |
 | `get_settings` | read | any | `GET /v1/settings` |
 | `update_settings` | write | any | `PATCH /v1/settings` |
 | `list_entries` | read | any | `GET /v1/entries` |
@@ -142,6 +143,7 @@ Annotations:
 | `delete_all_chats` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats` |
 | `preview_documents` | read | any | `POST /v1/documents` with `preview` |
 | `make_documents` | write, `openWorldHint: true` | Professional | `POST /v1/documents` |
+| `list_documents` | read | any | `GET /v1/documents` |
 
 Inputs marked "nullable" accept `null` to clear the field. Optional inputs left out are not changed.
 The /v1 API checks every value again; see [api.md](api.md) for its rules.
@@ -174,6 +176,16 @@ Adds a client or changes the fields given.
 
 Returns the client: `{ "name", ...fields }`.
 
+### delete_client
+
+Deletes a client. Its work stays in the record.
+
+| Input | Type | Required |
+|---|---|---|
+| `name` | string | yes |
+
+Returns `{ "deleted": "<name>" }`. An unknown client fails with "no such client".
+
 ### get_settings
 
 Your business details. No inputs. Returns the settings object (see `GET /v1/settings`).
@@ -194,9 +206,10 @@ Changes business details.
 | `paymentTermsDays` | integer | no, nullable | 0 to 365 |
 | `taxes` | `{name, rate, number?}[]` | no, nullable | up to 5 |
 | `taxIds` | `{name, number}[]` | no, nullable | up to 5 |
+| `hideAmounts` | boolean | no | money shows as •••• in the app, CLI and status line; amounts are `null` in `earnings` and `analytics` |
+| `keepChats` | boolean | no | Professional's sync also keeps each new session's chat, encrypted; off stops new uploads |
 
-Returns the settings object. `keepChats` and `hideAmounts` can't be set here; use
-`PATCH /v1/settings` or the app.
+Returns the settings object.
 
 ### list_entries
 
@@ -387,6 +400,18 @@ acme · December 2026 — 12.5 billable hours · $1,250.00 ready to invoice. You
 
 Other failures: no such client; no work in the range; no billable work for an invoice; no business
 name (for an invoice); `send` other than `"me"`; more than 50 sends today.
+
+To resend documents, as the app's Resend does, call `make_documents` again for the same client and
+dates with `send: "me"`: they are made again with every change since, and the invoice keeps its
+number.
+
+### list_documents
+
+The documents made, newest first. No inputs.
+
+Returns the `GET /v1/documents` body: `{ "documents": [ { "id", "made", "client", "from", "to",
+"currency", "hours", "total", "number", "files", "sent"?: { "to", "at" }, "scheduled"? } ] }`.
+`scheduled: true` marks documents emailed at the end of the client's billing cycle.
 
 The proof shows a document is unchanged since it was signed and timestamped. It does not show the
 work was correct, the hours were justified, or that all work was recorded.
