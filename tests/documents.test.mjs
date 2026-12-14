@@ -98,3 +98,13 @@ test("the work report: a page of numbers and vector charts in Workstub's green (
   assert.ok(ops.includes("0.125 0.345 0.239 rg"), "bars in #20583d");
   assert.ok((ops.match(/ c\b/g) || []).length > 20, "bars with rounded ends (curves)");
 });
+
+test("work of 0 h is left out of every document", () => {
+  const zero = entry(5, "2026-12-10", 0, "Opened the repo and closed it");
+  const withZero = (doc) => make(doc, { list: [...list, zero] });
+  const sheet = unzipText(withZero("timesheet").files[0][1], "xl/worksheets/sheet1.xml");
+  assert.ok(!sheet.includes("Opened the repo"), "not on the timesheet");
+  assert.ok(!pdfText(withZero("report").files[0][1]).includes("Opened the repo"), "not in the report");
+  assert.ok(!pdfText(withZero("invoice").files.find(([n]) => n.endsWith(".pdf"))[1]).includes("Opened the repo"), "not on the invoice");
+  assert.deepEqual(makeDoc({ name: "Northwind", c: client, me, contractor: {}, doc: "timesheet", period, list: [zero], now }), { files: [], empty: true }, "only 0 h: nothing to make");
+});

@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Documents leave out work of 0 h (a session too short to count, or edited down to nothing).
+  It stays in the record and the app.
+
 ## [0.6.5] - 2026-12-14
 
 ### Added
