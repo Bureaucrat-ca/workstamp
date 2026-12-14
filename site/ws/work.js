@@ -3,6 +3,7 @@
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
 import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
 
@@ -41,18 +42,27 @@ export async function loadWork() {
     entries = new Map(list.map((e) => [e.key, e]));
     const ask = list.filter((e) => e.client === null);
     // Newest first: today's work at the top.
-    const rest = list.filter((e) => e.client !== null && (!status || (status === "billable") === !!e.billable))
+    const all = list.filter((e) => e.client !== null && (!status || (status === "billable") === !!e.billable))
       .sort((x, y) => (y.date + (y.start || "")).localeCompare(x.date + (x.start || "")));
+    // Entries of no time (0.00 h, left off documents) wait behind a toggle at the end.
+    const none = all.filter(noTime), rest = showNoTime ? all : all.filter((e) => !noTime(e));
     const bySession = new Map();
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
     $("w-ask-rows").replaceChildren(...[...bySession.values()].map(askRow));
     $("w-ask").hidden = !bySession.size;
     $("w-rows").replaceChildren(...rest.map(workRow));
     $("w-list").hidden = !rest.length;
+    $("w-notime").hidden = !none.length;
+    $("w-notime").textContent = `${showNoTime ? "Hide" : "Show"} ${number(none.length)} with no time`;
+    $("w-notime").setAttribute("aria-expanded", String(showNoTime));
     $("w-none").hidden = list.length > 0;
     summary(list, rest);
   } catch (e) { showErr($("w-err"), e); }
 }
+
+let showNoTime = false;
+const noTime = (e) => Math.round((e.hours || 0) * 100) === 0;
+$("w-notime").addEventListener("click", () => { showNoTime = !showNoTime; loadWork(); });
 
 // The dates' totals: recorded time beside what will be billed.
 function summary(all, shown) {
@@ -125,6 +135,20 @@ function askRow(list) {
     el("td", { className: "c-act c-push" }, chatButton(e, loadWork)));
 }
 
+// Sessions that ran at the same time: how many, and a button to the ones in the list.
+function overlapChip(e) {
+  const n = e.overlaps?.length || 0;
+  if (!n) return null;
+  const b = el("button", { type: "button", className: "badge chip", textContent: `Overlaps ${number(n)} ${n === 1 ? "session" : "sessions"}` });
+  b.addEventListener("click", () => {
+    const rows = [...$("w-rows").querySelectorAll("tr")].filter((tr) => { const x = entries.get(tr.dataset.key); return x && x.date === e.date && e.overlaps.includes(x.short); });
+    for (const tr of $("w-rows").querySelectorAll("tr.hl")) tr.classList.remove("hl");
+    rows.forEach((tr) => tr.classList.add("hl"));
+    rows[0]?.scrollIntoView({ block: "center" });
+  });
+  return b;
+}
+
 // Where an entry's billed time came from, in a word.
 const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : "Recorded");
 
@@ -136,8 +160,7 @@ function workRow(e) {
     el("td", { className: "nw c-first c-date", textContent: day(e.date), title: e.date }),
     el("td", { className: "c-work c-wide" }, el("b", { className: "desc", textContent: e.description || "(no description)" }), el("small", { textContent: client }),
       el("div", { className: "tags" },
-        e.clientHow === "auto" ? tag("auto") : null,
-        e.overlaps?.length ? tag(`same time as ${e.overlaps.join(", ")}`) : null,
+        overlapChip(e),
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
     el("td", { className: "n c-rec", textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
@@ -181,8 +204,7 @@ export async function showEntry(key) {
     ...fact("Recorded", manual ? "Added by hand" : hrs(e.recorded)),
     ...fact("Time", manual || !e.end ? null : `${time(e.start)} – ${time(e.end)}`),
     ...fact("Source", source(e)),
-    ...fact("Session", manual ? null : e.short || e.session),
-    ...fact("Same time as", e.overlaps?.join(", ")));
+    ...fact("Overlaps", e.overlaps?.length ? `${number(e.overlaps.length)} ${e.overlaps.length === 1 ? "session" : "sessions"}` : null));
   $("e-client-box").replaceChildren(clientPicker(e, "Client", (c) => { pickedClient = c; }, "e-client"));
   $("e-hours").value = e.hours;
   $("e-desc").value = e.description;

@@ -26,6 +26,11 @@
 #w-ask .fld input{flex:1 1 140px}
 #w-add-box .fields{margin-top:4px}
 .tag{font-size:12px;color:var(--muted)}
+button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#w-rows tr.hl td{background:var(--warn-bg)}
+.notime{margin:-8px 0 0;font-size:14px}
+.notime:has(button[hidden]){display:none}
+@media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}
 /* Entry */
 .facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:12px 0 0;font-size:14px}
 .facts dt{color:var(--muted)}
@@ -364,7 +369,7 @@
 
 <!-- Work log -->
 <section data-view="work" hidden>
-  <div class="phead"><div><h1>Work log</h1><p>Recorded time, and what you bill.</p></div><div class="acts"><a class="btn" href="#make" id="w-make">Create documents</a><button type="button" class="btn-primary" id="w-add-open">Add work</button></div></div>
+  <div class="phead"><div><h1>Work log</h1></div><div class="acts"><a class="btn" href="#make" id="w-make">Create documents</a><button type="button" class="btn-primary" id="w-add-open">Add work</button></div></div>
   <form class="filters" id="w-filter">
     <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
     <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
@@ -386,12 +391,13 @@
     </form>
   </div>
   <div class="box" id="w-ask" hidden>
-    <div class="box-head"><div><h2>Who is this for?</h2><p class="small muted">Later sessions in the same folder follow your choice.</p></div></div>
+    <div class="box-head"><h2>Who is this for?</h2></div>
     <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-ask-rows"></tbody></table>
   </div>
   <div class="box" id="w-list">
     <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th class="n">Billed</th><th>Source</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-rows"></tbody></table>
   </div>
+  <p class="notime"><button type="button" class="btn-link" id="w-notime" hidden></button></p>
   <div class="empty" id="w-none" hidden><b>No work in these dates.</b><div class="acts" style="margin-top:10px"><button type="button" id="w-none-add">Add work</button></div></div>
 </section>
 
@@ -423,7 +429,7 @@
 
 <!-- Documents: what was made -->
 <section data-view="documents" hidden>
-  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only. Forward them to your client.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
+  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
   <form class="filters" id="d-filter">
     <div><label for="d-client">Client</label><select id="d-client" data-clients="any"></select></div>
     <div><label for="d-sent">Email</label><select id="d-sent"><option value="">All</option><option value="sent">Emailed</option><option value="scheduled">Scheduled</option><option value="none">Not emailed</option></select></div>
@@ -432,7 +438,7 @@
   <p class="err" id="d-err" role="alert"></p>
   <div class="box"><table class="rows-t"><thead><tr><th>Client and dates</th><th>Invoice</th><th class="n">Total</th><th>Made</th><th>Email</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="d-rows"></tbody></table></div>
   <div class="empty" id="d-none" hidden><b id="d-none-t">No documents yet.</b><div class="acts" id="d-none-acts"></div></div>
-  <div class="box"><div class="box-head"><div><h2>Scheduled delivery</h2><p class="small muted">All three documents, emailed to you each billing cycle.</p></div></div><ul class="list" id="d-sched"></ul></div>
+  <div class="box"><div class="box-head"><h2>Scheduled delivery</h2></div><ul class="list" id="d-sched"></ul></div>
 </section>
 
 <!-- Make documents -->
@@ -483,7 +489,7 @@
 
 <!-- Clients -->
 <section data-view="clients" hidden>
-  <div class="phead"><div><h1>Clients</h1><p>Rates, billing cycles and what goes on their documents.</p></div></div>
+  <div class="phead"><div><h1>Clients</h1></div></div>
   <div class="box">
     <div class="box-head">
       <form class="acts" id="s-add" style="flex:1 1 auto"><label for="c-new" class="vh">New client</label><input id="c-new" maxlength="80" required placeholder="New client" style="max-width:280px"><button>Add client</button></form>

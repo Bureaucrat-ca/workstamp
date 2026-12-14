@@ -174,7 +174,7 @@ test("who is this for: unassigned work comes first; a new client is named there;
   await ask.first().waitFor();
   assert.equal(await ask.count(), 1, "only the session from a folder with no choice yet");
   assert.equal(await p.locator("#w-rows tr").count(), 3, "beta followed alpha automatically");
-  assert.equal(await p.locator("#w-rows .tags .badge:text-is('auto')").count(), 1);
+  assert.equal(await p.locator("#w-rows .tags .badge:text-is('auto')").count(), 0, "no auto chip: nothing to act on");
 
   await ask.first().getByLabel(/^Who is this for/).selectOption({ label: "New client…" });
   await ask.first().getByLabel(/^New client,/).fill("Birchwood");
