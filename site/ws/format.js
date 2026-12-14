@@ -17,29 +17,32 @@ const cache = new Map();
 const nf = (opts) => { const k = JSON.stringify(opts); if (!cache.has(k)) cache.set(k, new Intl.NumberFormat(LOCALE, opts)); return cache.get(k); };
 const currencyFmt = (cur, opts = {}) => { try { return nf({ style: "currency", currency: cur, currencyDisplay: "narrowSymbol", ...opts }); } catch { return null; } };
 
-// $1,234.50 (the currency named elsewhere: a heading, a code beside it).
+// The app's two conventions, used on every screen:
+//   money   symbol, amount, code: "$1,234.50 CAD", "€90.00 EUR", "¥30,000 JPY". The code always,
+//           so $ never leaves CAD and USD to guess.
+//   time    decimal hours, two places: "1.25 h", "0.13 h". The invoice's quantity, the rate's
+//           unit; recorded time is written the same way.
 export function money(n, cur) {
   if (!finite(n)) return DASH;
   const f = currencyFmt(cur);
-  return f ? f.format(n) : `${nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ${cur}`;
+  const s = f ? f.format(n) : nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  return s.includes(cur) ? s : `${s} ${cur}`;
 }
-// $1,234.50 CAD: alone, the amount says its currency (never US$… USD).
-export const moneyCode = (n, cur) => (finite(n) ? `${money(n, cur)} ${cur}` : DASH);
-// $1.2K, for a chart's axis.
+// The same amount in two parts, for a figure that sets the code smaller: ["$1,234.50", "CAD"].
+export function moneyParts(n, cur) {
+  const s = money(n, cur);
+  return s.endsWith(` ${cur}`) ? [s.slice(0, -cur.length - 1), cur] : [s, ""];
+}
+// $1.2K, for a chart's axis only.
 export function moneyShort(n, cur) {
   if (!finite(n)) return DASH;
   const f = currencyFmt(cur, { notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: 0 });
   return f ? f.format(n) : number(n);
 }
 export const number = (n, digits = 0) => (finite(n) ? nf({ minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n) : DASH);
-// Billed hours as a decimal (1.25 h); recorded time as a duration (1h 08m): never confused.
 export const hours = (h) => (finite(h) ? `${number(h, 2)} h` : DASH);
+// An axis tick: "2.5".
 export const hoursShort = (h) => (finite(h) ? nf({ maximumFractionDigits: 2 }).format(h) : DASH);
-export function duration(h) {
-  if (!finite(h)) return DASH;
-  const m = Math.round(h * 60);
-  return `${number(Math.floor(m / 60))}h ${String(m % 60).padStart(2, "0")}m`;
-}
 
 // --- Dates (days are YYYY-MM-DD, read at local noon) ---
 const asDate = (d) => new Date(`${d.slice(0, 10)}T12:00:00`);

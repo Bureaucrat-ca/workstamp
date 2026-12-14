@@ -1,15 +1,21 @@
-// Analytics (#overview/analytics), reached from the Overview: GET /v1/analytics (lib/stats.mjs, the
-// same numbers as the work report and the delivery email) for chosen dates and client. This
-// billing cycle per client (with a projection only once lib/stats.mjs gives one: five days worked),
-// then the dates' work by month, weekday and client. Billable hours, the part added by hand and
-// recorded time stay apart and are never divided by one another. Money per currency, never added
-// across currencies; •••• when amounts are hidden.
+// Analytics (#overview/analytics[/time|clients]), reached from the Overview: GET /v1/analytics
+// (lib/stats.mjs, the same numbers as the work report and the delivery email) for one date range
+// and client, shown as one of three views:
+//   Earnings  what the dates earned per currency, this cycle so far, per month, by client
+//   Time      billable hours (recorded work and work added by hand apart), recorded time, per
+//             month and weekday
+//   Clients   every client's hours and earnings over the dates, and this billing cycle per client
+//             (with where it ends at this pace once lib/stats.mjs gives it: five days worked)
+// Only the shown view is drawn. Billable hours, the part added by hand and recorded time are never
+// divided by one another. Money per currency, never added across currencies; •••• when hidden.
 import { $, el, call, enc, iso, today, monthEnd, showErr } from "/ws/core.js";
-import { money, moneyShort, hours, duration, day, span, monthShort, weekdays, number } from "/ws/format.js";
+import { money, moneyShort, hours, day, span, monthShort, weekdays, number, DASH } from "/ws/format.js";
 import { columns, hbars, legend, table } from "/ws/charts.js";
 
 const HIDDEN = "••••";
 const CYCLE = { week: "This week", "2weeks": "These two weeks", month: "This month", off: "This month" };
+// A chart is never wider than this: a year of months stays readable on a wide screen.
+const CHART_MAX = 720;
 
 // The last twelve months by default (the API takes 400 days).
 $("n-from").value = iso(new Date(today.getFullYear(), today.getMonth() - 11, 1)); $("n-to").value = monthEnd;
@@ -17,8 +23,15 @@ $("n-filter").addEventListener("change", load);
 $("n-filter").addEventListener("submit", (e) => e.preventDefault());
 $("n-retry").addEventListener("click", () => load());
 
-let numbers = null, ticket = 0;
-export const show = () => load();
+let numbers = null, ticket = 0, view = "earnings", stale = true;
+// Back from another screen: the numbers are fetched again. Between the views: drawn again only.
+addEventListener("hashchange", (ev) => { if (!new URL(ev.oldURL).hash.startsWith("#overview/analytics")) stale = true; });
+export function show(v = "earnings") {
+  view = v;
+  for (const a of document.querySelectorAll("[data-nview]")) a.dataset.nview === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  if (stale || !numbers) { stale = false; return load(); }
+  draw();
+}
 
 async function load() {
   showErr($("n-err")); $("n-failed").hidden = true;
@@ -35,6 +48,7 @@ async function load() {
     numbers = got; draw();
   } catch (e) {
     if (mine !== ticket) return;
+    $("n-body").hidden = true;
     $("n-failed").hidden = false; $("n-failed-msg").textContent = e.message || String(e);
   } finally {
     if (mine === ticket) { $("analysis").setAttribute("aria-busy", "false"); $("n-loading").hidden = true; }
@@ -42,99 +56,105 @@ async function load() {
 }
 
 // A long figure (hundreds of millions) takes the whole row rather than breaking inside the number.
-const stat = (label, value, note) => el("div", { className: String(value).length > 11 ? "long" : "" }, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
+const stat = (label, value, note, lead = false) => el("div", { className: [String(value).length > 10 ? "long" : "", lead ? "lead" : ""].join(" ").trim() }, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
 const figure = (name, ...kids) => el("figure", { className: "fig" }, el("figcaption", { textContent: name }), ...kids);
-const box = (id) => $(id);
-const widthOf = (node) => node.clientWidth || 600;
+const empty = (text, ...acts) => el("div", { className: "empty" }, el("b", { textContent: text }), acts.length ? el("div", { className: "acts", style: "margin-top:10px" }, ...acts) : null);
+const addClient = () => el("a", { className: "btn btn-primary", href: "#clients", textContent: "Add a client" });
+const setRate = (client) => el("a", { className: "setrate", href: `#clients/${enc(client)}/rate`, textContent: "Set rate", ariaLabel: `Set ${client}'s rate` });
+// The figures' width: their own box, at most CHART_MAX.
+const chartWidth = (node) => Math.min(CHART_MAX, (node.clientWidth || 600) - 34);
+const mLabel = (m, i) => monthShort(m.month, i === 0 || m.month.endsWith("-01"));
 
 function draw() {
   if (!numbers || $("analysis").closest("[data-view]").hidden) return;
   const d = numbers;
-  $("n-body").hidden = false;
-  cycles(d); overall(d); byClient(d);
-}
-
-// This billing cycle, per client: hours (and the part added by hand), recorded time, earnings so
-// far, where it ends at this pace (once there is enough to go on), hours per day.
-function cycles(d) {
-  const host = box("n-cycle");
-  if (!d.cycle.length) { host.replaceChildren(el("p", { className: "muted", textContent: "No clients yet." })); return; }
-  host.replaceChildren(...d.cycle.map((c) => {
-    const card = el("article", { className: "card ccard" });
-    const earned = d.hidden ? HIDDEN : c.amount == null ? null : money(c.amount, c.currency);
-    const end = c.projected != null && !d.hidden ? money(c.projected, c.currency) : c.projectedHours != null ? hours(c.projectedHours) : null;
-    card.append(
-      el("header", {}, el("h3", { textContent: c.client }), el("span", { className: "muted small", textContent: `${CYCLE[c.kind] || "This cycle"} · ${span(c.from, c.to)}${c.currency && earned ? ` · ${c.currency}` : ""}` })),
-      el("dl", { className: "stats" },
-        stat("Billable", hours(c.hours), c.manual > 0 ? `${hours(c.manual)} added by hand` : null),
-        stat("Recorded", duration(c.recorded)),
-        earned ? stat("Earned so far", earned, "before taxes") : null,
-        end ? stat("By the end", end, "at this pace") : stat("By the end", "—", "from 5 days worked"),
-        stat("Per day worked", c.daysWorked ? hours(c.avgPerDay) : "—", `${number(c.daysWorked)} ${c.daysWorked === 1 ? "day" : "days"} worked`)));
-    const chart = el("div", { className: "chartbox" });
-    card.append(chart);
-    requestAnimationFrame(() => {
-      const w = widthOf(chart);
-      chart.replaceChildren(
-        columns(c.byDay.map((x) => ({ parts: [x.hours], label: day(x.date), tip: `${day(x.date)}: ${hours(x.hours)}` })), { label: `${c.client}, billable hours per day this cycle: ${hours(c.hours)} over ${c.daysWorked} days worked`, width: w, height: 120, every: Math.ceil(c.byDay.length / Math.max(2, Math.floor(w / 70))) }),
-        table(["Day", "Hours"], c.byDay.map((x) => [day(x.date), hours(x.hours)])));
-    });
-    return card;
-  }));
-}
-
-// The dates: totals, per month, per weekday.
-function overall(d) {
-  const host = box("n-overall");
   $("n-range").textContent = span(d.from, d.to);
-  host.replaceChildren(el("dl", { className: "stats wide" },
-    stat("Billable", hours(d.hours)), stat("Added by hand", hours(d.manual ?? 0)), stat("Recorded", duration(d.recorded)),
-    stat("Days worked", number(d.daysWorked), d.daysWorked ? `${hours(d.avgPerDay)} per day` : null),
-    ...(d.hidden ? [stat("Earned", HIDDEN)] : d.currencies.filter((c) => c.amount != null).map((c) => stat(`Earned, ${c.currency}`, money(c.amount, c.currency), "before taxes")))));
-  const charts = el("div", { className: "figs" });
-  host.append(charts);
-  requestAnimationFrame(() => {
-    const w = widthOf(charts) - 34;
-    const every = Math.ceil(d.months.length / Math.max(2, Math.floor(w / 56)));
-    const mLabel = (m, i) => monthShort(m.month, i === 0 || m.month.endsWith("-01"));
-    const hand = d.months.some((m) => m.manual > 0);
-    const figs = [figure("Billable hours per month",
-      ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
-      columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every }),
-      table(["Month", "Billable", "By hand", "Recorded"], d.months.map((m) => [monthShort(m.month, true), hours(m.hours), hours(m.manual || 0), duration(m.recorded)])))];
-    if (!d.hidden) for (const { currency } of d.currencies) {
-      const amount = (m) => m.amounts?.[currency] ?? 0;
-      if (!d.months.some((m) => amount(m) > 0)) continue;
-      figs.push(figure(`Earnings per month, ${currency}`,
-        columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every, fmt: (n) => moneyShort(n, currency) }),
-        table(["Month", currency], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)]))));
-    }
-    const wd = weekdays();
-    figs.push(figure("Billable hours by weekday",
-      columns(d.byWeekday.map((v, i) => ({ parts: [v], label: wd[i], tip: `${wd[i]}: ${hours(v)}` })), { label: "Billable hours by day of the week", width: Math.min(w, 460) }),
-      table(["Weekday", "Hours"], d.byWeekday.map((v, i) => [wd[i], hours(v)]))));
-    charts.replaceChildren(...figs);
-  });
+  const body = $("n-body");
+  body.hidden = false;
+  body.dataset.nview = view;
+  body.replaceChildren(...({ earnings, time, clients: byClient }[view] || earnings)(d));
+  // Charts are drawn for the width the view's boxes got.
+  requestAnimationFrame(() => body.querySelectorAll("[data-chart]").forEach((f) => f.draw()));
+}
+// A figure whose chart is drawn once it has a width.
+function chartFig(name, paint) {
+  const box = el("div", { className: "chartbox" });
+  const f = figure(name, box);
+  f.dataset.chart = "";
+  f.draw = () => box.replaceChildren(...paint(chartWidth(f)));
+  return f;
 }
 
-// Per client: earnings per currency (bars), then every client's hours and earnings.
+// --- Earnings: per currency; never added across currencies ---------------------------------------
+function earnings(d) {
+  if (!d.cycle.length && !d.clients.length) return [empty("No clients yet.", addClient())];
+  if (d.hidden) return [el("dl", { className: "stats wide" }, stat("Earned", HIDDEN, "before taxes", true))];
+  const cycleSoFar = (cur) => d.cycle.filter((c) => c.currency === cur && c.amount != null).reduce((a, c) => a + c.amount, 0);
+  const curs = d.currencies.filter((c) => c.amount != null);
+  // One currency: its figure leads. Several: each its own pair, earned and this cycle.
+  const one = curs.length === 1;
+  const stats = el("dl", { className: "stats wide" }, ...curs.flatMap((c) => [
+    stat("Earned", money(c.amount, c.currency), one ? "before taxes" : null, one), stat("This cycle so far", money(cycleSoFar(c.currency), c.currency))]));
+  // A figure per currency: per month, then by client when there are several.
+  const figs = [];
+  for (const { currency } of curs) {
+    const amount = (m) => m.amounts?.[currency] ?? 0;
+    if (!d.months.some((m) => amount(m) > 0)) continue;
+    const list = d.clients.filter((c) => c.currency === currency && c.amount > 0).sort((a, b) => b.amount - a.amount);
+    figs.push(chartFig(`Earnings · ${currency}`, (w) => [
+      columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))), fmt: (n) => moneyShort(n, currency) }),
+      table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)])),
+      ...(list.length > 1 ? [el("p", { className: "fig-sub", textContent: "By client" }), hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency) })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })] : [])]));
+  }
+  const unrated = d.clients.filter((c) => c.amount == null && c.hours > 0);
+  return [stats,
+    ...(figs.length ? [el("div", { className: "figs" }, ...figs)] : [el("p", { className: "muted", textContent: "No earnings in these dates." })]),
+    ...(unrated.length ? [el("ul", { className: "todo" }, ...unrated.map((c) => el("li", {}, el("span", { textContent: `${c.client}: ${hours(c.hours)} without a rate` }), setRate(c.client))))] : [])];
+}
+
+// --- Time: billable hours lead; recorded time and work added by hand beside them ----------------
+function time(d) {
+  const stats = el("dl", { className: "stats wide" },
+    stat("Billable", hours(d.hours), null, true), stat("Recorded", hours(d.recorded)), stat("Added by hand", hours(d.manual ?? 0)),
+    stat("Days worked", number(d.daysWorked)), stat("Per day worked", d.daysWorked ? hours(d.avgPerDay) : DASH));
+  const hand = d.months.some((m) => m.manual > 0);
+  const wd = weekdays();
+  return [stats, el("div", { className: "figs" },
+    chartFig("Billable hours per month", (w) => [
+      ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
+      columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))) }),
+      table(["Month", "Billable", "By hand", "Recorded"], d.months.map((m) => [monthShort(m.month, true), hours(m.hours), hours(m.manual || 0), hours(m.recorded)]))]),
+    chartFig("Billable hours by weekday", (w) => [
+      columns(d.byWeekday.map((v, i) => ({ parts: [v], label: wd[i], tip: `${wd[i]}: ${hours(v)}` })), { label: "Billable hours by day of the week", width: Math.min(w, 460) }),
+      table(["Weekday", "Billable"], d.byWeekday.map((v, i) => [wd[i], hours(v)]))]))];
+}
+
+// --- Clients: the dates per client, then this billing cycle per client ----------------------------
 function byClient(d) {
-  const host = box("n-clients");
+  if (!d.clients.length) return [empty("No clients yet.", addClient())];
   const HEAD = ["Client", "Billable", "Added by hand", "Recorded", "Earned"];
-  const rows = d.clients.map((c) => [c.client, hours(c.hours), hours(c.manual ?? 0), duration(c.recorded), d.hidden ? HIDDEN : c.amount == null ? "No rate" : money(c.amount, c.currency) + (d.currencies.length > 1 ? ` ${c.currency}` : "")]);
-  const figs = el("div", { className: "figs" });
-  host.replaceChildren(figs,
-    el("div", { className: "box" }, el("table", { className: "rows-t" }, el("thead", {}, el("tr", {}, ...HEAD.map((t, i) => el("th", { className: i ? "n" : "", textContent: t })))),
-      el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((t, i) => (i ? el("td", { className: i === 4 ? "n c-end" : "n", textContent: t, dataset: i === 4 ? {} : { label: HEAD[i] } }) : el("td", { className: "c-first c-wide" }, el("b", { textContent: t }))))))))));
-  if (d.hidden) return;
-  requestAnimationFrame(() => {
-    const w = Math.min(widthOf(figs) - 34, 560);
-    figs.replaceChildren(...d.currencies.map(({ currency }) => {
-      const list = d.clients.filter((c) => c.currency === currency && c.amount > 0).sort((a, b) => b.amount - a.amount);
-      return list.length ? figure(`Earnings by client, ${currency}`, hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency) })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })) : null;
-    }).filter(Boolean));
-  });
+  const earned = (c) => (d.hidden ? HIDDEN : c.amount == null ? setRate(c.client) : money(c.amount, c.currency));
+  const rows = el("div", { className: "box" }, el("table", { className: "rows-t", id: "n-clients" },
+    el("thead", {}, el("tr", {}, ...HEAD.map((t, i) => el("th", { className: i ? "n" : "", textContent: t })))),
+    el("tbody", {}, ...d.clients.map((c) => el("tr", {},
+      el("td", { className: "c-first c-who" }, el("b", { textContent: c.client })),
+      el("td", { className: "n", textContent: hours(c.hours), dataset: { label: "Billable" } }),
+      el("td", { className: "n", textContent: hours(c.manual ?? 0), dataset: { label: "By hand" } }),
+      el("td", { className: "n", textContent: hours(c.recorded), dataset: { label: "Recorded" } }),
+      el("td", { className: "n c-end" }, earned(c)))))));
+  const cards = el("div", { className: "cards", id: "n-cycle" }, ...d.cycle.map((c) => {
+    const amount = d.hidden ? HIDDEN : c.amount == null ? null : money(c.amount, c.currency);
+    const end = c.projected != null && !d.hidden ? money(c.projected, c.currency) : c.projectedHours != null ? hours(c.projectedHours) : null;
+    return el("article", { className: "card ccard" },
+      el("header", {}, el("h3", { textContent: c.client }), el("span", { className: "muted small", textContent: `${CYCLE[c.kind] || "This cycle"} · ${span(c.from, c.to)}` })),
+      el("dl", { className: "stats" },
+        stat("Billable", hours(c.hours), c.manual > 0 ? `${hours(c.manual)} by hand` : null),
+        stat("Recorded", hours(c.recorded)),
+        amount ? stat("Earned so far", amount) : null,
+        end ? stat("By the end", end, "at this pace") : null));
+  }));
+  return [rows, el("h2", { textContent: "This billing cycle" }), cards];
 }
 
 let lastWidth = 0;
-new ResizeObserver(() => { const w = $("analysis").clientWidth; if (w && Math.abs(w - lastWidth) > 8) { lastWidth = w; draw(); } }).observe($("analysis"));
+new ResizeObserver(() => { const w = $("analysis").clientWidth; if (w && Math.abs(w - lastWidth) > 8) { lastWidth = w; $("n-body").querySelectorAll("[data-chart]").forEach((f) => f.draw()); } }).observe($("analysis"));

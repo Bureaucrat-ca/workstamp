@@ -22,7 +22,7 @@ const skip = process.env.CI && process.env.WORKSTUB_VISUAL !== "1" ? "CI's fonts
 // A pixel differs when a channel moves by more than 24 of 255; a shot passes with at most 0.3% of
 // its pixels different (antialiasing, a caret).
 const CHANNEL = 24, SHARE = 0.003;
-const SHOTS = { "multi-client": ["light", "dark"], huge: ["light", "dark"], "manual-only": ["light"] };
+const SHOTS = { "multi-client": ["light", "dark"], "multi-currency": ["light"], huge: ["light", "dark"], "manual-only": ["light"] };
 
 let server; const seeded = {};
 before(async () => {
@@ -54,14 +54,15 @@ for (const [name, themes] of Object.entries(SHOTS)) for (const colorScheme of th
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, seeded[name].session);
   const bad = [];
-  for (const route of colorScheme === "dark" ? ["overview"] : ["overview", "overview/analytics"]) {
+  for (const route of colorScheme === "dark" ? ["overview", "overview/analytics"] : ["overview", "overview/analytics", "overview/analytics/time", "overview/analytics/clients"]) {
     await p.goto(`${server.url}/app#${route}`);
-    await p.waitForSelector(route === "overview" ? "#o-body:not([hidden])" : "#n-body:not([hidden]) svg.chart");
+    if (route === "overview") await p.waitForSelector("#o-body:not([hidden])");
+    else await p.waitForFunction((v) => document.querySelector("#n-body")?.dataset.nview === v && !document.querySelector("#n-body").hidden && document.querySelector("#analysis").getAttribute("aria-busy") === "false", route.split("/")[2] || "earnings");
     await idle(p);
     for (const width of [390, 1440]) {
       await p.setViewportSize({ width, height: 900 });
       await idle(p);
-      const file = `${name}-${route.replace("/", "-")}-${width}-${colorScheme}.png`;
+      const file = `${name}-${route.replaceAll("/", "-")}-${width}-${colorScheme}.png`;
       const shot = await p.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
       if (UPDATE || !existsSync(join(DIR, file))) { writeFileSync(join(DIR, file), shot); continue; }
       const d = await diff(p, readFileSync(join(DIR, file)), shot);

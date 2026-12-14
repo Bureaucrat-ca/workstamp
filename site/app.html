@@ -26,6 +26,11 @@
 #w-ask .fld input{flex:1 1 140px}
 #w-add-box .fields{margin-top:4px}
 .tag{font-size:12px;color:var(--muted)}
+button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#w-rows tr.hl td{background:var(--warn-bg)}
+.notime{margin:-8px 0 0;font-size:14px}
+.notime:has(button[hidden]){display:none}
+@media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}
 /* Entry */
 .facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:12px 0 0;font-size:14px}
 .facts dt{color:var(--muted)}
@@ -67,26 +72,39 @@
 .seg button:hover{background:var(--soft);color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--soft);color:var(--green)}
 .ov,.ov-body{display:grid;gap:28px;min-width:0}
-.ov-body>section{min-width:0}
+.ov-body>section,.ov-pair>section{min-width:0}
+/* Wide screens: the day chart and the documents side by side, so neither runs the full width */
+.ov-pair{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:1180px){.ov-pair{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
 .ov-loading{display:grid;gap:12px}
 .sk{border-radius:var(--r-lg);background:linear-gradient(90deg,var(--soft),var(--canvas),var(--soft));background-size:200% 100%;animation:sk 1.4s ease-in-out infinite}
 .sk-hero{height:150px}.sk-row{height:64px}
 @keyframes sk{from{background-position:100% 0}to{background-position:-100% 0}}
-.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);container-type:inline-size}
-.hero-main,.hero-side{padding:22px 24px;min-width:0;container-type:inline-size}
-.hero-side{border-left:1px solid var(--line)}
-.hero .label{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0;margin:0}
-.hero-amounts{display:grid;gap:2px;margin:10px 0 8px;min-width:0}
-.hero-amt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;min-width:0}
-.hero-amt .big{font-size:clamp(28px,11cqi,48px);font-weight:700;line-height:1.08;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere;min-width:0}
-.hero-amt.more .big{font-size:clamp(22px,7.5cqi,32px)}
-.hero-amt .big.zero{color:var(--muted)}
-.hero-amt .code{font-size:14px;font-weight:650;color:var(--muted)}
-.hero-note{font-size:14px;color:var(--muted);margin:0}
-.facts-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:12px 0 12px}
-.facts-row dt{font-size:13px;color:var(--muted)}
-.facts-row dd{margin:2px 0 0;font-size:20px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
-.facts-row>div:first-child dd{color:var(--green)}
+/* The summary: forest green in either theme; earnings and billable hours lead, the breakdown under */
+.hero{--h-bg:#20583d;--h-ink:#fff;--h-muted:#cfe3d5;--h-line:rgba(255,255,255,.18);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);border-radius:var(--r-lg);background:var(--h-bg);color:var(--h-ink);container-type:inline-size;overflow:hidden}
+.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
+@media (prefers-color-scheme:dark){html.app .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}}
+.hero-main,.hero-hours{padding:22px 26px 6px;min-width:0;container-type:inline-size}
+.hero-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 24px;padding:14px 26px 18px;border-top:1px solid var(--h-line);margin-top:12px}
+.hero .label{font-size:13px;font-weight:600;color:var(--h-muted);letter-spacing:0;margin:0}
+.hero-amounts{display:grid;gap:2px;margin:8px 0 0;min-width:0}
+.hero-amt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:8px 0 0;min-width:0}
+.hero-amounts .hero-amt{margin:0}
+.hero-amt .big{font-size:clamp(30px,12cqi,52px);font-weight:720;line-height:1.08;letter-spacing:-.025em;color:var(--h-ink);overflow-wrap:anywhere;min-width:0}
+.hero-amt.long .big{font-size:clamp(24px,8.5cqi,46px)}
+.hero-amt.more .big{font-size:clamp(24px,8cqi,34px)}
+.hero-hours .big{font-size:clamp(28px,14cqi,44px)}
+.hero-amt .big.zero{color:var(--h-muted)}
+.hero-amt .code{font-size:15px;font-weight:650;color:var(--h-muted)}
+.hero-note{font-size:14px;color:var(--h-muted);margin:0}
+.breakdown{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
+.breakdown>div{display:flex;gap:6px;align-items:baseline}
+.breakdown dt{font-size:13.5px;color:var(--h-muted)}
+.breakdown dd{margin:0;font-size:15px;font-weight:650;color:var(--h-ink)}
+/* What needs doing: one line each, its action beside it */
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 12px 10px 16px;border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));border-radius:var(--r-lg);background:var(--warn-bg);color:var(--ink);font-weight:600;font-size:14.5px}
+.setrate{font-weight:650;white-space:nowrap;display:inline-flex;align-items:center;min-height:32px}
 .num,.rbs b,.docrows .num{font-variant-numeric:tabular-nums}
 .shead>div p{margin:2px 0 0}
 .rbs{list-style:none;margin:0;padding:0}
@@ -103,7 +121,6 @@
 .rb-num b{display:block;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .rb-num b:empty{display:none}
 .rb-acts{justify-content:flex-end;flex-wrap:nowrap;flex:0 0 auto}
-.rb-cur{padding:10px 20px 8px;border-top:1px solid var(--line);background:var(--canvas);font:650 12px/1.4 var(--sans);letter-spacing:.06em;color:var(--muted)}
 .rb-empty{padding:16px 20px}
 #o-idle{margin:10px 0 0}
 .docrows{list-style:none;margin:0;padding:0}
@@ -122,11 +139,14 @@
 .back a::before{content:"← "}
 @media (max-width:1060px){.rb-acts{flex:1 1 100%;justify-content:flex-start}}
 @media (max-width:860px){.seg button{min-height:44px}}
-@media (max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero-side{border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.hero-hours{padding-top:4px}}
 @media (max-width:640px){
   .phead .seg{flex:1 1 100%}.seg button{flex:1 1 0}
-  .hero-main,.hero-side{padding:18px 16px}
-  .rb{padding:14px 16px}.rb-cur{padding:10px 16px 8px}
+  .hero-main,.hero-hours{padding:18px 18px 4px}.hero-foot{padding:12px 18px 16px;margin-top:10px}
+  .setrate{min-height:44px}
+  .rb{padding:14px 16px;gap:10px 12px;align-items:flex-start}
+  .rb-who{flex-basis:10em}.rb-acts{flex-basis:100%}
+  #n-clients td.c-who{flex:1 1 10em;min-width:0}
   .rb-acts .btn{flex:1 1 auto}
   .docrows li{padding:12px 16px}
   .golink{padding:12px 16px}
@@ -135,25 +155,36 @@
 /* Charts (site/ws/charts.js) and Analytics (site/ws/analysis.js) */
 .chartbox{min-width:0}
 #analysis,#n-body{display:grid;gap:16px;min-width:0}
-#n-body>h2{margin:12px 0 0}
-.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+#n-body>h2{margin:8px 0 0}
+/* Analytics' views: tabs under the title, the date range and client shared */
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 0}
+.subtabs a{display:flex;align-items:center;min-height:44px;padding:0 14px;margin:0 0 -1px;border-bottom:2px solid transparent;color:var(--muted);font-weight:650;text-decoration:none}
+.subtabs a:hover{color:var(--ink)}
+.subtabs a[aria-current=page]{color:var(--green);border-bottom-color:var(--green)}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
 .ccard{padding:16px 18px;min-width:0}
 .ccard header{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:0 0 10px}
 .ccard h3{margin:0;font-size:16px;overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));gap:10px 16px;margin:0 0 12px}
-.stats.wide{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);padding:16px 18px;margin:0}
+.stats.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px 24px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);padding:16px 18px;margin:0}
 .stats dt{font-size:12.5px;color:var(--muted)}
 .stats dd{margin:2px 0 0;font-size:19px;font-weight:650;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stats .lead{grid-column:1/-1}
+.ccard .stats dd{font-size:17px}
+.stats .lead dd{font-size:26px;font-weight:720;letter-spacing:-.015em;color:var(--green)}
 .stats small{display:block;font-size:12px;color:var(--muted)}
 .stats .long{grid-column:1/-1}
-.figs{display:grid;gap:12px;min-width:0}
+.figs{display:grid;gap:12px;min-width:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));align-items:start}
 #n-clients td b{overflow-wrap:anywhere}
+#n-clients td.n{white-space:nowrap}
 .fig{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0;background:var(--surface);min-width:0}
 .fig figcaption{font-weight:650;font-size:14px;margin:0 0 6px}
+.fig-sub{font-weight:650;font-size:13px;color:var(--muted);margin:14px 0 6px}
 .tv summary{cursor:pointer;font-size:13px;color:var(--muted);margin:6px 0 0;min-height:32px;display:flex;align-items:center}
 .tv table{font-size:13.5px;max-width:460px}
 .tv th{white-space:normal}
 .tv th,.tv td{padding-right:10px}
+@media (max-width:640px){.subtabs a{flex:1 1 0;justify-content:center;padding:0 6px}.stats .lead dd{font-size:23px}.stats.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:10px 16px}}
 @media (max-width:480px){.tv table{font-size:12.5px}.tv th,.tv td{padding:8px 6px 8px 0}}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--muted)}
 .legend li{display:flex;align-items:center;gap:6px}
@@ -273,41 +304,55 @@
   <div id="overview-main" class="ov" aria-live="polite" aria-busy="true">
     <div id="o-loading" class="ov-loading" aria-label="Loading"><div class="sk sk-hero"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div>
     <div class="box" id="o-failed" hidden><div class="sec"><h2>Couldn't load your numbers</h2><p class="err" id="o-err" role="alert"></p><div class="acts"><button type="button" id="o-retry">Try again</button></div></div></div>
-    <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><p class="muted">Install the plugin, sign your computer in, and work in Claude Code or Codex. Your sessions show up here.</p><div class="acts"><a class="btn" href="/docs#install">Install the plugin</a></div></div></div>
+    <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><div class="acts"><a class="btn btn-primary" href="/docs#install">Install the plugin</a><a class="btn" href="#clients">Add a client</a></div></div></div>
     <div id="o-body" class="ov-body" hidden>
       <section class="hero" aria-labelledby="o-unbilled-h">
         <div class="hero-main">
           <h2 class="label" id="o-unbilled-h">Unbilled · before taxes</h2>
           <div id="o-amounts" class="hero-amounts"></div>
-          <p class="hero-note" id="o-hero-note"></p>
         </div>
-        <div class="hero-side">
-          <h2 class="label">Billable hours</h2>
-          <dl class="facts-row" id="o-facts"></dl>
+        <div class="hero-hours">
+          <h2 class="label" id="o-hours-h">Billable hours</h2>
+          <p class="hero-amt"><span class="big num" id="o-billable"></span></p>
+        </div>
+        <div class="hero-foot">
+          <dl class="breakdown" id="o-facts"></dl>
           <p class="hero-note" id="o-cycle"></p>
         </div>
       </section>
+      <ul class="todo" id="o-todo" hidden></ul>
       <section aria-labelledby="o-ready-h">
-        <div class="shead"><div><h2 id="o-ready-h">Ready to bill</h2><p class="small muted" id="o-ready-cur"></p></div><a href="#make" class="small arrow">Create documents</a></div>
+        <div class="shead"><h2 id="o-ready-h">Ready to bill</h2><a href="#make" class="small arrow">Create documents</a></div>
         <div class="box"><ul class="rbs" id="ready"></ul></div>
         <p class="small muted" id="o-idle" hidden></p>
       </section>
-      <section aria-labelledby="o-act-h" id="o-activity">
-        <div class="shead"><h2 id="o-act-h">Billable hours per day</h2></div>
-        <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
+      <section aria-labelledby="o-inv-h" id="o-invoiced" hidden>
+        <div class="shead"><h2 id="o-inv-h">Invoiced</h2></div>
+        <div class="box"><ul class="rbs" id="invoiced"></ul></div>
       </section>
-      <section aria-labelledby="o-docs-h">
-        <div class="shead"><h2 id="o-docs-h">Recent documents</h2><a href="#documents" class="small arrow" id="o-docs-all">All documents</a></div>
-        <div class="box"><ul class="docrows" id="o-docs"></ul></div>
-      </section>
-      <a class="golink" href="#overview/analytics"><span><b>Analytics</b><small>Months, weekdays, clients and where each cycle is heading</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      <div class="ov-pair">
+        <section aria-labelledby="o-act-h" id="o-activity">
+          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2></div>
+          <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
+        </section>
+        <section aria-labelledby="o-docs-h">
+          <div class="shead"><h2 id="o-docs-h">Recent documents</h2><a href="#documents" class="small arrow" id="o-docs-all">All documents</a></div>
+          <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+        </section>
+      </div>
+      <a class="golink" href="#overview/analytics"><span><b>Analytics</b><small>Earnings, time and clients</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
     </div>
   </div>
 </section>
 
-<!-- Analytics: the history, from the Overview -->
+<!-- Analytics, from the Overview: three views over one date range and client -->
 <section data-view="analytics" hidden>
   <div class="phead"><div><p class="back"><a href="#overview">Overview</a></p><h1>Analytics</h1><p id="n-range"></p></div></div>
+  <nav class="subtabs" aria-label="Analytics">
+    <a href="#overview/analytics" data-nview="earnings">Earnings</a>
+    <a href="#overview/analytics/time" data-nview="time">Time</a>
+    <a href="#overview/analytics/clients" data-nview="clients">Clients</a>
+  </nav>
   <section id="analysis" aria-label="Analytics" aria-busy="false">
     <form class="filters" id="n-filter">
       <div><label for="n-from">From</label><input type="date" id="n-from" required></div>
@@ -317,20 +362,13 @@
     <p class="err" id="n-err" role="alert"></p>
     <div id="n-loading" class="ov-loading" hidden aria-label="Loading"><div class="sk sk-row"></div><div class="sk sk-hero"></div></div>
     <div class="box" id="n-failed" hidden><div class="sec"><h2>Couldn't load the numbers</h2><p class="err" id="n-failed-msg" role="alert"></p><div class="acts"><button type="button" id="n-retry">Try again</button></div></div></div>
-    <div id="n-body" hidden>
-      <h2>This billing cycle</h2>
-      <div id="n-cycle" class="cards"></div>
-      <h2>Over these dates</h2>
-      <div id="n-overall"></div>
-      <h2>By client</h2>
-      <div id="n-clients"></div>
-    </div>
+    <div id="n-body" hidden></div>
   </section>
 </section>
 
 <!-- Work log -->
 <section data-view="work" hidden>
-  <div class="phead"><div><h1>Work log</h1><p>Recorded time, and what you bill.</p></div><div class="acts"><a class="btn" href="#make" id="w-make">Create documents</a><button type="button" class="btn-primary" id="w-add-open">Add work</button></div></div>
+  <div class="phead"><div><h1>Work log</h1></div><div class="acts"><a class="btn" href="#make" id="w-make">Create documents</a><button type="button" class="btn-primary" id="w-add-open">Add work</button></div></div>
   <form class="filters" id="w-filter">
     <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
     <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
@@ -352,13 +390,14 @@
     </form>
   </div>
   <div class="box" id="w-ask" hidden>
-    <div class="box-head"><div><h2>Who is this for?</h2><p class="small muted">Later sessions in the same folder follow your choice.</p></div></div>
+    <div class="box-head"><h2>Who is this for?</h2></div>
     <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-ask-rows"></tbody></table>
   </div>
   <div class="box" id="w-list">
     <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th class="n">Billed</th><th>Source</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-rows"></tbody></table>
   </div>
-  <div class="empty" id="w-none" hidden><b>No work in these dates.</b><p class="muted">Change the dates, or add work by hand.</p></div>
+  <p class="notime"><button type="button" class="btn-link" id="w-notime" hidden></button></p>
+  <div class="empty" id="w-none" hidden><b>No work in these dates.</b><div class="acts" style="margin-top:10px"><button type="button" id="w-none-add">Add work</button></div></div>
 </section>
 
 <!-- One entry -->
@@ -389,7 +428,7 @@
 
 <!-- Documents: what was made -->
 <section data-view="documents" hidden>
-  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only. Forward them to your client.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
+  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
   <form class="filters" id="d-filter">
     <div><label for="d-client">Client</label><select id="d-client" data-clients="any"></select></div>
     <div><label for="d-sent">Email</label><select id="d-sent"><option value="">All</option><option value="sent">Emailed</option><option value="scheduled">Scheduled</option><option value="none">Not emailed</option></select></div>
@@ -397,8 +436,8 @@
   <p class="status" id="d-status" role="status"></p>
   <p class="err" id="d-err" role="alert"></p>
   <div class="box"><table class="rows-t"><thead><tr><th>Client and dates</th><th>Invoice</th><th class="n">Total</th><th>Made</th><th>Email</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="d-rows"></tbody></table></div>
-  <div class="empty" id="d-none" hidden><b>No documents yet.</b></div>
-  <div class="box"><div class="box-head"><div><h2>Scheduled delivery</h2><p class="small muted">All three documents, emailed to you each billing cycle.</p></div></div><ul class="list" id="d-sched"></ul></div>
+  <div class="empty" id="d-none" hidden><b id="d-none-t">No documents yet.</b><div class="acts" id="d-none-acts"></div></div>
+  <div class="box"><div class="box-head"><h2>Scheduled delivery</h2></div><ul class="list" id="d-sched"></ul></div>
 </section>
 
 <!-- Make documents -->
@@ -416,7 +455,7 @@
           </div>
         </form>
         <table class="rows-t"><thead><tr><th><span class="vh">Include</span></th><th>Date</th><th>Work</th><th class="n">Billed</th></tr></thead><tbody id="m-rows"></tbody></table>
-        <p class="muted sec" id="m-none" hidden>No work in these dates.</p>
+        <div class="sec" id="m-none" hidden><p class="muted" style="margin:0 0 10px">No work in these dates.</p><div class="acts"><a class="btn" href="#work" id="m-none-work">Work log</a></div></div>
       </div>
       <form class="box" id="m-make">
         <div class="sec">
@@ -449,7 +488,7 @@
 
 <!-- Clients -->
 <section data-view="clients" hidden>
-  <div class="phead"><div><h1>Clients</h1><p>Rates, billing cycles and what goes on their documents.</p></div></div>
+  <div class="phead"><div><h1>Clients</h1></div></div>
   <div class="box">
     <div class="box-head">
       <form class="acts" id="s-add" style="flex:1 1 auto"><label for="c-new" class="vh">New client</label><input id="c-new" maxlength="80" required placeholder="New client" style="max-width:280px"><button>Add client</button></form>

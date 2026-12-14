@@ -244,6 +244,8 @@ test("the app shows imported work as imported", async () => {
     assert.equal(u.ws("assign", "claude-code-app-1", "Acme").code, 0);
     assert.equal(u.ws("sync").code, 0);
     await p.reload();
+    // Six minutes bill as 0.00 h: shown on asking, at the end of the list.
+    await p.click("#w-notime:text('Show 1 with no time')");
     await p.locator("#w-rows tr").first().waitFor();
     assert.ok((await p.locator("#w-rows tr .c-src").allTextContents()).includes("Imported"));
     assert.deepEqual(await p.locator("#w-ask-rows tr .tags .badge").allTextContents(), [], "the live session isn't marked");

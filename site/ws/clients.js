@@ -2,7 +2,7 @@
 // /v1/clients/<name>): what goes on their invoice, their rate, terms and language, their delivery
 // (billing cycle and days early: the three documents emailed to you), and their own taxes.
 // Deleting a client keeps its work in the record.
-import { $, el, call, me, enc, clients, loadClients, moneyCode, showErr, blankNull } from "/ws/core.js";
+import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull } from "/ws/core.js";
 import { rows, readRows, localeOptions, localeName } from "/ws/forms.js";
 import { cycleText } from "/ws/docs.js";
 import { setWork } from "/ws/work.js";
@@ -15,7 +15,8 @@ export async function showList() {
     open.setAttribute("aria-label", `Open ${c.name}`);
     return el("tr", {},
       el("td", { className: "c-who c-first" }, el("b", { textContent: c.name })),
-      el("td", { className: "n c-end", textContent: c.rate ? `${me.hide ? "••••" : moneyCode(c.rate, c.currency || defaults.currency)}/h` : "No rate" }),
+      c.rate ? el("td", { className: "n c-end", textContent: `${me.hide ? "••••" : money(c.rate, c.currency || defaults.currency)}/h` })
+        : el("td", { className: "n c-end" }, el("a", { className: "setrate", href: `#clients/${enc(c.name)}/rate`, textContent: "Set rate", ariaLabel: `Set ${c.name}'s rate` })),
       el("td", { className: "nw", textContent: cycleText(c) + (c.cycle !== "off" && c.sendDaysBefore ? `, ${c.sendDaysBefore} d early` : ""), dataset: { label: "Billing" } }),
       el("td", { className: "c-wide muted", textContent: c.email || "" }),
       el("td", { className: "c-act c-push" }, open));
@@ -34,13 +35,15 @@ $("s-add").addEventListener("submit", async (ev) => {
 export const defaults = { currency: "CAD", locale: "" };
 
 const CYCLES = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off: no email"]];
-export async function showClient(name) {
+// #clients/<name>/rate: at the rate, focused.
+export async function showClient(name, at) {
   $("cl-name").textContent = name;
   try { await loadClients(); } catch {}
   const c = clients.find((x) => x.name === name);
   if (!c) { $("cl-form").replaceChildren(el("p", { className: "err", textContent: "No such client. " }, el("a", { href: "#clients", textContent: "All clients" }))); return; }
   $("cl-work").onclick = () => setWork({ client: c.name });
   $("cl-form").replaceChildren(clientForm(c));
+  if (at === "rate") { $("cl-rate").scrollIntoView({ block: "center" }); $("cl-rate").focus({ preventScroll: true }); }
 }
 
 function clientForm(c) {

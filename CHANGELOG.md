@@ -27,6 +27,23 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   US$1,540.00 unbilled". Not client work: today's hours only. Unassigned: every client's, as before.
 - A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
   on `update_entry`. Rules from before keep working.
+- The app writes money one way (`$1,234.50 CAD`: symbol, amount, code) and time one way (decimal
+  hours, `1.25 h`), recorded time included, on every screen.
+- Overview: unbilled earnings and billable hours lead, in a forest-green summary; recorded time,
+  work added by hand and today sit under them. Clients ready to bill are listed apart from those
+  already invoiced. Sessions to assign and clients without a rate have their own action (Assign,
+  Set rate), which opens the assign list or the client's rate. Empty documents lists offer the
+  next step.
+- Analytics has three views, Earnings, Time and Clients, over one date range and client; only the
+  view shown is drawn, and charts are never wider than 720 px. Earnings has one figure per
+  currency (per month, then by client when there are several).
+- Work log: sessions that ran at the same time say "Overlaps N sessions" and mark them in the list,
+  instead of listing session ids (the entry's screen no longer shows its id either); the "auto"
+  chip is gone; entries of no time (0.00 h, left off documents) are behind "Show N with no time"
+  at the end of the list.
+- Shorter page copy: no explanations under the Work log, Clients and Scheduled delivery headings.
+- Phones: the summary, rows and tabs are tighter and easier to read; a focused field or linked
+  section lands clear of the top bar and the tab bar.
 
 ## [0.6.7] - 2026-12-14
 

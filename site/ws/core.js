@@ -37,12 +37,11 @@ export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStar
 export const today = new Date();
 export const monthStart = iso(new Date(today.getFullYear(), today.getMonth(), 1));
 export const monthEnd = iso(new Date(today.getFullYear(), today.getMonth() + 1, 0));
-export { day, dayLong, span, cycleName, time, money, moneyCode, LOCALE } from "/ws/format.js";
-import { money, hours, duration } from "/ws/format.js";
+export { day, dayLong, span, cycleName, time, money, LOCALE } from "/ws/format.js";
+import { money, hours } from "/ws/format.js";
 
 // --- Hours and money ------------------------------------------------------------------------------
-// Recorded time as a duration (1h 08m); billed hours as a decimal (1.25 h): never confused.
-export const dur = (h) => (h == null ? "" : duration(h));
+// Hours, recorded or billed, as site/ws/format.js writes them (1.25 h); blank for none.
 export const hrs = (h) => (h == null ? "" : hours(h));
 // An amount, or •••• when amounts are hidden, or null when there is none (no rate).
 export const amount = (n, cur, hidden) => (hidden ? "••••" : n == null ? null : money(n, cur));
