@@ -250,6 +250,27 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "delta"))}`, {}, { hours: 1 })).status, 200);
     });
 
+    test("invoiced work keeps its invoice's client: a computer's answer or a folder rule doesn't move it", async () => {
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      await call("PUT", "/v1/clients/Northwind", {}, { rate: 100 });
+      const device = (await find(call, "gamma")).device;
+      assert.equal((await call("PUT", `/v1/computers/${device}`, {}, { client: "Alderbrook" })).status, 200);
+      assert.deepEqual([(await find(call, "beta")).clientHow, (await find(call, "gamma")).clientHow], ["auto", "computer"]);
+      const inv = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-09", to: "2026-12-09", make: ["invoice"] });
+      assert.equal(inv.status, 200, JSON.stringify(inv.body));
+      assert.equal(inv.body.document.entries.length, 2);
+      // The folder's rule (made through delta, on no invoice) and the computer's answer both go to Northwind.
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "delta"))}`, {}, { client: "Northwind", folder: true })).status, 200);
+      assert.equal((await call("PUT", `/v1/computers/${device}`, {}, { client: "Northwind" })).status, 200);
+      for (const id of ["beta", "gamma"]) assert.deepEqual(((e) => [e.client, e.invoice?.number])(await find(call, id)), ["Alderbrook", inv.body.document.number], id);
+      assert.equal((await find(call, "delta")).client, "Northwind", "work on no invoice follows the rule");
+      assert.equal((await call("POST", "/v1/documents", {}, { client: "Northwind", from: "2026-12-09", to: "2026-12-09", preview: true })).body.hours, 0);
+      const again = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-09", to: "2026-12-09", make: ["invoice"] });
+      assert.deepEqual([again.body.document.number, again.body.document.entries.length], [inv.body.document.number, 2], "made again, it still holds both");
+    });
+
     test("entries by status: billable (not yet invoiced), invoiced, not billable", async () => {
       const call = await open();
       await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });

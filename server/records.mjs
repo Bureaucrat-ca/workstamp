@@ -365,7 +365,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       for (const [k, e] of Object.entries(items)) if (k !== "expires" && ids.has(e?.session)) found.push(e);
     }
     const bySession = new Map();
-    for (const e of withClients(found, a.config?.assignments || {}, a.config?.computers || {})) {
+    for (const e of withClients(found, a.config?.assignments || {}, a.config?.computers || {}, a.documents || [])) {
       const seen = bySession.get(e.session);
       if (!seen || e.date < seen.date) bySession.set(e.session, { date: e.date, client: typeof e.client === "string" ? e.client : null });
     }
@@ -429,7 +429,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const { first, last } = daysOf(period);
     const all = await entriesFor(a.email, first, last);
     // Work on a different invoice is left out; this period's own invoice, made again, keeps its own.
-    const { list } = leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, name, period }), a.documents || [], number ?? numberOf(me, name, period));
+    const { list } = leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period));
     const files = [];
     let invoice = null;
     for (const doc of DOCS) {

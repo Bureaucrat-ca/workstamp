@@ -306,8 +306,9 @@ Returns the entry. `404` if the entry or client doesn't exist; `409` if it is
 
 ### Who an entry is for
 
-The first that has an answer: the session's own choice, its folder's rule (only rules you made),
-the answer of the computer that recorded it, else unassigned.
+A session on an invoice is its invoice's client. Otherwise, the first that has an answer: the
+session's own choice, its folder's rule (only rules you made), the answer of the computer that
+recorded it, else unassigned.
 
 ### GET /v1/computers
 
@@ -501,7 +502,7 @@ base64-encoded:
   correct, the hours were justified, or that all work was recorded.
 - The invoice `.json` is for `workstub verify`. It isn't emailed.
 - `send: "me"` emails the three documents to the account's address in one short email (the total,
-  a few numbers about the work, and a link to change things in the app); `sent` is `{ "to", "at" }`.
+  a few numbers about the work, and a link to resend them from the app); `sent` is `{ "to", "at" }`.
   Workstub emails documents only to you: forward them to your client.
 
 #### Errors
