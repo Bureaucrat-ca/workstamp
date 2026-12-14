@@ -31,13 +31,15 @@ export function clientIp(event) {
 }
 
 export async function handler(event) {
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE });
-  // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
-  if (event.source === "aws.events" || event.workstub === "schedule") return handle.schedule();
+  const scheduled = event.source === "aws.events" || event.workstub === "schedule";
   const headers = {};
   for (const [k, v] of Object.entries(event.headers ?? {})) headers[k.toLowerCase()] = v;
-  if (!fromVercel(headers)) return { statusCode: 403, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "Use https://workstub.dev." }) };
+  // Refused before anything else runs (an EventBridge event isn't a request: no header).
+  if (!scheduled && !fromVercel(headers)) return { statusCode: 403, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "Use https://workstub.dev." }) };
   delete headers[ORIGIN_HEADER]; // the secret goes no further
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE });
+  // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
+  if (scheduled) return handle.schedule();
   const path = event.rawPath ?? "/";
   if (isWeb(path)) return web(event, headers);
   const rawBody = event.body ? Buffer.from(event.body, event.isBase64Encoded ? "base64" : "utf8").toString() : "";

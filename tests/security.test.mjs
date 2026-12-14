@@ -371,6 +371,13 @@ describe("M5: only Vercel reaches the API, and one person can't lock others out"
     assert.equal(fromVercel({ "x-workstub-origin": "guess" }, "s3cret-value"), false);
     assert.equal(fromVercel({ "x-workstub-origin": "s3cret-value" }, "s3cret-value"), true);
     assert.equal(fromVercel({}, ""), true, "not configured yet: as before");
+    // The handler refuses before touching AWS.
+    const { handler } = await import("../server/lambda.mjs");
+    process.env.WORKSTUB_ORIGIN_SECRET = "s3cret-value";
+    try {
+      const r = await handler({ rawPath: "/api/login", requestContext: { http: { method: "POST", sourceIp: "198.51.100.1" } }, headers: { "x-forwarded-for": "203.0.113.77" }, body: "{}" });
+      assert.equal(r.statusCode, 403);
+    } finally { delete process.env.WORKSTUB_ORIGIN_SECRET; }
   });
   test("every route to the API in vercel.json sets the secret header from Vercel's environment, after dropping the visitor's", async () => {
     const { readFileSync } = await import("node:fs");
