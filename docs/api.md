@@ -159,6 +159,18 @@ without `/` or `\`. Returns the client.
 | `paymentTermsDays` | number | 0 to 365; overrides your settings' |
 | `notes` | string | up to 1000; on this client's invoices instead of yours |
 | `locale` | string | like `fr-CA`: the documents' language (en, fr, es) and formatting |
+| `feePerYear` | number | 0 to 1,000,000,000: bill this fixed fee a year instead of hours (the rate is then unused) |
+| `feeFrom` | string | `YYYY-MM-DD`: the fee's first day (optional) |
+| `feeUntil` | string | `YYYY-MM-DD`: the fee's last day (optional) |
+| `feeDescription` | string | up to 400: the fee line's words on the invoice; default "Fixed fee" |
+
+**Fixed fee.** A client with `feePerYear` is billed a twelfth of it per calendar month, whatever
+the month's length. An invoice has one fee line per month its dates touch: the month's fee × the
+days covered ÷ the days in that month (November 16 to 30: 15/30), the days covered being the
+invoice's within `feeFrom` and `feeUntil`. Each line is rounded once to the cent; the subtotal is
+their sum, and taxes apply to it as usual (400,000 a year, November 16 to 30: 16,666.67, HST 13 %
+2,166.67, total 18,833.34). The work's lines follow with their date, description and hours, and
+no rate or amount. The timesheet has no rate or amount column and shows the fee under its total.
 
 ```json
 {
@@ -336,8 +348,11 @@ work can't be deleted; set billable: false to keep it off invoices".
 | `hide` | `1`: amounts are `null` |
 
 Today's and this (or the previous) billing cycle's work per client and currency. The cycle is the client's `cycle`
-(`week`, `2weeks` or `month`; the calendar month when it is `off`). Amounts are `null`
-for clients without a rate, and for all when `hideAmounts` is on. Amounts are never added across
+(`week`, `2weeks` or `month`; the calendar month when it is `off`). `billing`: `hour` or
+`fixed`. A fixed-fee client earns its fee by the day: today's `amount` is one day's fee, and
+`unbilled.amount` is the fee for the cycle's days up to today that no invoice of the client's
+covers (its dates); its hours are counted as anyone's. Amounts are `null`
+for clients without a rate or fee, and for all when `hideAmounts` is on. Amounts are never added across
 currencies. `billable` counts work added by hand; `manual` is that part of it, which has no
 recorded time behind it. `status`: `ready` (billable work on no invoice yet), `invoiced` (all of
 it is on invoices) or `none`. `days`: every day the cycles cover up to today, with billable hours
@@ -469,7 +484,10 @@ or numbered.
 `entries` lists the work that goes into the documents. `preview: "files"` returns the same summary without `lines`, plus `files`: each document as a PDF
 marked PREVIEW on every page, with no proof and no number. Not valid as an invoice. Not kept.
 
-`subtotal`, `taxes` amounts and `total` are `null` / empty when the client has no rate.
+`subtotal`, `taxes` amounts and `total` are `null` / empty when the client has no rate. For a
+fixed-fee client, `subtotal` is the fee for the dates, and `invoice` also has `fee`: `{ head:
+{ description, share, monthly, amount }, label, lines: [{ text, dates, share, monthly, amount }] }`
+(`label`: the heading over the work's lines), whose lines have no `rate` or `amount`.
 
 #### Make (Professional)
 

@@ -173,8 +173,13 @@ Adds a client or changes the fields given.
 | `taxes` | `{name, rate, number?}[]` | no, nullable | up to 5; `rate` in percent |
 | `cycle` | string | no | `week`, `2weeks`, `month` or `off`: the billing cycle; at its end the documents are emailed to the user (Professional) |
 | `sendDaysBefore` | integer | no | 0 to 14: email them that many days before the cycle ends |
+| `feePerYear` | number | no, nullable | 0 or more: bill a fixed fee a year instead of hours (null: per hour) |
+| `feeFrom` | string | no, nullable | `YYYY-MM-DD`: the fee's first day |
+| `feeUntil` | string | no, nullable | `YYYY-MM-DD`: the fee's last day |
+| `feeDescription` | string | no, nullable | up to 400: the fee line's words; default "Fixed fee" |
 
-Returns the client: `{ "name", ...fields }`.
+Returns the client: `{ "name", ...fields }`. A fixed fee is billed a twelfth per month, prorated
+by the days an invoice covers, one line per month; see `PUT /v1/clients` in docs/api.md.
 
 ### delete_client
 
