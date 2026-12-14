@@ -10,10 +10,16 @@
 - Lambda "workstub-api" (server/lambda.mjs): Node 22, arm64, function URL. workstub.dev/api/*
   is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as
   workstub.dev and write its own logs (kept 14 days). At most 20 run at once.
-- Settings from .env: WORKSTUB_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
+- Settings from .env: WORKSTUB_SIGNING_KEY (documents' proof key), WORKSTUB_AUTH_KEY and friends
+  (sign-in tokens' key, docs/keys.md), WORKSTUB_ORIGIN_SECRET (the same value as Vercel's
+  environment variable of that name: only requests through workstub.dev carry it), and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
   live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
-- Bucket "workstub-records-<account>": the encrypted session records Professional computers
-  upload (encrypted again at rest, private, versioned so an overwritten record can be recovered).
+- Bucket "workstub-records-<account>": the encrypted session records and chats computers upload
+  (encrypted again at rest, private). Not versioned: an upload replaces what it overwrites, so the
+  account's 1 GB cap (server/records.mjs, counted from the stored sizes) is all that is kept, and a
+  deletion leaves nothing. The originals stay on the computers, which send them again if needed.
+  Versioning is suspended (it was on before); a lifecycle rule deletes the old versions 30 days
+  after they were replaced, cleans up their delete markers and abandoned uploads.
 - Schedule "workstub-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
 - Budget: $10 a month for everything tagged project=workstub, alerts to ALERT_EMAIL.
 - Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
@@ -67,7 +73,12 @@ def bucket():
         s3.create_bucket(Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": REGION})
     s3.put_public_access_block(Bucket=BUCKET, PublicAccessBlockConfiguration={k: True for k in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")})
     s3.put_bucket_encryption(Bucket=BUCKET, ServerSideEncryptionConfiguration={"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]})
-    s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
+    s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Suspended"})
+    s3.put_bucket_lifecycle_configuration(Bucket=BUCKET, LifecycleConfiguration={"Rules": [{
+        "ID": "old-versions", "Status": "Enabled", "Filter": {"Prefix": ""},
+        "NoncurrentVersionExpiration": {"NoncurrentDays": 30},
+        "Expiration": {"ExpiredObjectDeleteMarker": True},
+        "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}]})
     s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
 
 
@@ -154,7 +165,13 @@ def function(role_arn: str, code: bytes):
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
     variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTUB_SIGNING_KEY": e["WORKSTUB_SIGNING_KEY"],
                  "WORKSTUB_TABLE": TABLE, "WORKSTUB_BUCKET": BUCKET, "MAIL_FROM": f"Workstub <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
-                 "ALERT_EMAIL": e.get("ALERT_EMAIL", ""), "GOOGLE_CLIENT_ID": e.get("GOOGLE_CLIENT_ID", "")}
+                 "ALERT_EMAIL": e.get("ALERT_EMAIL", ""), "GOOGLE_CLIENT_ID": e.get("GOOGLE_CLIENT_ID", ""),
+                 # Only Vercel's routes send it (site/vercel.json); without it the URL takes anyone.
+                 "WORKSTUB_ORIGIN_SECRET": e.get("WORKSTUB_ORIGIN_SECRET", ""),
+                 # Sign-in tokens' own key (docs/keys.md); empty: the proof key signs them, as before.
+                 **{k: e.get(k, "") for k in ("WORKSTUB_AUTH_KEY", "WORKSTUB_AUTH_KID", "WORKSTUB_AUTH_KEY_SINCE")}}
+    if not variables["WORKSTUB_ORIGIN_SECRET"]:
+        print("WARNING: WORKSTUB_ORIGIN_SECRET isn't in .env: the function URL answers anyone, and client addresses can be forged")
     group = f"/aws/lambda/{NAME}"
     try:
         logs.create_log_group(logGroupName=group, tags=TAGS)

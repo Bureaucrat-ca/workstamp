@@ -57,7 +57,8 @@ const books = {
 };
 const key = (e) => encodeURIComponent(e.key);
 const entries = async (call, from, to, client) => (await call("GET", "/v1/entries", { from, to, ...(client ? { client } : {}) })).body.entries;
-async function forClient(call, client, ids, from = "2026-01-01", to = "2027-12-31") {
+// At most 400 days per call (lib/api.mjs: checkRange): every date below falls in this year.
+async function forClient(call, client, ids, from = "2026-09-01", to = "2027-08-31") {
   await call("PUT", `/v1/clients/${client}`, {}, { rate: 100 });
   for (const e of await entries(call, from, to)) if (ids.some((id) => e.session?.endsWith(`-${id}`))) {
     const r = await call("PATCH", `/v1/entries/${key(e)}`, {}, { client });

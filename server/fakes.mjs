@@ -16,6 +16,7 @@
 //                           a Google ID token for that email, signed by the fake Google key
 //                           (or, with key=other, by a key Google never published)
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { recipients } from "./outside.mjs";
 
 // Google, faked: the OAuth client ID, the published keys (JWKS) and ID tokens signed with them.
 export const GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -134,6 +135,7 @@ export function installFakes() {
   const deps = {
     store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
+      recipients(to, cc); // what SES would be asked: refused the same way (server/outside.mjs)
       mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       const copies = [cc ?? []].flat();
       sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(copies.length ? { cc: copies } : {}), ...(replyTo ? { replyTo } : {}) });

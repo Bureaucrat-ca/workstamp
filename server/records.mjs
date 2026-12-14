@@ -6,7 +6,8 @@
 //                          updated }, devices: { id: { public, added } }, keyfp, ledger,
 //                          oldKeys: record keys replaced (workstub key --new), keyReset: { at, pending },
 //                          months: months with entries, lapsed: when the plan was first seen ended,
-//                          bytes: the encrypted records' total size (at most STORAGE_CAP) }
+//                          bytes: the encrypted records' and chats' total size (at most STORAGE_CAP),
+//                          counted from what each upload replaces in S3 (storedSize) }
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
@@ -22,7 +23,7 @@ import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { formats, localeOf, t } from "../lib/i18n.mjs";
-import { mergeAssignments, withClients } from "../lib/book.mjs";
+import { CLIENT, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -34,7 +35,59 @@ const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
 const FIRST_MONTH = "2025-01";
-const MAX_GONE = 5000; // deleted chats remembered so no computer sends them again
+const MAX_GONE = 5000;
+const MAX_DEVICES = 25; // computers' keys one account may register // deleted chats remembered so no computer sends them again
+
+// Settings a computer sends (POST /api/sync/config), checked with the API's own parsers
+// (lib/book.mjs), in the names they are stored under. Fields the server never uses are dropped;
+// invoice numbers (profile seq, numbers) are only ever counted here, so a computer's are ignored.
+// Throws Invalid, naming the field.
+const NAME_CHARS = /[\u0000-\u001f\u007f"<>]/;
+const ISO = (v) => typeof v === "string" && v.length <= 40 && !isNaN(Date.parse(v));
+const pick = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
+function within(what, fn) { try { return fn(); } catch (e) { if (e instanceof Invalid) throw new Invalid(`${what}: ${e.message}`); throw e; } }
+export function cleanConfig(config) {
+  const obj = (v, what) => { if (v != null && (typeof v !== "object" || Array.isArray(v))) throw new Invalid(`${what} must be an object`); return v || {}; };
+  const clients = {};
+  for (const [name, c] of Object.entries(obj(config.clients, "clients"))) {
+    if (NAME_CHARS.test(name)) throw new Invalid(`client name ${JSON.stringify(name.slice(0, 80))} has a character a name can't have`);
+    within(`client ${name}`, () => {
+      clientName(name);
+      const { dueDays, opened, ...rest } = obj(c, "client");
+      const parsed = parseClient(pick({ ...rest, ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, CLIENT));
+      const { paymentTermsDays, ...out } = parsed;
+      clients[name] = { ...out, ...(paymentTermsDays != null ? { dueDays: paymentTermsDays } : {}), ...(ISO(opened) ? { opened } : {}) };
+      for (const [k, v] of Object.entries(clients[name])) if (v === null) delete clients[name][k];
+    });
+  }
+  const { from, dueDays, tz, ...me } = obj(config.profile, "profile");
+  const profile = within("settings", () => {
+    const p = parseSettings(pick({ ...me, ...(from != null ? { name: from } : {}), ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, SETTINGS));
+    const { name, paymentTermsDays, ...rest } = p;
+    const out = { ...rest, ...(name != null ? { from: name } : {}), ...(paymentTermsDays != null ? { dueDays: paymentTermsDays } : {}) };
+    if (tz != null) { try { if (typeof tz !== "string" || tz.length > 64) throw 0; new Intl.DateTimeFormat("en", { timeZone: tz }); out.tz = tz; } catch { throw new Invalid("tz must be a time zone like America/Toronto"); } }
+    for (const [k, v] of Object.entries(out)) if (v === null) delete out[k];
+    return out;
+  });
+  const adjustments = {};
+  for (const [k, v] of Object.entries(obj(config.adjustments, "adjustments"))) within(`change to ${k}`, () => {
+    if (k.length > 300) throw new Invalid("the entry key is too long");
+    adjustments[k] = typeof v === "number" ? parseEdit({ hours: v }).hours : parseEdit(pick(v, ["hours", "description", "billable"]));
+  });
+  const manual = {};
+  for (const [k, m] of Object.entries(obj(config.manual, "manual"))) within(`work added by hand ${k}`, () => {
+    if (!/^m_[0-9a-f]{6,32}$/.test(k)) throw new Invalid("its key isn't one Workstub makes");
+    manual[k] = { key: k, ...parseManual(pick(m, ["client", "date", "hours", "description", "billable"])), ...(ISO(m?.added) ? { added: m.added } : {}) };
+  });
+  const assignments = {};
+  for (const [session, a] of Object.entries(obj(config.assignments, "assignments"))) within(`who session ${session.slice(0, 60)} is for`, () => {
+    if (!/^[\w.-]{1,200}$/.test(session) || !ISO(a?.at)) throw new Invalid("not a session's choice");
+    if (a.place != null && !/^[0-9a-f]{16}$/.test(a.place)) throw new Invalid("place must be a hash");
+    if ("client" in a && a.client !== null && (typeof a.client !== "string" || NAME_CHARS.test(a.client))) throw new Invalid("client must be a name or null");
+    assignments[session] = { ...("client" in a ? { client: a.client === null ? null : clientName(a.client) } : {}), ...(a.place ? { place: a.place } : {}), at: a.at };
+  });
+  return { clients, profile, adjustments, manual, assignments, updated: config.updated };
+}
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
 async function inZone(tz, fn) {
@@ -43,13 +96,19 @@ async function inZone(tz, fn) {
   try { return await fn(); } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
 }
 
+// Every month from one date's to another's ("YYYY-MM"), counted as numbers so no year can make it
+// loop (lib/api.mjs keeps ranges to 2000-2100 and 400 days).
 const months = (from, until) => {
   const out = [];
-  for (let d = new Date(from.slice(0, 7) + "-01T00:00:00Z"); d.toISOString().slice(0, 7) <= until.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) out.push(d.toISOString().slice(0, 7));
+  let [y, m] = from.slice(0, 7).split("-").map(Number);
+  const [ey, em] = until.slice(0, 7).split("-").map(Number);
+  if (![y, m, ey, em].every(Number.isInteger) || ey - y > 200) return out;
+  for (; y < ey || (y === ey && m <= em); m === 12 ? (y++, m = 1) : m++) out.push(`${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}`);
   return out;
 };
 
-export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
+// sign: sign-in tokens (the client's approval link); signProof: receipts anyone may check.
+export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the record key the account had when read, so a write that started before
   // workstub key --new can't put the old key back. expect: the key it may replace (resetKey only).
@@ -58,11 +117,16 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keyfp", expect }))) throw bad("Your account's record key just changed. Run: workstub sync");
   }
 
-  function checkDevice(a, device) {
+  // register: whether this token may add a computer not seen before (a computer's own token, not
+  // the site's: app.mjs syncer). An account has at most MAX_DEVICES.
+  function checkDevice(a, device, register = true) {
     if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstub sync");
     const known = a.devices[device.id];
     if (known && known.public !== device.public) throw bad("This computer's key doesn't match the one registered for it.");
-    a.devices[device.id] ??= { public: device.public, added: new Date(now()).toISOString() };
+    if (known) return;
+    if (!register) throw new HttpError(403, "Only a signed-in computer can add itself to the account. Sign it in: workstub login");
+    if (Object.keys(a.devices).length >= MAX_DEVICES) throw new HttpError(409, `This account has ${MAX_DEVICES} computers already. Write to support@workstub.dev.`);
+    a.devices[device.id] = { public: device.public, added: new Date(now()).toISOString() };
   }
 
   function checkKey(a, keyfp) {
@@ -79,16 +143,20 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // settings and documents stay. The old fingerprint is remembered so computers still using it
   // are told what happened, and the owner is emailed. Safe to repeat: keyReset.pending marks a
   // deletion and email not yet done, and asking again for the key it already has changes nothing.
-  async function resetKey(email, { keyfp }) {
+  // fresh: the person signed in just now (app.mjs); needed to change anything, else `stale` is
+  // the answer (403). Asking again for the key the account has already (after a crash) needs nothing.
+  async function resetKey(email, { keyfp }, { fresh = true, stale = "Sign in again first." } = {}) {
     if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
     const a = await account(email);
     if (a.keyfp === keyfp && !a.keyReset?.pending) return { keyfp, deleted: 0 };
+    if (!fresh) throw new HttpError(403, stale, { signIn: true });
     if (a.keyfp && a.keyfp !== keyfp) a.oldKeys = [...(a.oldKeys || []).filter((k) => k !== a.keyfp), a.keyfp].slice(-20);
     a.oldKeys = a.oldKeys?.filter((k) => k !== keyfp);
     const at = a.keyReset?.pending ? a.keyReset.at : new Date(now()).toISOString(), was = a.keyfp;
     Object.assign(a, { keyfp, keyReset: { at, pending: true } });
     await saveAccount(a, was);
     const deleted = await blobs.removeAll(`records/${sha(email)}/`);
+    a.bytes = 0;
     await mail(email, "Your Workstub record key was replaced", [
       `On ${at.slice(0, 16).replace("T", " ")} UTC, your Workstub account started over with a new record key (workstub key --new).`,
       "The encrypted records and chats made with the old key were deleted. Your hours, clients, settings and documents are unchanged. Your other computers ask for the new recovery code before they sync again.",
@@ -100,19 +168,24 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   // The settings every computer shares. The newest copy wins; who each session is for is merged
   // per session, the newest choice winning.
-  async function saveConfig(email, { config, device, keyfp }) {
+  async function saveConfig(email, { config, device, keyfp }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device);
+    checkDevice(a, device, register);
     checkKey(a, keyfp);
-    if (!config || typeof config !== "object" || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
-    if (!a.config || !(Date.parse(a.config.updated) > Date.parse(config.updated))) {
-      const clients = {};
-      for (const [name, c] of Object.entries(config.clients || {})) { const { paths, ...rest } = c; clients[name] = rest; }
-      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, manual: config.manual || {}, assignments: a.config?.assignments, updated: config.updated || new Date(now()).toISOString() };
+    if (!config || typeof config !== "object" || Array.isArray(config) || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
+    // Newest wins, so a time in the future would win over every later change: more than an hour
+    // ahead is a wrong clock; less, it counts as now.
+    if (config.updated != null && !ISO(config.updated)) throw bad("Settings' time is missing.");
+    if (Date.parse(config.updated) > now() + 3600e3) throw bad("This computer's clock is ahead of the real time. Set it right, then run: workstub sync");
+    let clean;
+    try { clean = cleanConfig(config); } catch (e) { if (e instanceof Invalid) throw bad(`Your settings can't be synced: ${e.message}`); throw e; }
+    const updated = new Date(Math.min(Date.parse(config.updated) || now(), now())).toISOString();
+    if (!a.config || !(Date.parse(a.config.updated) > Date.parse(updated))) {
+      a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, updated };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }
-    a.config.assignments = mergeAssignments(a.config.assignments, config.assignments);
+    a.config.assignments = mergeAssignments(a.config.assignments, clean.assignments);
     await saveAccount(a);
     await store.addToSet("accounts", email);
     return { config: a.config };
@@ -128,9 +201,9 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   // One session: its encrypted record and its readable entries, each signed by the computer.
   // The server stamps what it received: the record's hash and the time.
-  async function saveSession(email, { device, keyfp, session, blob, entries }) {
+  async function saveSession(email, { device, keyfp, session, blob, entries }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device);
+    checkDevice(a, device, register);
     checkKey(a, keyfp);
     if (!SESSION.test(session?.id || "") || !/^[0-9a-f]{64}$/.test(session?.head || "")) throw bad("The session is missing its id or head.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted record is missing or too large.");
@@ -142,18 +215,16 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!verifyEntry(entry, String(sig || ""), pub)) throw bad("An entry's signature doesn't match this computer's key.");
     }
     const data = Buffer.from(blob, "base64");
+    const recordKey = `records/${sha(email)}/${session.id}`;
+    const bytes = Math.max(0, (a.bytes || 0) - (await storedSize(recordKey))) + data.length;
+    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
     const byMonth = new Map();
     const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
     const keys = new Set(entries.map(({ entry }) => entry.key));
     const near = new Set(entries.flatMap(({ entry }) => [-1, 0, 1].map((k) => { const d = new Date(entry.date.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); })));
-    // The size it had when last sent, kept with its entries: the account's total counts each record once.
-    let before = 0;
-    for (const m of [...near].filter((m) => (a.months || []).includes(m))) for (const e of Object.values(await load(m))) if (e?.session === session.id) before = Math.max(before, e.bytes || 0);
-    const bytes = (a.bytes || 0) - before + data.length;
-    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
-    await blobs.put(`records/${sha(email)}/${session.id}`, data);
+    await blobs.put(recordKey, data);
     a.bytes = bytes;
-    const receipt = sign({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
+    const receipt = signProof({ kind: "record", account: sha(email).slice(0, 16), session: session.id, head: session.head, record: sha(data), t: new Date(now()).toISOString() });
     // The session's entries replace the ones it was sent with before: synced again from another
     // time zone, its work can fall on other days, and the old days' entries must not stay billed.
     // A day moves at most one, so the months next to the new ones are enough to look in.
@@ -161,7 +232,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       const items = await load(m);
       for (const [k, e] of Object.entries(items)) if (e?.session === session.id && !keys.has(k)) delete items[k];
     }
-    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt, bytes: data.length };
+    for (const { entry, sig } of entries) (await load(entry.date.slice(0, 7)))[entry.key] = { ...entry, device: device.id, sig, receipt };
     for (const [m, items] of byMonth) { const { expires, ...rest } = items; await store.put(`entries#${sha(email)}#${m}`, rest); }
     a.months = [...new Set([...(a.months || []), ...byMonth.keys()])].sort();
     await saveAccount(a);
@@ -172,6 +243,18 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // only when the user turned keepChats on; we can't read it.
   // A chat its owner deleted is never kept again: a computer still sending it (another one, or an
   // older helper) is answered as if it were kept, and nothing is stored.
+  // The size of what is stored under exactly this key now (0 if nothing): what an upload replaces.
+  // S3 says it, so the account's total can't drift from what is really kept, whatever a computer
+  // sends (sizes in entries, months, the order of uploads).
+  async function storedSize(key) {
+    return (await blobs.list(key)).find((b) => b.key === key)?.bytes || 0;
+  }
+  async function countBytes(email, delta) {
+    const a = await account(email);
+    a.bytes = Math.max(0, (a.bytes || 0) + delta);
+    await saveAccount(a);
+  }
+
   async function saveChat(email, { device, keyfp, session, blob }) {
     const a = await account(email);
     checkDevice(a, device);
@@ -179,7 +262,11 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     if (!SESSION.test(session || "")) throw bad("The session is missing its id.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted chat is missing or too large.");
     if ((await deletedChats(email)).includes(session)) return { deleted: session };
-    await blobs.put(`records/${sha(email)}/chats/${session}`, Buffer.from(blob, "base64"));
+    const key = `records/${sha(email)}/chats/${session}`, data = Buffer.from(blob, "base64");
+    const bytes = Math.max(0, (a.bytes || 0) - (await storedSize(key))) + data.length;
+    if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
+    await blobs.put(key, data);
+    a.bytes = bytes;
     await saveAccount(a);
     return { kept: session };
   }
@@ -218,19 +305,30 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const key = `records/${sha(email)}/chats/${session}`;
     if (!SESSION.test(session || "") || !(await blobs.list(key)).some((b) => b.key === key)) throw new HttpError(404, "No such chat.");
     await markDeleted(email, [session]);
+    const size = await storedSize(key);
     await blobs.remove(key);
+    await countBytes(email, -size);
     return { deleted: session };
   }
   async function deleteChats(email) {
     const prefix = `records/${sha(email)}/chats/`;
-    await markDeleted(email, (await blobs.list(prefix)).map((b) => b.key.slice(prefix.length)));
-    return { deleted: await blobs.removeAll(prefix) };
+    const stored = await blobs.list(prefix);
+    await markDeleted(email, stored.map((b) => b.key.slice(prefix.length)));
+    const deleted = await blobs.removeAll(prefix);
+    await countBytes(email, -stored.reduce((n, b) => n + b.bytes, 0));
+    return { deleted };
   }
 
   // Every recorded entry in these months, whoever it is for (listFor picks the client's).
+  // Only months the account has entries in are read: a wide range costs nothing more.
+  async function monthsWithEntries(email, from, until) {
+    const a = await store.get(acctKey(email));
+    const have = new Set(a?.months || entryMonths(a));
+    return months(from, until).filter((m) => have.has(m));
+  }
   async function entriesFor(email, from, until) {
     const out = [];
-    for (const m of months(from, until)) {
+    for (const m of await monthsWithEntries(email, from, until)) {
       const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
       for (const [k, e] of Object.entries(items)) if (k !== "expires") out.push(e);
     }
@@ -261,7 +359,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   async function mailDocuments(a, name, c, items, files, toClient = false, doc = {}) {
     const me = a.config.profile;
     if (toClient) {
-      const cc = [...(c.cc || []), a.email];
+      const cc = [...(c.cc || []).slice(0, 5), a.email]; // at most 5 copies (lib/book.mjs), and you
       const approve = doc.id ? approveLink(a, name, c, items, files, doc) : undefined;
       await mail(c.email, clientSubject({ c, me, items }), letter({ name: "", c, me, items, forClient: true, approve }), attach(files), { cc, replyTo: a.email });
       return { to: c.email, cc };
@@ -368,7 +466,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       if (!doc.approved) {
         by = String(by ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
         const at = new Date(now()).toISOString();
-        const receipt = sign({ kind: "approval", account: p.acct.slice(0, 16), document: p.id, client: p.client, docs: p.docs, files: p.files, by, t: at });
+        const receipt = signProof({ kind: "approval", account: p.acct.slice(0, 16), document: p.id, client: p.client, docs: p.docs, files: p.files, by, t: at });
         const token = await stamp(createHash("sha256").update(receipt).digest());
         await store.put(`approval#${p.acct}#${p.id}`, { receipt, timestamp: token ? Buffer.from(token).toString("base64") : null });
         doc.approved = { at, ...(by ? { by } : {}), receipt };
@@ -420,7 +518,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
       },
       async recorded(from, to) {
         const out = [];
-        for (const m of months(from, to)) {
+        for (const m of await monthsWithEntries(email, from, to)) {
           const items = (await store.get(`entries#${sha(email)}#${m}`)) || {};
           for (const [k, e] of Object.entries(items)) if (k !== "expires" && e.date >= from && e.date <= to) out.push(e);
         }

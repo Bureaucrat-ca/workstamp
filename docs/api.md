@@ -201,7 +201,8 @@ what was recorded.
 | `client` | no | a client's name, or `none` for unassigned work |
 
 Returns `{ "entries": [...] }`, sorted by date and start. All entries in the range are returned;
-there is no paging.
+there is no paging. A range (here and for documents) is at most 400 days, between 2000 and 2100;
+a longer one answers `400`.
 
 ```json
 {

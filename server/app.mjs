@@ -7,16 +7,20 @@
 //
 // Routes (JSON in, JSON out):
 //   POST /api/login           {email}            emails a 6-digit code
-//   POST /api/login/verify    {email, code}      -> {session}
+//   POST /api/login/verify    {email, code}      -> {session}   a site session (see `Who may do what` below)
 //   POST /api/login/google    {credential}       -> {session}   (a Google ID token, server/google.mjs)
+//   POST /api/logout          Bearer session, {everywhere?}  this session stops working; everywhere
+//                             (site session): every token made until now, and every MCP connection
+//   GET  /api/connections     Bearer site session -> {connections: [{id, name, host, since, used}]}
+//   DELETE /api/connections/<id>                  removes an MCP connection: it stops at once
 //   GET  /api/config                             -> {googleClientId}   for the site's Google button
 //   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
-//   POST /api/login/oauth     Bearer mcp           -> {session}   the plugin's helper signs a computer in
-//                             through the MCP sign-in (browser), then keeps a session like an emailed code's
+//   POST /api/login/oauth     Bearer mcp (scope device) -> {session}   the plugin's helper signs a computer in
+//                             through the MCP sign-in (browser), then keeps a device session
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (charged from day one; no trial)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
-//   POST /api/deliver         Bearer plan, {subject, text, attachments:[{name, data}], to?}
+//   POST /api/deliver         Bearer plan (live), {attachments:[{name, data}], to?}   Workstub's own words
 //                             emails a delivery (timesheet, report, invoice) to the account's own address,
 //                             or to the client's address with the account copied and as the reply-to
 //   GET  /api/keys                                -> {ed25519}
@@ -35,10 +39,10 @@
 //   DELETE /api/sync/chats                                   deletes every kept chat -> {deleted}
 //                             (also /v1/chats, lib/api.mjs: list and delete, any account, no plan needed)
 //   GET  /api/status                                          -> {config, ledger}
-//   Your data, Bearer session (signed in on the site):
+//   Your data, Bearer site session (signed in on the site; deleting: within 10 minutes):
 //   GET  /api/account/export                     -> everything readable we hold, as JSON
 //   POST /api/account/delete  {confirm: email}   cancels the plan now, deletes everything -> {deleted}
-//   /v1/* (lib/api.mjs), Bearer session, plan or API key: the account's book, for every account;
+//   /v1/* (lib/api.mjs), Bearer session, plan or API key (not MCP tokens): the account's book, for every account;
 //                             making documents needs Professional (402 otherwise).
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
@@ -67,30 +71,99 @@ const MAX_LINK = 200_000; // bytes of ciphertext
 const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: Professional's documents, approvals and deliveries go 90 days after it ends
 
 export class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // extra: more fields for the answer, like { signIn: true } (the site asks to sign in again).
+  constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; }
 }
+// What a request's own bytes can cause (malformed JSON or % escapes, a date or number out of
+// range, nesting too deep) is the caller's mistake: 400, not 500.
+const statusOf = (e) => (e instanceof HttpError ? e.status : e instanceof SyntaxError || e instanceof URIError || e instanceof RangeError ? 400 : 500);
 const bad = (m) => new HttpError(400, m);
+// Logs keep no one's address: errors (Stripe's, SES's, ours) can carry them.
+export const redact = (x) => String(x instanceof Error ? x.stack || x.message : x).replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+/g, "<address>");
+const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
-  const pub = createPublicKey(key); // tokens are checked against the key this server signs with
-  const sign = (p) => signToken(p, key);
-  const read = (t, kind) => readToken(t, kind, now(), pub);
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
+  // Two keys (docs/keys.md). key: documents' proofs and receipts (anyone checks them with the
+  // public key at workstub.dev/verify; seal.js PROOF_KEYS). authKey: sign-in tokens (sessions,
+  // plan, MCP, links), checked only here; they name it (kid). Without authKey, as before: sign-in
+  // tokens are signed with `key` and carry no kid. With it, such tokens still count only if made
+  // before authSince and ending within 400 days of it (the longest a plan token lives).
+  const pub = createPublicKey(key);
+  const authPub = authKey ? createPublicKey(authKey) : null;
+  const sign = (p) => (authKey ? signToken({ ...p, kid: authKid }, authKey) : signToken(p, key));
+  const signProof = (p) => signToken(p, key);
+  const kidOf = (t) => { try { return JSON.parse(Buffer.from(String(t).split(".")[0], "base64url")).kid; } catch { return undefined; } };
+  const readAt = (t, kind, at) => {
+    const kid = kidOf(t);
+    if (kid !== undefined) return authPub && kid === authKid ? readToken(t, kind, at, authPub) : null;
+    const p = readToken(t, kind, at, pub);
+    if (p && authKey && !(p.iat < authSince && (p.exp ?? Infinity) < authSince + 400 * DAY)) return null;
+    return p;
+  };
+  const read = (t, kind) => readAt(t, kind, now());
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
-  async function limit(name, max, windowMs) {
+  async function count(name, windowMs) {
     const slot = Math.floor(now() / windowMs);
-    const n = await store.incr(`rate#${name}#${slot}`, Math.ceil(((slot + 1) * windowMs) / 1000) + 60);
-    if (n > max) throw new HttpError(429, "Too many attempts. Try again later.");
+    return store.incr(`rate#${name}#${slot}`, Math.ceil(((slot + 1) * windowMs) / 1000) + 60);
+  }
+  async function limit(name, max, windowMs) {
+    if ((await count(name, windowMs)) > max) throw new HttpError(429, "Too many attempts. Try again later.");
+  }
+  // The network an address is in (IPv4 /24, IPv6 /48): one machine rarely has only one address.
+  const netOf = (ip) => (ip.includes(":") ? ip.split(":").slice(0, 3).join(":") + "::/48" : ip.split(".").slice(0, 3).join(".") + ".0/24");
+  // Codes emailed in all: the owner is told when an hour passes ALERT_AT (once that hour), and
+  // only past CAP (far above real use, a bound on cost) does anyone get refused.
+  const ALERT_AT = 600, CAP = 10_000;
+  async function mailBudget() {
+    const n = await count("login-all", 3600e3);
+    if (n === ALERT_AT + 1) {
+      console.error(`ALARM: more than ${ALERT_AT} sign-in codes emailed this hour`);
+      if (alertTo) await mail(alertTo, "Workstub: many sign-in codes this hour", `More than ${ALERT_AT} sign-in codes were emailed in the last hour. Sign-ins keep working until ${CAP}. Look at the workstub-api logs for where they come from.\n`).catch(() => {});
+    }
+    if (n > CAP) throw new HttpError(429, "Too many attempts. Try again later.");
   }
 
-  // kind "session" also takes the helper's and MCP clients' access tokens ("mcp"): the same person.
-  function bearer(headers, kind) {
-    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    const t = m && (read(m[1], kind) || (kind === "session" ? read(m[1], "mcp") : null));
-    if (!t) throw new HttpError(401, kind === "plan" ? "This needs Workstub Professional." : "Sign in first: ask your agent to sign Workstub in.");
-    return t;
+  // Who may do what. Tokens (all signed by this server, lib/tokens.mjs):
+  //   session, scope "site": signed in on workstub.dev (emailed code or Google). The only token for
+  //     API keys, export, deleting the account, billing, MCP connections and signing out everywhere.
+  //   session, scope "device" (or no scope: sessions from before scopes): a computer signed in by
+  //     the plugin's helper (POST /api/login/oauth). Sync, the plan, /v1.
+  //   plan: Professional, from /api/plan; like a session for sync and /v1, and for stamps and deliveries.
+  //   mcp: OAuth access tokens (server/oauth.mjs). Scope "mcp": only /mcp. Scope "device": only
+  //     POST /api/login/oauth, swapped once for a device session.
+  // auth: when the person last proved who they are (a code or Google); deleting the account and
+  // starting over with a new record key need that within FRESH_MS.
+  const FRESH_MS = 10 * 60e3;
+  const tokenOf = (headers) => /^Bearer (.+)$/.exec(headers.authorization || "")?.[1];
+  const SIGN_IN = "Sign in first: ask your agent to sign Workstub in.";
+  const newSession = (email, scope, auth = now()) => sign({ kind: "session", scope, email, iat: now(), exp: now() + SESSION_DAYS * DAY, auth, jti: randomBytes(9).toString("base64url") });
+
+  // A token still counts unless the account was deleted, or signed out everywhere, after it was
+  // made, or it was signed out itself (its jti), or (MCP) its connection was removed.
+  async function live(p) {
+    const [gone, auth] = await Promise.all([store.get(`deleted#${sha(p.email)}`), store.get(`auth#${sha(p.email)}`)]);
+    if (gone && !(p.iat > gone.at)) throw new HttpError(401, "This account was deleted. Sign in again: ask your agent to sign Workstub in.", { signIn: true });
+    if ((auth?.after && !(p.iat > auth.after)) || (p.jti && auth?.jtis?.[p.jti])) throw new HttpError(401, "You were signed out. Sign in again.", { signIn: true });
+    if (p.kind === "mcp" && p.grant && !(await store.get(`oauth-grant#${p.grant}`))) throw new HttpError(401, "This connection was removed. Connect again.");
+    return p;
+  }
+  // Any session (site or device): /api/plan, signing out.
+  async function bearer(headers, kind) {
+    const t = read(tokenOf(headers), kind);
+    if (!t) throw new HttpError(401, kind === "plan" ? "This needs Workstub Professional." : SIGN_IN);
+    return live(t);
+  }
+  // Signed in on the site. fresh: within FRESH_MS of signing in.
+  async function siteSession(headers, { fresh = false } = {}) {
+    const p = read(tokenOf(headers), "session");
+    if (!p) throw new HttpError(401, "Sign in at workstub.dev/account first.", { signIn: true });
+    if (p.scope !== "site") throw new HttpError(403, "Do this on workstub.dev/account: sign in there.", { signIn: true });
+    await live(p);
+    if (fresh && !(now() - (p.auth ?? p.iat) <= FRESH_MS)) throw new HttpError(403, "To be sure it's you, sign in again, then do this within 10 minutes.", { signIn: true });
+    return p;
   }
 
   async function login({ email }, ip) {
@@ -98,36 +171,43 @@ export function api(deps) {
     if (!EMAIL.test(email)) throw bad("Enter a valid email address.");
     await limit(`login#${sha(email)}`, 5, 3600e3);
     await limit(`login-ip#${ip}`, 20, 3600e3);
-    await limit("login-all", 600, 3600e3); // bounds email sent if the per-address limit is dodged
+    await limit(`login-net#${netOf(ip)}`, 60, 3600e3);
+    await mailBudget();
     const code = String(randomInt(0, 1e6)).padStart(6, "0");
-    await store.put(`code#${sha(email)}`, { code: sha(code), tries: 0 }, Math.floor(now() / 1000) + 900);
+    await store.put(`code#${sha(email)}`, { code: sha(code), id: randomBytes(8).toString("hex") }, Math.floor(now() / 1000) + 900);
     await mail(email, "Your Workstub sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstub · workstub.dev`);
     return { sent: true };
   }
 
-  async function verifyCode({ email, code }) {
+  // Each guess is counted before it is compared, atomically (store.incr), so parallel guesses
+  // can't all be checked against the same count: at most 5 per code, then the code is gone. The
+  // right code is taken in one step, so it signs in once. Guesses are also limited per address.
+  async function verifyCode({ email, code }, ip = "?") {
     email = String(email || "").trim().toLowerCase();
+    await limit(`verify-ip#${ip}`, 30, 3600e3);
+    await limit(`verify-net#${netOf(ip)}`, 100, 3600e3);
+    await limit("verify-all", 20_000, 3600e3); // far above real use; bounds a spread-out attack
     const k = `code#${sha(email)}`;
     const rec = await store.get(k);
     if (!rec) throw bad("That code has expired. Ask for a new one.");
-    if (rec.tries >= 5) { await store.del(k); throw bad("Too many wrong codes. Ask for a new one."); }
+    const tries = await store.incr(`rate#code-try#${sha(email)}#${rec.id || rec.code}`, rec.expires || Math.floor(now() / 1000) + 900);
+    if (tries > 5) { await store.del(k); throw bad("Too many wrong codes. Ask for a new one."); }
     const given = Buffer.from(sha(String(code || "").trim()));
-    if (!timingSafeEqual(given, Buffer.from(rec.code))) {
-      await store.put(k, { ...rec, tries: rec.tries + 1 }, rec.expires);
-      throw bad("That code isn't right.");
-    }
-    await store.del(k);
-    return { session: sign({ kind: "session", email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
+    if (!timingSafeEqual(given, Buffer.from(rec.code))) throw bad("That code isn't right.");
+    const taken = await store.take(k);
+    if (!taken || taken.code !== rec.code) throw bad("That code has expired. Ask for a new one.");
+    return { email, session: newSession(email, "site") };
   }
 
   // Signed in by Google: the same session as an emailed code, for the email Google verified.
   const verifyGoogle = googleVerifier({ clientId: googleClientId, jwks: googleJwks, now });
+  // Its own limits: signing in with Google sends no email, so it doesn't use up the codes'.
   async function googleLogin({ credential }, ip) {
-    await limit(`login-ip#${ip}`, 20, 3600e3);
+    await limit(`google-ip#${ip}`, 30, 3600e3);
     const email = await verifyGoogle(credential);
     if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
-    await limit(`login#${sha(email)}`, 5, 3600e3);
-    return { email, session: sign({ kind: "session", email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
+    await limit(`google#${sha(email)}`, 20, 3600e3);
+    return { email, session: newSession(email, "site") };
   }
 
   async function subscriptionOf(email) {
@@ -136,15 +216,15 @@ export function api(deps) {
   }
 
   async function plan(headers) {
-    const { email } = bearer(headers, "session");
+    const { email, auth, iat } = await bearer(headers, "session");
     const sub = await subscriptionOf(email);
     if (!sub) return { email, plan: null };
     const until = sub.periodEnd + PLAN_GRACE;
-    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, iat: now(), exp: until }) };
+    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", auth: auth ?? iat, email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, iat: now(), exp: until }) };
   }
 
   async function checkout(headers, { plan: p = "pro" }) {
-    const { email } = bearer(headers, "session");
+    const { email } = await siteSession(headers);
     if (p !== "pro") throw bad("Unknown plan.");
     if (await subscriptionOf(email)) throw bad("You already have Workstub Professional. Manage it on your account page.");
     return { url: await checkoutUrl(email) };
@@ -152,17 +232,19 @@ export function api(deps) {
   // Workstub Professional, US$19 a month from the first day (no trial).
   const checkoutUrl = (email) => stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account` });
 
-  // The helper's sign-in: an access token from the MCP sign-in, swapped once for a session.
+  // The helper's sign-in: an access token from the browser sign-in (scope "device"), swapped once
+  // for a device session. Until the next release, also the helper's tokens from before scopes:
+  // asked for without a scope, by a client sending the person back to this computer (compat).
   async function oauthLogin(headers) {
-    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    const t = m && read(m[1], "mcp");
+    const t = read(tokenOf(headers), "mcp");
     if (!t) throw new HttpError(401, "Sign in again.");
-    await notDeleted(t);
-    return { email: t.email, session: sign({ kind: "session", email: t.email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
+    if (!(t.scope === "device" || t.compat)) throw new HttpError(403, "This sign-in is for the MCP server only.");
+    await live(t);
+    return { email: t.email, session: newSession(t.email, "device", t.auth ?? t.iat) };
   }
 
   async function portal(headers) {
-    const { email } = bearer(headers, "session");
+    const { email } = await siteSession(headers);
     const url = await stripe.portal(email, `${site}/account`);
     if (!url) throw bad("No plan to manage yet.");
     return { url };
@@ -171,55 +253,57 @@ export function api(deps) {
   // A stamp: Workstub's signature that a record root (and optionally a document hash, such as
   // an invoice's) existed at this time. Nothing else about the work is sent or kept.
   async function stamp(headers, { root, doc, count }) {
-    const p = bearer(headers, "plan");
+    const p = await bearer(headers, "plan");
+    if (!(await subscriptionOf(p.email))) throw new HttpError(402, "This needs Workstub Professional.");
     const hex64 = (x) => /^[0-9a-f]{64}$/.test(String(x));
     if (!hex64(root)) throw bad("root must be a sha256 hex digest.");
     if (doc !== undefined && !hex64(doc)) throw bad("doc must be a sha256 hex digest.");
     await limit(`stamp#${sha(p.email)}`, 500, DAY);
-    return { receipt: sign({ kind: "stamp", root, doc, n: Math.max(0, Number(count) | 0), t: new Date(now()).toISOString() }) };
+    return { receipt: signProof({ kind: "stamp", root, doc, n: Math.max(0, Number(count) | 0), t: new Date(now()).toISOString() }) };
   }
 
 
   // A delivery goes to the paying account's own address, or to one client address with the account
   // copied and set as the reply-to, so the contractor sees everything sent in their name. It needs
-  // attachments and is limited per day, so it is no use for mailing strangers. Nothing is kept.
-  async function deliverMail(headers, { subject, text, attachments = [], to }) {
-    const p = bearer(headers, "plan");
-    if (typeof subject !== "string" || !subject.trim() || subject.length > 200) throw bad("subject is required.");
-    if (typeof text !== "string" || text.length > 20_000) throw bad("text is required.");
-    if (!Array.isArray(attachments) || attachments.length > 6) throw bad("At most 6 attachments.");
+  // a live plan and documents (.pdf, .xlsx, .csv, .md: nothing a mail client renders as a page),
+  // and is limited per day. The words are Workstub's own, not the caller's: no use for phishing.
+  // subject and text are accepted and ignored (older helpers send them). Nothing is kept.
+  async function deliverMail(headers, { attachments = [], to }) {
+    const p = await bearer(headers, "plan");
+    if (!(await subscriptionOf(p.email))) throw new HttpError(402, "This needs Workstub Professional.");
+    if (!Array.isArray(attachments) || !attachments.length || attachments.length > 6) throw bad("Attach 1 to 6 documents.");
     let size = 0;
     for (const a of attachments) {
-      if (!/^[\w.-]{1,100}\.(pdf|xlsx|html|csv|md)$/.test(a?.name || "")) throw bad("Attachments must be .pdf, .xlsx, .html, .csv or .md files.");
+      if (!/^[\w.-]{1,100}\.(pdf|xlsx|csv|md)$/.test(a?.name || "")) throw bad("Attachments must be .pdf, .xlsx, .csv or .md files.");
       if (typeof a.data !== "string" || !/^[A-Za-z0-9+/=]+$/.test(a.data)) throw bad("Attachment data must be base64.");
       size += a.data.length;
     }
     if (size > 4_000_000) throw new HttpError(413, "This delivery is too large to email.");
-    const clean = subject.replace(/[\r\n]+/g, " ").trim();
+    const names = attachments.map((a) => a.name).join(", ");
+    const letter = (who) => `${who} sent these documents with Workstub:\n\n${attachments.map((a) => `- ${a.name}`).join("\n")}\n\nThey are attached. Questions about them go to ${p.email}.\n\nWorkstub · workstub.dev`;
     if (to !== undefined) {
       to = String(to).trim().toLowerCase();
       if (!EMAIL.test(to)) throw bad("The client's email address isn't valid.");
-      if (!attachments.length) throw bad("A delivery to a client needs its documents attached.");
       if (to !== p.email) {
         await limit(`deliver#${sha(p.email)}`, 30, DAY);
         await limit(`deliver-to#${sha(p.email)}#${sha(to)}`, 6, DAY);
-        await mail(to, clean, text, attachments, { cc: p.email, replyTo: p.email });
+        await mail(to, `Documents from ${p.email}`, letter(p.email), attachments, { cc: p.email, replyTo: p.email });
         return { sent: true, to, cc: p.email };
       }
     }
     await limit(`deliver#${sha(p.email)}`, 30, DAY);
-    await mail(p.email, clean, text, attachments);
+    await mail(p.email, `Workstub: ${names}`.slice(0, 200), letter("You"), attachments);
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign: (p) => sign(p), signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
+  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
 
   // A client's link to approve documents. Anyone holding it may use it (it went to the client's
   // address); each link is limited, questions more so. Refusals are in the client's language.
   async function approval({ token, action, by, message }) {
     const p = read(token, "approve");
     if (!p) {
-      const old = readToken(token, "approve", 0, pub); // signed by us, but past its time
+      const old = readAt(token, "approve", 0); // signed by us, but past its time
       let hint; try { hint = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url")).locale; } catch {}
       throw bad(old ? t(old.locale, "approve.expired", { from: old.from || t(old.locale, "yourContractor") }) : t(hint || "en-CA", "approve.invalid"));
     }
@@ -227,27 +311,28 @@ export function api(deps) {
     if (action === "question") await limit(`approval-q#${sha(token)}`, 5, DAY);
     return rec.approval(p, { action, by, message });
   }
-  // Any signed-in account, free or Professional: a session, plan or MCP access token.
+  // Any signed-in account, free or Professional: a session (site or device) or plan token.
+  // Returns the token's payload.
   const member = async (headers) => {
-    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    const p = m && (read(m[1], "session") || read(m[1], "plan") || read(m[1], "mcp"));
-    if (!p) throw new HttpError(401, "Sign in first: ask your agent to sign Workstub in.");
+    const tok = tokenOf(headers);
+    const p = read(tok, "session") || read(tok, "plan");
+    if (!p) throw new HttpError(401, SIGN_IN);
     await limit(`records#${sha(p.email)}`, 2000, DAY);
-    await notDeleted(p);
-    return p.email;
+    return live(p);
   };
   // Professional only (keeping chats): a plan token, or any account token with a live plan.
   const pro = async (headers) => {
-    const m = /^Bearer (.+)$/.exec(headers.authorization || "");
-    if (m && read(m[1], "plan")) { const p = read(m[1], "plan"); await limit(`records#${sha(p.email)}`, 2000, DAY); await notDeleted(p); return p.email; }
-    const email = await member(headers);
-    if (!(await subscriptionOf(email))) throw new HttpError(402, "Keeping chats comes with Workstub Professional.");
-    return email;
+    const p = await member(headers);
+    if (p.kind !== "plan" && !(await subscriptionOf(p.email))) throw new HttpError(402, "Keeping chats comes with Workstub Professional.");
+    return p.email;
   };
-  // A deleted account's computers and MCP clients may still hold a token; it must not bring the data back.
-  const deletedSince = async (email, at) => { const gone = await store.get(`deleted#${sha(email)}`); return !!gone && !(at > gone.at); };
-  async function notDeleted({ email, iat }) {
-    if (await deletedSince(email, iat)) throw new HttpError(401, "This account was deleted. Sign in again: ask your agent to sign Workstub in.");
+  // A computer's own token: a device session or a plan token (not a site session), the only ones
+  // that may register a new computer's key on the account (server/records.mjs: checkDevice).
+  const isDevice = (p) => p.kind === "plan" || (p.kind === "session" && p.scope !== "site");
+  const syncer = async (headers) => { const p = await member(headers); return { email: p.email, device: isDevice(p) }; };
+  // Whether an account was deleted since `at` (a token's or a grant's time), or signed out everywhere.
+  async function revokedSince(email, at) {
+    try { await live({ email, iat: at }); return false; } catch (e) { if (e instanceof HttpError) return true; throw e; }
   }
 
   // API keys, for scripts and the MCP server: "wsk_<id>_<secret>". Made and removed while signed
@@ -257,17 +342,20 @@ export function api(deps) {
     const m = KEY.exec(token);
     const k = m && (await store.get(`apikey#${m[1]}`));
     if (!k || !timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(k.hash))) throw new HttpError(401, "This API key isn't valid. Make one at workstub.dev/account");
+    // Deleting the account deletes its keys; a key made after by an old token must not count either.
+    const gone = await store.get(`deleted#${sha(k.email)}`);
+    if (gone && !(Date.parse(k.created) > gone.at)) throw new HttpError(401, "This API key isn't valid. Make one at workstub.dev/account");
     return k.email;
   }
   const apiUser = async (headers) => {
     const t = /^Bearer (wsk_.+)$/.exec(headers.authorization || "");
-    if (!t) return member(headers);
+    if (!t) return (await member(headers)).email;
     const email = await keyOwner(t[1]);
     await limit(`records#${sha(email)}`, 2000, DAY);
     return email;
   };
   async function keys(headers) {
-    const { email } = bearer(headers, "session");
+    const { email } = await siteSession(headers);
     const a = (await store.get(`keys#${sha(email)}`)) || { ids: [] };
     const list = [];
     for (const id of a.ids) { const k = await store.get(`apikey#${id}`); if (k) list.push({ id, name: k.name, created: k.created }); }
@@ -293,17 +381,66 @@ export function api(deps) {
 
   // Everything Workstub holds for an account, deleted: what records.mjs keeps and the API keys.
   // Not here: the account's Stripe customer and subscriptions (Stripe's records of billing),
-  // and OAuth
-  // refresh tokens (kept by hash only; they stop working without a plan and expire in 90 days).
+  // and OAuth refresh tokens (kept by hash only; their connections are deleted, so they stop working).
   async function forget(email) {
     const a = (await store.get(`keys#${sha(email)}`)) || { ids: [] };
     for (const id of a.ids) await store.del(`apikey#${id}`);
     await store.del(`keys#${sha(email)}`);
+    await dropConnections(email);
     return { ...(await rec.forget(email)), keys: a.ids.length };
   }
 
+  // Signing out. This token (site or device session) stops working now. everywhere: every token
+  // made until now (sessions, plan tokens, MCP access tokens) stops, and every MCP connection is
+  // removed; needs the site. API keys stay (delete them one by one).
+  async function logout(headers, { everywhere } = {}) {
+    const p = everywhere ? await siteSession(headers) : await bearer(headers, "session");
+    const k = `auth#${sha(p.email)}`;
+    const a = (await store.get(k)) || {};
+    const jtis = Object.fromEntries(Object.entries(a.jtis || {}).filter(([, exp]) => exp > now()));
+    if (everywhere) { a.after = now(); await dropConnections(p.email); }
+    else if (p.jti) jtis[p.jti] = p.exp;
+    // Kept as long as any token it refuses could still be used (plan tokens: up to a year and a bit).
+    await store.put(k, { after: a.after, jtis }, Math.ceil((now() + 400 * DAY) / 1000));
+    return { signedOut: everywhere ? "everywhere" : true };
+  }
+
+  // MCP connections (server/oauth.mjs grants): one per app signed in through the browser.
+  const grantsKey = (email) => `oauth-grants#${sha(email)}`;
+  async function connections(headers) {
+    const { email } = await siteSession(headers);
+    const out = [];
+    for (const id of await store.members(grantsKey(email))) {
+      const g = await store.get(`oauth-grant#${id}`);
+      if (g && g.email === email) out.push({ id, name: g.client_name || null, host: g.host || null, since: new Date(g.first).toISOString(), used: new Date(g.last).toISOString() });
+      else await store.removeFromSet(grantsKey(email), id);
+    }
+    return { connections: out.sort((a, b) => b.used.localeCompare(a.used)) };
+  }
+  async function dropConnection(headers, id) {
+    const { email } = await siteSession(headers);
+    const g = await store.get(`oauth-grant#${id}`);
+    if (!g || g.email !== email) throw new HttpError(404, "No such connection.");
+    await store.del(`oauth-grant#${id}`);
+    await store.removeFromSet(grantsKey(email), id);
+    return { deleted: id };
+  }
+  async function dropConnections(email) {
+    for (const id of await store.members(grantsKey(email))) await store.del(`oauth-grant#${id}`);
+    await store.del(grantsKey(email));
+  }
+
+  // Starting over with a new record key deletes the account's encrypted records: it needs the
+  // person to have signed in within FRESH_MS, on the site or on the computer (workstub login).
+  async function resetKey(headers, body) {
+    const p = await member(headers);
+    await limit(`keyreset#${sha(p.email)}`, 5, DAY);
+    const fresh = now() - (p.auth ?? p.iat) <= FRESH_MS;
+    return rec.resetKey(p.email, body, { fresh, stale: p.scope === "site" ? "To be sure it's you, sign in again on workstub.dev/account, then do this within 10 minutes." : "To be sure it's you, sign this computer in again first (workstub login), then start over with a new record key within 10 minutes." });
+  }
+
   async function exportAccount(headers) {
-    const { email } = bearer(headers, "session");
+    const { email } = await siteSession(headers);
     await limit(`account#${sha(email)}`, 20, DAY);
     const { list } = await keys(headers);
     return { exported: new Date(now()).toISOString(), email, ...(await rec.exportAll(email)), apiKeys: list.map(({ name, created }) => ({ name, created })) };
@@ -312,7 +449,7 @@ export function api(deps) {
   // Deleting an account, by its owner: the plan ends now (no refund is made here), then
   // everything goes, as it would 90 days after a plan ends.
   async function deleteAccount(headers, { confirm }) {
-    const { email } = bearer(headers, "session");
+    const { email } = await siteSession(headers, { fresh: true });
     await limit(`account#${sha(email)}`, 20, DAY);
     if (String(confirm || "").trim().toLowerCase() !== email) throw bad("Type your email address to confirm.");
     const subs = (await stripe.subscriptionsFor(email)).filter((s) => PLANS.includes(s.plan));
@@ -347,21 +484,22 @@ export function api(deps) {
 
   // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
   // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
-  const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, deletedSince, limit });
+  const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, revokedSince, limit });
   async function web(req, ip = "?") {
     try {
       if (new URL(req.url).pathname !== "/mcp") return (await auth.handle(req, ip)) || new Response("Not found", { status: 404 });
-      const { email, iat, deny } = auth.user(req);
+      const { token, deny } = auth.user(req);
       if (deny) return deny;
-      await notDeleted({ email, iat });
+      try { await live(token); } catch (e) { if (e instanceof HttpError && e.status === 401) return auth.denied(e.message); throw e; }
+      const { email } = token;
       return await mcpResponse(req, async (method, path, query, body) => {
         await limit(`records#${sha(email)}`, 2000, DAY);
         return onBook(email, method, path, query, body);
       });
     } catch (e) {
-      if (!(e instanceof HttpError)) console.error(e);
-      const status = e instanceof HttpError ? e.status : 500;
-      return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e.message }), { status, headers: { "Content-Type": "application/json" } });
+      const status = statusOf(e);
+      if (status === 500) logError(e);
+      return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid." }), { status, headers: { "Content-Type": "application/json" } });
     }
   }
 
@@ -371,16 +509,20 @@ export function api(deps) {
     if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
     if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
-    if (method === "POST" && path === "/api/sync/config") return rec.saveConfig(await member(headers), body);
-    if (method === "GET" && path === "/api/sync/config") return rec.getConfig(await member(headers));
-    if (method === "POST" && path === "/api/sync/key") { const email = await member(headers); await limit(`keyreset#${sha(email)}`, 5, DAY); return rec.resetKey(email, body); }
-    if (method === "POST" && path === "/api/sync/session") return rec.saveSession(await member(headers), body);
-    if (method === "GET" && path === "/api/status") return rec.status(await member(headers));
+    if (method === "POST" && path === "/api/sync/config") { const { email, device } = await syncer(headers); return rec.saveConfig(email, body, { register: device }); }
+    if (method === "GET" && path === "/api/sync/config") return rec.getConfig((await member(headers)).email);
+    if (method === "POST" && path === "/api/sync/key") return resetKey(headers, body);
+    if (method === "POST" && path === "/api/sync/session") { const { email, device } = await syncer(headers); return rec.saveSession(email, body, { register: device }); }
+    if (method === "GET" && path === "/api/status") return rec.status((await member(headers)).email);
     if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await pro(headers), body);
-    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats(await member(headers));
+    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats((await member(headers)).email);
+    if (method === "POST" && path === "/api/logout") return logout(headers, body);
+    if (method === "GET" && path === "/api/connections") return connections(headers);
+    const conn = /^\/api\/connections\/([\w-]{16,64})$/.exec(path);
+    if (method === "DELETE" && conn) return dropConnection(headers, conn[1]);
     if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
-    if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
+    if (method === "POST" && path === "/api/login/verify") return verifyCode(body, ip);
     if (method === "POST" && path === "/api/login/oauth") return oauthLogin(headers);
     if (method === "POST" && path === "/api/login/google") return { session: (await googleLogin(body, ip)).session };
     if (method === "GET" && path === "/api/config") return { googleClientId: googleClientId || null };
@@ -398,7 +540,8 @@ export function api(deps) {
   // Every account with settings and a live plan gets what's due; one whose plan ended 90 days
   // ago loses what only Professional made (its records stay while the account exists). One failing account doesn't stop the others; it is tried again on the next
   // run, and the owner (alertTo) is emailed what failed, with no customer's address or data.
-  handle.schedule = async (log = console.log) => {
+  handle.schedule = async (print = console.log) => {
+    const log = (m) => print(redact(m));
     let done = 0, failed = 0, deleted = 0;
     const failures = [];
     for (const email of await rec.accounts()) {
@@ -415,7 +558,7 @@ export function api(deps) {
       } catch (e) {
         failed++;
         failures.push(`${h}: ${String(e?.message || e).replace(/[^\s@<>"']+@[^\s@<>"']+/g, "<address>").slice(0, 300)}`);
-        console.error(`daily run failed for ${h}:`, e);
+        logError(`daily run failed for ${h}:`, e);
       }
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
@@ -440,8 +583,8 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
     const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
-    const status = e instanceof HttpError ? e.status : e instanceof SyntaxError ? 400 : 500;
-    if (status === 500) console.error(e);
-    return { status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e.message }) };
+    const status = statusOf(e);
+    if (status === 500) logError(e);
+    return { status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid.", ...(e instanceof HttpError ? e.extra : {}) }) };
   }
 }

@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { checkSeal } from "../../site/seal.js";
-import { accountApi, closeBrowser, page, planTokenOf, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, planTokenOf, sessionOf, signIn, startPlan, siteSessionOf, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -193,7 +193,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   await ok(api("POST", "/v1/entries", { client: "northwind", date: mine.date, hours: 0.5, description: "Call with Northwind" }));
 
   // API keys: made while signed in on the site, shown once, work on /v1 until deleted.
-  const site = sessionOf(u);
+  const site = await siteSessionOf(server, u);
   const apiKey = await ok(server.api("POST", "/api/apikeys", { name: "MCP" }, site));
   assert.match(apiKey.key, /^wsk_[0-9a-f]{12}_/);
   assert.deepEqual((await server.api("GET", "/api/apikeys", null, site)).body.keys.map((k) => k.name), ["MCP"]);
@@ -255,7 +255,7 @@ test("plans end: cancel in the portal; nothing is delivered and documents need P
   await ok(api("PUT", "/v1/clients/acme", { schedule: { timesheet: "week" } }));
   await ok(api("PATCH", "/v1/settings", { name: "Sam" }));
   await startPlan(server, u);
-  assert.equal((await server.api("POST", "/api/checkout", { plan: "pro" }, sessionOf(u))).status, 400, "already has it");
+  assert.equal((await server.api("POST", "/api/checkout", { plan: "pro" }, await siteSessionOf(server, u))).status, 400, "already has it");
   const day = iso(server.now());
   const made = await ok(api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"], send: "me" }));
   assert.equal(made.document.sent.to, "sam@example.com");
@@ -263,7 +263,7 @@ test("plans end: cancel in the portal; nothing is delivered and documents need P
   assert.equal((await docs()).length, 1);
   assert.ok((await docs())[0].attachments.some((n) => n.endsWith(".xlsx")));
 
-  const { url } = await ok(server.api("POST", "/api/portal", null, sessionOf(u)));
+  const { url } = await ok(server.api("POST", "/api/portal", null, await siteSessionOf(server, u)));
   assert.equal((await fetch(url, { redirect: "manual" })).status, 303);
   await server.advance(2 * DAY);
   u.record({ id: "t2", cwd: dir, start: server.now().getTime() - HOUR, minutes: 30, files: ["b.ts"] });

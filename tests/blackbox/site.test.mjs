@@ -113,3 +113,23 @@ test("verify says what it found: no proof in a free sample, and nothing for othe
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("every page runs under the site's Content-Security-Policy (site/vercel.json) without a violation", async () => {
+  const p = await page();
+  await p.addInitScript(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`)); });
+  for (const path of [...PAGES, "/verify", "/approve"]) {
+    const res = await p.goto(server.url + path);
+    const h = res.headers();
+    assert.match(h["content-security-policy"] || "", /script-src 'self'/, path);
+    assert.match(h["content-security-policy"], /frame-ancestors 'none'/);
+    assert.equal(h["x-content-type-options"], "nosniff");
+    assert.equal(h["referrer-policy"], "strict-origin-when-cross-origin");
+    await p.waitForLoadState("networkidle");
+    assert.deepEqual(await p.evaluate(() => window.__csp), [], path);
+  }
+  // An inline script, as an injected one would be, doesn't run.
+  await p.goto(server.url + "/");
+  assert.equal(await p.evaluate(() => { const s = document.createElement("script"); s.textContent = "window.__ran = 1"; document.body.append(s); return window.__ran; }), undefined);
+  assert.equal((await fetch(server.url + "/api/config")).headers.get("content-security-policy"), null, "the API's pages keep their own");
+  await p.close();
+});

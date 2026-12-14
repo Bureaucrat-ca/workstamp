@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, siteSessionOf, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -40,7 +40,7 @@ async function contractor(email, client, extra = {}) {
 }
 
 test("a client approves an invoice on the link in its email; the contractor is told, and the approval is stamped and shown", async () => {
-  const { plan, send } = await contractor("lena@example.com", "northwind");
+  const { u, plan, send } = await contractor("lena@example.com", "northwind");
   const made = await send("invoice");
   const letter = (await lastMail("billing@northwind.test")).text;
   const link = linkIn(letter);
@@ -90,7 +90,7 @@ test("a client approves an invoice on the link in its email; the contractor is t
   assert.deepEqual(receipt.files, p0.files);
 
   // Your data lists the approval with its receipt; deleting the account removes it.
-  const session = plan();
+  const session = await siteSessionOf(server, u, { fresh: true });
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.approvals.map((x) => [x.document, x.receipt]), [[doc.id, doc.approved.receipt]]);
   assert.ok("timestamp" in exported.approvals[0]);
