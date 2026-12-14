@@ -78,7 +78,7 @@ Workstub server seeded with sample sessions; the freelancer and clients are made
 | "Preview Northwind's November invoice." | Totals, and PDFs marked PREVIEW |
 | "Make it and email it to them." | The real documents, sent after you confirm the recipients (Professional) |
 | `/workstub:setup` | Sign-in, who this computer's work is for, past sessions, status line |
-| `/workstub:summary` | A client-facing summary of the current session, saved with its record |
+| `/workstub:describe` | One client-facing line for this session, or for sessions without one |
 
 Each computer's work is for one client, not client work, or several clients: you say which once,
 at setup. With several, each session asks.

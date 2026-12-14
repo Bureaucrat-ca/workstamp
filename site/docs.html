@@ -81,7 +81,7 @@ codex plugin add workstub@workstub</code></pre>
 <li>"Make the November invoice for Acme and email it to them." Your agent tells you who will get it and asks first.</li>
 <li>"Add my hours to the status line."</li>
 </ul>
-<p><code>/workstub:setup</code> sets Workstub up on this computer; <code>/workstub:summary</code> writes a client-facing summary of the current session; <code>/workstub:report</code> handles the rest.</p>
+<p><code>/workstub:setup</code> sets Workstub up on this computer; <code>/workstub:describe</code> writes the client-facing line for the current session, or for sessions without one; <code>/workstub:report</code> handles the rest.</p>
 
 <h2 id="clients">Clients and sessions</h2>
 <p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. At setup, you say who this computer's work is for: one client, several, or not client work. With one, every session on it is that client's. With several, each session asks. You can change any session's client through your agent or in the app, and ask for a rule for one folder (shown as <em>auto</em>).</p>
@@ -145,7 +145,7 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>token</code></td><td>Your agent's sign-in to your account, from this computer's: a short-lived token for the MCP server.</td></tr>
 <tr><td><code>autoupdate [--on|--off]</code></td><td>Claude Code updates Workstub by itself: turns on auto-update for the workstub marketplace in <code>~/.claude/settings.json</code>, keeping the rest of the file (backed up first).</td></tr>
 <tr><td><code>update-check</code></td><td>For Codex: the latest release's version, from GitHub, at most once a day, so a session start can say when a newer one is out.</td></tr>
-<tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Saves what a session was about, in your words (the summary skill).</td></tr>
+<tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Saves what a session was about, in your words (the describe skill).</td></tr>
 <tr><td><code>statusline [--install|--uninstall] [--codex]</code></td><td>Today's hours and this cycle's unbilled amount in Claude Code's status line, or with <code>--codex</code> in Codex's. See <a href="#statusline">Status line</a>.</td></tr>
 <tr><td><code>key [--use &lt;code&gt;] [--save [file]] [--new]</code></td><td>Shows this computer's recovery code, restores its key after a reinstall, saves the code to a file only you can read, or starts over with a new key.</td></tr>
 </table></div>

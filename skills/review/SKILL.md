@@ -1,6 +1,6 @@
 ---
 name: review
-description: Look back at a past coding session recorded by Workstub, this one or another, to check what was done or said in it. Use when you are unsure or don't remember what a session was about, before writing or changing a session's description or summary, when describing or checking work for a client, timesheet or invoice, when the user asks what happened in a session or on a day, or runs /workstub:review.
+description: Read back a session Workstub recorded, this one or another, to check what was done or said. Use before describing work, or when asked what happened in a session or on a day.
 ---
 
 Workstub keeps a record of every session (times, tools, programs, files) and can read back the
@@ -25,7 +25,7 @@ helper: `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`; on Windows without 
 
 When to use it:
 - You're unsure what a session was about, or the user refers to one you don't remember.
-- Before writing or changing a description or summary (`update_entry`, the summary skill): read
+- Before writing or changing a description or summary (`update_entry`, the describe skill): read
   the chat, and describe only what it shows was done.
 - When checking work before documents are made, or answering "what did I do for Acme on Tuesday?".
 

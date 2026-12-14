@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up Workstub on this computer, step by step - sign in, say who this computer's work is for, bring in past sessions, add today's hours to the status line, keep it updated. Use when the session-start note offers Workstub setup and the user agrees, when the user asks to set up, connect or sign in to Workstub, or runs /workstub:setup.
+description: Set up Workstub on this computer. Use when the session-start note offers setup and the user agrees, or when asked to set up or sign in to Workstub.
 ---
 
 Set Workstub up with the user, one short step at a time, in plain words. Each step can be skipped;

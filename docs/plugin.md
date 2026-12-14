@@ -46,8 +46,8 @@ nothing else to add). You use it by talking to your agent.
 | "Show my recovery code." | The record key's recovery code |
 | "What did I do in Tuesday's Acme session?" | The agent finds it and reads back its timeline or chat |
 
-Slash commands: `/workstub:setup` sets Workstub up on this computer. `/workstub:summary` writes a
-client-facing summary of the current session and saves it with the record. `/workstub:review`
+Slash commands: `/workstub:setup` sets Workstub up on this computer. `/workstub:describe` writes the
+client-facing line for the current session, or for sessions without one. `/workstub:review`
 looks back at a past session to check what was done. `/workstub:describe` gives sessions without a
 description one line each. `/workstub:report` covers everything else.
 
@@ -68,7 +68,7 @@ description one line each. `/workstub:report` covers everything else.
 Each session that did billable work says what it did, in one line for the client ("Fixed the
 deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
 
-- The summary skill writes it for the session you're in, when you ask.
+- The describe skill writes it for the session you're in, when you ask.
 - After an import, your agent describes the imported sessions, from their chats on this computer.
 - A session that ends without one is described by your next session's agent, quietly.
 - Your agent writes them on your computer; only the line is synced, like any summary. A

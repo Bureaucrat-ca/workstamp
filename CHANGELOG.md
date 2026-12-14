@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Shorter skill descriptions (about half the context per turn), and the summary skill is now part
+  of the describe skill (`/workstub:describe`).
+
 ### Added
 
 - Every session that did billable work gets a one-line description of what it did, written by your

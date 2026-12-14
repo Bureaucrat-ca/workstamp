@@ -18,7 +18,7 @@ Only what can't run anywhere else:
 | `key [--use\|--save\|--new]` | this computer's record key never leaves it |
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>`, `--computer`, `--folder` | the recorder asks at session start, before the session is on the account; the choice syncs |
-| `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
+| `summary <session> [text]` | the describe skill saves it with the record; it syncs with the entries |
 | `describe [--save\|--check]` | the chats it describes are here; the recorder reads the flag file it keeps |
 | `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computer that recorded them holds |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
@@ -27,7 +27,7 @@ Only what can't run anywhere else:
 | `update-check` | Codex: the latest release, at most once a day, into `latest-release.txt`, which the recorder reads (never the network) |
 
 `assign` and `summary` stay because the recorder's SessionStart prompt (hooks/record.awk, owned
-by the Windows branch too) and the summary skill call them, and because the session they name
+by the Windows branch too) and the describe skill call them, and because the session they name
 isn't on the account yet. Everything else (clients, settings, hours, manual entries, earnings,
 documents, previews, delivery, export, deletion) is done on the account through MCP, API or the
 dashboard.

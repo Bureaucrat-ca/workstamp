@@ -170,7 +170,7 @@ async function chatCmd() {
   console.log(formatChat(chat, { meta, source, tail, grep, json: asJson }));
 }
 
-// --stdin: the text comes on stdin (the summary skill sends it through a quoted heredoc, so no
+// --stdin: the text comes on stdin (the describe skill sends it through a quoted heredoc, so no
 // shell ever reads the model's words).
 async function summary() {
   const stdin = has("stdin");
