@@ -36,7 +36,8 @@ function recordAt(id, cwd, times) {
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
 
 const xlsxSheet = (b64) => unzipText(Buffer.from(b64, "base64"), "xl/worksheets/sheet1.xml");
-const column = (sheet, col) => [...sheet.matchAll(new RegExp(`<c r="${col}\\d+"[^>]*><v>([-\\d.]+)</v>`, "g"))].map((m) => Number(m[1]));
+// A column's numbers, the total row's (a formula with its value) last.
+const column = (sheet, col) => [...sheet.matchAll(new RegExp(`<c r="${col}\\d+"[^>]*>(?:<f>[^<]*</f>)?<v>([-\\d.]+)</v>`, "g"))].map((m) => Number(m[1]));
 
 // The two books, like tests/api.test.mjs: entries made on this computer, or the same entries
 // synced to the account and read there in the account's time zone (as server/app.mjs does).
@@ -163,7 +164,7 @@ for (const [where, open] of Object.entries(books)) {
         assert.equal(cents(inv.subtotal), inv.lines.reduce((a, l) => a + cents(l.amount), 0), `${client}: subtotal is the sum of the lines shown`);
         assert.equal(cents(inv.total), cents(inv.subtotal) + inv.taxes.reduce((a, t) => a + cents(t.amount), 0), `${client}: total is subtotal plus taxes shown`);
         const sheet = xlsxSheet(made.body.files.find((f) => f.name.endsWith(".xlsx")).data);
-        const amounts = column(sheet, "J");
+        const amounts = column(sheet, "I");
         assert.deepEqual(amounts.slice(0, -1).map(cents), inv.lines.map((l) => cents(l.amount)), `${client}: the timesheet's lines are the invoice's`);
         assert.equal(cents(amounts.at(-1)), cents(inv.subtotal), `${client}: the timesheet's total is the invoice's subtotal`);
         assert.equal(made.body.document.subtotal, inv.subtotal);

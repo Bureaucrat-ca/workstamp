@@ -312,7 +312,7 @@ test("a French-speaking client: their own contact, terms and notes on a French i
   const inv = JSON.parse(readFileSync(json, "utf8"));
   assert.equal(Date.parse(inv.due) - Date.parse(inv.issued), 45 * DAY, "the client's 45 days, not your 15");
   const text = execFileSync("pdftotext", ["-layout", json.replace(".json", ".pdf"), "-"]).toString().replace(/\s+/g, " ");
-  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "Bon de commande 4471", "TOTAL À PAYER", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
+  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "factures@boreal.test", "Bon de commande 4471", "TOTAL À PAYER", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
   assert.ok(!text.includes("?"), text);
 });
 
