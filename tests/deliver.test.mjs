@@ -19,7 +19,7 @@ test("weeks start Monday, months on the 1st, two-week periods follow the anchor 
 test("a session crossing a period's end is split between periods, never counted twice", () => {
   const times = [];
   for (let m = 0; m <= 120; m += 5) times.push(new Date(at("2026-12-06T23:00").getTime() + m * 60e3).toISOString());
-  const s = { id: "claude-code-x", agent: "claude-code", times, files: [], tools: 0, chain: { head: "h" }, cwd: "/w" };
+  const s = { id: "claude-code-x", agent: "claude-code", times, files: [], tools: 0, prompts: 1, chain: { head: "h" }, cwd: "/w" };
   const week1 = entries([s], periodStart("week", at("2026-12-06")).toISOString(), at("2026-12-07T00:00").toISOString());
   const week2 = entries([s], at("2026-12-07T00:00").toISOString(), at("2026-12-14T00:00").toISOString());
   assert.equal(week1.length, 1);

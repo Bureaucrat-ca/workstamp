@@ -16,6 +16,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   doesn't hold: only what it held after its last sync is decided by its copy.
 - `assign` checks a client's name against your account's clients, read at that moment, so a
   name the account already has isn't added again on this computer.
+- A session nobody used (no prompt, no tool call: opened and closed) isn't work: it stays in this
+  computer's record but is never sent, listed, imported or described. A discussion with no tool
+  call still counts.
 
 ## [0.6.10] - 2026-12-14
 
