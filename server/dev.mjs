@@ -24,6 +24,12 @@ if (fake) {
 const pub = rawPublicKey(deps.key);
 let handle, site; // set once the port is known (port 0 picks a free one)
 
+// The headers site/vercel.json gives the site's pages (Content-Security-Policy and the rest), so
+// the black-box browser tests run the pages under them. Sources there are path-to-regexp; the
+// ones used are plain regexes once ":" params are absent.
+const HEADERS = JSON.parse(readFileSync(join(root, "vercel.json"))).headers;
+const siteHeaders = (path) => Object.fromEntries(HEADERS.filter((h) => new RegExp(`^${h.source}$`).test(path)).flatMap((h) => h.headers.map((x) => [x.key, x.value])));
+
 function serveFile(path, res) {
   let p = normalize(join(root, decodeURIComponent(path)));
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
@@ -32,8 +38,8 @@ function serveFile(path, res) {
   if (!existsSync(p) || !statSync(p).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
   let body = readFileSync(p);
   // The pages trust the production key; a local server signs with its own.
-  if (p.endsWith(".html")) body = Buffer.from(body.toString().replaceAll("FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0", pub));
-  res.writeHead(200, { "Content-Type": TYPES[extname(p)] || "application/octet-stream" });
+  if (/\.(html|js)$/.test(p)) body = Buffer.from(body.toString().replaceAll("FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0", pub));
+  res.writeHead(200, { "Content-Type": TYPES[extname(p)] || "application/octet-stream", ...siteHeaders(path) });
   res.end(body);
 }
 
