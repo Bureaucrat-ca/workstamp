@@ -133,10 +133,9 @@ Scopes (decided 2026-12-13; done in 0.6.1): the authorize request carries `scope
   to run `workstub login` first. Asking for the key the account already has (a rerun after a
   crash) needs nothing. After `login`, drop any cached plan token so the next one carries the new
   `auth` (login already saves `plan: null`).
-- Compatibility, one release: an authorize request with no `scope` parameter and a loopback
-  redirect (today's helper) gets an MCP-scope token marked `compat`, still accepted at
-  `/api/login/oauth`. Remove `compat` from server/oauth.mjs and app.mjs once helpers send
-  `scope=device`.
+- Helpers before 0.6.2 asked without `scope`, so they get an MCP-scope token, which
+  `/api/login/oauth` refuses (403, "Update the Workstub plugin, then sign in again"). Computers
+  they signed in earlier keep their device sessions (no scope counts as device).
 - `POST /api/logout` with the session revokes it (`workstub logout` calls it before forgetting
   the token); 401 answers with `signIn: true` mean the token was revoked.
 - `POST /api/token/mcp` with a device session (403 for a site session) answers an MCP token of an

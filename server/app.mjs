@@ -233,12 +233,12 @@ export function api(deps) {
   const checkoutUrl = (email) => stripe.checkout({ email, lookupKey: "pro_month", seats: 1, success: `${site}/account?paid=1`, cancel: `${site}/account` });
 
   // The helper's sign-in: an access token from the browser sign-in (scope "device"), swapped once
-  // for a device session. Until the next release, also the helper's tokens from before scopes:
-  // asked for without a scope, by a client sending the person back to this computer (compat).
+  // for a device session. Any other token is refused: helpers before 0.6.2 asked without a scope
+  // (an MCP token), so they are told to update. Computers they signed in before keep working.
   async function oauthLogin(headers) {
     const t = read(tokenOf(headers), "mcp");
     if (!t) throw new HttpError(401, "Sign in again.");
-    if (!(t.scope === "device" || t.compat)) throw new HttpError(403, "This sign-in is for the MCP server only.");
+    if (t.scope !== "device") throw new HttpError(403, "Update the Workstub plugin, then sign in again (workstub login). This sign-in is for the MCP server only.");
     await live(t);
     return { email: t.email, session: newSession(t.email, "device", t.auth ?? t.iat) };
   }

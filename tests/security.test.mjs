@@ -165,10 +165,12 @@ describe("H1: an MCP connection can only use the MCP server", () => {
     assert.equal((await t.call("GET", "/api/plan", null, s.body.session)).status, 200);
     for (const [m, p, b] of [["POST", "/api/apikeys", { name: "x" }], ["GET", "/api/account/export"], ["POST", "/api/checkout", { plan: "pro" }], ["POST", "/api/portal"], ["POST", "/api/account/delete", { confirm: "a@example.com" }]]) assert.equal((await t.call(m, p, b, s.body.session)).status, 403, `${m} ${p}`);
   });
-  test("compat, one release: the helper's token asked without a scope, back to this computer, still swaps; a web app's doesn't", async () => {
+  test("a helper from before 0.6.2 (its token asked without a scope) can't sign in and is told to update; nor can a web app's token", async () => {
     const t = make();
     const old = await connect(t, { email: "a@example.com", redirect: "http://127.0.0.1:5555/callback", name: "Workstub on this computer" });
-    assert.equal((await t.call("POST", "/api/login/oauth", null, old.access_token)).status, 200);
+    const r = await t.call("POST", "/api/login/oauth", null, old.access_token);
+    assert.equal(r.status, 403);
+    assert.match(r.body.error, /Update the Workstub plugin/);
     const web = await connect(t, { email: "a@example.com" });
     assert.equal((await t.call("POST", "/api/login/oauth", null, web.access_token)).status, 403);
   });

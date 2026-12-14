@@ -19,8 +19,8 @@
 //           once at POST /api/login/oauth for a device session. Only for a redirect back to this
 //           computer (http://127.0.0.1 / localhost); no refresh token. The device session then
 //           trades for short MCP tokens at POST /api/token/mcp (server/app.mjs).
-// Until the next release, a token asked for with no scope at all by a client with such a
-// redirect is also accepted at /api/login/oauth (compat: the helper from before scopes).
+// Helpers before 0.6.2 asked without a scope: their (mcp) token is refused at /api/login/oauth
+// with "Update the Workstub plugin" (server/app.mjs).
 //
 // The sign-in page's request travels signed (a token in the page and a cookie binding it to the
 // browser), so showing the page writes nothing.
@@ -222,9 +222,8 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, 
     if (asked.includes("device") && asked.includes("mcp")) return fail("invalid_scope", "Ask for mcp or device, not both.");
     const scope = asked.includes("device") ? "device" : "mcp";
     if (scope === "device" && !loopback(redirectUri)) return fail("invalid_scope", "The device scope is only for signing in this computer (a redirect to 127.0.0.1).");
-    const compat = scope === "mcp" && !q.has("scope") && loopback(redirectUri) ? 1 : undefined;
     const nonce = token(32);
-    const form = { client_id: q.get("client_id"), redirect_uri: redirectUri, redirect_uri_sent: sent, code_challenge: challenge, state, resource, client_name: client.client_name, scope, compat };
+    const form = { client_id: q.get("client_id"), redirect_uri: redirectUri, redirect_uri_sent: sent, code_challenge: challenge, state, resource, client_name: client.client_name, scope };
     const signed = sign({ kind: "oauth-form", nonce: sha(nonce), form, exp: now() + FORM_S * 1000 });
     const res = signInPage(form, signed);
     res.headers.set("Set-Cookie", `${COOKIE}=${nonce}; Path=/oauth; Max-Age=${FORM_S}; HttpOnly; Secure; SameSite=Lax`);
@@ -237,7 +236,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, 
     if (await get("oauth-used", form.used)) return errorPage(EXPIRED);
     await put("oauth-used", form.used, { at: now() }, FORM_S);
     const code = token(32);
-    await put("oauth-code", code, { client_id: form.client_id, redirect_uri: form.redirect_uri, redirect_uri_sent: form.redirect_uri_sent, code_challenge: form.code_challenge, resource: form.resource, email, scope: form.scope, compat: form.compat, client_name: form.client_name, auth: now() }, CODE_S);
+    await put("oauth-code", code, { client_id: form.client_id, redirect_uri: form.redirect_uri, redirect_uri_sent: form.redirect_uri_sent, code_challenge: form.code_challenge, resource: form.resource, email, scope: form.scope, client_name: form.client_name, auth: now() }, CODE_S);
     return redirect(withQuery(form.redirect_uri, { code, state: form.state, iss: site }), { "Set-Cookie": `${COOKIE}=; Path=/oauth; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
   }
 
@@ -285,13 +284,13 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, 
 
   // A device sign-in: one short access token, swapped at /api/login/oauth; nothing to refresh.
   // Else (mcp) the grant's access token and a new refresh token.
-  async function issue(clientId, email, { scope, compat, auth, grant }) {
-    const access = (exp) => sign({ kind: "mcp", scope, compat, email, client: clientId, grant, auth, iat: now(), exp });
+  async function issue(clientId, email, { scope, auth, grant }) {
+    const access = (exp) => sign({ kind: "mcp", scope, email, client: clientId, grant, auth, iat: now(), exp });
     if (scope === "device") return json({ access_token: access(now() + DEVICE_MS), token_type: "Bearer", expires_in: DEVICE_MS / 1000, scope });
     const g = await store.get(`oauth-grant#${grant}`);
     const left = Math.floor((g.first + REFRESH_S * 1000 - now()) / 1000);
     const refresh = token(32);
-    await put("oauth-refresh", sha(refresh), { client_id: clientId, email, at: now(), grant, scope, compat, auth }, left);
+    await put("oauth-refresh", sha(refresh), { client_id: clientId, email, at: now(), grant, scope, auth }, left);
     return json({ access_token: access(now() + ACCESS_MS), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh, scope });
   }
   // A connection: what the person sees on /account and can remove; it ends 90 days after sign-in.
@@ -319,7 +318,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, 
       if (await revokedSince(r.email, g.first)) return oauthError(400, "invalid_grant", `This account was signed out or deleted. Connect again.`);
       const { expires, ...kept } = g;
       await store.put(`oauth-grant#${grant}`, { ...kept, last: now() }, Math.ceil(g.first / 1000) + REFRESH_S);
-      return issue(id, r.email, { scope: r.scope || "mcp", compat: r.compat, auth: r.auth, grant });
+      return issue(id, r.email, { scope: r.scope || "mcp", auth: r.auth, grant });
     }
     const code = await take("oauth-code", f.code);
     if (!code || code.client_id !== id) return oauthError(400, "invalid_grant", "The code is unknown, expired, already used or not this client's.");
@@ -327,7 +326,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, 
     if (!VERIFIER.test(f.code_verifier || "") || !same(s256(f.code_verifier), code.code_challenge)) return oauthError(400, "invalid_grant", "The code_verifier does not match.");
     const scope = code.scope || "mcp";
     const grant = scope === "device" ? undefined : await newGrant({ email: code.email, client_id: id, client_name: code.client_name, redirect_uri: code.redirect_uri, scope });
-    return issue(id, code.email, { scope, compat: code.compat, auth: code.auth, grant });
+    return issue(id, code.email, { scope, auth: code.auth, grant });
   }
 
   // The account behind a request to /mcp, or the 401 that sends the client to sign in.
