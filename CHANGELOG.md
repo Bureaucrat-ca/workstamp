@@ -11,6 +11,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   figures as its PDF writes them (business and client details, dated lines with rate and amount,
   taxes, total), without a number.
 
+### Changed
+
+- App, Create documents: the preview is the invoice, laid out like its PDF (your business and the
+  client's details, dates and terms, every line with its date, rate and amount, taxes and total);
+  on phones each line stacks. PDF downloads the preview's PDF.
+
 ## [0.6.12] - 2026-12-14
 
 ### Fixed

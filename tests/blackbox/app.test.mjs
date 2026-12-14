@@ -2,6 +2,7 @@
 // with this computer's work synced: change recorded work on its own screen, add work by hand,
 // choose what goes on an invoice and download it, change your business details.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -139,6 +140,57 @@ test("make: leave an entry out, the total follows; the invoice downloads", async
   assert.match(file.suggestedFilename(), /\.pdf$/);
   await p.waitForSelector("#m-status:has-text('invoice-')");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("make: the preview is the invoice: business and client details, dated lines with rate and amount, taxes, the PDF's total; it reads on a phone and the PDF is one tap away", async () => {
+  const api = accountApi(server, u);
+  const p = await page({ width: 320 });
+  await p.goto(url + "#overview");
+  await p.waitForSelector("#ready li");
+  // Set while the app is open (by the agent, or another tab): the preview still shows it.
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Lindqvist Consulting", address: "12 Rue Principale\nGatineau QC J8X 1A1", taxIds: [{ name: "GST/HST", number: "123456789RT0001" }], paymentTermsDays: 30 })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Alderbrook", { address: "400 Bank Street\nOttawa ON K2P 1X9", taxes: [{ name: "HST", rate: 13 }] })).status, 200);
+  await p.goto(url + "#make");
+  const paper = p.locator("#m-paper");
+  await p.waitForFunction(() => document.querySelectorAll("#m-lines .line").length >= 2);
+  const text = await paper.innerText();
+  assert.match(text, /Lindqvist Consulting/);
+  assert.match(text, /12 Rue Principale/);
+  assert.match(text, /GST\/HST 123456789RT0001/);
+  assert.match(text, /PREVIEW/);
+  assert.doesNotMatch(text, /maya@example\.com/);
+  assert.match(text, /Alderbrook/);
+  assert.match(text, /400 Bank Street/);
+  assert.match(text, /30 days/);
+  assert.match(text, /HST 13%/);
+
+  // The PDF for the same range: every line's date, rate and amount, and the total, are the preview's.
+  const range = { client: "Alderbrook", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
+  const files = (await api("POST", "/v1/documents", { ...range, make: ["invoice"], preview: "files" })).body.files;
+  const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(files[0].data, "base64") }).toString().replace(/\s+/g, " ");
+  const lines = await p.$$eval("#m-lines .line", (ls) => ls.map((l) => Object.fromEntries(["date", "hours", "rate", "amount"].map((k) => [k, l.querySelector(`.l-${k}`).textContent.trim()]))));
+  for (const l of lines) {
+    assert.ok(l.date && l.rate === "$100.00" && /^\$\d/.test(l.amount), JSON.stringify(l));
+    for (const v of Object.values(l)) assert.ok(pdfText.includes(v), `${v} is on the PDF`);
+  }
+  const total = (await p.textContent("#m-total .v")).trim();
+  assert.match(total, /^\$\d/);
+  assert.ok(pdfText.includes(total), `the PDF's total is ${total}`);
+
+  // On a phone: no sideways scroll; each line's date and amount share a row, its description under it.
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  const first = p.locator("#m-lines .line").first();
+  const [d, a, w] = await Promise.all([".l-date", ".l-amount", ".l-text"].map((s) => first.locator(s).boundingBox()));
+  assert.ok(Math.abs(d.y - a.y) < 4 && w.y > d.y + d.height - 2, "date and amount on one row, the work under them");
+
+  const download = p.waitForEvent("download");
+  await p.getByRole("button", { name: "PDF" }).click();
+  assert.match((await download).suggestedFilename(), /^invoice-preview-.*\.pdf$/);
+  // Back as the other tests expect it.
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", address: null, taxIds: null, paymentTermsDays: null })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Alderbrook", { address: null, taxes: null })).status, 200);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

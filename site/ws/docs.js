@@ -1,13 +1,12 @@
 // Documents (Professional). History: what was made (GET /v1/documents), whether it was emailed to
 // you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
-// leave out, which documents, a preview of the invoice's lines and totals (POST /v1/documents,
+// leave out, which documents, a preview of the invoice as its PDF writes it (POST /v1/documents,
 // preview: true), then Make (downloads them) and Email to me. Documents go to you only.
 import { $, el, call, me, enc, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
 import { setWork } from "/ws/work.js";
 
 const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
 export const cycleText = (c) => CYCLE[c.cycle || "month"];
-const cash = (n, cur) => (me.hide ? "••••" : n == null ? "—" : money(n, cur));
 
 // --- History ------------------------------------------------------------------------------------
 $("d-filter").addEventListener("change", showHistory);
@@ -83,26 +82,50 @@ async function loadMake() {
   } catch (e) { showErr($("m-err"), e); }
 }
 
-// The invoice as it would be: its lines and totals, from the account (nothing saved or numbered).
+// The invoice as it will be: its words and figures as its PDF writes them (POST /v1/documents,
+// preview: true: invoice, lib/documents.mjs: invoiceText), laid out like the PDF; nothing saved
+// or numbered. PDF downloads that preview's PDF.
 async function preview() {
   showErr($("m-err"));
   try { paper(await call("POST", "/v1/documents", { ...range(), preview: true })); } catch (e) { paper(null); showErr($("m-err"), e); }
 }
+$("m-pdf").addEventListener("click", async () => {
+  showErr($("m-err"));
+  $("m-pdf").disabled = true;
+  try { (await call("POST", "/v1/documents", { ...range(), make: ["invoice"], preview: "files" })).files.forEach(download); } catch (e) { showErr($("m-err"), e); }
+  $("m-pdf").disabled = false;
+});
+const HIDDEN = "••••";
 function paper(p) {
-  const row = (k, v) => el("tr", {}, el("td", { textContent: k }), el("td", { className: "n", textContent: v }));
   // Work on another invoice is left out (lib/api.mjs: documents): unticked, and counted in one line.
   const n = p?.alreadyInvoiced || 0;
   $("m-left").textContent = n ? `${n} ${n === 1 ? "session" : "sessions"} already invoiced, left out` : "";
   $("m-left").hidden = !n;
   if (p) { const kept = new Set(p.lines.map((l) => l.key)); for (const [key, box] of boxes) if (!excluded.has(key) && !kept.has(key)) { box.checked = false; box.disabled = true; } }
-  if (!p) { $("m-who").textContent = ""; $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
-  $("m-who").replaceChildren(el("b", { textContent: me.name || me.email }), el("br"), `Bill to ${p.client}`, el("br"), `${span(p.from, p.to)} · ${p.currency}`);
-  const billed = p.lines.filter((l) => l.billable && l.hours > 0);
-  $("m-lines").replaceChildren(...billed.slice(0, 8).map((l) => el("tr", {}, el("td", { textContent: l.description || "Work" }), el("td", { className: "n", textContent: hrs(l.hours) }))),
-    ...(billed.length > 8 ? [el("tr", {}, el("td", { className: "muted", textContent: `${billed.length - 8} more` }), el("td"))] : []));
-  $("m-totals").replaceChildren(row("Hours", hrs(p.hours)), ...(p.subtotal == null ? [] : [row("Subtotal", cash(p.subtotal, p.currency)), ...p.taxes.map((t) => row(`${t.name} ${t.rate}%`, cash(t.amount, p.currency)))]));
-  $("m-total").hidden = p.total == null;
-  $("m-total").replaceChildren(el("span", { textContent: "Total" }), el("span", { textContent: cash(p.total, p.currency) }));
+  const v = p?.invoice;
+  $("m-pdf").hidden = !v;
+  $("m-paper").hidden = !v;
+  if (!v) { $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
+  // Amounts hidden (Settings): every figure in money shows as ••••.
+  const withRate = "rate" in v.head;
+  const cash = (s) => (me.hide && withRate && s ? HIDDEN : s);
+  const text = (id, t) => { $(id).textContent = t || ""; };
+  text("m-name", v.from.name); text("m-about", v.from.about.join("\n")); text("m-title", v.title);
+  $("m-facts").replaceChildren(...v.facts.flatMap(([k, x]) => [el("dt", { textContent: k }), el("dd", { textContent: x })]));
+  text("m-to-l", v.to.label); text("m-billto", v.to.name); text("m-to-lines", v.to.lines.join("\n"));
+  text("m-period-l", v.period.label); text("m-period", v.period.text);
+  text("m-due-l", v.due.label); text("m-due", cash(v.due.amount)); text("m-due-note", v.due.note);
+  $("m-lines").classList.toggle("norate", !withRate);
+  const cells = (l, fig = cash) => [el("span", { className: "l-date", textContent: l.date }), el("span", { className: "l-text" }, l.text, l.detail ? el("small", { textContent: l.detail }) : null, l.tag ? el("span", { className: "l-tag", textContent: l.tag }) : null),
+    el("span", { className: "l-hours", textContent: l.hours }), ...(withRate ? [el("span", { className: "l-rate", textContent: fig(l.rate) }), el("span", { className: "l-amount", textContent: fig(l.amount) })] : [])];
+  $("m-lines").replaceChildren(el("div", { className: "inv-row inv-th", ariaHidden: "true" }, cells({ ...v.head, text: v.head.description }, (x) => x)),
+    ...v.lines.map((l) => el("div", { className: "inv-row line" }, cells(l))));
+  text("m-hoursat", me.hide ? "" : v.hoursAt);
+  $("m-totals").replaceChildren(...v.totals.map(([k, x]) => el("tr", {}, el("td", { textContent: k }), el("td", { textContent: cash(x) }))));
+  $("m-total").hidden = false;
+  $("m-total").replaceChildren(el("span", { className: "k", textContent: v.total[0] }), el("span", { className: "v", textContent: cash(v.total[1]) }));
+  $("m-notes").hidden = !v.notes;
+  if (v.notes) { text("m-notes-l", v.notes.label); text("m-notes-t", v.notes.text); }
 }
 
 $("m-make").addEventListener("submit", async (ev) => {

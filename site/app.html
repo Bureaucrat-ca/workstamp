@@ -54,6 +54,8 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .make{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
 .make .box+.box{margin-top:16px}
 .make-side{position:sticky;top:16px}
+/* Wide screens: the preview gets the room for the invoice's columns */
+@media (min-width:1180px){.make{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
 .make-go{margin-top:16px}
 .make-go .status,.make-go .err{margin:10px 0 0}
 .make-go .status:empty,.make-go .err:empty{display:none}
@@ -72,6 +74,62 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .paper th,.paper td{padding:6px 0;background:none}
 .paper .total{display:flex;justify-content:space-between;background:var(--pos-bg);padding:10px 12px;margin-top:12px;font-weight:700;font-size:17px}
 .paper .lines td:last-child,.paper .lines th:last-child{text-align:right}
+/* The invoice preview: the PDF's layout (lib/documents.mjs: invoicePdf); on a narrow sheet each line
+   stacks: date and amount, then the work, then hours and rate */
+.inv{container-type:inline-size;padding:22px 20px;overflow-wrap:anywhere}
+.inv p{margin:0}
+.inv .caps{font:700 10px/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.inv .small{font-size:11.5px;color:var(--muted)}
+.inv-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.inv-from{flex:1 1 12em;min-width:0}
+.inv-from h3{font:400 22px/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.inv-from p{white-space:pre-line;font-size:11.5px;color:var(--muted);line-height:1.45}
+.inv-meta{flex:0 1 16em;min-width:0}
+.inv-title{display:flex;justify-content:flex-end;align-items:baseline;gap:10px;margin:0 0 6px}
+.inv-title b{font:700 20px/1.2 var(--sans);color:#20583d;text-transform:uppercase}
+.inv-mark{font:700 10px var(--mono);letter-spacing:.08em;color:#a3261a;border:1px solid currentColor;border-radius:3px;padding:1px 5px}
+.inv dl{display:grid;grid-template-columns:auto auto;justify-content:end;gap:2px 14px;margin:0;font-size:11.5px}
+.inv dt{color:var(--muted)}
+.inv dd{margin:0;text-align:right}
+.inv-bill{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:14px 18px;padding:16px 0}
+.inv-to b{display:block;font-size:14px}
+.inv-to span{display:block;white-space:pre-line;font-size:12px;color:var(--muted);line-height:1.45}
+.inv-due{text-align:right}
+.inv-amt{font:700 22px/1.2 var(--sans);color:#20583d;font-variant-numeric:tabular-nums}
+.inv-lines{font-size:12.5px;font-variant-numeric:tabular-nums}
+.inv-row{display:grid;grid-template-columns:84px minmax(0,1fr) 52px 72px 80px;grid-template-areas:"date text hours rate amount";gap:0 8px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.inv-lines.norate .inv-row{grid-template-columns:84px minmax(0,1fr) 52px;grid-template-areas:"date text hours"}
+.inv-th{background:var(--pos-bg);border:0;padding:5px 6px;white-space:nowrap;overflow-wrap:normal;font:700 10px/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.l-date{grid-area:date;color:var(--muted)}
+.l-text{grid-area:text;min-width:0}
+.l-text small{display:block;color:var(--muted);font-size:11px}
+.l-tag{display:block;color:var(--muted);font:10px/1.4 var(--mono);margin-top:2px}
+.l-hours{grid-area:hours;text-align:right}
+.l-rate{grid-area:rate;text-align:right;color:var(--muted)}
+.l-amount{grid-area:amount;text-align:right}
+.inv-sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 18px;margin-top:10px}
+.inv-sum table{width:auto;min-width:15em;margin-left:auto;font-size:12.5px}
+.inv-sum td{padding:3px 0;border:0}
+.inv-sum td:first-child{color:var(--muted);padding-right:16px}
+.inv-sum td:last-child{text-align:right}
+.inv .total{border-top:2px solid #20583d;font-size:15px;gap:12px}
+.inv .total .k{font-size:11px;letter-spacing:.04em;text-transform:uppercase;align-self:center}
+.inv-notes{margin-top:18px;font-size:12px;white-space:pre-line}
+@container (max-width:479px){
+  .inv-th{display:none}
+  .inv-row,.inv-lines.norate .inv-row{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"date date amount" "text text text" "hours rate .";gap:2px 6px;padding:9px 0}
+  .inv-lines.norate .inv-row{grid-template-areas:"date date hours" "text text text"}
+  .l-text{font-size:13px}
+  .l-hours,.l-rate{text-align:left;font-size:11.5px;color:var(--muted)}
+  .l-rate::before{content:"× "}
+  .l-amount{font-weight:650}
+  .inv-bill{grid-template-columns:minmax(0,1fr) auto}
+  .inv-bill>div:first-child{grid-column:1/-1}
+  .inv-meta{flex-basis:100%}
+  .inv-title,.inv dl{justify-content:start}
+  .inv dd{text-align:left}
+  .inv-sum table{width:100%}
+}
 #m-totals td{padding:4px 0;border:0}
 #m-totals td.n{text-align:right}
 /* Clients */
@@ -513,13 +571,22 @@ a.rb-link .rb-num{margin-left:auto}
     </div>
     <!-- 3. The preview, then Make under it: on phones the steps read in order -->
     <div class="make-side">
-      <div class="shead"><h2>3. Preview</h2></div>
-      <div class="paper" id="m-paper">
-        <div class="top"><h3>Invoice</h3><span>PREVIEW</span></div>
-        <p id="m-who" style="margin:0 0 10px"></p>
-        <table class="lines"><thead><tr><th>Work</th><th>Hours</th></tr></thead><tbody id="m-lines"></tbody></table>
-        <table><tbody id="m-totals"></tbody></table>
-        <div class="total" id="m-total" hidden></div>
+      <div class="shead"><h2>3. Preview</h2><button type="button" class="btn-sm" id="m-pdf" hidden>PDF</button></div>
+      <!-- The invoice as its PDF writes it (lib/documents.mjs: invoiceText), laid out the same way -->
+      <div class="paper inv" id="m-paper">
+        <div class="inv-head">
+          <div class="inv-from"><h3 id="m-name"></h3><p id="m-about"></p></div>
+          <div class="inv-meta"><p class="inv-title"><b id="m-title">Invoice</b><span class="inv-mark">PREVIEW</span></p><dl id="m-facts"></dl></div>
+        </div>
+        <div class="inv-bill">
+          <div><p class="caps" id="m-to-l"></p><p class="inv-to"><b id="m-billto"></b><span id="m-to-lines"></span></p></div>
+          <div><p class="caps" id="m-period-l"></p><p id="m-period"></p></div>
+          <div class="inv-due"><p class="caps" id="m-due-l"></p><p class="inv-amt" id="m-due"></p><p class="small" id="m-due-note"></p></div>
+        </div>
+        <div class="inv-lines" id="m-lines"></div>
+        <div class="inv-sum"><p class="small" id="m-hoursat"></p><table><tbody id="m-totals"></tbody></table></div>
+        <div class="total" id="m-total" hidden><span class="k"></span><span class="v"></span></div>
+        <div class="inv-notes" id="m-notes" hidden><p class="caps" id="m-notes-l"></p><p id="m-notes-t"></p></div>
       </div>
       <div class="make-go">
         <div class="acts"><button class="btn-primary" id="m-go" form="m-make">Make</button><span id="m-send" hidden></span></div>
