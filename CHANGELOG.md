@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- API: `POST /v1/documents` with `preview: true` also returns `invoice`, the invoice's words and
+  figures as its PDF writes them (business and client details, dated lines with rate and amount,
+  taxes, total), without a number.
+
 ## [0.6.12] - 2026-12-14
 
 ### Fixed
