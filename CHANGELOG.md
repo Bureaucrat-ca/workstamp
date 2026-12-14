@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- A session that did nothing (no tool call, 0 h once rounded) isn't a session: it stays in this
+  computer's record but is never sent, listed or imported, and ones sent before are no longer listed.
 - A session not described yet never says "N tool calls across M files": the app shows no
   description, and documents say "Development work" (in the document's language).
 - The status line shows only the current session's client: its hours and amounts. A session with
