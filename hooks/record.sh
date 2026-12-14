@@ -7,6 +7,8 @@
 # Never blocks or fails the agent: any problem and it exits 0 without output.
 #   sh record.sh <agent>
 agent=${1:-unknown}
+# What it makes (~/.workstub, the records, sync.log) is its owner's only.
+umask 077
 dir=$(dirname "$0")
 home=${WORKSTUB_HOME:-$HOME/.workstub}
 # Windows with Git Bash: the CLI keeps records in %USERPROFILE%\.workstub, which $HOME may not be.

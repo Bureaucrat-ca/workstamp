@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
-import { home } from "../lib/store.mjs";
+import { home, secureHome } from "../lib/store.mjs";
 import { placeOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
@@ -306,6 +306,7 @@ const commands = { status, login, logout, sync, import: importCmd, statusline, k
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];
+  if (cmd) secureHome();
   if (!cmd) { console.log(HELP); process.exit(args[0] && !["help", "-h", "--help"].includes(args[0]) ? 1 : 0); }
   Promise.resolve(cmd()).catch((e) => fail(e instanceof AccountError ? e.message : e.stack || e.message));
 }
