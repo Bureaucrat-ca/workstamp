@@ -13,6 +13,7 @@ Workstub has two parts:
   - `import [--since YYYY-MM-DD] [--agent claude-code|codex] [--dry-run]`: sessions from before Workstub, rebuilt from the transcripts Claude Code and Codex keep (Claude Code keeps about 30 days), marked imported. Safe to run again; sessions still running, this one included, are left for later.
   - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks.
   - `statusline --install` / `--uninstall`: today's hours and this cycle's unbilled amount in Claude Code's status line, after the user's own status line if they have one. It reads what the last sync kept and never uses the network.
+  - `statusline --install --codex` / `--uninstall --codex`: the same line in Codex's footer. Ask first: it edits `~/.codex/config.toml` (marked lines, put back exactly on uninstall) and, while on, replaces Codex's built-in footer items. The user restarts Codex to see it.
   - `key`: the recovery code for the record key, which other computers need (`key --use <code>` on them).
 
 Examples:

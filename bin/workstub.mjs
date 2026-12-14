@@ -17,6 +17,7 @@ import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, planToken, saveAccount } from "../lib/account.mjs";
 import { AGENTS, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, uninstall as uninstallLine } from "../lib/statusline.mjs";
+import { installCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 
 const HELP = `workstub: the Workstub plugin's helper. Ask your agent for your hours, clients, earnings and
 documents: it uses your account through the MCP server. This helper does what has to run here.
@@ -29,6 +30,8 @@ documents: it uses your account through the MCP server. This helper does what ha
                                  sessions from before Workstub, from the agents' transcripts
   workstub statusline [--install|--uninstall]   today's hours and earnings for Claude Code's
                                  status line (from the last sync; never the network)
+  workstub statusline --install|--uninstall --codex   the same in Codex's footer (in
+                                 ~/.codex/config.toml; Codex runs: workstub statusline --mcp)
   workstub key [--use <code>] [--save [file]] [--new [--yes]]   your record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
   workstub summary <session|latest> [text]   what a session was about, in your words
@@ -247,6 +250,20 @@ async function status() {
 }
 
 function statusline() {
+  if (has("codex")) {
+    if (has("install")) {
+      let r;
+      try { r = installCodex(); } catch (e) { fail(e.message); }
+      if (r.already) return console.log("The Workstub status line is already in Codex's settings.");
+      return console.log(`Added the Workstub status line to ${r.config}${r.replaced.length ? ` (your own ${r.replaced.join(" and ")} ${r.replaced.length > 1 ? "settings are" : "setting is"} kept, to put back)` : ""}. Restart Codex to see it; while it's on, Codex shows it instead of its built-in status line items. Remove it with: workstub statusline --uninstall --codex`);
+    }
+    if (has("uninstall")) {
+      const r = uninstallCodex();
+      return console.log(r.removed ? "Removed the Workstub status line from Codex; your settings are back as they were." : "The Workstub status line isn't installed in Codex.");
+    }
+    fail("statusline --codex needs --install or --uninstall.");
+  }
+  if (has("mcp")) return serveCodexLine();
   if (has("install")) {
     const r = installLine();
     if (r.already) return console.log("The Workstub status line is already in Claude Code's settings.");

@@ -36,6 +36,8 @@ function Run([string]$exe, [string[]]$pre, [string[]]$rest) {
 }
 
 $here = $PSScriptRoot
+# Where this launcher is, for what the helper sets up to run it later (Codex's status line).
+$env:WORKSTUB_LAUNCHER = Join-Path $here 'workstub.ps1'
 $argv = [string[]]@($args)
 
 if ($env:WORKSTUB_BIN) { Run $env:WORKSTUB_BIN @() $argv }

@@ -15,6 +15,9 @@ while [ -L "$self" ]; do
   case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
 done
 here=$(cd "$(dirname "$self")" && pwd)
+# Where this launcher is, for what the helper sets up to run it later (Codex's status line).
+WORKSTUB_LAUNCHER=$here/workstub
+export WORKSTUB_LAUNCHER
 
 [ -n "${WORKSTUB_BIN:-}" ] && exec "$WORKSTUB_BIN" "$@"
 if [ "${WORKSTUB_DEV:-}" = 1 ] && command -v node >/dev/null 2>&1; then

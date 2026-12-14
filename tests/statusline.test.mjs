@@ -3,11 +3,11 @@
 // on every system the plugin does (sh on macOS and Linux, Windows PowerShell on Windows).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { workstub } from "./recorders.mjs";
+import { WIN, workstub } from "./recorders.mjs";
 
 const day = new Date().toLocaleDateString("en-CA");
 const earnings = { today: day, hidden: false, clients: [{ client: "Alder", currency: "CAD", cycle: { kind: "month", from: day.slice(0, 8) + "01", to: day } }], totals: [{ currency: "CAD", today: { billable: 2, amount: 200 }, cycle: { billable: 10.5, unbilled: 1050 } }] };
@@ -35,4 +35,155 @@ test("install wraps your status line with the same input, uninstall restores it 
   assert.match(hidden.stdout, /Today 2 h · •••• │/);
   assert.match(ws("statusline", "--uninstall"), /your own is back/);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), mine);
+});
+
+// One line for both status lines (lib/statusline.mjs: lineOf), cached by the sync for Claude Code
+// and Codex.
+test("the line: today, the cycle and what is unbilled; amounts hidden as ••••; currencies apart", async () => {
+  const { lineOf } = await import("../lib/statusline.mjs");
+  const month = new Date(day).toLocaleString("en", { month: "short" });
+  assert.equal(lineOf(earnings), `Today 2 h · $200.00 │ ${month} 10.5 h · $1,050.00 unbilled`);
+  assert.equal(lineOf({ ...earnings, hidden: true }), `Today 2 h · •••• │ ${month} 10.5 h · •••• unbilled`);
+  assert.equal(lineOf(earnings, { todayGone: true }), `Today 0 h │ ${month} 10.5 h · $1,050.00 unbilled`);
+  const two = { ...earnings, totals: [...earnings.totals, { currency: "USD", today: { billable: 1, amount: 80 }, cycle: { billable: 1, unbilled: 80 } }] };
+  assert.equal(lineOf(two), `Today 3 h · $200.00 + US$80.00 │ ${month} 11.5 h · $1,050.00 + US$80.00 unbilled`);
+  assert.equal(lineOf({ ...earnings, clients: [], totals: [] }), "Workstub: no clients yet");
+});
+
+// Codex's status line is a local MCP server, the helper: `statusline --mcp`, read about once a second.
+test("statusline --mcp: the tool advertising the resource, and the line from the cache, as Codex reads them", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-codex-mcp-"));
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: "http://127.0.0.1:9" };
+  process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
+  const { saveCache } = await import("../lib/statusline.mjs");
+  const URI = "ui://workstub/statusline";
+  const talk = (messages, extra = {}) => {
+    const r = workstub(["statusline", "--mcp"], { cwd: dir, env: { ...env, ...extra }, input: messages.map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join("") });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, "");
+    return r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  };
+  const read = (id = 3) => ({ id, method: "resources/read", params: { uri: URI, _meta: { "com.openai/codex-statusline-state": { thread: { workspace: { cwd: "/home/me/project" } } } } } });
+  const text = (answer) => { assert.deepEqual(Object.keys(answer.result), ["contents"]); const [c] = answer.result.contents; assert.equal(answer.result.contents.length, 1); assert.equal(c.uri, URI); assert.equal(c.mimeType, "application/json"); return JSON.parse(c.text); };
+
+  const [init, tools, signedOut, unknown, bad] = talk([
+    { id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "codex", version: "0" } } },
+    { method: "notifications/initialized" },
+    { id: 2, method: "tools/list" }, read(), { id: 4, method: "prompts/list" }, { id: 5, method: "resources/read", params: { uri: "ui://other" } },
+  ]);
+  assert.equal(init.result.protocolVersion, "2025-06-18");
+  assert.deepEqual(init.result.capabilities, { tools: {}, resources: {} });
+  const [tool] = tools.result.tools;
+  assert.equal(tool.name, "statusline");
+  assert.deepEqual(tool._meta, { "openai/ui": { entrypoints: [{ type: "statusline", resourceUri: URI }] } });
+  assert.equal(text(signedOut), "Workstub: sign in to see your hours");
+  assert.equal(unknown.error.code, -32601);
+  assert.ok(bad.error);
+
+  saveCache(earnings);
+  const month = new Date().toLocaleString("en", { month: "short" });
+  const [shown, called] = talk([read(1), { id: 2, method: "tools/call", params: { name: "statusline", arguments: {} } }]);
+  assert.equal(text(shown), `Today 2 h · $200.00 │ ${month} 10.5 h · $1,050.00 unbilled`);
+  assert.equal(called.result.content[0].text, text(shown), "the tool says the same to the model");
+  assert.equal(text(talk([read()], { WORKSTUB_HIDE_AMOUNTS: "1" })[0]), `Today 2 h · •••• │ ${month} 10.5 h · •••• unbilled`);
+
+  // Figures older than 5 minutes are asked of the account once (the claim is a file, so other
+  // Codex windows wait too); fresh ones never are.
+  const claim = join(env.WORKSTUB_HOME, "statusline.refresh");
+  assert.ok(!existsSync(claim), "signed out: no request");
+  writeFileSync(join(env.WORKSTUB_HOME, "account.json"), JSON.stringify({ email: "me@example.com", session: "s" }));
+  talk([read()]);
+  assert.ok(!existsSync(claim), "fresh figures: no request");
+  const old = new Date(Date.now() - 6 * 60_000);
+  utimesSync(join(env.WORKSTUB_HOME, "statusline.day"), old, old);
+  talk([read()]);
+  assert.ok(existsSync(claim), "old figures: asked once");
+  const asked = statSync(claim).mtimeMs;
+  talk([read(), read(4)]);
+  assert.equal(statSync(claim).mtimeMs, asked, "and not again for 5 minutes, even though it failed");
+});
+
+// Codex's config.toml: Workstub's lines in, and the file back byte for byte.
+test("statusline --install --codex turns on Codex's status line; --uninstall puts config.toml back exactly", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-codex-line-"));
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CODEX_HOME: join(dir, "codex"), WORKSTUB_API: "http://127.0.0.1:9" };
+  const ws = (...a) => { const r = workstub(a, { cwd: dir, env }); return { code: r.status, out: r.stdout + r.stderr }; };
+  const file = join(env.CODEX_HOME, "config.toml");
+  const PROVIDER = 'status_line_provider = { server = "workstub_statusline", tool = "statusline" }';
+  const shim = join(env.WORKSTUB_HOME, WIN ? "codex-statusline.ps1" : "codex-statusline.sh");
+  const cases = {
+    "no file": null,
+    "empty": "",
+    "no last newline": 'model = "gpt-5"',
+    "status line items and other tables": `# my config
+model = "gpt-5"
+
+[tui]
+status_line = ["model-with-reasoning", "context-remaining", "current-dir"] # mine
+notifications = true
+
+[mcp_servers.docs]
+url = "https://example.com/mcp"
+args = [
+  "[tui]",
+  "x",
+]
+text = """
+[features]
+tui_extensions_statusline = false
+"""
+`,
+    "settings already there": `[features]
+tui_extensions_statusline = false # off for now
+
+[tui]
+"status_line_provider" = "default"
+`,
+    "dotted keys, CRLF": 'features.tui_extensions_statusline = false\r\ntui.status_line = ["model"]\r\n\r\n[profiles.fast.tui]\r\nstatus_line_provider = "default"\r\n',
+  };
+  for (const [name, before] of Object.entries(cases)) {
+    rmSync(env.CODEX_HOME, { recursive: true, force: true });
+    if (before != null) { mkdirSync(env.CODEX_HOME, { recursive: true }); writeFileSync(file, before); }
+    const on = ws("statusline", "--install", "--codex");
+    assert.equal(on.code, 0, on.out);
+    assert.match(on.out, /Restart Codex/);
+    const after = readFileSync(file, "utf8");
+    const lines = after.split(/\r?\n/);
+    const inTable = (table, line) => { let cur = ""; for (const l of lines) { const h = /^\[([^\]]+)\]/.exec(l); if (h) cur = h[1]; else if (l.startsWith(line)) return cur === table || l.startsWith(`${table}.`); } return false; };
+    assert.ok(inTable("features", "tui_extensions_statusline = true") || lines.some((l) => l.startsWith("features.tui_extensions_statusline = true")), `${name}:\n${after}`);
+    assert.ok(inTable("tui", PROVIDER) || lines.some((l) => l.startsWith(`tui.${PROVIDER}`)), `${name}:\n${after}`);
+    // The local MCP server Codex starts: the script the helper wrote, with Workstub's home.
+    assert.ok(inTable("mcp_servers.workstub_statusline", `command = "${WIN ? "powershell" : "sh"}"`), `${name}:\n${after}`);
+    assert.ok(after.includes(JSON.stringify(shim)) && existsSync(shim), `${name}:\n${after}`);
+    assert.ok(inTable("mcp_servers.workstub_statusline", `env = { WORKSTUB_HOME = ${JSON.stringify(env.WORKSTUB_HOME)} }`), `${name}:\n${after}`);
+    // Everything that was there is still there, in order, but the lines setting the same keys.
+    const was = (before ?? "").split(/\r?\n/);
+    const gone = was.filter((l) => !lines.includes(l));
+    for (const l of gone) assert.match(l, /^(features\.|tui\.)?"?(tui_extensions_statusline|status_line_provider)"? = /, `${name}: lost ${JSON.stringify(l)}\n${after}`);
+    let at = 0;
+    for (const l of was.filter((l) => !gone.includes(l))) { const i = lines.indexOf(l, at); assert.ok(i >= 0, `${name}: moved ${JSON.stringify(l)}\n${after}`); at = i + 1; }
+    if (name === "status line items and other tables") assert.ok(after.includes('"[tui]",\n  "x",\n]\ntext = """\n[features]\ntui_extensions_statusline = false\n"""'), "strings and arrays untouched");
+    assert.match(ws("statusline", "--install", "--codex").out, /already/);
+    assert.equal(after, readFileSync(file, "utf8"), "installing twice changes nothing");
+    const off = ws("statusline", "--uninstall", "--codex");
+    assert.match(off.out, /back as they were/);
+    assert.ok(!existsSync(shim), "the script goes too");
+    if (before == null) assert.ok(!existsSync(file), "a file Workstub made is removed");
+    else assert.equal(readFileSync(file, "utf8"), before, `${name}: not restored exactly`);
+    assert.match(ws("statusline", "--uninstall", "--codex").out, /isn't installed/);
+  }
+
+  // A table set inline can't take a line: the user is told, and nothing changes.
+  writeFileSync(file, 'tui = { status_line = ["model"] }\n');
+  const inline = ws("statusline", "--install", "--codex");
+  assert.notEqual(inline.code, 0);
+  assert.match(inline.out, /inline table/);
+  assert.equal(readFileSync(file, "utf8"), 'tui = { status_line = ["model"] }\n');
+
+  // Changed with Codex's /statusline picker meanwhile: that choice is the user's and stays.
+  writeFileSync(file, "[tui]\nnotifications = true\n");
+  ws("statusline", "--install", "--codex");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/status_line_provider = .*/, 'status_line_provider = "default"'));
+  ws("statusline", "--uninstall", "--codex");
+  assert.equal(readFileSync(file, "utf8"), '[tui]\nnotifications = true\nstatus_line_provider = "default"\n');
 });

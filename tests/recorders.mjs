@@ -68,9 +68,9 @@ export function hookAsync(agent, payload, env = process.env) {
 }
 
 // The CLI through its launcher: workstub(args, { cwd, env }).
-export function workstub(args, { cwd, env = process.env } = {}) {
+export function workstub(args, { cwd, env = process.env, input } = {}) {
   const [cmd, pre] = WIN ? ["powershell.exe", [...PS, "-File", join(ROOT, "bin", "workstub.ps1")]] : [join(ROOT, "bin", "workstub"), []];
-  return spawnSync(cmd, [...pre, ...args], { cwd, env: { ...env, WORKSTUB_DEV: "1" }, encoding: "utf8", timeout: 60_000 });
+  return spawnSync(cmd, [...pre, ...args], { cwd, env: { ...env, WORKSTUB_DEV: "1" }, input, encoding: "utf8", timeout: 60_000 });
 }
 
 // The computer's UTC offset as the recorder reads it (-0500): `date +%z` follows TZ, while

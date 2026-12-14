@@ -13,7 +13,8 @@ Only what can't run anywhere else:
 | `login` / `logout` | signs this computer in to the account (browser), so it can sync |
 | `sync` | sends the recorded sessions (run in the background by the recorder) |
 | `import` | reads the agents' transcripts, which only exist on this computer |
-| `statusline [--install\|--uninstall]` | prints a cached line; edits `~/.claude/settings.json` |
+| `statusline [--install\|--uninstall] [--codex]` | prints a cached line; edits `~/.claude/settings.json` or `~/.codex/config.toml` |
+| `statusline --mcp` | Codex's status line: a local MCP server Codex starts (it takes no remote one for this) |
 | `key [--use\|--save\|--new]` | the record key never leaves the computer |
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
@@ -67,6 +68,21 @@ replaced by •••• when hidden), so a status line refresh never waits on t
 `--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
 (original run with the same stdin, Workstub's segment appended), after backing up settings;
 `--uninstall` restores the original exactly.
+
+Codex (decided 2026-12-13) has no status line command; its experimental custom status line
+(`[features] tui_extensions_statusline`, `[tui] status_line_provider = { server, tool }`) reads a
+`ui://` resource advertised by a tool of a local stdio MCP server, about once a second, with no
+"unchanged" answer or longer interval (codex-rs 0.177: tui/src/statusline_provider/inventory.rs
+skips servers with an HTTP origin, so workstub.dev/mcp can't serve it;
+tui/src/chatwidget/statusline_reader.rs). So `statusline --install --codex` adds a
+`[mcp_servers.workstub_statusline]` that runs `statusline --mcp` (through
+`~/.workstub/codex-statusline.sh`, which finds the launcher or the newest binary after plugin
+updates). Each read prints the cached line: two file reads, no network, and Codex's state (folder,
+model, thread name) stays in the process. While Codex is open it refreshes the cache from
+`/v1/earnings` at most every 5 minutes across all windows (the cache files' times are the claim),
+so at most ~12 requests an hour per computer. The config edits are line-based and marked
+`# added by Workstub`, so the rest of `config.toml` stays byte for byte and `--uninstall` puts any
+replaced line back (lib/codex-statusline.mjs).
 
 ## Offline
 
