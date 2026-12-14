@@ -5,6 +5,21 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-14
+
+### Added
+
+- Looking back at past sessions (the review skill): the agent can list sessions
+  (`workstub sessions`, with `--grep` over chats with `--chats`), show a session's timeline
+  (`workstub session <id>`: active stretches, programs, files, hours per day) and read its chat
+  back (`workstub chat <id>`: the last 5 turns, or a search). Sessions from other computers come
+  from the account, still encrypted, and are decrypted on this computer.
+
+### Changed
+
+- Active time: a long stretch where the agent is working (a long build or test run between two
+  tool calls) now counts, up to 2 hours; pauses on your side still stop counting after 10 minutes.
+
 ## [0.6.4] - 2026-12-13
 
 ### Added
