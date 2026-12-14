@@ -254,6 +254,11 @@ tr.miss{display:none}
 .panel h1{font-size:32px}
 .panel .form,.panel .or{max-width:none}
 .panel .form button{justify-self:stretch}
+.auth-card{border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:var(--shadow)}
+.auth-card h1{margin-bottom:6px}
+.auth-card .hint{font-size:14px;color:var(--muted);margin:12px 0 0}
+.auth-alt{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+@media (max-width:520px){.auth-card{border:0;box-shadow:none;padding:0}}
 
 /* The app: sidebar, top bar and content on the canvas; five tabs at the bottom on phones */
 body.ws{background:var(--canvas);font-size:15px;--field:#7d8f84}

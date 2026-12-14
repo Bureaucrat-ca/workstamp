@@ -13,6 +13,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   Old links to /docs#… open the new page.
 - Homepage: leads with Claude Code showing Workstub's status line for a client and its task, and
   the real sample invoice, large on phones.
+- Sign-in page: a card on wide screens, "Install the plugin instead"; Google's button fits a phone.
+- Privacy: says when sync runs (a session's start and end, and at most once a minute while it runs).
 
 ### Changed
 

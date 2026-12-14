@@ -31,8 +31,9 @@
         err();
         try { signedIn((await api("POST", "/api/login/google", { credential: r.credential })).session); } catch (x) { err(x.message); }
       } });
-      window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", text: "signin_with", width: Math.min(400, $("google").clientWidth || 400) });
+      // Shown first, so the button is as wide as the space it has (a hidden box measures 0).
       $("google-in").hidden = false;
+      window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", text: "signin_with", width: Math.min(400, $("google").clientWidth || 400) });
     } });
     document.head.append(s);
   }).catch(() => {});
