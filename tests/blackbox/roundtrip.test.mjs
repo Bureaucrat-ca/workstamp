@@ -15,6 +15,8 @@ const day = (k) => { const n = new Date(); return new Date(n.getFullYear(), n.ge
 const WIDTHS = [390, 1280];
 // One recorded session per width, so each width edits its own.
 const SESSION = { 390: "alpha", 1280: "beta" };
+// And one left unassigned per width, to say who it is for.
+const UNASSIGNED = { 390: ["gamma", 5], 1280: ["delta", 6] };
 
 before(async () => {
   server = await startServer();
@@ -22,6 +24,7 @@ before(async () => {
   u.record({ id: "alpha", cwd: u.work("alder"), start: day(2), minutes: 50, files: ["src/cart.ts"] });
   u.record({ id: "beta", cwd: u.work("alder"), start: day(3), minutes: 95, files: ["src/api.ts"] });
   for (const id of ["alpha", "beta"]) assert.equal(u.ws("assign", `claude-code-${id}`, "Alderbrook").code, 0);
+  for (const [id, k] of Object.values(UNASSIGNED)) u.record({ id, cwd: u.work(id), start: day(k), minutes: 40, files: [`src/${id}.ts`] });
   await signIn(server, u, "maya@example.com");
   api = async (method, path, body) => { const r = await accountApi(server, u)(method, path, body); assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(r.body)}`); return r.body; };
   await api("PUT", "/v1/clients/Alderbrook", { rate: 100 });
@@ -335,6 +338,44 @@ for (const w of WIDTHS) {
     const row = p.locator("#c-rows tr", { hasText: name });
     assert.match(await row.textContent(), new RegExp(`${want.rate.toFixed(2).replace(".", "\\.")} ${want.currency}/h`));
     assert.match(await row.textContent(), new RegExp(`${w === 390 ? "Every week" : "Every 2 weeks"}, ${want.sendDaysBefore} d early`));
+    // Deleted: gone from the account and, after a reload, from the list.
+    await row.getByRole("link", { name: `Open ${name}` }).click();
+    await p.waitForSelector("#cl-rate");
+    p.expectDialog = true;
+    await p.getByRole("button", { name: "Delete client" }).click();
+    await p.waitForFunction(() => location.hash === "#clients" && !document.querySelector("[data-view=clients]").hidden);
+    await idle(p);
+    assert.equal((await api("GET", "/v1/clients")).clients.some((c) => c.name === name), false);
+    await reload(p);
+    assert.equal(await p.locator("#c-rows tr", { hasText: name }).count(), 0);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: who a session is for, said in the work log (a new client, then one you have), is in the account and stays after a reload`, async () => {
+    const [id, k] = UNASSIGNED[w], date = iso(day(k)), name = `Oak ${w}`;
+    const read = async () => (await api("GET", `/v1/entries?from=${date}&to=${date}`)).entries.find((e) => e.session?.endsWith(id));
+    const p = await page(w);
+    await at(p, "#work");
+    const ask = p.getByRole("combobox", { name: `Who is this for, ${date}` });
+    await ask.selectOption({ label: "New client…" });
+    await p.getByRole("textbox", { name: `New client, ${date}` }).fill(name);
+    await p.locator("#w-ask-rows").getByRole("button", { name: "Add" }).click();
+    await p.waitForFunction((d) => !document.querySelector(`[aria-label="Who is this for, ${d}"]`), date);
+    await idle(p);
+    assert.deepEqual([(await read()).client, (await read()).clientHow], [name, "you"]);
+    assert.equal((await api("GET", "/v1/clients")).clients.some((c) => c.name === name), true);
+    await reload(p);
+    assert.equal(await p.locator("#w-rows tr", { has: p.locator("small", { hasText: name }) }).count(), 1, "in the log, under its client");
+
+    await api("PATCH", `/v1/entries/${encodeURIComponent((await read()).key)}`, { client: null });
+    await reload(p);
+    await ask.selectOption("Alderbrook");
+    await p.waitForFunction((d) => !document.querySelector(`[aria-label="Who is this for, ${d}"]`), date);
+    await idle(p);
+    assert.equal((await read()).client, "Alderbrook");
+    await reload(p);
+    assert.equal(await ask.count(), 0, "not asked again");
     assert.deepEqual(p.errors, []);
     await p.close();
   });
