@@ -170,7 +170,7 @@ line's cache and the helper's binary.
 | Linux | `$XDG_DATA_HOME/workstub`, by default `~/.local/share/workstub` |
 | Windows | `%APPDATA%\Workstub` |
 
-`WORKSTUB_HOME` puts it elsewhere. Versions before 0.7 used `~/.workstub` (`%USERPROFILE%\.workstub`
+`WORKSTUB_HOME` puts it elsewhere. Versions before 0.6.1 used `~/.workstub` (`%USERPROFILE%\.workstub`
 on Windows): the first session or helper run after updating moves it, whole, and the helper says
 so. If both folders exist, the helper merges them: files only in the old folder move over, and any
 file that differs between the two stays in the old folder, untouched, and is named (the new folder's

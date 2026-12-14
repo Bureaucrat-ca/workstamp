@@ -86,7 +86,7 @@ output of `status --json` (counts, dates and your email; no prompts, code or fol
 
 ## The folder moved
 
-After updating from a version before 0.7, Workstub's files move from `~/.workstub` to the
+After updating from a version before 0.6.1, Workstub's files move from `~/.workstub` to the
 [Workstub folder](plugin.md#where-it-keeps-its-files). Nothing to do; a few cases:
 
 | Symptom | Meaning and fix |

@@ -185,7 +185,7 @@ back up, copy or delete. The rules are in `lib/home.mjs` (helper), `hooks/home.s
 launcher) and `hooks/home.ps1` (Windows recorder and launcher), held together by
 `tests/recorder-golden.test.mjs` and `tests/blackbox/home.test.mjs`.
 
-Before 0.7 it was `~/.workstub` (`%USERPROFILE%\.workstub`). The folder in use is the new one if
+Before 0.6.1 it was `~/.workstub` (`%USERPROFILE%\.workstub`). The folder in use is the new one if
 it exists or the old one doesn't, else the old one, so every component agrees whatever ran first.
 Moving it:
 
@@ -202,7 +202,7 @@ Moving it:
   file that differs stays in the old folder and is named (the new folder's `keys.json` and
   `account.json` are never replaced). After a move it points Claude Code's status line and
   Codex's at the new folder. `WORKSTUB_HOME` equal to the old folder counts as unset, because
-  Codex's status line config from before 0.7 sets it.
+  Codex's status line config from before 0.6.1 sets it.
 - The recovery code file, which went to `~/Workstub` (a folder for documents made on the computer,
   gone since documents are made on the account), moves to `recovery-code.txt` in the Workstub
   folder; `~/Workstub` is removed if empty. The helper prints the new path.

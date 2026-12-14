@@ -3,7 +3,7 @@
 # first); hooks/home.sh is the same for sh. Keep the three together.
 #   Home  the folder in use: $env:WORKSTUB_HOME, else New if it exists or Old doesn't, else Old
 #   New   %APPDATA%\Workstub (under PowerShell 7 elsewhere: as lib/home.mjs on that system)
-#   Old   %USERPROFILE%\.workstub, where versions before 0.7 kept it
+#   Old   %USERPROFILE%\.workstub, where versions before 0.6.1 kept it
 # Old is renamed to New first if New doesn't exist yet, under a lock (the same file hooks/home.sh
 # and the helper use), and not while a status line still points into it: the helper moves that
 # one, and copies across volumes. A move leaves moved-from, for the helper to tell the user.
@@ -24,7 +24,7 @@ function WsHome {
   }
   $old = [IO.Path]::Combine($user, '.workstub')
   $r = @{ New = $new; Old = $old; Home = $new }
-  # WORKSTUB_HOME set to the old folder (Codex's status line config from before 0.7) counts as unset.
+  # WORKSTUB_HOME set to the old folder (Codex's status line config from before 0.6.1) counts as unset.
   if ($env:WORKSTUB_HOME -and $env:WORKSTUB_HOME -ne $old) { $r.Home = $env:WORKSTUB_HOME; return $r }
   $isOld = { [IO.Directory]::Exists($old) -and -not ([IO.File]::GetAttributes($old) -band [IO.FileAttributes]::ReparsePoint) }
   $exists = { param($p) [IO.Directory]::Exists($p) -or [IO.File]::Exists($p) }

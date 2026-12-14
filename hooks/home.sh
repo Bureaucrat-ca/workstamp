@@ -5,7 +5,7 @@
 #            doesn't, else the old one
 #   $ws_new  macOS ~/Library/Application Support/Workstub, Linux ${XDG_DATA_HOME:-~/.local/share}/workstub,
 #            Windows (Git Bash) %APPDATA%\Workstub
-#   $ws_old  ~/.workstub (%USERPROFILE%\.workstub), where versions before 0.7 kept it
+#   $ws_old  ~/.workstub (%USERPROFILE%\.workstub), where versions before 0.6.1 kept it
 # The old folder is moved first if the new one doesn't exist yet: renamed under a lock, so hooks
 # firing together move it once (across volumes: copied, checked and removed). Not while a status
 # line still points into it: the helper moves that one and points the status line at the new place.
@@ -22,7 +22,7 @@ ws_home() {
     *) case ${XDG_DATA_HOME:-} in /*) ws_new=$XDG_DATA_HOME/workstub ;; *) ws_new=$HOME/.local/share/workstub ;; esac ;;
   esac
   ws_old=$ws_user/.workstub
-  # WORKSTUB_HOME set to the old folder (Codex's status line config from before 0.7) counts as unset.
+  # WORKSTUB_HOME set to the old folder (Codex's status line config from before 0.6.1) counts as unset.
   if [ -n "${WORKSTUB_HOME:-}" ] && [ "$WORKSTUB_HOME" != "$ws_old" ]; then home=$WORKSTUB_HOME; return 0; fi
   if ws_is_old && [ ! -e "$ws_new" ] && [ ! -f "$ws_old/statusline-original.json" ] && [ ! -f "$ws_old/codex-statusline.json" ]; then
     ws_move

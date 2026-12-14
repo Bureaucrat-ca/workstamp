@@ -61,7 +61,7 @@ approvals and ledger are deleted after 90 days.
 ## Promises
 
 - Records live in the Workstub folder (`lib/home.mjs`: `~/Library/Application Support/Workstub`,
-  `~/.local/share/workstub`, `%APPDATA%\Workstub`; `~/.workstub` before 0.7) as plain JSONL. No code, prompts or file contents leave the
+  `~/.local/share/workstub`, `%APPDATA%\Workstub`; `~/.workstub` before 0.6.1) as plain JSONL. No code, prompts or file contents leave the
   machine, except chats a Professional user opts to keep (`keepChats`), encrypted with their
   record key so we can't read them. A signed-in computer (free or Professional) syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder, never the folder); full records go encrypted with a key

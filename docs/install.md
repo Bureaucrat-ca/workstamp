@@ -76,7 +76,7 @@ Your records, sign-in and record key are kept.
    ```
 
 4. Optionally, delete local data: the [Workstub folder](plugin.md#where-it-keeps-its-files) (records, settings, the recovery code
-   file, the helper binary). From versions before 0.7, also `~/.workstub` and
+   file, the helper binary). From versions before 0.6.1, also `~/.workstub` and
    `~/Workstub/workstub-recovery-code.txt` if they are still there.
 
 Removing the plugin doesn't delete your account. To download or delete it, see
