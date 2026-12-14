@@ -1,76 +1,133 @@
-# The plugin's helper (bin/workstub.mjs) as standalone binaries, attached to the release that
-# matches the plugin's version: bin/workstub and bin/workstub.ps1 download the one for the
-# computer and check it against the plugin's own bin/SHA256SUMS, committed with the version bump.
-# The build is reproducible (bun pinned in .bun-version): this workflow rebuilds from the tag and
-# uploads nothing unless its binaries are exactly the committed sums. See docs/helper-design.md.
-# Actions are pinned by commit; only the upload job can write to the repository.
+# A release, in an order that never leaves the plugin pointing at a helper that isn't there:
+# the plugin installs from main, and its launchers (bin/workstub, bin/workstub.ps1) download the
+# helper of the version in .claude-plugin/plugin.json and check it against bin/SHA256SUMS. So the
+# version and the sums change on main only after the release with those binaries is published.
+#
+#   gh workflow run release.yml -f version=0.6.6       (from main, once CI is green on it)
+#
+# 1. build: refuses unless the Test workflow passed on this exact commit; sets the version, moves
+#    the changelog's Unreleased section under it, builds the helper with the pinned bun
+#    (reproducible), tests the binary, and makes the release commit (version, sums, changelog).
+# 2. publish: tags that commit, publishes the release with the binaries, then puts the commit on
+#    main (a merge if main moved meanwhile). Only this job can write to the repository.
+# Actions are pinned by commit. Releases are immutable: a version is never reused.
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.6.6"
+        required: true
 permissions: {}
+concurrency: release
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 4
     permissions:
       contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Check the request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Release from main only."; exit 1; }
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Not a version: $VERSION"; exit 1; }
+          gh release view "v$VERSION" >/dev/null 2>&1 && { echo "v$VERSION exists: releases are immutable, use the next version."; exit 1; }
+          ok=$(gh run list --workflow test.yml --commit "$GITHUB_SHA" --json conclusion -q '[.[] | select(.conclusion == "success")] | length')
+          [ "$ok" -gt 0 ] || { echo "CI hasn't passed on $GITHUB_SHA: wait for the Test workflow to go green."; exit 1; }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - name: Check the tag matches the plugin version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Set the version and the changelog
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          version=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -n 1)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME doesn't match plugin.json version $version"; exit 1; }
-      - run: scripts/build.sh
-      - name: Check the binaries are the ones the plugin vouches for (bin/SHA256SUMS)
-        run: |
-          diff -u bin/SHA256SUMS dist/SHA256SUMS || { echo "The built binaries don't match bin/SHA256SUMS: run scripts/build.sh, copy dist/SHA256SUMS to bin/SHA256SUMS, commit and tag again."; exit 1; }
+          for f in package.json .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+            sed -i -E "0,/\"version\": \"[^\"]+\"/s//\"version\": \"$VERSION\"/" "$f"
+          done
+          grep -q "^## \[Unreleased\]" CHANGELOG.md || { echo "CHANGELOG.md has no Unreleased section."; exit 1; }
+          sed -i "s/^## \[Unreleased\]$/## [Unreleased]\n\n## [$VERSION] - $(date -u +%F)/" CHANGELOG.md
+      - run: scripts/build.sh && cp dist/SHA256SUMS bin/SHA256SUMS
       - name: Smoke test
         run: dist/workstub-linux-x64 help
-      # The binary as users get it ignores a bunfig.toml and .env in the folder it runs in.
+      # The binary as users get it: trusts the system's authorities, ignores a bunfig.toml and
+      # .env in the folder it runs in.
       - name: Test the built helper
         run: node --test tests/binary.test.mjs
         env:
           WORKSTUB_REQUIRE_BUN: "1"
+      - name: Make the release commit
+        id: commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json .claude-plugin/plugin.json .codex-plugin/plugin.json bin/SHA256SUMS CHANGELOG.md
+          git commit -q -m "Release $VERSION"
+          git bundle create dist/release.bundle "$GITHUB_SHA..HEAD"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist
           path: |
             dist/workstub-*
             dist/SHA256SUMS
+            dist/release.bundle
           if-no-files-found: error
           retention-days: 3
-  upload:
+  publish:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
           path: dist
-      # Never replaces a file already on the release (no --clobber): a release's binaries are
-      # fixed once published, and the plugin's sums name exactly them. The repository's releases
-      # are immutable: nothing can be added once one is published, so it is made as a draft with
-      # its files and published after. A published release without them can't be repaired: the
-      # next version is the fix.
-      - name: Upload to the GitHub Release
+      - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.build.outputs.sha }}
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
-          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft 2>/dev/null || echo none)
-          case $draft in
-            none) gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/workstub-* dist/SHA256SUMS ;;
-            true) gh release upload "$GITHUB_REF_NAME" dist/workstub-* dist/SHA256SUMS ;;
-            *) echo "$GITHUB_REF_NAME is already published (immutable): release the next version instead."; exit 1 ;;
-          esac
-          gh release edit "$GITHUB_REF_NAME" --draft=false
+          git fetch -q dist/release.bundle "$SHA"
+          git show "$SHA:bin/SHA256SUMS" | diff -u - dist/SHA256SUMS
+          git tag "v$VERSION" "$SHA" && git push -q origin "v$VERSION"
+          # Immutable releases: made as a draft with its files, then published.
+          gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --generate-notes dist/workstub-* dist/SHA256SUMS
+          gh release edit "v$VERSION" --draft=false
+      - name: Put the release on main
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main && git checkout -q -B main origin/main
+            git merge -q --no-edit "$SHA" -m "Merge release $VERSION" && git push -q origin main && exit 0
+            git merge --abort 2>/dev/null || true
+          done
+          echo "Couldn't put the release commit on main: merge v$VERSION by hand."; exit 1
