@@ -138,7 +138,7 @@ test("Claude Code asks the plugin's helper for the MCP server's headers", { skip
   } finally { account.close(); }
 });
 
-test("Codex records a real session through the plugin", { skip: (!real && "set WORKSTUB_REAL_AGENTS=1") || (!CODEX && "codex not installed") || (!process.env.OPENROUTER_API_KEY && "OPENROUTER_API_KEY not set") }, () => {
+test("Codex records a real session through the plugin", { skip: (!real && "set WORKSTUB_REAL_AGENTS=1") || (!CODEX && "codex not installed") || (!process.env.OPENROUTER_API_KEY && "OPENROUTER_API_KEY not set") }, (t) => {
   const u = user();
   const cwd = u.work("codex");
   // Codex refuses some setup under /tmp, so its home lives in ~/.cache for the test.
@@ -162,7 +162,11 @@ wire_api = "responses"
   stopCodex(env);
   const chat = u.run({ env }, "chat", "latest");
   rmSync(codexHome, { recursive: true, force: true });
-  assert.equal(r.status, 0, r.stderr.slice(-2000));
+  // OpenRouter refusing for its own load (429) says nothing about the plugin: no model ran.
+  // After the work, a 429 on the model's last reply fails the run but not what is tested here.
+  const busy = r.status !== 0 && /\b429\b|Too Many Requests/i.test(r.stderr);
+  if (busy && !existsSync(join(cwd, "hello.txt"))) return t.skip("OpenRouter answered 429: the model never ran");
+  if (!busy) assert.equal(r.status, 0, r.stderr.slice(-2000));
   assert.ok(existsSync(join(cwd, "hello.txt")), "codex didn't create the file");
   expectRecorded(u, "codex", "hello.txt");
   expectReadBack(u, "hello.txt", chat);
