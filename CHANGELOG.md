@@ -33,6 +33,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - Create documents shows work that won't go into the documents (not billable, or 0 h) unchecked.
 - The Work log shows the most recent work first.
 - The Overview says how many sessions have no client yet, with a link to assign them.
+- Setup is offered even when the plugin is installed in the middle of a session (on its first
+  message), and the agent asks it first, in one question.
 - Documents hold only billable work, so the timesheet and report match the invoice line for
   line: work marked not billable, or of 0 h, is left out. It stays in the record and the app.
 

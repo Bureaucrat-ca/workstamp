@@ -41,6 +41,7 @@ sha() {
 # A session that spans a month boundary stays in the file where it started.
 file=
 for f in "$home"/records/*/"$name"; do [ -f "$f" ] && file=$f; done
+fresh=; [ -z "$file" ] && fresh=1
 if [ -z "$file" ]; then
   month=$(printf '%s' "$now" | cut -c1-7)
   mkdir -p "$home/records/$month" 2>/dev/null || exit 0
@@ -74,7 +75,12 @@ rm -f "$lock"
 # `workstub update-check` keeps; this hook never uses the network) than this plugin's version,
 # the agent is told, once per session. Signed in, that check is started in the background at
 # most once a day.
+# The same on a session's first prompt when no start was recorded (the plugin was installed during
+# the session): the agent is told then, in that prompt's context.
 cwd=$(printf '%s\n' "$out" | sed -n 3p)
+hook=SessionStart
+case $event in *'"ev":"prompt"'*) hook=UserPromptSubmit; [ -n "$fresh" ] || cwd= ;; esac
+export WS_HOOK=$hook
 if [ -n "$cwd" ]; then
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)

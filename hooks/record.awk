@@ -392,7 +392,10 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   if (zone ~ /^[+-][0-9][0-9][0-9][0-9]$/) json = json "," Q "z" Q ":" Q zone Q
   print safe(agent) "-" safe(session) ".jsonl"
   print json "}"
-  if (ev == "start" && str("source") != "compact" && cwd != "" && index(redact(cwd), "\n") == 0) print redact(cwd)
+  # The folder, for record.sh to offer setup or ask who the session is for: when a session starts,
+  # and on a prompt in case the plugin came in mid-session (record.sh acts on it only for a new
+  # session file).
+  if ((ev == "start" && str("source") != "compact" || ev == "prompt") && cwd != "" && index(redact(cwd), "\n") == 0) print redact(cwd)
 }
 
 # --- Who is it for ---------------------------------------------------------------------------
@@ -415,7 +418,7 @@ function ask(   cli, id, t) {
 # asking who the session is for along the way.
 function setup(   cli, t) {
   cli = "sh " Q ENVIRON["WS_CLI"] Q
-  t = "Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " ENVIRON["WS_ID"] " and the plugin's helper runs as: " cli "\n" \
+  t = "Workstub records this session for invoicing, but isn't set up on this computer yet. Start your next reply by asking, before anything else: \"Workstub isn't set up on this computer yet. Set it up now?\" Then carry on with the user's request. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " ENVIRON["WS_ID"] " and the plugin's helper runs as: " cli "\n" \
     "If they say no or don't answer, carry on and don't offer it again in this session."
   context(t update())
 }
@@ -427,5 +430,5 @@ function update() {
 }
 
 function context(t) {
-  print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q "SessionStart" Q "," Q "additionalContext" Q ":" enc(t) "}}"
+  print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q (ENVIRON["WS_HOOK"] == "" ? "SessionStart" : ENVIRON["WS_HOOK"]) Q "," Q "additionalContext" Q ":" enc(t) "}}"
 }

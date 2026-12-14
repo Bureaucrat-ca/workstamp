@@ -483,7 +483,9 @@ function Emit([string]$agent, [string]$now, [string]$zone) {
   if (($ev -ceq 'start' -or $ev -ceq 'end') -and (Str 'transcript_path') -cne '') { $json += ',"transcript":' + (Enc (Cut (Redact (Str 'transcript_path')) 500)) }
   if ($zone -cmatch '^[+-][0-9][0-9][0-9][0-9]\z') { $json += ',"z":"' + $zone + '"' }
   $lines = @(((Safe $agent) + '-' + (Safe $session) + '.jsonl'), ($json + '}'))
-  if ($ev -ceq 'start' -and (Str 'source') -cne 'compact' -and $cwd -cne '') {
+  # The folder, to offer setup or ask who the session is for: when a session starts, and on a
+  # prompt in case the plugin came in mid-session (acted on only for a new session file).
+  if ((($ev -ceq 'start' -and (Str 'source') -cne 'compact') -or $ev -ceq 'prompt') -and $cwd -cne '') {
     $r = Redact $cwd
     if ($r.IndexOf([char]10) -lt 0) { $lines += $r }
   }
@@ -506,7 +508,7 @@ function Ask([string]$cli, [string]$id, [string]$latest) {
 # Not set up yet (no setup-done): the agent offers, once, to set Workstub up with the setup skill.
 # The same text as record.awk's setup().
 function Setup([string]$cli, [string]$id, [string]$latest) {
-  $t = "Workstub records this session for invoicing, but isn't set up on this computer yet. In your first reply, without holding up the user's request, offer in one short sentence to set it up: sign in once in the browser, say who this folder's work is for, and optionally bring in past sessions and add today's hours to the status line. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " + $id + " and the plugin's helper runs as: " + $cli + "`n" +
+  $t = "Workstub records this session for invoicing, but isn't set up on this computer yet. Start your next reply by asking, before anything else: `"Workstub isn't set up on this computer yet. Set it up now?`" Then carry on with the user's request. If they say yes, follow the Workstub plugin's setup skill (/workstub:setup); this session is " + $id + " and the plugin's helper runs as: " + $cli + "`n" +
     "If they say no or don't answer, carry on and don't offer it again in this session."
   return Context ($t + (Update $latest "`n"))
 }
@@ -517,7 +519,8 @@ function Update([string]$latest, [string]$sep) {
   return $sep + 'A newer Workstub plugin is out (' + $latest + "). Once in this session, without holding up the user's request, tell the user in one short sentence and give them the commands to run in a terminal: codex plugin marketplace upgrade workstub, then codex plugin add workstub@workstub, then restart Codex."
 }
 
-function Context([string]$t) { return '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":' + (Enc $t) + '}}' }
+$script:Hook = 'SessionStart'
+function Context([string]$t) { return '{"hookSpecificOutput":{"hookEventName":"' + $script:Hook + '","additionalContext":' + (Enc $t) + '}}' }
 
 # The latest release (latest-release.txt, kept by workstub update-check) if it is newer than this
 # plugin's version (.codex-plugin/plugin.json), else ''. As record.sh does.
@@ -598,6 +601,7 @@ try {
     [Array]::Sort($months, [StringComparer]::Ordinal)
     foreach ($mo in $months) { $f = JoinP (JoinP $records $mo) $name; if ([IO.File]::Exists($f)) { $file = $f } }
   }
+  $fresh = -not $file
   if (-not $file) {
     $dir = JoinP $records (Sub $now 1 7)
     [void][IO.Directory]::CreateDirectory($dir)
@@ -637,7 +641,11 @@ try {
   # When a session starts: not set up yet (no setup-done), the agent offers to set Workstub up;
   # otherwise, for a new session whose client isn't known yet (neither it nor its folder is in
   # places.tsv, which the helper keeps), it finds out from the user. As record.sh does.
-  if ($out.Count -ge 3 -and $out[2] -cne '') {
+  # The same on a session's first prompt when no start was recorded (the plugin was installed
+  # during the session): the agent is told then, in that prompt's context. As record.sh does.
+  $isPrompt = $evline.Contains('"ev":"prompt"')
+  if ($isPrompt) { $script:Hook = 'UserPromptSubmit' }
+  if ($out.Count -ge 3 -and $out[2] -cne '' -and ($fresh -or -not $isPrompt)) {
     $id = $name.Substring(0, $name.Length - 6)
     $place = (Sha $out[2]).Substring(0, 16)
     $known = $false

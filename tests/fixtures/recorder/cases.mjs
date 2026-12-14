@@ -152,6 +152,9 @@ export const cases = [
       step({ session_id: "chosen", cwd: "/unknown/folder", hook_event_name: "SessionStart", source: "resume" }),
       step({ session_id: "win", cwd: WIN, hook_event_name: "SessionStart" }),
       step({ session_id: "nocwd", hook_event_name: "SessionStart" }),
+      // Installed mid-session: no start was recorded, so the session's first prompt asks; not the next.
+      step({ session_id: "late", cwd: "/unknown/folder", hook_event_name: "UserPromptSubmit", prompt: "hi" }),
+      step({ session_id: "late", cwd: "/unknown/folder", hook_event_name: "UserPromptSubmit", prompt: "again" }),
     ],
   },
   {
@@ -181,7 +184,8 @@ export const cases = [
   },
   {
     // No setup-done in the Workstub folder: setup is offered (it asks who the session is for), at
-    // each session start but not on compaction or other events, whether the folder is known or not.
+    // each session start but not on compaction or other events, whether the folder is known or not;
+    // and on the first prompt of a session that had no start (the plugin was installed mid-session).
     name: "not set up yet: setup offered when a session starts",
     agent: "claude-code",
     setUp: false,
@@ -191,6 +195,9 @@ export const cases = [
       step({ session_id: "first", cwd: "/w", hook_event_name: "UserPromptSubmit" }),
       step({ session_id: "first", cwd: "/w", hook_event_name: "SessionStart", source: "compact" }),
       step({ session_id: "known", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+      // Installed mid-session: the session's first prompt carries the offer; the next one doesn't.
+      step({ session_id: "midway", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "set up?" }),
+      step({ session_id: "midway", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "ok" }),
     ],
   },
   {

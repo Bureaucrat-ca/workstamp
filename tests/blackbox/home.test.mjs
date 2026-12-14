@@ -172,7 +172,7 @@ test("until setup is done, a session start offers setup (once per session); afte
   const u = user();
   const first = context(u.start("s1"));
   assert.match(first, /isn't set up on this computer yet/);
-  assert.match(first, /without holding up the user's request/);
+  assert.match(first, /Start your next reply by asking, before anything else: "Workstub isn't set up on this computer yet. Set it up now\?"/);
   assert.match(first, /\/workstub:setup/);
   assert.match(first, /this session is claude-code-s1/);
   assert.match(first, /bin[\\/]workstub(\.ps1)?"/);
