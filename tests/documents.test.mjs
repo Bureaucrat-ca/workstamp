@@ -149,6 +149,17 @@ test("the timesheet: a branded header, one row per entry with real dates, times,
   assert.match(sheet, /<col min="5" max="5" width="5\d"/, "the description column is wide");
 });
 
+test("the timesheet's columns fit their headings and labels in every language", () => {
+  for (const locale of ["en-CA", "fr-CA", "es-ES"]) {
+    const sheet = unzipText(makeDoc({ name: "Northwind", c: { ...client, locale }, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period, list, now }).files[0][1], "xl/worksheets/sheet1.xml");
+    const widths = [...sheet.matchAll(/<col min="(\d+)" max="\d+" width="(\d+)"/g)].map((m) => +m[2]);
+    const cells = cellsOf(sheet);
+    // Bold headings need about one width unit a character; the session column holds "added by hand".
+    for (const [i, c] of ["A", "B", "C", "D", "E", "F", "G", "H", "I"].entries()) assert.ok(cells[`${c}6`].v.length + 1 <= widths[i], `${locale} ${c}6 "${cells[`${c}6`].v}" fits ${widths[i]}`);
+    assert.ok(cells.D10.v.length + 1 <= widths[3], `${locale} "${cells.D10.v}" fits`);
+  }
+});
+
 test("the timesheet keeps its header in view and prints on landscape pages one page wide, the header row repeated", () => {
   const xlsx = make("timesheet").files[0][1];
   const sheet = unzipText(xlsx, "xl/worksheets/sheet1.xml"), book = unzipText(xlsx, "xl/workbook.xml");
