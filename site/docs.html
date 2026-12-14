@@ -104,7 +104,7 @@ codex plugin add workstub@workstub</code></pre>
 <tr><th>Tool</th><th>What it does</th></tr>
 <tr><td><code>list_clients</code>, <code>update_client</code></td><td>Clients: rate, currency, email (printed on the invoice), contact, payment terms, notes, locale, billing cycle and how many days early to send. <code>update_client</code> adds one or changes the fields given.</td></tr>
 <tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details used on invoices.</td></tr>
-<tr><td><code>list_entries</code></td><td>Work entries in a date range, with your changes; <code>client: "none"</code> for the unassigned.</td></tr>
+<tr><td><code>list_entries</code></td><td>Work entries in a date range, with your changes; <code>client: "none"</code> for the unassigned; <code>status</code>: billable, invoiced or not-billable.</td></tr>
 <tr><td><code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code></td><td>Change an entry's hours, description, billable or client; add work by hand; delete work added by hand.</td></tr>
 <tr><td><code>earnings</code></td><td>Today's and this billing cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
 <tr><td><code>analytics</code></td><td>Numbers for a date range: this cycle per client with a projection, and hours and earnings by month, client and weekday.</td></tr>
@@ -119,7 +119,7 @@ codex plugin add workstub@workstub</code></pre>
 <tr><th>Endpoint</th><th>What it does</th></tr>
 <tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details; <code>null</code> clears a field. <code>hideAmounts: true</code> hides money in the app, earnings and the status line.</td></tr>
 <tr><td><code>GET /v1/clients</code>, <code>GET</code>, <code>PUT</code>, <code>DELETE /v1/clients/&lt;name&gt;</code></td><td>Clients. <code>PUT</code> adds one or changes the fields given.</td></tr>
-<tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=]</code></td><td>Entries with your changes; <code>client=none</code> for the unassigned.</td></tr>
+<tr><td><code>GET /v1/entries?from=&amp;to=[&amp;client=][&amp;status=]</code></td><td>Entries with your changes and the invoice each is on; <code>client=none</code> for the unassigned; <code>status=billable|invoiced|not-billable</code>.</td></tr>
 <tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add work by hand, change an entry, delete one added by hand.</td></tr>
 <tr><td><code>GET /v1/earnings[?client=][&amp;hide=1]</code></td><td>Today's and this cycle's work and money per client and currency.</td></tr>
 <tr><td><code>GET /v1/analytics?from=&amp;to=[&amp;client=]</code></td><td>The numbers behind the app's charts: this cycle per client, and hours and earnings by month, client and weekday.</td></tr>
