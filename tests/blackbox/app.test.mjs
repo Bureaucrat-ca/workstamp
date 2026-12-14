@@ -259,7 +259,7 @@ test("a client on a phone: delivery is one setting; the client's email is for th
   const form = p.locator("#cl-form form");
   await form.getByLabel("Email (on the invoice)").waitFor();
   assert.equal(await p.getByText(/copy to the client|\bCc\b/).count(), 0, "nothing is sent to clients");
-  assert.equal(await form.locator("select").count(), 2, "language and billing cycle, nothing per document");
+  assert.equal(await form.locator("select").count(), 3, "billing (per hour or fixed fee), language and billing cycle, nothing per document");
   await form.getByLabel("Billing cycle").selectOption("week");
   await form.getByLabel("Send days early").fill("2");
   assert.equal(await form.getByLabel("Different taxes for this client").isChecked(), false);
