@@ -5,17 +5,9 @@
 //    invoice, timesheet and work report from 14 recorded sessions. Your records stay yours. → <link>"
 // summary: the API's (lib/api.mjs: documents): client, from, to, hours, subtotal, currency,
 // lines, make.
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const SHORT = MONTHS.map((m) => m.slice(0, 3));
-const lastDay = (d) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
+import { rangeName } from "../lib/deliver.mjs";
 
-export function rangeName(from, to) {
-  const [y1, m1, d1] = [from.slice(0, 4), Number(from.slice(5, 7)), Number(from.slice(8, 10))];
-  const [y2, m2, d2] = [to.slice(0, 4), Number(to.slice(5, 7)), Number(to.slice(8, 10))];
-  if (y1 === y2 && m1 === m2 && d1 === 1 && d2 === lastDay(to)) return `${MONTHS[m1 - 1]} ${y1}`;
-  if (from === to) return `${SHORT[m1 - 1]} ${d1}, ${y1}`;
-  return `${SHORT[m1 - 1]} ${d1}${y1 === y2 ? "" : `, ${y1}`} to ${SHORT[m2 - 1]} ${d2}, ${y2}`;
-}
+export { rangeName };
 
 const NAMES = { invoice: "invoice", timesheet: "timesheet", report: "work report" };
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);

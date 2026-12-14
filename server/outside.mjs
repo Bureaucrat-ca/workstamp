@@ -71,17 +71,22 @@ export function recipients(to, cc) {
 }
 export const safeName = (n) => String(n).replace(/[^\w.-]/g, "_").slice(0, 120) || "file";
 
-// Plain text mail, or with attachments a MIME message ({ name, data: base64 }). cc: an address or a list.
-export function mime({ from, to, cc, replyTo, subject, text, attachments }) {
+// Plain text mail, or with attachments a MIME message ({ name, data: base64 }). cc: an address or a
+// list. html: the same message as HTML, beside the text (multipart/alternative).
+export function mime({ from, to, cc, replyTo, subject, text, html, attachments }) {
   recipients(to, cc);
   if (replyTo) recipients(replyTo);
-  const b = "ws-" + randomBytes(12).toString("hex");
+  const b = "ws-" + randomBytes(12).toString("hex"), alt = "wsa-" + randomBytes(12).toString("hex");
   const wrap = (s) => s.replace(/.{1,76}/g, "$&\r\n");
   const type = (n) => (n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : n.endsWith(".html") ? "text/html" : n.endsWith(".csv") ? "text/csv" : "text/markdown");
   const subj = /^[\x20-\x7e]*$/.test(subject) ? subject : `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`;
   return [
     `From: ${from}`, `To: ${to}`, ...(cc?.length ? [`Cc: ${[cc].flat().join(", ")}`] : []), ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subj}`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${b}"`, "",
-    `--${b}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64")),
+    ...(html
+      ? [`--${b}`, `Content-Type: multipart/alternative; boundary="${alt}"`, "",
+        `--${alt}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64")),
+        `--${alt}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(html).toString("base64")), `--${alt}--`, ""]
+      : [`--${b}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64"))]),
     ...attachments.map((a) => ({ ...a, name: safeName(a.name), data: String(a.data).replace(/[^A-Za-z0-9+/=]/g, "") })).flatMap((a) => [`--${b}`, `Content-Type: ${type(a.name)}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, "Content-Transfer-Encoding: base64", "", wrap(a.data)]),
     `--${b}--`, "",
   ].join("\r\n");
@@ -91,13 +96,13 @@ export async function sesMail() {
   const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
   const ses = new SESv2Client({ region: process.env.AWS_REGION || "ca-central-1" });
   const from = process.env.MAIL_FROM || "Workstub <hello@workstub.dev>";
-  return (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
+  return (to, subject, text, attachments = [], { cc, replyTo, html } = {}) => {
     recipients(to, cc);
     if (replyTo) recipients(replyTo);
     subject = String(subject).replace(/[\r\n]+/g, " ");
     return ses.send(new SendEmailCommand(attachments.length
-      ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
-      : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+      ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, html, attachments })) } } }
+      : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }));
   };
 }
 

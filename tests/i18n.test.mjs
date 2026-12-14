@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeDoc, letter, clientSubject } from "../lib/paperwork.mjs";
+import { makeDoc } from "../lib/paperwork.mjs";
 import { localeOf, t } from "../lib/i18n.mjs";
 import { unzipText } from "./unzip.mjs";
 
@@ -71,28 +71,8 @@ test("the locale: the client's, else yours (a bare language takes your region if
   assert.ok(out.includes("INVOICE") && out.includes("1.649,18 $") && out.includes("4. Januar 2027"), out);
 });
 
-test("the client's email: subject and letter in their language, addressed to the contact", () => {
-  const items = [{ doc: "invoice", period }, { doc: "report", period }];
-  const fr = client("fr-CA");
-  assert.equal(clientSubject({ c: fr, me, items }), "Lena Ortiz : facture, rapport de travail, du 1 déc. 2026 au 31 déc. 2026");
-  const body = letter({ name: "Northwind", c: fr, me, items, forClient: true });
-  assert.match(body, /^Bonjour Claire Dubé,\n\nVeuillez trouver ci-joint la facture du 1 déc\. 2026 au 31 déc\. 2026 et le rapport de travail du/);
-  assert.match(letter({ name: "Northwind", c: client("es-MX"), me, items, forClient: true }), /^Hola, Claire Dubé:\n\nLe adjunto la factura del 1 dic 2026 al 31 dic 2026 y el informe de trabajo/);
-  assert.match(letter({ name: "Northwind", c: { }, me, items, forClient: true }), /^Hello,\n\nAttached: the invoice for Dec 1, 2026 to Dec 31, 2026 and the work report for/);
-  assert.match(letter({ name: "Northwind", c: fr, me, items }), /^Your Workstub delivery for Northwind:/, "your own email stays in English");
-});
-
-test("the client's email links to the approval page; the page's words come in each language", () => {
-  const items = [{ doc: "invoice", period }];
-  const url = "https://workstub.dev/approve#tok";
-  assert.match(letter({ name: "Northwind", c: client("fr-CA"), me, items, forClient: true, approve: url }), /\n\nVérifier et approuver : https:\/\/workstub\.dev\/approve#tok\n/);
-  assert.match(letter({ name: "Northwind", c: client("es-MX"), me, items, forClient: true, approve: url }), /Revisar y aprobar: https/);
-  assert.match(letter({ name: "Northwind", c: {}, me, items, forClient: true, approve: url }), /Review and approve: https/);
-  assert.doesNotMatch(letter({ name: "Northwind", c: {}, me, items, forClient: true }), /approve/);
-  for (const k of ["approve.title", "approve.approve", "approve.question", "approve.approvedOn", "approve.expired"]) {
-    const [en, fr, es] = ["en-CA", "fr-CA", "es-ES"].map((l) => t(l, k, { date: "x", from: "y", by: "" }));
-    assert.ok(en && fr && es && en !== fr && fr !== es, k);
-  }
+test("no words for the client's email or approval page remain: Workstub writes to you only", () => {
+  for (const k of ["hello", "attached", "subject", "approveLink", "approve.title"]) for (const l of ["en-CA", "fr-CA", "es-ES"]) assert.throws(() => t(l, k), `${l} ${k}`);
 });
 
 test.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -264,7 +264,7 @@ describe("time zones between this computer and the account", () => {
     for (const m of ["2026-11", "2026-12"]) await store.put(`entries#${sha(EMAIL)}#${m}`, Object.fromEntries(raw.filter((e) => e.date.startsWith(m)).map((e) => [e.key, e])));
     const assignments = Object.fromEntries(raw.map((e) => [e.session, { client: "Alder", place: e.place, at: "2026-11-01T00:00:00Z" }]));
     const profile = { from: "Maya", tz: "America/Toronto" };
-    await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, opened: "2026-11-30T15:00:00Z", schedule: { timesheet: "off", report: "off", invoice: "week" } } }, profile, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
+    await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, opened: "2026-11-30T15:00:00Z", cycle: "week" } }, profile, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
     await rec.deliver(EMAIL);
     const a = await store.get(`acct#${sha(EMAIL)}`);
     a.config.profile.tz = "America/Vancouver"; // a setting changed on a computer out west
@@ -272,36 +272,33 @@ describe("time zones between this computer and the account", () => {
     now = Date.parse("2026-12-15T15:00:00Z");
     await rec.deliver(EMAIL);
     const periods = (await store.get(`acct#${sha(EMAIL)}`)).ledger.Alder.invoice.periods;
-    assert.deepEqual(mails, ["Workstub: Alder, invoice for Nov 30, 2026 to Dec 6, 2026", "Workstub: Alder, invoice for Dec 7, 2026 to Dec 13, 2026"], mails.join("\n"));
+    assert.deepEqual(mails, ["Alder · Week of Nov 30 · $100.00", "Alder · Week of Dec 7 · $100.00"], mails.join("\n"));
     assert.equal(periods.length, 2, JSON.stringify(periods));
   });
 });
 
-test("delivered periods keep their days: the client's copy 48 hours later, and the next period, even after the account's zone moves 14 hours", async () => {
+test("delivered periods keep their days: the next period starts where the last stopped, even after the account's zone moves 14 hours", async () => {
   fresh();
   recordSession({ id: "sun", cwd: "/work/a", start: "2026-12-06T10:00:00-05:00", minutes: 60 }); // Sunday, the week's last day
   recordSession({ id: "mon", cwd: "/work/a", start: "2026-12-07T10:00:00-05:00", minutes: 30 }); // Monday, the next week
   const raw = await localBook().recorded("2026-11-01", "2026-12-31");
-  const store = memoryStore(), mails = [], signed = [];
+  const store = memoryStore(), mails = [];
   let now = Date.parse("2026-12-08T15:00:00Z");
-  const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(`${to}: ${subject}`); }, now: () => now, sign: (p) => { signed.push(p); return "x"; }, signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
+  const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(`${to}: ${subject}`); }, now: () => now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
   await store.put(`entries#${sha(EMAIL)}#2026-12`, Object.fromEntries(raw.map((e) => [e.key, e])));
   const assignments = Object.fromEntries(raw.map((e) => [e.session, { client: "Alder", place: e.place, at: "2026-11-01T00:00:00Z" }]));
-  await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, email: "ap@alder.example", sendToClient: true, opened: "2026-11-30T15:00:00Z", schedule: { timesheet: "off", report: "off", invoice: "week" } } }, profile: { from: "Maya", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
+  await store.put(`acct#${sha(EMAIL)}`, { email: EMAIL, devices: {}, ledger: {}, config: { clients: { Alder: { rate: 100, email: "ap@alder.example", sendToClient: true, opened: "2026-11-30T15:00:00Z", cycle: "week" } }, profile: { from: "Maya", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments, updated: "2026-11-01T00:00:00Z" } });
   await rec.deliver(EMAIL);
-  assert.deepEqual(mails, [`${EMAIL}: Workstub: Alder, invoice for Nov 30, 2026 to Dec 6, 2026`]);
+  assert.deepEqual(mails, [`${EMAIL}: Alder · Week of Nov 30 · $100.00`], "Sunday's hour; Monday's half hour is next week's");
   const a = await store.get(`acct#${sha(EMAIL)}`);
   a.config.profile.tz = "Asia/Tokyo"; // fourteen hours ahead of Toronto
   await store.put(`acct#${sha(EMAIL)}`, a);
   now = Date.parse("2026-12-10T16:00:00Z");
   await rec.deliver(EMAIL);
-  assert.deepEqual(mails.slice(1), ["ap@alder.example: Maya: invoice, Nov 30, 2026 to Dec 6, 2026"]);
-  const approve = signed.find((p) => p.kind === "approve");
-  assert.deepEqual(approve.docs.map((d) => [d.first, d.last]), [["2026-11-30", "2026-12-06"]]);
-  assert.equal(approve.hours, 1, "Monday's work isn't in the copy of the week before");
+  assert.equal(mails.length, 1, "nothing to the client, ever, and nothing new yet");
   now = Date.parse("2026-12-15T16:00:00Z");
   await rec.deliver(EMAIL);
-  assert.deepEqual(mails.slice(2), [`${EMAIL}: Workstub: Alder, invoice for Dec 7, 2026 to Dec 13, 2026`], "the next week starts on Monday, Dec 7, not a day later");
+  assert.deepEqual(mails.slice(1), [`${EMAIL}: Alder · Week of Dec 7 · $50.00`], "the next week starts on Monday, Dec 7, not a day later");
 });
 
 test("the hours' amount is the invoice's subtotal, each line rounded; sessions at the same time are pointed out", async () => {

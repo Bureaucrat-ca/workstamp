@@ -82,25 +82,26 @@ for (const [where, open] of Object.entries(books)) {
 
     test("clients: create, change some fields, list, delete", async () => {
       const call = await open();
-      const c = await call("PUT", "/v1/clients/Northwind", {}, { rate: 120, email: "ap@northwind.example", taxId: "EU123", taxes: [], schedule: { invoice: "month" } });
-      assert.equal(c.status, 200);
+      const c = await call("PUT", "/v1/clients/Northwind", {}, { rate: 120, email: "ap@northwind.example", taxId: "EU123", taxes: [], cycle: "month", sendDaysBefore: 3 });
+      assert.equal(c.status, 200, JSON.stringify(c.body));
+      assert.deepEqual([c.body.cycle, c.body.sendDaysBefore], ["month", 3]);
       const changed = await call("PUT", "/v1/clients/Northwind", {}, { rate: 130 });
       assert.equal(changed.body.rate, 130);
       assert.equal(changed.body.email, "ap@northwind.example");
       assert.deepEqual((await call("GET", "/v1/clients")).body.clients.map((x) => x.name).sort(), ["Alderbrook", "Northwind"]);
       assert.equal((await call("PUT", "/v1/clients/a%2Fb", {}, {})).status, 400);
-      assert.equal((await call("PUT", "/v1/clients/X", {}, { schedule: { invoice: "daily" } })).status, 400);
-      const more = await call("PUT", "/v1/clients/Northwind", {}, { contact: "Claire Dubé", cc: ["ops@northwind.example", "cfo@northwind.example"], paymentTermsDays: 45, notes: "PO 4471", locale: "fr-CA" });
+      for (const bad of [{ cycle: "daily" }, { sendDaysBefore: 15 }, { sendDaysBefore: -1 }, { sendDaysBefore: 1.5 }, { schedule: { invoice: "month" } }]) assert.equal((await call("PUT", "/v1/clients/X", {}, bad)).status, 400, JSON.stringify(bad));
+      const more = await call("PUT", "/v1/clients/Northwind", {}, { contact: "Claire Dubé", paymentTermsDays: 45, notes: "PO 4471", locale: "fr-CA" });
       assert.equal(more.status, 200, JSON.stringify(more.body));
-      assert.deepEqual([more.body.contact, more.body.cc, more.body.paymentTermsDays, more.body.notes, more.body.locale], ["Claire Dubé", ["ops@northwind.example", "cfo@northwind.example"], 45, "PO 4471", "fr-CA"]);
+      assert.deepEqual([more.body.contact, more.body.paymentTermsDays, more.body.notes, more.body.locale], ["Claire Dubé", 45, "PO 4471", "fr-CA"]);
       assert.equal((await call("GET", "/v1/clients/Northwind")).body.paymentTermsDays, 45);
-      for (const bad of [{ email: "not an email" }, { email: "ap@northwind" }, { cc: ["ok@x.example", "nope"] }, { cc: "a@x.example" }, { cc: ["a@x.ca", "b@x.ca", "c@x.ca", "d@x.ca", "e@x.ca", "f@x.ca"] }, { locale: "french" }, { locale: "xx-YY" }, { paymentTermsDays: 400 }, { contact: 5 }]) {
+      for (const bad of [{ email: "not an email" }, { email: "ap@northwind" }, { locale: "french" }, { locale: "xx-YY" }, { paymentTermsDays: 400 }, { contact: 5 }]) {
         const r = await call("PUT", "/v1/clients/Northwind", {}, bad);
         assert.equal(r.status, 400, JSON.stringify(bad));
         assert.ok(r.body.error);
       }
-      const cleared = await call("PUT", "/v1/clients/Northwind", {}, { cc: null, locale: null, paymentTermsDays: null });
-      assert.deepEqual([cleared.body.cc, cleared.body.locale, cleared.body.paymentTermsDays], [undefined, undefined, undefined]);
+      const cleared = await call("PUT", "/v1/clients/Northwind", {}, { locale: null, paymentTermsDays: null, sendDaysBefore: null });
+      assert.deepEqual([cleared.body.locale, cleared.body.paymentTermsDays, cleared.body.sendDaysBefore], [undefined, undefined, undefined]);
       assert.equal((await call("DELETE", "/v1/clients/Northwind")).status, 200);
       assert.equal((await call("GET", "/v1/clients/Northwind")).status, 404);
     });
@@ -248,7 +249,7 @@ describe("sending documents by email", () => {
     assert.equal((await call("GET", "/v1/documents")).body.documents.length, 0);
   });
 
-  test("on the account: to you, or the client's copy in its language to its cc list and you; what was sent is in the list of documents", async () => {
+  test("on the account: documents go to you only, never to the client; what was sent is in the list of documents", async () => {
     recordWork();
     const store = memoryStore(), email = "maya@example.com", mails = [];
     const mail = async (to, subject, text, attachments = [], opts = {}) => { mails.push({ to, subject, text, attachments: attachments.map((a) => a.name), ...opts }); };
@@ -257,12 +258,14 @@ describe("sending documents by email", () => {
     await store.put(`entries#${createHash("sha256").update(email).digest("hex")}#2026-12`, Object.fromEntries(raw.map((e) => [e.key, e])));
     const call = await chooseAlderbrook(api(rec.book(email), { now, send: (m) => rec.sendDocuments(email, m) }));
     await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
-    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100, email: "billing@alder.example" });
 
-    const noEmail = await call("POST", "/v1/documents", {}, { ...range, send: "client" });
-    assert.equal(noEmail.status, 409);
-    assert.match(noEmail.body.error, /Alderbrook has no email/);
-    for (const bad of [{ send: "everyone" }, { send: "me", preview: true }]) assert.equal((await call("POST", "/v1/documents", {}, { ...range, ...bad })).status, 400, JSON.stringify(bad));
+    for (const bad of [{ send: "client" }, { send: "everyone" }, { send: "me", preview: true }]) assert.equal((await call("POST", "/v1/documents", {}, { ...range, ...bad })).status, 400, JSON.stringify(bad));
+    for (const old of [{ cc: ["ops@alder.example"] }, { sendToClient: true }]) {
+      const r = await call("PUT", "/v1/clients/Alderbrook", {}, old);
+      assert.equal(r.status, 400, JSON.stringify(old));
+      assert.match(r.body.error, /unknown field/);
+    }
     assert.equal(mails.length, 0);
 
     const me = await call("POST", "/v1/documents", {}, { ...range, send: "me" });
@@ -270,24 +273,26 @@ describe("sending documents by email", () => {
     assert.equal(mails.length, 1);
     assert.equal(mails[0].to, email);
     assert.equal(mails[0].cc, undefined);
+    assert.equal(mails[0].replyTo, undefined);
     assert.match(mails[0].subject, /Alderbrook/);
     assert.ok(mails[0].attachments.length === 3 && !mails[0].attachments.some((n) => n.endsWith(".json")), mails[0].attachments.join());
     assert.deepEqual(me.body.document.sent, { to: email, at: now().toISOString() });
+    assert.deepEqual((await call("GET", "/v1/documents")).body.documents.map((d) => d.sent?.to), [email]);
+  });
 
-    await call("PUT", "/v1/clients/Alderbrook", {}, { email: "billing@alder.example", cc: ["ops@alder.example"], contact: "Claire Dubé", locale: "fr-CA" });
-    const copy = await call("POST", "/v1/documents", {}, { ...range, make: ["invoice"], send: "client" });
-    assert.equal(copy.status, 200, JSON.stringify(copy.body));
-    const m = mails[1];
-    assert.equal(m.to, "billing@alder.example");
-    assert.deepEqual(m.cc, ["ops@alder.example", email]);
-    assert.equal(m.replyTo, email);
-    assert.match(m.subject, /^Maya Lindqvist : facture/);
-    assert.match(m.text, /^Bonjour Claire Dubé,/);
-    assert.deepEqual(m.attachments, [`invoice-${copy.body.document.number}.pdf`]);
-
-    const listed = (await call("GET", "/v1/documents")).body.documents;
-    assert.deepEqual(listed.map((d) => d.sent?.to), ["billing@alder.example", email]);
-    assert.deepEqual(listed[0].sent.cc, ["ops@alder.example", email]);
+  test("old stored client fields (cc, sendToClient, approvals) are kept but never shown or used", async () => {
+    recordWork();
+    const store = memoryStore(), email = "maya@example.com";
+    const rec = records({ store, blobs: memoryBlobs(), mail: async () => {}, now: () => now().getTime(), sign: () => "x", signBytes: () => "x", stamp: async () => null, bad: (m) => new Error(m) });
+    await store.put(`acct#${createHash("sha256").update(email).digest("hex")}`, { email, devices: {}, ledger: {}, documents: [{ id: "d1", made: "2026-12-01T00:00:00Z", client: "Alderbrook", from: "2026-11-01", to: "2026-11-30", files: ["x.pdf"], sent: { to: "billing@alder.example", cc: [email], at: "2026-12-01T00:00:00Z" }, approved: { at: "2026-12-02T00:00:00Z", by: "Claire", receipt: "r" } }],
+      config: { clients: { Alderbrook: { rate: 100, email: "billing@alder.example", cc: ["ops@alder.example"], sendToClient: true } }, profile: {}, adjustments: {}, manual: {}, assignments: {}, updated: "2026-11-01T00:00:00Z" } });
+    const call = api(rec.book(email), { now });
+    const c = (await call("GET", "/v1/clients/Alderbrook")).body;
+    assert.equal(c.cc, undefined);
+    assert.equal(c.sendToClient, undefined);
+    assert.equal(c.email, "billing@alder.example", "the client's own email stays: it is printed on the invoice");
+    const [d] = (await call("GET", "/v1/documents")).body.documents;
+    assert.equal(d.approved, undefined);
   });
 });
 

@@ -255,16 +255,31 @@ async function loadMake() {
   loadDocuments();
 }
 
-// What was made, newest first, with who it was sent to and when the client approved it.
+// What was made, newest first, with when it was emailed to you, and a way to resend it: made
+// again with today's changes, the invoice keeping its number.
 async function loadDocuments() {
   try {
     const { documents } = await call("GET", "/v1/documents");
     const day = (iso) => iso.slice(0, 10);
     $("d-rows").replaceChildren(...documents.map((d) => el("tr", {},
       el("td", { className: "nw", textContent: day(d.made) }), el("td", { textContent: d.client }), el("td", { className: "nw", textContent: `${d.from} to ${d.to}` }),
-      el("td", { textContent: d.files.filter((n) => !n.endsWith(".json")).join(", ") }), el("td", { textContent: d.sent ? `${d.sent.to}, ${day(d.sent.at)}` : "" }),
-      el("td", { textContent: d.approved ? `approved on ${day(d.approved.at)}${d.approved.by ? ` by ${d.approved.by}` : ""}` : "" }))));
+      el("td", { textContent: d.files.filter((n) => !n.endsWith(".json")).join(", ") }), el("td", { textContent: d.sent ? `${day(d.sent.at)}${d.scheduled ? " (scheduled)" : ""}` : "" }),
+      el("td", {}, resendButton(d.client, d.from, d.to, (m) => { $("m-status").textContent = m; loadDocuments(); }, (e) => showErr($("m-err"), e))))));
   } catch (e) { showErr($("m-err"), e); }
+}
+
+// Resend documents: the client's timesheet, work report and invoice for these dates, made again
+// with every change since, emailed to you (POST /v1/documents, send: "me").
+function resendButton(client, from, to, done, fail) {
+  const b = el("button", { type: "button", textContent: "Resend documents" });
+  b.setAttribute("aria-label", `Resend documents, ${client}, ${from} to ${to}`);
+  b.addEventListener("click", async () => {
+    if (!confirm(`Make ${client}'s documents for ${from} to ${to} again, with your changes, and email them to ${accountEmail}?`)) return;
+    b.disabled = true;
+    try { const { document: d } = await call("POST", "/v1/documents", { client, from, to, send: "me" }); done(`Emailed to ${d.sent.to}`); loadEarnings(); } catch (e) { fail(e); }
+    b.disabled = false;
+  });
+  return b;
 }
 
 async function preview() {
@@ -305,20 +320,16 @@ $("m-make").addEventListener("submit", async (ev) => {
   $("m-go").disabled = false;
 });
 
-// After making: email the same documents to you, or to the client if it has an email, once the
-// recipients are confirmed.
+// After making: email the same documents to you, once confirmed. Never to the client: forwarding
+// them is yours.
 function offerSend(made) {
-  const c = clients.find((x) => x.name === made.client);
-  const button = (text, send, [to, ...cc]) => {
-    const b = el("button", { type: "button", textContent: text });
-    b.addEventListener("click", async () => {
-      if (!confirm(`Email the documents to ${to}${cc.length ? `, copied to ${cc.join(", ")}` : ""}?`)) return;
-      showErr($("m-err")); $("m-status").textContent = "";
-      try { const { document: d } = await call("POST", "/v1/documents", { ...made, send }); $("m-status").textContent = `Emailed to ${d.sent.to}`; loadDocuments(); } catch (e) { showErr($("m-err"), e); }
-    });
-    return b;
-  };
-  $("m-send").replaceChildren(button("Email to me", "me", [accountEmail]), ...(c?.email ? [button(`Email to ${c.name}`, "client", [c.email, ...(c.cc || []), accountEmail])] : []));
+  const b = el("button", { type: "button", textContent: "Email to me" });
+  b.addEventListener("click", async () => {
+    if (!confirm(`Email the documents to ${accountEmail}?`)) return;
+    showErr($("m-err")); $("m-status").textContent = "";
+    try { const { document: d } = await call("POST", "/v1/documents", { ...made, send: "me" }); $("m-status").textContent = `Emailed to ${d.sent.to}`; loadDocuments(); } catch (e) { showErr($("m-err"), e); }
+  });
+  $("m-send").replaceChildren(b);
   $("m-send").hidden = false;
 }
 
@@ -390,9 +401,7 @@ $("s-biz").addEventListener("submit", async (ev) => {
   try { await call("PATCH", "/v1/settings", body); status.textContent = "Saved."; loadEarnings(); } catch (e) { showErr(out, e); }
 });
 
-const DOCS = [["timesheet", "Timesheet"], ["report", "Work report"], ["invoice", "Invoice"]];
-const WHEN = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off"]];
-const DEFAULT_SCHEDULE = { timesheet: "week", report: "month", invoice: "month" };
+const CYCLES = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off: no email"]];
 const open = new Set();
 let defaultCurrency = "CAD", defaultLocale = "";
 
@@ -403,7 +412,6 @@ function renderClients() {
 function clientForm(c) {
   const id = (k) => `c-${clients.indexOf(c)}-${k}`;
   const input = (k, label, props = {}, wide = false) => el("div", wide ? { className: "wide" } : {}, el("label", { htmlFor: id(k), textContent: label }), el(props.rows ? "textarea" : "input", { id: id(k), name: k, value: c[k] ?? "", ...props }));
-  const schedule = { ...DEFAULT_SCHEDULE, ...c.schedule };
   const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
   const taxBox = el("div", { className: "rows" });
   rows(taxBox, "taxes", c.taxes || []);
@@ -416,18 +424,20 @@ function clientForm(c) {
     el("div", { className: "grid" },
       input("rate", "Rate per hour", { type: "number", min: 0, step: "any" }),
       input("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaultCurrency }),
-      input("email", "Email", { type: "email" }),
-      input("cc", "Cc (up to 5, commas between)", { value: (c.cc || []).join(", ") }),
+      input("email", "Email (on the invoice)", { type: "email" }),
       input("contact", "Contact (Attn)", { maxLength: 120 }),
       input("paymentTermsDays", "Payment terms (days)", { type: "number", min: 0, max: 365, step: 1 }),
       el("div", {}, el("label", { htmlFor: id("locale"), textContent: "Language" }), localeOptions(el("select", { id: id("locale"), name: "locale" }), c.locale, defaultLocale ? `Yours (${localeName(defaultLocale)})` : "Yours")),
       input("taxId", "Tax ID"),
       input("address", "Address", { rows: 3, maxLength: 400 }, true),
       input("notes", "Invoice notes (instead of yours)", { rows: 2, maxLength: 1000 }, true),
-      ...DOCS.map(([d, label]) => el("div", {}, el("label", { htmlFor: id(d), textContent: label }), el("select", { id: id(d), name: d }, ...WHEN.map(([v, t]) => el("option", { value: v, textContent: t, selected: schedule[d] === v }))))),
-      el("div", { className: "wide" }, el("label", {}, el("input", { type: "checkbox", name: "sendToClient", checked: !!c.sendToClient }), " Send a copy to the client")),
     ),
-    el("fieldset", {}, el("label", {}, own, " Own taxes"), taxBox),
+    el("fieldset", {}, el("legend", { textContent: "Delivery" }),
+      el("div", { className: "grid" },
+        el("div", {}, el("label", { htmlFor: id("cycle"), textContent: "Billing cycle" }), el("select", { id: id("cycle"), name: "cycle" }, ...CYCLES.map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.cycle || "month") === v })))),
+        input("sendDaysBefore", "Send days before its end", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
+      el("p", { className: "small muted", textContent: "At the end of each cycle (or that many days before), Workstub emails you the timesheet, work report and invoice. Forward them to your client." })),
+    el("fieldset", {}, el("label", {}, own, " Different taxes for this client"), el("p", { className: "small muted", textContent: "Otherwise your default taxes apply." }), taxBox),
     el("div", { className: "actions" }, el("button", { className: "btn-primary", textContent: "Save" }), del, status),
     err,
   );
@@ -436,9 +446,9 @@ function clientForm(c) {
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
     const body = {
       rate: v("rate") == null ? null : Number(v("rate")), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
-      cc: v("cc") == null ? null : v("cc").split(",").map((e) => e.trim()).filter(Boolean), contact: v("contact"), notes: v("notes"), locale: v("locale"),
+      contact: v("contact"), notes: v("notes"), locale: v("locale"),
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
-      schedule: Object.fromEntries(DOCS.map(([d]) => [d, f[d].value])), sendToClient: f.sendToClient.checked,
+      cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
       taxes: own.checked ? readRows(taxBox, "taxes") : null,
     };
     try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); status.textContent = "Saved."; summary.textContent = c.name; } catch (e) { showErr(err, e); }

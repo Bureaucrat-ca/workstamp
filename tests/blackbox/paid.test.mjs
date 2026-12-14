@@ -43,7 +43,7 @@ async function make(api, u, body) {
   return { ...out, paths: out.files.map((f) => { const p = join(u.dir, f.name); writeFileSync(p, Buffer.from(f.data, "base64")); return p; }) };
 }
 
-test("a freelancer records work, syncs on a free account, starts Professional, gets scheduled documents, and the client gets a copy after review", async () => {
+test("a freelancer records work, syncs on a free account, starts Professional, gets the cycle's documents by email, changes an entry and resends them", async () => {
   await moveTo(3, 15); // a Wednesday afternoon: the work below falls inside this week
   const firstWeek = weekOf(server.now());
   const u = user(server);
@@ -73,7 +73,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
 
   // The client's details and the business name, on the account (as the agent does through MCP).
   const api = accountApi(server, u);
-  await ok(api("PUT", "/v1/clients/northwind", { rate: 110, email: "billing@northwind.test", sendToClient: true, schedule: { timesheet: "week", report: "week", invoice: "week" } }));
+  await ok(api("PUT", "/v1/clients/northwind", { rate: 110, email: "billing@northwind.test", cycle: "week" }));
   await ok(api("PATCH", "/v1/settings", { name: "Lena Ortiz" }));
   assert.match(u.ws("sync").out, /Settings updated from your account/);
   const entries = (await ok(api("GET", `/v1/entries?from=${firstWeek.from}&to=${firstWeek.to}&client=northwind`))).entries;
@@ -133,28 +133,24 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.ok(names.some((n) => /^report-.*\.pdf$/.test(n)), names.join());
   assert.ok(names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
   assert.ok(!names.some((n) => n.endsWith(".json")));
+  assert.match(deliveries[0].subject, /^northwind · Week of \w{3} \d+ · \$192\.50$/);
   const letter = (await lastMail("lena@example.com")).text;
-  assert.match(letter, /billing@northwind\.test in 48 hours/);
-  assert.deepEqual(await sent("billing@northwind.test"), [], "the client waits for the review");
+  assert.match(letter, /1\.75 hours · 2 sessions · 1 day worked/);
+  assert.match(letter, new RegExp(`/app\\?client=northwind&from=${firstWeek.from}&to=${firstWeek.to}#work`));
+  assert.match(letter, /Resend documents/);
+  assert.deepEqual(await sent("billing@northwind.test"), [], "never to the client");
+  assert.ok((await ok(api("GET", "/v1/documents"))).documents.some((d) => d.scheduled && d.from === firstWeek.from), "listed with the documents, to resend from the app");
 
-  // During the review the contractor changes one entry's hours (through the agent, on the
-  // account); after 48 hours the client gets the documents made again with that change.
+  // The contractor changes one entry's hours (through the agent, on the account) and resends.
   await ok(api("PATCH", `/v1/entries/${encodeURIComponent(mine.key)}`, { hours: 3 }));
-  await server.advance(47 * HOUR);
+  await ok(api("POST", "/v1/documents", { client: "northwind", ...firstWeek, send: "me" }));
+  const again = (await ours()).at(-1);
+  assert.match(again.subject, /\$412\.50$/);
+  assert.deepEqual([...again.attachments].sort(), [...names].sort(), "the same documents, the same invoice number");
+  await server.advance(2 * DAY);
   await server.fake("/fake/schedule");
-  assert.deepEqual(await sent("billing@northwind.test"), [], "not before 48 hours");
-  await server.advance(2 * HOUR);
-  await server.fake("/fake/schedule");
-  await server.fake("/fake/schedule");
-  const toClient = await sent("billing@northwind.test");
-  assert.equal(toClient.length, 1, "the client copy goes once");
-  assert.deepEqual(toClient[0].cc, ["lena@example.com"]);
-  assert.equal(toClient[0].replyTo, "lena@example.com");
-  assert.match(toClient[0].subject, /^Lena Ortiz: /);
-  assert.deepEqual([...toClient[0].attachments].sort(), [...names].sort(), "same documents, same invoice number");
-  assert.equal((await ours()).length, 1, "the contractor isn't sent the period again");
-  assert.match((await lastMail("billing@northwind.test")).text, /Review and approve: \S+\/approve#\S+/, "the client copy links to the approval page");
-  assert.ok((await ok(api("GET", "/v1/documents"))).documents.some((d) => d.sent?.to === "billing@northwind.test"), "the scheduled client copy is listed with the documents");
+  assert.equal((await ours()).length, 2, "the period isn't delivered again");
+  assert.deepEqual(await sent("billing@northwind.test"), []);
 
   // The invoice the server makes for that period now carries the change and keeps the number.
   const made = await make(api, u, { client: "northwind", ...firstWeek, make: ["invoice"] });
@@ -252,7 +248,7 @@ test("plans end: cancel in the portal; nothing is delivered and documents need P
   u.ws("assign", "latest", "acme");
   await signIn(server, u, "sam@example.com");
   const api = accountApi(server, u);
-  await ok(api("PUT", "/v1/clients/acme", { schedule: { timesheet: "week" } }));
+  await ok(api("PUT", "/v1/clients/acme", { cycle: "week" }));
   await ok(api("PATCH", "/v1/settings", { name: "Sam" }));
   await startPlan(server, u);
   assert.equal((await server.api("POST", "/api/checkout", { plan: "pro" }, await siteSessionOf(server, u))).status, 400, "already has it");
@@ -287,7 +283,7 @@ test("plans end: cancel in the portal; nothing is delivered and documents need P
   assert.ok(!p.trial);
 });
 
-test("a French-speaking client: their own contact, copies, terms and notes, and a client copy in French", async () => {
+test("a French-speaking client: their own contact, terms and notes on a French invoice, emailed to you, not to them", async () => {
   await moveTo(3, 15);
   const u = user(server);
   const dir = u.work("boreal");
@@ -299,33 +295,28 @@ test("a French-speaking client: their own contact, copies, terms and notes, and 
   const bad = await api("PUT", "/v1/clients/boreal", { email: "factures@boreal", locale: "fr-CA" });
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /email must be an email address/);
-  assert.match((await api("PUT", "/v1/clients/boreal", { cc: ["a@b.test", "nope"] })).body.error, /each cc must be an email address/);
+  assert.match((await api("PUT", "/v1/clients/boreal", { cc: ["a@b.test"] })).body.error, /unknown field in client: cc/);
   assert.match((await api("PUT", "/v1/clients/boreal", { locale: "french" })).body.error, /locale must look like/);
-  const added = await ok(api("PUT", "/v1/clients/boreal", { rate: 100, email: "factures@boreal.test", cc: ["compta@boreal.test", "cfo@boreal.test"], contact: "Élise Tremblay", paymentTermsDays: 45, notes: "Bon de commande 4471", locale: "fr-CA" }));
+  const added = await ok(api("PUT", "/v1/clients/boreal", { rate: 100, email: "factures@boreal.test", contact: "Élise Tremblay", paymentTermsDays: 45, notes: "Bon de commande 4471", locale: "fr-CA" }));
   assert.deepEqual([added.contact, added.paymentTermsDays, added.locale], ["Élise Tremblay", 45, "fr-CA"]);
   await startPlan(server, u);
   const month = iso(new Date(server.now().getFullYear(), server.now().getMonth(), 1));
-  const made = await make(api, u, { client: "boreal", from: month, to: iso(server.now()), make: ["invoice"], send: "client" });
-  assert.equal(made.document.sent.to, "factures@boreal.test");
-
-  const [copy] = await sent("factures@boreal.test");
-  assert.deepEqual(copy.cc, ["compta@boreal.test", "cfo@boreal.test", "nora@example.com"]);
-  assert.equal(copy.replyTo, "nora@example.com");
-  assert.match(copy.subject, /^Nora Lee : facture, du \d+ \S+ 20\d\d au \d+ \S+ 20\d\d$/);
-  for (const to of ["compta@boreal.test", "cfo@boreal.test", "nora@example.com"]) assert.ok((await sent(to)).some((m) => m.copyOf === "factures@boreal.test"), to);
-  const letter = (await lastMail("factures@boreal.test")).text;
-  assert.match(letter, /^Bonjour Élise Tremblay,\n\nVeuillez trouver ci-joint la facture du /);
-  assert.match(letter, /Nora Lee/);
+  assert.equal((await api("POST", "/v1/documents", { client: "boreal", from: month, to: iso(server.now()), make: ["invoice"], send: "client" })).status, 400);
+  const made = await make(api, u, { client: "boreal", from: month, to: iso(server.now()), make: ["invoice"], send: "me" });
+  assert.equal(made.document.sent.to, "nora@example.com");
+  assert.deepEqual(await sent("factures@boreal.test"), []);
+  const [mine] = await sent("nora@example.com").then((l) => l.filter((m) => m.subject.startsWith("boreal · ")));
+  assert.match(mine.subject, /^boreal · .+ · \$150\.00$/, "your email is in English, the invoice in French");
 
   const json = made.paths.find((f) => f.endsWith(".json"));
   const inv = JSON.parse(readFileSync(json, "utf8"));
   assert.equal(Date.parse(inv.due) - Date.parse(inv.issued), 45 * DAY, "the client's 45 days, not your 15");
   const text = execFileSync("pdftotext", ["-layout", json.replace(".json", ".pdf"), "-"]).toString().replace(/\s+/g, " ");
-  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "Bon de commande 4471", "TOTAL À PAYER, CAD", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
+  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "Bon de commande 4471", "TOTAL À PAYER", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
   assert.ok(!text.includes("?"), text);
 });
 
-test("on Professional, the agent's API and the app work on one book; documents are emailed from the app after confirming, and sends are limited per day", async () => {
+test("on Professional, the agent's API and the app work on one book; documents are emailed to you from the app after confirming, never to the client, and sends are limited per day", async () => {
   await moveTo(3, 15);
   const u = user(server);
   u.record({ id: "e1", cwd: u.work("acme"), start: server.now().getTime() - 3 * HOUR, minutes: 60, files: ["a.ts"] });
@@ -347,7 +338,8 @@ test("on Professional, the agent's API and the app work on one book; documents a
   assert.equal((await there()).find((e) => e.key === recorded.key).billable, false);
   await ok(api("PATCH", `/v1/entries/${encodeURIComponent(recorded.key)}`, { billable: true }));
 
-  // The app: after making, email them to you, or to the client once it has an email, after confirming who gets them.
+  // The app: after making, email them to you, after confirming; never to the client, even with its email.
+  assert.equal((await server.api("PUT", "/v1/clients/acme", { email: "billing@acme.test" }, plan)).status, 200);
   const p = await page();
   await p.goto(server.url + "/account");
   await p.evaluate((s) => localStorage.setItem("ws-session", s), session);
@@ -363,35 +355,27 @@ test("on Professional, the agent's API and the app work on one book; documents a
     await p.getByRole("button", { name: "Email to me" }).waitFor();
   };
   let asked = [];
-  p.on("dialog", (d) => { asked.push(d.message()); asked.length === 2 ? d.dismiss() : d.accept(); });
+  p.on("dialog", (d) => { asked.push(d.message()); asked.length === 1 ? d.dismiss() : d.accept(); });
   await openMake();
-  assert.equal(await p.getByRole("button", { name: "Email to acme" }).count(), 0, "the client has no email yet");
+  assert.equal(await p.getByRole("button", { name: "Email to acme" }).count(), 0, "no button to email the client");
+  await p.getByRole("button", { name: "Email to me" }).click(); // dismissed: nothing goes
   await p.getByRole("button", { name: "Email to me" }).click();
   await p.waitForSelector("#m-status:has-text('Emailed to rosa@example.com')");
   assert.match(asked[0], /rosa@example\.com/);
-  assert.ok((await sent("rosa@example.com")).some((m) => /^Workstub: acme, timesheet, report, invoice/.test(m.subject)));
-
-  assert.equal((await server.api("PUT", "/v1/clients/acme", { email: "billing@acme.test", cc: ["ap@acme.test"] }, plan)).status, 200);
-  await openMake();
-  await p.getByRole("button", { name: "Email to acme" }).click(); // dismissed: nothing goes
-  await p.getByRole("button", { name: "Email to acme" }).click();
-  await p.waitForSelector("#m-status:has-text('Emailed to billing@acme.test')");
-  for (const a of ["billing@acme\\.test", "ap@acme\\.test", "rosa@example\\.com"]) assert.match(asked[2], new RegExp(a));
-  const copies = await sent("billing@acme.test");
-  assert.equal(copies.length, 1, "the dismissed one wasn't sent");
-  assert.deepEqual(copies[0].cc, ["ap@acme.test", "rosa@example.com"]);
-  assert.equal(copies[0].replyTo, "rosa@example.com");
+  const mineSent = (await sent("rosa@example.com")).filter((m) => /^acme · /.test(m.subject));
+  assert.equal(mineSent.length, 1, "the dismissed one wasn't sent");
+  assert.deepEqual(mineSent[0].attachments.map((n) => n.split("-")[0]).sort(), ["invoice", "report", "timesheet"]);
+  assert.deepEqual(await sent("billing@acme.test"), []);
   const docs = (await server.api("GET", "/v1/documents", null, plan)).body.documents;
-  assert.deepEqual(docs.slice(0, 2).map((d) => d.sent?.to), ["billing@acme.test", undefined]);
-  assert.deepEqual(docs[2].sent.to, "rosa@example.com");
+  assert.deepEqual(docs.slice(0, 2).map((d) => d.sent?.to), ["rosa@example.com", undefined]);
   assert.deepEqual(p.errors, []);
   await p.close();
 
-  // The agent sends the same way, through the API.
-  const made = await ok(api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["invoice"], send: "client" }));
-  assert.equal(made.document.sent.to, "billing@acme.test");
-  assert.equal((await sent("billing@acme.test")).length, 2);
-  assert.equal((await ok(api("GET", "/v1/documents"))).documents[0].sent.to, "billing@acme.test", "listed with the app's");
+  // The agent sends the same way, through the API: to you only.
+  assert.equal((await api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["invoice"], send: "client" })).status, 400);
+  const made = await ok(api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["invoice"], send: "me" }));
+  assert.equal(made.document.sent.to, "rosa@example.com");
+  assert.equal((await ok(api("GET", "/v1/documents"))).documents[0].sent.to, "rosa@example.com", "listed with the app's");
 
   // At most 50 sends a day per account.
   let n = 0, last;
@@ -401,7 +385,7 @@ test("on Professional, the agent's API and the app work on one book; documents a
     n++;
   }
   assert.equal(last.status, 429);
-  assert.equal(n, 47, "two were sent from the app and one by the agent");
+  assert.equal(n, 48, "one was sent from the app and one by the agent");
 });
 
 test("sign-in: wrong codes are limited, sessions expire", async () => {

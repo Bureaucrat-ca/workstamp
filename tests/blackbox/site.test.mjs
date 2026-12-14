@@ -117,7 +117,7 @@ test("verify says what it found: no proof in a free sample, and nothing for othe
 test("every page runs under the site's Content-Security-Policy (site/vercel.json) without a violation", async () => {
   const p = await page();
   await p.addInitScript(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`)); });
-  for (const path of [...PAGES, "/verify", "/approve"]) {
+  for (const path of [...PAGES, "/verify"]) {
     const res = await p.goto(server.url + path);
     const h = res.headers();
     assert.match(h["content-security-policy"] || "", /script-src 'self'/, path);

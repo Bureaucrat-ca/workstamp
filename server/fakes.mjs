@@ -134,9 +134,9 @@ export function installFakes() {
   const google = fakeGoogle(now);
   const deps = {
     store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
-    mail: async (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
+    mail: async (to, subject, text, attachments = [], { cc, replyTo, html } = {}) => {
       recipients(to, cc); // what SES would be asked: refused the same way (server/outside.mjs)
-      mailbox.set(to, { to, subject, text, code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
+      mailbox.set(to, { to, subject, text, ...(html ? { html } : {}), code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });
       const copies = [cc ?? []].flat();
       sent.push({ to, subject, attachments: attachments.map((a) => a.name), ...(copies.length ? { cc: copies } : {}), ...(replyTo ? { replyTo } : {}) });
       for (const c of copies) sent.push({ to: c, copyOf: to, subject, attachments: attachments.map((a) => a.name) });

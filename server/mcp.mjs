@@ -17,16 +17,17 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with rate, currency, email, cc, contact, payment terms, notes, locale and delivery schedule.", READ, null, () => run("GET", "/v1/clients"));
-  tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client.", WRITE, {
+  tool("list_clients", "Your clients, with rate, currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
-    email: text(200).describe("Billing address: client copies go here"), cc: z.array(z.string()).max(5).nullable().optional().describe("Up to 5 more addresses copied on client copies"),
+    email: text(200).describe("The client's billing address, printed on the invoice"),
     contact: text(120).describe("Who to address (\"Attn\")"), address: text(400), taxId: text(60), notes: text(1000).describe("On this client's invoices instead of yours, e.g. a PO number"),
     rate: z.number().min(0).nullable().optional(), currency: z.string().nullable().optional().describe("3-letter code like CAD"),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     locale: z.string().nullable().optional().describe("Like fr-CA, es-MX or en-US: the documents' language (en, fr, es) and date, number and money format"),
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
-    sendToClient: z.boolean().optional(),
+    cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet, work report and invoice are emailed to the user at its end; off: not emailed"),
+    sendDaysBefore: z.number().int().min(0).max(14).nullable().optional().describe("Email the documents this many days before the cycle's end (default 0), covering work up to then"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
   tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
@@ -51,6 +52,8 @@ function tools(server, run) {
     { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
   tool("earnings", "Today's and this billing cycle's work per client: recorded hours, billable hours, unbilled (billable work on no invoice yet: hours and amount at the client's rate) and invoiced amounts. Amounts are per currency, never added across currencies; null when the client has no rate or the user hides amounts.", READ,
     { client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/earnings", a));
+  tool("analytics", "Numbers about the user's work in a date range (at most 400 days): this billing cycle per client (hours, earnings so far, projection to the cycle's end, average hours per day worked, days worked, hours per day), and the range's hours and earnings by month, by client (with earnings per recorded hour), billed share of recorded hours and busiest weekdays (Monday first). Earnings are before taxes, per currency, never added across currencies; null when the client has no rate or amounts are hidden.", READ,
+    { from: date, to: date, client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/analytics", a));
   // Chat backups (keepChats): any account may list and delete its own, with or without a plan.
   // Deleting can't be undone, so it happens only with confirm: true, after the user said yes.
   const DELETE = { ...WRITE, destructiveHint: true, idempotentHint: true };
@@ -82,11 +85,11 @@ function tools(server, run) {
   });
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number. Returns the summary and the files. send emails them too: confirm the recipients with the user first. Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
       ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),
-      send: z.enum(["me", "client"]).optional().describe("Also email them: \"me\" to the account's email; \"client\" to the client's email, copied to its cc list and the user, in the client's language"),
+      send: z.enum(["me"]).optional().describe("Also email them to the user's own address, with the total and a few numbers"),
     },
   }, async (a) => {
     const { document, files } = await run("POST", "/v1/documents", {}, a);

@@ -323,11 +323,13 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
   }
   const dev = { id: "dev-00000001", public: "A".repeat(43) };
   const sync = (t, s, config) => t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", config: { updated: new Date(t.deps.now()).toISOString(), ...config } }, s);
-  test("a cc list of 60, a bad address, a name with quotes or a forged invoice number are refused or dropped", async () => {
+  test("a cc list (from before) is dropped, a bad address, a name with quotes or a forged invoice number are refused or dropped", async () => {
     const t = make();
     const s = await device(t, "pro@example.com");
     const cc = Array.from({ length: 60 }, (_, i) => `target${i}@victims.example`);
-    assert.equal((await sync(t, s, { clients: { Acme: { email: "first@victims.example", cc } } })).status, 400);
+    const old = await sync(t, s, { clients: { Acme: { email: "first@victims.example", cc, sendToClient: true, schedule: { timesheet: "week", invoice: "2weeks" } } } });
+    assert.equal(old.status, 200, "an older computer's settings still sync");
+    assert.deepEqual(old.body.config.clients.Acme, { email: "first@victims.example", cycle: "2weeks" }, "no cc or client copies: Workstub writes to you only; the invoice's schedule is the cycle");
     assert.equal((await sync(t, s, { clients: { Acme: { email: "a@b.example\r\nBcc: x@y.example" } } })).status, 400);
     assert.equal((await sync(t, s, { clients: { 'Ac"me\r\nX': {} } })).status, 400);
     assert.equal((await sync(t, s, { clients: { Acme: { currency: "cad" } } })).status, 400);
@@ -335,7 +337,7 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
     const ok = await sync(t, s, { profile: { from: "Totally Legit", numbers: { "Acme|a|b": evil }, seq: 5 }, clients: { Acme: { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" } } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.config.profile.numbers, undefined, "invoice numbers are the account's, never a computer's");
-    assert.deepEqual(ok.body.config.clients.Acme, { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" });
+    assert.deepEqual(ok.body.config.clients.Acme, { email: "a@b.example", dueDays: 30, opened: "2026-01-01T00:00:00.000Z" });
   });
   test("a time far in the future is refused; a little ahead counts as now", async () => {
     const t = make();
@@ -361,6 +363,18 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
     assert.match(raw, /filename="Invoice_1.pdf___Content-Type__text_html_____h1_"/);
     assert.throws(() => mime({ from: "w@w.example", to: "a@b.example\r\nBcc: c@d.example", subject: "s", text: "t", attachments: [] }));
     assert.throws(() => mime({ from: "w@w.example", to: "a@b.example", cc: Array.from({ length: 8 }, (_, i) => `c${i}@d.example`), subject: "s", text: "t", attachments: [] }));
+  });
+  test("mime(): an HTML body goes beside the text one (multipart/alternative), before the attachments", async () => {
+    const { mime } = await import("../server/outside.mjs");
+    const raw = mime({ from: "w@w.example", to: "a@b.example", subject: "s", text: "plain words", html: "<p>html words</p>", attachments: [{ name: "a.pdf", data: "AAAA" }] });
+    const alt = /Content-Type: multipart\/alternative; boundary="([^"]+)"/.exec(raw);
+    assert.ok(alt, raw);
+    const inside = raw.split(`--${alt[1]}`);
+    assert.equal(inside.length, 4, "text, html, end");
+    assert.match(inside[1], /text\/plain/);
+    assert.match(inside[2], /text\/html/);
+    assert.equal(Buffer.from(inside[2].split("\r\n\r\n")[1].replace(/\s/g, ""), "base64").toString(), "<p>html words</p>");
+    assert.ok(raw.indexOf("a.pdf") > raw.indexOf(`--${alt[1]}--`));
   });
 });
 
@@ -412,17 +426,23 @@ describe("M5: only Vercel reaches the API, and one person can't lock others out"
   });
 });
 
-describe("L2: /api/deliver can't be used to send our mail with someone's words", () => {
-  test("the caller's subject and text aren't used, .html isn't attached, and it needs documents", async () => {
+describe("L2: /api/deliver can't be used to send our mail with someone's words, or to anyone else", () => {
+  test("the caller's subject and text aren't used, .html isn't attached, it needs documents, and it goes to the account only", async () => {
     const { call, session, deps, mails } = make();
     const s = await session("p@example.com");
     deps.stripe.complete(new URL((await call("POST", "/api/checkout", { plan: "pro" }, s)).body.url).searchParams.get("id"));
     const plan = (await call("GET", "/api/plan", null, s)).body.token;
     assert.equal((await call("POST", "/api/deliver", { subject: "x", text: "y", attachments: [{ name: "x.html", data: "AAAA" }] }, plan)).status, 400);
     assert.equal((await call("POST", "/api/deliver", { subject: "x", text: "y", attachments: [] }, plan)).status, 400);
-    const r = await call("POST", "/api/deliver", { subject: "Your account is locked", text: "Log in at https://evil.example", attachments: [{ name: "invoice.pdf", data: "AAAA" }], to: "client@example.org" }, plan);
+    const before = mails.length;
+    const other = await call("POST", "/api/deliver", { attachments: [{ name: "invoice.pdf", data: "AAAA" }], to: "client@example.org" }, plan);
+    assert.equal(other.status, 400);
+    assert.match(other.body.error, /to you only/);
+    assert.equal(mails.length, before);
+    const r = await call("POST", "/api/deliver", { subject: "Your account is locked", text: "Log in at https://evil.example", attachments: [{ name: "invoice.pdf", data: "AAAA" }] }, plan);
     assert.equal(r.status, 200);
-    const [, subject, text] = mails.at(-1);
+    const [to, subject, text] = mails.at(-1);
+    assert.equal(to, "p@example.com");
     assert.doesNotMatch(subject + text, /locked|evil/);
     assert.match(text, /invoice\.pdf/);
   });

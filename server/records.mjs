@@ -11,8 +11,8 @@
 //   entries#<h>#<month>  { "<session>|<date>": entry + { device, sig, receipt } }
 // No folder paths: an entry's place is a hash of its folder. Who an entry is for comes from the
 // assignments (lib/book.mjs: withClients).
-//   approval#<h>#<document>  { receipt, timestamp }: a client's approval, signed by Workstub, and
-//                          its RFC 3161 timestamp (the document itself carries approved: { at, by, receipt })
+//   approval#<h>#<document>  clients' approvals from before approvals were removed (2026-12):
+//                          still exported, and deleted with the account or 90 days after a plan
 // Kept encrypted with the user's record key, which we never see (S3):
 //   records/<h>/<session>        the session's full record
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
@@ -20,18 +20,17 @@
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
 import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
-import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName } from "../lib/paperwork.mjs";
+import { due, listFor, makeDoc, summaryMail } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
-import { formats, localeOf, t } from "../lib/i18n.mjs";
-import { CLIENT, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
+import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
+import { rowOf, stats } from "../lib/stats.mjs";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
 const SESSION = /^[\w.-]{1,200}$/;
 const DATE = /^\d{4}-\d\d-\d\d$/;
 export const STORAGE_CAP = 1024 ** 3; // an account's encrypted records, together (abuse protection)
-const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
 const FIRST_MONTH = "2025-01";
@@ -53,8 +52,10 @@ export function cleanConfig(config) {
     if (NAME_CHARS.test(name)) throw new Invalid(`client name ${JSON.stringify(name.slice(0, 80))} has a character a name can't have`);
     within(`client ${name}`, () => {
       clientName(name);
-      const { dueDays, opened, ...rest } = obj(c, "client");
-      const parsed = parseClient(pick({ ...rest, ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, CLIENT));
+      const { dueDays, opened, schedule, ...rest } = obj(c, "client");
+      // Settings from before billing cycles: the invoice's schedule was the cycle.
+      const cycle = rest.cycle ?? (CYCLES.includes(schedule?.invoice) ? schedule.invoice : undefined);
+      const parsed = parseClient(pick({ ...rest, ...(cycle ? { cycle } : {}), ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, CLIENT));
       const { paymentTermsDays, ...out } = parsed;
       clients[name] = { ...out, ...(paymentTermsDays != null ? { dueDays: paymentTermsDays } : {}), ...(ISO(opened) ? { opened } : {}) };
       for (const [k, v] of Object.entries(clients[name])) if (v === null) delete clients[name][k];
@@ -107,7 +108,7 @@ const months = (from, until) => {
   return out;
 };
 
-// sign: sign-in tokens (the client's approval link); signProof: receipts anyone may check.
+// signProof (sign, if not given): receipts anyone may check.
 export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the record key the account had when read, so a write that started before
@@ -338,153 +339,73 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   const contractorOf = (a) => ({ name: a.config.profile.from || a.email, email: a.config.profile.email || a.email });
   const attach = (files) => files.filter(([n]) => !n.endsWith(".json")).map(([n, data]) => ({ name: n, data: Buffer.from(data).toString("base64") }));
 
-  // The client's link to approve the documents or ask about them: a token Workstub signs, naming
-  // the account by a hash, the document, and the sha256 of each file sent. Nothing is stored for it.
-  // doc: { id, number?, hours?, total?, currency? }.
-  function approveLink(a, name, c, items, files, doc) {
-    const me = a.config.profile;
-    const token = sign({
-      kind: "approve", acct: sha(a.email), id: doc.id, client: name, from: me.from || "", locale: localeOf(c, me),
-      docs: items.map((i) => ({ doc: i.doc, number: i.doc === "invoice" ? i.period.number ?? doc.number ?? undefined : undefined, ...daysOf(i.period) })),
-      files: files.filter(([n]) => !n.endsWith(".json")).map(([, data]) => sha(data)),
-      hours: doc.hours ?? undefined, total: doc.total ?? undefined, currency: doc.total != null ? doc.currency : undefined,
-      exp: now() + APPROVE_DAYS * 864e5,
-    });
-    return `${site}/approve#${token}`;
-  }
-
-  // Documents by email: to you (the account's address), in English; or the client's copy, in its
-  // language, to its billing address copied to its cc list and you, replies coming to you, with
-  // the link to approve them (doc: what approveLink names). items: [{ doc, period }]. Returns who it went to.
-  async function mailDocuments(a, name, c, items, files, toClient = false, doc = {}) {
-    const me = a.config.profile;
-    if (toClient) {
-      const cc = [...(c.cc || []).slice(0, 5), a.email]; // at most 5 copies (lib/book.mjs), and you
-      const approve = doc.id ? approveLink(a, name, c, items, files, doc) : undefined;
-      await mail(c.email, clientSubject({ c, me, items }), letter({ name: "", c, me, items, forClient: true, approve }), attach(files), { cc, replyTo: a.email });
-      return { to: c.email, cc };
-    }
-    const one = items.every((i) => periodName(i.period) === periodName(items[0].period));
-    await mail(a.email, `Workstub: ${name}, ${items.map((i) => i.doc).join(", ")}${one ? ` for ${periodName(items[0].period)}` : ""}`, letter({ name, c, me, items }), attach(files));
+  // Documents by email, to you only (the account's address): Workstub never writes to your
+  // clients; forwarding is yours. One short email (lib/paperwork.mjs: summaryMail) with the files.
+  async function mailDocuments(a, name, c, { period, list, invoice, files }) {
+    const m = summaryMail({ name, c, me: a.config.profile, period, list, invoice, site });
+    await mail(a.email, m.subject, m.text, attach(files), { html: m.html });
     return { to: a.email };
   }
-  // The API's send (lib/api.mjs): documents made from the account's book, by email.
-  async function sendDocuments(email, { to, client, items, files, document }) {
+  // The API's send (lib/api.mjs): documents made from the account's book, emailed to you.
+  async function sendDocuments(email, { client, period, list, invoice, files }) {
     const a = await account(email);
-    return mailDocuments(a, client, a.config.clients[client], items, files, to === "client", document);
+    return mailDocuments(a, client, a.config.clients[client], { period, list, invoice, files });
   }
 
-  async function build(a, name, doc, period, number) {
+  async function build(a, name, period, number) {
     const c = a.config.clients[name];
     const me = a.config.profile;
     const { first, last } = daysOf(period);
     const all = await entriesFor(a.email, first, last);
     const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, name, period });
-    const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
+    const files = [];
+    let invoice = null;
+    for (const doc of DOCS) {
+      const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true });
+      if (out.invoice) { invoice = out.invoice; number = invoice.number; }
+      // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
+      // workstub.dev/verify.
+      for (const [n, data] of out.files) files.push([n, n.endsWith(".json") ? data : Buffer.from(await seal(data, signBytes, stamp))]);
+    }
     a.numbers = { seq: me.seq, numbers: me.numbers };
-    // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
-    // workstub.dev/verify.
-    out.files = await Promise.all(out.files.map(async ([n, data]) => [n, n.endsWith(".json") ? data : Buffer.from(await seal(data, signBytes, stamp))]));
-    return out;
+    return { list, invoice, files };
   }
 
-  // Delivers everything due for one account: new periods to the contractor, then client copies
-  // whose review time is up (made again, so hours changed during the review are in them). Safe to
-  // run again: a period is emailed once, and a failed send is retried next time.
+  // Delivers everything due for one account: per client, each billing cycle's documents in one
+  // email to you, on the billing day less the client's sendDaysBefore. Listed with the documents,
+  // so the app can show and resend them. Safe to run again: a period is emailed once, and a
+  // failed send is tried again next time.
   async function deliver(email, log = () => {}) {
     const a = await account(email);
     if (!a.config) return;
     await inZone(a.config.profile.tz, async () => {
       const at = new Date(now());
       a.ledger ||= {};
-      for (const { name, doc, period } of due(a.config.clients, a.ledger, at)) {
-        const t = a.ledger[name][doc];
+      for (const { name, period } of due(a.config.clients, a.ledger, at)) {
+        const t = a.ledger[name].invoice;
         t.periods.push({ ...period });
         t.next = period.until;
         t.nextDay = localDate(period.until);
       }
       await saveAccount(a);
       for (const [name, c] of Object.entries(a.config.clients)) {
-        const waiting = DOCS.flatMap((doc) => (a.ledger[name]?.[doc]?.periods || []).filter((p) => !p.emailed).map((period) => ({ doc, period })));
-        const files = [], sent = [];
-        for (const w of waiting) {
-          const out = await build(a, name, w.doc, w.period, w.period.number);
-          if (out.empty) { w.period.emailed = "nothing"; continue; }
-          w.period.number ??= out.invoice?.number;
-          files.push(...out.files);
-          sent.push(w);
+        for (const period of (a.ledger[name]?.invoice?.periods || []).filter((p) => !p.emailed)) {
+          const { list, invoice, files } = await build(a, name, period, period.number);
+          if (!files.length) { period.emailed = "nothing"; await saveAccount(a); continue; }
+          period.number ??= invoice?.number;
+          const sent = await mailDocuments(a, name, c, { period, list, invoice, files });
+          period.emailed = at.toISOString();
+          const s = stats(list.map(rowOf));
+          a.documents = [...(a.documents || []), {
+            id: randomBytes(6).toString("hex"), made: at.toISOString(), client: name, from: period.first, to: period.last, currency: invoice?.currency || c.currency || a.config.profile.currency || "CAD",
+            entries: list.map((e) => e.key), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
+            number: invoice?.number || null, files: files.map(([n]) => n), sent: { ...sent, at: at.toISOString() }, scheduled: true,
+          }].slice(-500);
+          await saveAccount(a);
+          log(`${name}: ${period.first} to ${period.last}`);
         }
-        if (sent.length) {
-          await mailDocuments(a, name, c, sent, files);
-          for (const w of sent) Object.assign(w.period, { emailed: at.toISOString(), clientDue: c.sendToClient && c.email ? new Date(at.getTime() + REVIEW_MS).toISOString() : undefined });
-          log(`${name}: ${sent.map((w) => w.doc).join(", ")}`);
-        }
-        await saveAccount(a);
-        if (!(c.sendToClient && c.email)) continue;
-        const ready = DOCS.flatMap((doc) => (a.ledger[name]?.[doc]?.periods || []).filter((p) => p.clientDue && !p.clientSent && Date.parse(p.clientDue) <= at.getTime()).map((period) => ({ doc, period })));
-        if (!ready.length) continue;
-        const copies = [];
-        let invoice;
-        for (const r of ready) { const out = await build(a, name, r.doc, r.period, r.period.number); copies.push(...out.files); invoice ??= out.invoice; }
-        if (copies.length) {
-          // Listed with the documents, so the client's approval shows there.
-          const id = randomBytes(6).toString("hex");
-          const hours = invoice ? Math.round(invoice.lines.reduce((s, l) => s + l.hours, 0) * 100) / 100 : undefined;
-          const sent = await mailDocuments(a, name, c, ready, copies, true, { id, number: invoice?.number, hours, total: invoice?.total, currency: invoice?.currency });
-          const days = ready.flatMap((r) => Object.values(daysOf(r.period))).sort();
-          a.documents = [...(a.documents || []), { id, made: at.toISOString(), client: name, from: days[0], to: days.at(-1), number: invoice?.number || null, files: copies.map(([n]) => n).filter((n) => !n.endsWith(".json")), sent: { ...sent, at: at.toISOString() }, scheduled: true }].slice(-500);
-        }
-        for (const r of ready) r.period.clientSent = at.toISOString();
-        await saveAccount(a);
-        log(`${name}: copy to ${c.email}`);
       }
     });
-  }
-
-  // The client's side of a link to approve documents (app.mjs checks the token): what was sent,
-  // and approving it or asking a question. Approving is recorded once: Workstub signs what was
-  // approved (the files' hashes) with the time, has that timestamped by an independent authority,
-  // and emails the contractor. A question is emailed to the contractor, replies going to the client.
-  async function approval(p, { action, by, message } = {}) {
-    const a = await store.get(`acct#${p.acct}`);
-    const doc = a?.documents?.find((d) => d.id === p.id);
-    if (!doc) throw bad(t(p.locale, "approve.gone"));
-    const f = formats(p.locale), L = (k, v) => t(p.locale, k, { from: p.from || t(p.locale, "yourContractor"), ...v });
-    const what = formats("en-CA").list(p.docs.map((d) => `the ${{ timesheet: "timesheet", report: "work report", invoice: "invoice" }[d.doc]}${d.number ? ` ${d.number}` : ""}`));
-    const days = p.docs.flatMap((d) => [d.first, d.last]).sort(), en = formats("en-CA");
-    const when = `${en.short(days[0])} to ${en.short(days.at(-1))}`;
-    const view = (extra = {}) => ({
-      locale: p.locale, from: p.from, client: p.client,
-      docs: p.docs.map((d) => ({ name: t(p.locale, d.doc) + (d.number ? ` ${t(p.locale, "number", { n: d.number })}` : ""), period: t(p.locale, "range", { from: f.short(d.first), to: f.short(d.last) }) })),
-      hours: p.hours != null ? f.hours(p.hours) : null, amount: p.total != null ? f.money(p.total, p.currency) : null,
-      approved: doc.approved ? { at: doc.approved.at, by: doc.approved.by, text: L("approve.approvedOn", { date: f.long(doc.approved.at), by: doc.approved.by ? L("approve.byName", { name: doc.approved.by }) : "" }) } : null,
-      text: Object.fromEntries(["title", "intro", "from", "documents", "approve", "by", "question", "message", "send", "note", "asked"].map((k) => [k, L(`approve.${k}`)]).concat([["client", L("client")], ["period", L("period")], ["hours", L("hours")], ["amount", L("amount")]])),
-      ...extra,
-    });
-    if (!action) return view();
-    if (action === "approve") {
-      if (!doc.approved) {
-        by = String(by ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
-        const at = new Date(now()).toISOString();
-        const receipt = signProof({ kind: "approval", account: p.acct.slice(0, 16), document: p.id, client: p.client, docs: p.docs, files: p.files, by, t: at });
-        const token = await stamp(createHash("sha256").update(receipt).digest());
-        await store.put(`approval#${p.acct}#${p.id}`, { receipt, timestamp: token ? Buffer.from(token).toString("base64") : null });
-        doc.approved = { at, ...(by ? { by } : {}), receipt };
-        await saveAccount(a);
-        await mail(a.email, `${p.client} approved ${what}`, [`${p.client} approved ${what} (${when})${by ? `, as ${by}` : ""}, on ${at.slice(0, 16).replace("T", " ")} UTC.`, "",
-          "Workstub signed the approval with the hashes of the files you sent and had it timestamped independently. It is listed with your documents in the app.", "", "Workstub · workstub.dev"].join("\n"));
-      }
-      return view();
-    }
-    if (action === "question") {
-      message = String(message ?? "").trim();
-      if (!message || message.length > 2000) throw bad("Write a question of at most 2000 characters.");
-      const replyTo = a.config?.clients?.[p.client]?.email;
-      await mail(a.email, `Question from ${p.client} about ${what}`, [`${p.client} asked about ${what} (${when}):`, "", message, "",
-        replyTo ? `Reply to this email to answer them at ${replyTo}.` : `${p.client} has no email address in your settings any more; answer them directly.`, "", "Workstub · workstub.dev"].join("\n"), [], replyTo ? { replyTo } : {});
-      return view({ asked: true });
-    }
-    throw bad("action is approve or question.");
   }
 
   async function status(email) {
@@ -599,5 +520,5 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { records };
   }
 
-  return { saveConfig, getConfig, resetKey, saveSession, saveChat, chats, deleteChat, deleteChats, approval, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, chats, deleteChat, deleteChats, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
 }

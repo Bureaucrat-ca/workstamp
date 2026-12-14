@@ -22,13 +22,10 @@
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (charged from day one; no trial)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
-//   POST /api/deliver         Bearer plan (live), {attachments:[{name, data}], to?}   Workstub's own words
-//                             emails a delivery (timesheet, report, invoice) to the account's own address,
-//                             or to the client's address with the account copied and as the reply-to
+//   POST /api/deliver         Bearer plan (live), {attachments:[{name, data}]}   Workstub's own words
+//                             emails a delivery (timesheet, report, invoice) to the account's own
+//                             address, never anyone else's
 //   GET  /api/keys                                -> {ed25519}
-//   POST /api/approval        {token, action?: "approve"|"question", by?, message?}   the client's
-//                             link to approve documents (site/approve.html): what was sent and
-//                             whether it is approved; approve it, or email the contractor a question
 //   The account's records (server/records.mjs), free and Professional alike, Bearer session or plan:
 //   POST /api/sync/config     {config, device, keyfp}        settings shared by your computers
 //   GET  /api/sync/config                                    -> {config, keyfp, oldKeys, documents, deletedChats}
@@ -48,11 +45,9 @@
 //                             making documents needs Professional (402 otherwise).
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
-// deletes what only Professional makes (documents' list, approvals, deliveries) 90 days after a
-// plan ends. The records, entries and settings stay while the account exists.
+// deletes what only Professional makes (documents' list, deliveries) 90 days after a plan ends. The records, entries and settings stay while the account exists.
 import { createHash, createPublicKey, randomBytes, randomInt, sign as edSign, timingSafeEqual } from "node:crypto";
 import { rawPublicKey, readToken, signToken } from "../lib/tokens.mjs";
-import { t } from "../lib/i18n.mjs";
 import { records } from "./records.mjs";
 import { timestamp } from "../site/tsa.js";
 import { seal } from "../site/seal.js";
@@ -70,7 +65,7 @@ const LIVE = ["active", "trialing", "past_due"];
 // Professional is the plan sold; solo and team are kept for anyone who subscribed before it.
 const PLANS = ["pro", "solo", "team"];
 const MAX_LINK = 200_000; // bytes of ciphertext
-const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: Professional's documents, approvals and deliveries go 90 days after it ends
+const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: Professional's documents and deliveries go 90 days after it ends
 
 export class HttpError extends Error {
   // extra: more fields for the answer, like { signIn: true } (the site asks to sign in again).
@@ -283,14 +278,15 @@ export function api(deps) {
   }
 
 
-  // A delivery goes to the paying account's own address, or to one client address with the account
-  // copied and set as the reply-to, so the contractor sees everything sent in their name. It needs
-  // a live plan and documents (.pdf, .xlsx, .csv, .md: nothing a mail client renders as a page),
-  // and is limited per day. The words are Workstub's own, not the caller's: no use for phishing.
-  // subject and text are accepted and ignored (older helpers send them). Nothing is kept.
+  // A delivery goes to the paying account's own address only: Workstub never writes to anyone
+  // else for you. It needs a live plan and documents (.pdf, .xlsx, .csv, .md: nothing a mail
+  // client renders as a page), and is limited per day. The words are Workstub's own, not the
+  // caller's: no use for phishing. subject and text are accepted and ignored (older helpers send
+  // them). Nothing is kept.
   async function deliverMail(headers, { attachments = [], to }) {
     const p = await bearer(headers, "plan");
     if (!(await subscriptionOf(p.email))) throw new HttpError(402, "This needs Workstub Professional.");
+    if (to !== undefined && String(to).trim().toLowerCase() !== p.email) throw bad("Workstub emails documents to you only. Forward them to your client.");
     if (!Array.isArray(attachments) || !attachments.length || attachments.length > 6) throw bad("Attach 1 to 6 documents.");
     let size = 0;
     for (const a of attachments) {
@@ -300,37 +296,13 @@ export function api(deps) {
     }
     if (size > 4_000_000) throw new HttpError(413, "This delivery is too large to email.");
     const names = attachments.map((a) => a.name).join(", ");
-    const letter = (who) => `${who} sent these documents with Workstub:\n\n${attachments.map((a) => `- ${a.name}`).join("\n")}\n\nThey are attached. Questions about them go to ${p.email}.\n\nWorkstub · workstub.dev`;
-    if (to !== undefined) {
-      to = String(to).trim().toLowerCase();
-      if (!EMAIL.test(to)) throw bad("The client's email address isn't valid.");
-      if (to !== p.email) {
-        await limit(`deliver#${sha(p.email)}`, 30, DAY);
-        await limit(`deliver-to#${sha(p.email)}#${sha(to)}`, 6, DAY);
-        await mail(to, `Documents from ${p.email}`, letter(p.email), attachments, { cc: p.email, replyTo: p.email });
-        return { sent: true, to, cc: p.email };
-      }
-    }
     await limit(`deliver#${sha(p.email)}`, 30, DAY);
-    await mail(p.email, `Workstub: ${names}`.slice(0, 200), letter("You"), attachments);
+    await mail(p.email, `Workstub: ${names}`.slice(0, 200), `You sent these documents with Workstub:\n\n${attachments.map((a) => `- ${a.name}`).join("\n")}\n\nThey are attached.\n\nWorkstub · workstub.dev`, attachments);
     return { sent: true, to: p.email };
   }
 
   const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
 
-  // A client's link to approve documents. Anyone holding it may use it (it went to the client's
-  // address); each link is limited, questions more so. Refusals are in the client's language.
-  async function approval({ token, action, by, message }) {
-    const p = read(token, "approve");
-    if (!p) {
-      const old = readAt(token, "approve", 0); // signed by us, but past its time
-      let hint; try { hint = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url")).locale; } catch {}
-      throw bad(old ? t(old.locale, "approve.expired", { from: old.from || t(old.locale, "yourContractor") }) : t(hint || "en-CA", "approve.invalid"));
-    }
-    await limit(`approval#${sha(token)}`, 30, 3600e3);
-    if (action === "question") await limit(`approval-q#${sha(token)}`, 5, DAY);
-    return rec.approval(p, { action, by, message });
-  }
   // Any signed-in account, free or Professional: a session (site or device) or plan token.
   // Returns the token's payload.
   const member = async (headers) => {
@@ -485,8 +457,8 @@ export function api(deps) {
 
   // The API (lib/api.mjs) on the account's book, for every account, in the account's time zone.
   // Making documents needs Professional. They carry the proof (Workstub's signature and an
-  // independent timestamp), and can be emailed (send: to the account, or the client's copy), at
-  // most 50 a day per account.
+  // independent timestamp), and can be emailed to the account's owner (send: "me"), at most 50 a
+  // day per account.
   async function v1(method, path, query, headers, body) {
     return onBook(await apiUser(headers), method, path, query, body);
   }
@@ -540,7 +512,6 @@ export function api(deps) {
     if (method === "GET" && path === "/api/connections") return connections(headers);
     const conn = /^\/api\/connections\/([\w-]{16,64})$/.exec(path);
     if (method === "DELETE" && conn) return dropConnection(headers, conn[1]);
-    if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body, ip);
     if (method === "POST" && path === "/api/login/oauth") return oauthLogin(headers);

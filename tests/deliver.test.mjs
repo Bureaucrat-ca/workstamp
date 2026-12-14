@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duePeriods, entries, entryKey, localDate, periodEnd, periodStart, totals } from "../lib/deliver.mjs";
+import { entries, entryKey, localDate, periodEnd, periodStart, totals } from "../lib/deliver.mjs";
 
 const at = (s) => new Date(s); // local time, as the computer sees it
 
@@ -11,14 +11,6 @@ test("weeks start Monday, months on the 1st, two-week periods follow the anchor 
   const anchor = at("2026-12-01T09:00"); // a Tuesday; its week starts Nov 30
   assert.equal(localDate(periodStart("2weeks", at("2026-12-10"), anchor)), "2026-11-30");
   assert.equal(localDate(periodStart("2weeks", at("2026-12-15"), anchor)), "2026-12-14");
-});
-
-test("due periods are whole, back to back, and only once they've ended", () => {
-  const next = periodStart("week", at("2026-12-01"));
-  const due = duePeriods("week", next.toISOString(), at("2026-12-23T08:00"));
-  assert.deepEqual(due.map((p) => [localDate(p.from), localDate(p.until)]), [["2026-11-30", "2026-12-07"], ["2026-12-07", "2026-12-14"], ["2026-12-14", "2026-12-21"]]);
-  for (let i = 1; i < due.length; i++) assert.equal(due[i].from, due[i - 1].until);
-  assert.deepEqual(duePeriods("off", next.toISOString(), at("2027-06-01")), []);
 });
 
 test("a session crossing a period's end is split between periods, never counted twice", () => {
@@ -45,4 +37,21 @@ test("billable hours default to recorded time and can be changed per entry", () 
   assert.equal(adj.billable, 0.5);
   assert.equal(adj.adjusted, true);
   assert.deepEqual(totals([adj], 100), { recorded: 3600e3, billable: 0.5, amount: 50 });
+});
+
+test("deliveries: on the billing day less the days before it, each from where the last one stopped", async () => {
+  const { deliveries } = await import("../lib/deliver.mjs");
+  const start = periodStart("month", at("2026-11-15")).toISOString();
+  // Monthly, on the day after the cycle: the whole month.
+  const whole = deliveries("month", start, at("2027-01-01T08:00"), start, 0);
+  assert.deepEqual(whole.map((p) => [p.first, p.last, p.cycle.from, p.cycle.to]), [["2026-11-01", "2026-11-30", "2026-11-01", "2026-11-30"], ["2026-12-01", "2026-12-31", "2026-12-01", "2026-12-31"]]);
+  // Three days before: sent Nov 28 (work to Nov 27), then Dec 29 (Nov 28 to Dec 28): nothing between, nothing twice.
+  const early = deliveries("month", start, at("2026-12-29T08:00"), start, 3);
+  assert.deepEqual(early.map((p) => [p.first, p.last, p.cycle.to]), [["2026-11-01", "2026-11-27", "2026-11-30"], ["2026-11-28", "2026-12-28", "2026-12-31"]]);
+  assert.deepEqual(deliveries("month", start, at("2026-12-28T23:00"), start, 3).length, 1, "not before the day");
+  // Weekly, ten days before (more than a week): still one per week, back to back.
+  const wk = deliveries("week", periodStart("week", at("2026-12-01")).toISOString(), at("2026-12-23T08:00"), undefined, 10);
+  for (let i = 1; i < wk.length; i++) assert.equal(wk[i].from, wk[i - 1].until);
+  assert.ok(wk.length === 3 && wk.slice(1).every((p) => (Date.parse(p.until) - Date.parse(p.from)) / 864e5 > 6 && (Date.parse(p.until) - Date.parse(p.from)) / 864e5 < 8), JSON.stringify(wk));
+  assert.deepEqual(deliveries("off", start, at("2027-06-01"), start, 0), []);
 });
