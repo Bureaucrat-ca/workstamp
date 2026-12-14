@@ -198,6 +198,7 @@ what was recorded.
 | `from` | yes | `YYYY-MM-DD` |
 | `to` | yes | `YYYY-MM-DD` |
 | `client` | no | a client's name, or `none` for unassigned work |
+| `status` | no | `billable` (billable, more than 0 h, on no invoice yet), `invoiced` (on an invoice) or `not-billable` (not billable, or 0 h); anything else answers `400` |
 
 Returns `{ "entries": [...] }`, sorted by date and start. All entries in the range are returned;
 there is no paging. A range (here and for documents) is at most 400 days, between 2000 and 2100;
@@ -241,7 +242,8 @@ a longer one answers `400`.
       "description": "Call with Northwind",
       "billable": true,
       "edited": [],
-      "overlaps": []
+      "overlaps": [],
+      "invoice": null
     }
   ]
 }
@@ -258,6 +260,18 @@ a longer one answers `400`.
 | `edited` | which fields you changed |
 | `overlaps` | short ids of other recorded sessions that ran at the same time that day |
 | `imported` | `true` when rebuilt from an agent's transcript by `import` |
+| `invoice` | the invoice it is on, `{ "id", "number" }` (`id`: its document in `GET /v1/documents`), or `null` |
+
+### Invoiced work
+
+An entry is on an invoice when the invoice's document lists its key in `entries`; for invoices
+made before documents listed entries, when its date is in the invoice's `from`–`to` for that
+client. Only billable work of more than 0 h is ever on one. An invoice made again keeps its
+number, and the latest one counts.
+
+Invoiced work can't change: `PATCH` of its `hours`, `description`, `billable` or `client` (or the
+`client` of a session with any day on an invoice), and `DELETE` of an invoiced manual entry,
+answer `409` "This work is on invoice 2026-0004."
 
 ### POST /v1/entries
 
@@ -287,12 +301,14 @@ Recorded entries:
 
 Manual entries: any of `client`, `date`, `hours`, `description`, `billable`.
 
-Returns the entry. `404` if the entry or client doesn't exist.
+Returns the entry. `404` if the entry or client doesn't exist; `409` if it is
+[invoiced](#invoiced-work).
 
 ### Who an entry is for
 
-The first that has an answer: the session's own choice, its folder's rule (only rules you made),
-the answer of the computer that recorded it, else unassigned.
+A session on an invoice is its invoice's client. Otherwise, the first that has an answer: the
+session's own choice, its folder's rule (only rules you made), the answer of the computer that
+recorded it, else unassigned.
 
 ### GET /v1/computers
 
@@ -408,8 +424,10 @@ Makes or previews a timesheet (.xlsx), work report (PDF) and invoice (PDF) for a
 | `preview` | `true` or `"files"` | no | see below; free on every account |
 | `send` | `"me"` | no | also email them to you; not with `preview` |
 
-Only entries with `billable: true` and hours above 0 are invoiced. The timesheet and report list
-every entry in the range.
+Only entries with `billable: true` and hours above 0 go into the documents, so the three match
+line for line. Entries already on a different [invoice](#invoiced-work) are left out of all three
+(and the preview); making the same invoice again (same client and range, so the same number) keeps
+its own. `alreadyInvoiced` in the answer says how many entries were left out.
 
 #### Preview
 
@@ -428,18 +446,20 @@ every entry in the range.
   "subtotal": 250,
   "taxes": [{ "name": "HST", "rate": 13, "amount": 32.5 }],
   "total": 282.5,
+  "alreadyInvoiced": 0,
   "lines": [ { "key": "claude-code-abc-123|2026-12-08", "...": "entry fields" } ]
 }
 ```
 
-`preview: "files"` returns the same summary without `lines`, plus `files`: each document as a PDF
+`entries` lists the work that goes into the documents. `preview: "files"` returns the same summary without `lines`, plus `files`: each document as a PDF
 marked PREVIEW on every page, with no proof and no number. Not valid as an invoice. Not kept.
 
 `subtotal`, `taxes` amounts and `total` are `null` / empty when the client has no rate.
 
 #### Make (Professional)
 
-Returns the document record and the files, base64-encoded:
+Returns the document record, `alreadyInvoiced` (not kept with the record) and the files,
+base64-encoded:
 
 ```json
 {
@@ -465,6 +485,7 @@ Returns the document record and the files, base64-encoded:
     ],
     "sent": { "to": "lena@example.com", "at": "2026-12-31T22:04:11.512Z" }
   },
+  "alreadyInvoiced": 0,
   "files": [
     { "name": "timesheet-Northwind-2026-12-01.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "data": "UEsDBBQ…" },
     { "name": "report-Northwind-2026-12-01.pdf", "type": "application/pdf", "data": "JVBERi0…" },
@@ -481,7 +502,7 @@ Returns the document record and the files, base64-encoded:
   correct, the hours were justified, or that all work was recorded.
 - The invoice `.json` is for `workstub verify`. It isn't emailed.
 - `send: "me"` emails the three documents to the account's address in one short email (the total,
-  a few numbers about the work, and a link to change things in the app); `sent` is `{ "to", "at" }`.
+  a few numbers about the work, and a link to resend them from the app); `sent` is `{ "to", "at" }`.
   Workstub emails documents only to you: forward them to your client.
 
 #### Errors
@@ -492,7 +513,7 @@ Returns the document record and the files, base64-encoded:
 | `402` | the upgrade message (below) |
 | `404` | "no such client" |
 | `409` | "no work in this range for this client" |
-| `409` | "no billable work in this range for an invoice" |
+| `409` | "no billable work in this range for an invoice" (also when all of it is on another invoice) |
 | `409` | "add your business name first …" (invoice without `name` in settings) |
 | `429` | more than 50 sends today |
 

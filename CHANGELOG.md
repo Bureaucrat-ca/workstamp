@@ -25,9 +25,21 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - `describe` (the next sessions to describe, each with its chat in short), `describe --save` (one
   line per session on stdin) and the describe skill (`/workstub:describe`).
 - The app installs as an app on phones and computers (Add to Home Screen, Install app).
+- Work on an invoice shows "Invoiced · <number>" in the Work log, linking to its document, and
+  can't be edited there or through the API and MCP server (409 "This work is on invoice <number>.").
+- The Work log's Status filter: All, Billable (not yet invoiced), Invoiced, Not billable. Also
+  `status` on `GET /v1/entries` and `list_entries`; each entry has `invoice` (`{ id, number }` or
+  `null`).
 
 ### Changed
 
+- A new invoice, its timesheet and its report leave out work already on a different invoice;
+  making the same invoice again keeps its own. Create documents says "N sessions already
+  invoiced, left out"; the API and MCP answers have `alreadyInvoiced`. Scheduled delivery too.
+- A document's `entries` lists only the work on it (billable, more than 0 h).
+- Invoiced work stays its invoice's client: a folder rule or a computer's answer no longer moves it.
+- The delivery email and the Work log's resend line keep only Resend documents, without
+  suggesting edits.
 - Who the work is for is answered once per computer, at setup: one client, several, or not client
   work. With one, every session on that computer, imported ones too, is that client's, with no
   question. With several, each session asks. Folders no longer decide.
@@ -68,6 +80,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Fixed
 
+- Scheduled delivery numbers its invoice from the account's count, so it can't reuse the number
+  of an invoice made in the app before a computer synced.
 - `workstub <command> --help` shows the help instead of running the command.
 
 ## [0.6.6] - 2026-12-14

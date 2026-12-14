@@ -280,6 +280,7 @@ test("the email's link opens that client's dates in Work, with a way to resend t
   await p.goto(`${url}?client=Alderbrook&from=${d(1)}&to=${d(2)}#work`);
   await p.locator("#w-rows tr").first().waitFor();
   assert.deepEqual([await p.inputValue("#w-client"), await p.inputValue("#w-from"), await p.inputValue("#w-to")], ["Alderbrook", d(1), d(2)]);
+  assert.doesNotMatch(await p.textContent("#w-resend"), /changed something/i, "no explanation");
   p.once("dialog", (x) => x.accept());
   await p.locator("#w-resend").getByRole("button", { name: /^Resend documents/ }).click();
   await p.waitForSelector("#w-resend :text('Emailed to')");

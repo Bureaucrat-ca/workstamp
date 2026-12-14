@@ -27,7 +27,8 @@
 #w-add-box .fields{margin-top:4px}
 .tag{font-size:12px;color:var(--muted)}
 button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-#w-rows tr.hl td{background:var(--warn-bg)}
+a.chip{text-decoration:underline;text-underline-offset:2px}
+#w-rows tr.hl td,#d-rows tr.hl td{background:var(--warn-bg)}
 .notime{margin:-8px 0 0;font-size:14px}
 .notime:has(button[hidden]){display:none}
 @media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}
@@ -373,7 +374,7 @@ button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-
     <div><label for="w-from">From</label><input type="date" id="w-from" required></div>
     <div><label for="w-to">To</label><input type="date" id="w-to" required></div>
     <div><label for="w-client">Client</label><select id="w-client" data-clients="all"></select></div>
-    <div><label for="w-status">Status</label><select id="w-status"><option value="">All entries</option><option value="billable">Billed</option><option value="off">Not billed</option></select></div>
+    <div><label for="w-status">Status</label><select id="w-status"><option value="">All</option><option value="billable">Billable</option><option value="invoiced">Invoiced</option><option value="not-billable">Not billable</option></select></div>
   </form>
   <p class="small muted" id="w-sum" role="status"></p>
   <p class="err" id="w-err" role="alert"></p>
@@ -455,6 +456,7 @@ button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-
           </div>
         </form>
         <table class="rows-t"><thead><tr><th><span class="vh">Include</span></th><th>Date</th><th>Work</th><th class="n">Billed</th></tr></thead><tbody id="m-rows"></tbody></table>
+        <p class="small muted sec" id="m-left" hidden></p>
         <div class="sec" id="m-none" hidden><p class="muted" style="margin:0 0 10px">No work in these dates.</p><div class="acts"><a class="btn" href="#work" id="m-none-work">Work log</a></div></div>
       </div>
       <form class="box" id="m-make">

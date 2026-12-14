@@ -26,7 +26,8 @@
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
 import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
-import { due, listFor, makeDoc, summaryMail } from "../lib/paperwork.mjs";
+import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.mjs";
+import { leaveOutInvoiced } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
@@ -364,7 +365,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       for (const [k, e] of Object.entries(items)) if (k !== "expires" && ids.has(e?.session)) found.push(e);
     }
     const bySession = new Map();
-    for (const e of withClients(found, a.config?.assignments || {}, a.config?.computers || {})) {
+    for (const e of withClients(found, a.config?.assignments || {}, a.config?.computers || {}, a.documents || [])) {
       const seen = bySession.get(e.session);
       if (!seen || e.date < seen.date) bySession.set(e.session, { date: e.date, client: typeof e.client === "string" ? e.client : null });
     }
@@ -423,10 +424,12 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
 
   async function build(a, name, period, number) {
     const c = a.config.clients[name];
-    const me = a.config.profile;
+    // Invoice numbers are counted on the account (a.numbers), as the API counts them.
+    const me = { ...a.config.profile, ...(a.numbers || {}) };
     const { first, last } = daysOf(period);
     const all = await entriesFor(a.email, first, last);
-    const list = listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, name, period });
+    // Work on a different invoice is left out; this period's own invoice, made again, keeps its own.
+    const { list } = leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period));
     const files = [];
     let invoice = null;
     for (const doc of DOCS) {
@@ -467,7 +470,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
           const s = stats(list.map(rowOf));
           a.documents = [...(a.documents || []), {
             id: randomBytes(6).toString("hex"), made: at.toISOString(), client: name, from: period.first, to: period.last, currency: invoice?.currency || c.currency || a.config.profile.currency || "CAD",
-            entries: list.map((e) => e.key), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
+            entries: list.filter((e) => e.billable && e.hours > 0).map((e) => e.key), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
             number: invoice?.number || null, files: files.map(([n]) => n), sent: { ...sent, at: at.toISOString() }, scheduled: true,
           }].slice(-500);
           await saveAccount(a);

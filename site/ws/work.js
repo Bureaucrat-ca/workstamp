@@ -2,14 +2,14 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
 import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
 
 // The filters stay for the tab (back, refresh, another screen and back).
 const saved = (() => { try { return JSON.parse(session.get("ws-work")) || {}; } catch { return {}; } })();
-$("w-from").value = saved.from || monthStart; $("w-to").value = saved.to || monthEnd; $("w-status").value = saved.status || "";
+$("w-from").value = saved.from || monthStart; $("w-to").value = saved.to || monthEnd; $("w-status").value = saved.status === "off" ? "not-billable" : saved.status || "";
 $("a-date").value = iso(today);
 const remember = () => session.set("ws-work", JSON.stringify({ from: $("w-from").value, to: $("w-to").value, client: $("w-client").value, status: $("w-status").value }));
 $("w-filter").addEventListener("change", () => { remember(); loadWork(); });
@@ -42,7 +42,7 @@ export async function loadWork() {
     entries = new Map(list.map((e) => [e.key, e]));
     const ask = list.filter((e) => e.client === null);
     // Newest first: today's work at the top.
-    const all = list.filter((e) => e.client !== null && (!status || (status === "billable") === !!e.billable))
+    const all = list.filter((e) => e.client !== null && (!status || STATUS[status]?.(e)))
       .sort((x, y) => (y.date + (y.start || "")).localeCompare(x.date + (x.start || "")));
     // Entries of no time (0.00 h, left off documents) wait behind a toggle at the end.
     const none = all.filter(noTime), rest = showNoTime ? all : all.filter((e) => !noTime(e));
@@ -59,6 +59,10 @@ export async function loadWork() {
     summary(list, rest);
   } catch (e) { showErr($("w-err"), e); }
 }
+
+// The status filter: the API's (lib/api.mjs: GET /v1/entries status), from each entry's invoice.
+const onDocuments = (e) => e.billable && e.hours > 0;
+const STATUS = { billable: (e) => onDocuments(e) && !e.invoice, invoiced: (e) => !!e.invoice, "not-billable": (e) => !onDocuments(e) };
 
 let showNoTime = false;
 const noTime = (e) => Math.round((e.hours || 0) * 100) === 0;
@@ -149,6 +153,9 @@ function overlapChip(e) {
   return b;
 }
 
+// Work on an invoice: its number, to its document. Read-only (the API refuses changes).
+const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href: `#documents/${enc(e.invoice.id)}`, textContent: `Invoiced · ${e.invoice.number}` }) : null);
+
 // Where an entry's billed time came from, in a word.
 const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : "Recorded");
 
@@ -160,12 +167,13 @@ function workRow(e) {
     el("td", { className: "nw c-first c-date", textContent: day(e.date), title: e.date }),
     el("td", { className: "c-work c-wide" }, el("b", { className: "desc", textContent: e.description || "(no description)" }), el("small", { textContent: client }),
       el("div", { className: "tags" },
+        invoiceChip(e),
         overlapChip(e),
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
     el("td", { className: "n c-rec", textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
     el("td", { className: "c-src" }, el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) })),
-    el("td", { className: "c-act c-push" }, edit));
+    el("td", { className: "c-act c-push" }, e.invoice ? null : edit));
 }
 
 // --- Add work by hand ----------------------------------------------------------------------------
@@ -254,7 +262,7 @@ export function fromLink() {
   if (!client || !isDay.test(from || "") || !isDay.test(to || "") || !clients.some((c) => c.name === client)) return;
   setWork({ client, from, to });
   const status = el("span", { className: "status", role: "status" });
-  $("w-resend").replaceChildren(el("span", { className: "small", style: "flex:1 1 16em", textContent: `${client}, ${day(from)} to ${day(to)}: changed something? Resend the documents to ${me.email}.` }),
+  $("w-resend").replaceChildren(el("span", { className: "small", style: "flex:1 1 16em", textContent: `${client}, ${day(from)} to ${day(to)}` }),
     resendButton(client, from, to, (m) => { status.textContent = m; }, (e) => showErr($("w-err"), e)), status);
   $("w-resend-box").hidden = false;
 }

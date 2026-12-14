@@ -38,8 +38,9 @@ function tools(server, run) {
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     taxIds: z.array(z.object({ name: z.string(), number: z.string() })).max(5).nullable().optional(),
   }, (a) => run("PATCH", "/v1/settings", {}, a));
-  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\" (chosen for the session), \"auto\" (its folder's rule), \"computer\" (the answer of the computer that recorded it) or null. device: the computer that recorded it.", READ,
-    { from: date, to: date, client: z.string().optional().describe("Only this client, or \"none\" for unassigned work (ask the user who it is for)") },
+  tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\" (chosen for the session), \"auto\" (its folder's rule), \"computer\" (the answer of the computer that recorded it) or null. device: the computer that recorded it. invoice: the invoice it is on ({ id, number }) or null; invoiced work can't be changed.", READ,
+    { from: date, to: date, client: z.string().optional().describe("Only this client, or \"none\" for unassigned work (ask the user who it is for)"),
+      status: z.enum(["billable", "invoiced", "not-billable"]).optional().describe("billable: billable, more than 0 h and on no invoice yet; invoiced: on an invoice; not-billable: not billed or 0 h") },
     (a) => run("GET", "/v1/entries", a));
   tool("update_entry", "Change an entry's billed hours, description, billable flag or client. For recorded work, null goes back to what was recorded, and client applies to the whole session.", WRITE, {
     key: z.string(), hours: z.number().min(0).max(24).nullable().optional(), description: text(2000), billable: z.boolean().nullable().optional(),
@@ -89,17 +90,17 @@ function tools(server, run) {
   });
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
+    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Work already on a different invoice is left out of all three; alreadyInvoiced says how many entries. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
       ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),
       send: z.enum(["me"]).optional().describe("Also email them to the user's own address, with the total and a few numbers"),
     },
   }, async (a) => {
-    const { document, files } = await run("POST", "/v1/documents", {}, a);
+    const { document, alreadyInvoiced, files } = await run("POST", "/v1/documents", {}, a);
     return {
       content: [
-        { type: "text", text: JSON.stringify(document) },
+        { type: "text", text: JSON.stringify({ ...document, alreadyInvoiced }) },
         ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
       ],
     };

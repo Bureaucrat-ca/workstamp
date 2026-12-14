@@ -12,13 +12,15 @@ const cash = (n, cur) => (me.hide ? "••••" : n == null ? "—" : money(n
 // --- History ------------------------------------------------------------------------------------
 $("d-filter").addEventListener("change", showHistory);
 $("d-filter").addEventListener("submit", (e) => e.preventDefault());
-export async function showHistory() {
+// at: a document's id (#documents/<id>, from the Work log's Invoiced chip): shown, marked.
+export async function showHistory(at) {
   showErr($("d-err"));
+  if (typeof at === "string") { $("d-client").value = ""; $("d-sent").value = ""; }
   let documents;
   try { ({ documents } = await call("GET", "/v1/documents")); } catch (e) { return showErr($("d-err"), e); }
   const client = $("d-client").value, sent = $("d-sent").value;
   const list = documents.filter((d) => (!client || d.client === client) && (!sent || (sent === "none" ? !d.sent : sent === "scheduled" ? d.sent && d.scheduled : d.sent && !d.scheduled)));
-  $("d-rows").replaceChildren(...list.map((d) => el("tr", {},
+  $("d-rows").replaceChildren(...list.map((d) => el("tr", { dataset: { id: d.id }, className: d.id === at ? "hl" : "" },
     el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
     el("td", { className: "nw", textContent: d.number || "—", dataset: { label: "Invoice" } }),
     el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
@@ -27,6 +29,7 @@ export async function showHistory() {
     el("td", { className: "c-act c-push" }, resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e))))));
   $("d-rows").closest(".box").hidden = !list.length;
   $("d-none").hidden = list.length > 0;
+  $("d-rows").querySelector("tr.hl")?.scrollIntoView({ block: "center" });
   // None: the way to the first one, or to a client to make it for.
   const filtered = documents.length > 0;
   $("d-none-t").textContent = filtered ? "No documents match." : "No documents yet.";
@@ -40,6 +43,7 @@ export async function showHistory() {
 // --- Create -------------------------------------------------------------------------------------
 $("m-from").value = monthStart; $("m-to").value = monthEnd;
 const excluded = new Set();
+let boxes = new Map();
 $("m-range").addEventListener("change", () => { excluded.clear(); loadMake(); });
 $("m-range").addEventListener("submit", (e) => e.preventDefault());
 const range = () => ({ client: $("m-client").value, from: $("m-from").value, to: $("m-to").value, exclude: [...excluded] });
@@ -60,6 +64,7 @@ async function loadMake() {
   if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); paper(null); return; }
   try {
     const { entries } = await call("GET", `/v1/entries?from=${r.from}&to=${r.to}&client=${enc(r.client)}`);
+    boxes = new Map();
     $("m-rows").replaceChildren(...entries.map((e) => {
       // Only billable work of more than 0 h goes into a document (lib/paperwork.mjs: makeDoc):
       // the rest is shown, never counted as included.
@@ -67,6 +72,7 @@ async function loadMake() {
       const box = el("input", { type: "checkbox", checked: !none && !excluded.has(e.key), disabled: none });
       box.setAttribute("aria-label", none ? `${e.date}: ${e.description || "work"}, not on documents` : `Include ${e.date}: ${e.description || "work"}`);
       box.addEventListener("change", () => { box.checked ? excluded.delete(e.key) : excluded.add(e.key); preview(); });
+      if (!none) boxes.set(e.key, box);
       return el("tr", {}, el("td", { className: "c-first" }, box), el("td", { className: "nw c-date", textContent: day(e.date), title: e.date }),
         el("td", { className: "c-wide", textContent: e.description + (none ? (e.billable ? " (0 h, not on documents)" : " (not billed, not on documents)") : "") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
     }));
@@ -83,6 +89,11 @@ async function preview() {
 }
 function paper(p) {
   const row = (k, v) => el("tr", {}, el("td", { textContent: k }), el("td", { className: "n", textContent: v }));
+  // Work on another invoice is left out (lib/api.mjs: documents): unticked, and counted in one line.
+  const n = p?.alreadyInvoiced || 0;
+  $("m-left").textContent = n ? `${n} ${n === 1 ? "session" : "sessions"} already invoiced, left out` : "";
+  $("m-left").hidden = !n;
+  if (p) { const kept = new Set(p.lines.map((l) => l.key)); for (const [key, box] of boxes) if (!excluded.has(key) && !kept.has(key)) { box.checked = false; box.disabled = true; } }
   if (!p) { $("m-who").textContent = ""; $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
   $("m-who").replaceChildren(el("b", { textContent: me.name || me.email }), el("br"), `Bill to ${p.client}`, el("br"), `${span(p.from, p.to)} · ${p.currency}`);
   const billed = p.lines.filter((l) => l.billable && l.hours > 0);

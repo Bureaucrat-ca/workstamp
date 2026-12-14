@@ -32,7 +32,7 @@ function recordWork() {
 }
 
 const key = (e) => encodeURIComponent(e.key);
-const find = async (call, id, from = "2026-12-01", to = "2027-01-31") => (await call("GET", "/v1/entries", { from, to })).body.entries.find((e) => e.session.endsWith(id));
+const find = async (call, id, from = "2026-12-01", to = "2027-01-31") => (await call("GET", "/v1/entries", { from, to })).body.entries.find((e) => e.session?.endsWith(id));
 
 // Alpha is chosen for Alderbrook, with its folder: the other sessions in its folder follow it.
 async function chooseAlderbrook(call) {
@@ -186,13 +186,103 @@ for (const [where, open] of Object.entries(books)) {
       const again = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["invoice"] });
       assert.equal(again.body.document.number, inv.number, "the same range keeps its invoice number");
       const other = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-10", make: ["invoice"] });
-      assert.notEqual(other.body.document.number, inv.number);
-      assert.equal((await call("GET", "/v1/documents")).body.documents.length, 3);
+      assert.equal(other.status, 409, "its work is on the first invoice already");
+      assert.equal((await call("GET", "/v1/documents")).body.documents.length, 2);
 
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-20", to: "2026-12-07" })).status, 400);
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-11-01", to: "2026-11-30" })).status, 409);
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["poster"] })).status, 400);
       void extra;
+    });
+
+    test("invoiced work: marked on its entries, left out of other invoices, kept by the same invoice made again, and locked", async () => {
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      const first = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-08" });
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      assert.equal(first.body.alreadyInvoiced, 0);
+      const n1 = first.body.document.number;
+      const alpha = await find(call, "alpha"), beta = await find(call, "beta");
+      assert.deepEqual(alpha.invoice, { id: first.body.document.id, number: n1 });
+      assert.equal(beta.invoice, null);
+
+      // A new invoice for the week: alpha is on n1 already, so it and its timesheet and report leave it out.
+      const week = { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" };
+      const preview = await call("POST", "/v1/documents", {}, { ...week, preview: true });
+      assert.equal(preview.body.alreadyInvoiced, 1);
+      assert.equal(preview.body.hours, 1.5);
+      assert.deepEqual(preview.body.lines.map((l) => l.key), [beta.key]);
+      const second = await call("POST", "/v1/documents", {}, week);
+      assert.equal(second.status, 200, JSON.stringify(second.body));
+      assert.equal(second.body.alreadyInvoiced, 1);
+      assert.notEqual(second.body.document.number, n1);
+      assert.deepEqual(second.body.document.entries, [beta.key]);
+      assert.equal(second.body.document.alreadyInvoiced, undefined, "the count isn't stored");
+      const inv = JSON.parse(Buffer.from(second.body.files.find((f) => f.name.endsWith(".json")).data, "base64"));
+      assert.deepEqual(inv.lines.map((l) => l.date), ["2026-12-09"]);
+      assert.equal(inv.subtotal, 150);
+      // Made again (a corrected n1): it keeps its own work.
+      const again = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-08" });
+      assert.equal(again.body.document.number, n1);
+      assert.equal(again.body.alreadyInvoiced, 0);
+      assert.deepEqual(again.body.document.entries, [alpha.key]);
+      // Nothing left for a third invoice over the same days.
+      const none = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-08", to: "2026-12-09", make: ["invoice"] });
+      assert.equal(none.status, 409);
+
+      // Invoiced work is locked: one plain sentence, nothing changed.
+      for (const body of [{ hours: 2 }, { hours: null }, { description: "Other" }, { billable: false }, { client: false }, { client: null }]) {
+        const r = await call("PATCH", `/v1/entries/${key(alpha)}`, {}, body);
+        assert.equal(r.status, 409, JSON.stringify(body));
+        assert.equal(r.body.error, `This work is on invoice ${n1}.`);
+      }
+      assert.deepEqual(await find(call, "alpha"), { ...alpha, invoice: { id: again.body.document.id, number: n1 } }, "unchanged; the latest n1 is the one it is on");
+      const manual = (await call("POST", "/v1/entries", {}, { client: "Alderbrook", date: "2026-12-11", hours: 1, description: "Call" })).body;
+      const third = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-11", to: "2026-12-11", make: ["invoice"] });
+      assert.equal(third.status, 200, JSON.stringify(third.body));
+      for (const [m, body] of [["PATCH", { hours: 3 }], ["PATCH", { date: "2026-12-12" }], ["DELETE", {}]]) {
+        const r = await call(m, `/v1/entries/${manual.key}`, {}, body);
+        assert.equal(r.status, 409, m);
+        assert.equal(r.body.error, `This work is on invoice ${third.body.document.number}.`);
+      }
+      // Work on no invoice still changes.
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "delta"))}`, {}, { hours: 1 })).status, 200);
+    });
+
+    test("invoiced work keeps its invoice's client: a computer's answer or a folder rule doesn't move it", async () => {
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      await call("PUT", "/v1/clients/Northwind", {}, { rate: 100 });
+      const device = (await find(call, "gamma")).device;
+      assert.equal((await call("PUT", `/v1/computers/${device}`, {}, { client: "Alderbrook" })).status, 200);
+      assert.deepEqual([(await find(call, "beta")).clientHow, (await find(call, "gamma")).clientHow], ["auto", "computer"]);
+      const inv = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-09", to: "2026-12-09", make: ["invoice"] });
+      assert.equal(inv.status, 200, JSON.stringify(inv.body));
+      assert.equal(inv.body.document.entries.length, 2);
+      // The folder's rule (made through delta, on no invoice) and the computer's answer both go to Northwind.
+      assert.equal((await call("PATCH", `/v1/entries/${key(await find(call, "delta"))}`, {}, { client: "Northwind", folder: true })).status, 200);
+      assert.equal((await call("PUT", `/v1/computers/${device}`, {}, { client: "Northwind" })).status, 200);
+      for (const id of ["beta", "gamma"]) assert.deepEqual(((e) => [e.client, e.invoice?.number])(await find(call, id)), ["Alderbrook", inv.body.document.number], id);
+      assert.equal((await find(call, "delta")).client, "Northwind", "work on no invoice follows the rule");
+      assert.equal((await call("POST", "/v1/documents", {}, { client: "Northwind", from: "2026-12-09", to: "2026-12-09", preview: true })).body.hours, 0);
+      const again = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-09", to: "2026-12-09", make: ["invoice"] });
+      assert.deepEqual([again.body.document.number, again.body.document.entries.length], [inv.body.document.number, 2], "made again, it still holds both");
+    });
+
+    test("entries by status: billable (not yet invoiced), invoiced, not billable", async () => {
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-08" })).status, 200);
+      await call("PATCH", `/v1/entries/${key(await find(call, "delta"))}`, {}, { billable: false });
+      const ids = async (status) => (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2027-01-31", client: "Alderbrook", status })).body.entries.map((e) => e.session?.split("-").pop());
+      assert.deepEqual(await ids("invoiced"), ["alpha"]);
+      assert.deepEqual(await ids("billable"), ["beta"]);
+      assert.deepEqual(await ids("not-billable"), ["delta"]);
+      assert.deepEqual(await ids(undefined), ["alpha", "beta", "delta"]);
+      assert.equal((await call("GET", "/v1/entries", { from: "2026-12-01", to: "2027-01-31", status: "paid" })).status, 400);
     });
 
     test("who it is for: the session's choice, else its folder's rule, else its computer's answer, else unassigned", async () => {
@@ -202,7 +292,7 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(await who("delta"), ["Alderbrook", "auto"]);
       assert.deepEqual(await who("gamma"), [null, null], "no rule, no answer: unassigned");
       const none = (await call("GET", "/v1/entries", { from: "2026-12-01", to: "2027-01-31", client: "none" })).body.entries;
-      assert.deepEqual(none.map((e) => e.session.split("-").pop()), ["gamma"]);
+      assert.deepEqual(none.map((e) => e.session?.split("-").pop()), ["gamma"]);
 
       // A choice for one session makes no rule: the rest of the folder keeps its rule.
       await call("PUT", "/v1/clients/Northwind", {}, {});

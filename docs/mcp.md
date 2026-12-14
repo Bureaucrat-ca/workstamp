@@ -207,10 +207,13 @@ Work entries in a date range, with your changes applied.
 | `from` | string | yes | `YYYY-MM-DD` |
 | `to` | string | yes | `YYYY-MM-DD` |
 | `client` | string | no | a client's name, or `none` for unassigned work |
+| `status` | string | no | `billable` (on no invoice yet), `invoiced` or `not-billable` |
 
 Returns `{ "entries": [...] }`. Each entry has a `key` for `update_entry` and `delete_entry`, and
 `client`: a name, `false` (not client work) or `null` (unassigned), with `clientHow`: `"you"`,
-`"auto"` (its folder's rule), `"computer"` (its computer's answer) or `null`. Entry fields are in [api.md](api.md#entries).
+`"auto"` (its folder's rule), `"computer"` (its computer's answer) or `null`; `invoice`: the
+invoice it is on (`{ "id", "number" }`) or `null`. Invoiced work can't be changed: `update_entry`
+and `delete_entry` fail with "This work is on invoice <number>." Entry fields are in [api.md](api.md#entries).
 
 ### set_computer
 
@@ -356,7 +359,8 @@ every page, carry no proof and no number, and are not valid documents.
 ### make_documents
 
 Makes the timesheet (.xlsx), work report (PDF) and invoice (PDF) with Workstub's proof. Invoices
-get the next number. Needs Workstub Professional.
+get the next number. Work already on a different invoice is left out of all three; the same
+invoice made again keeps its own. Needs Workstub Professional.
 
 | Input | Type | Required | Constraints |
 |---|---|---|---|
@@ -370,7 +374,8 @@ get the next number. Needs Workstub Professional.
 `send: "me"` emails the three documents to the account's address in one short email. Workstub
 never emails clients: the user forwards the documents.
 
-Returns the `document` record as text (see `GET /v1/documents`), then one resource per file at
+Returns the `document` record as text (see `GET /v1/documents`), with `alreadyInvoiced` (how
+many entries were left out), then one resource per file at
 `workstub://documents/<id>/<name>`: the `.xlsx`, the PDFs, and the invoice's `.json` (used by
 `workstub verify`).
 
