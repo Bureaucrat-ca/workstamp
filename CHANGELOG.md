@@ -18,6 +18,26 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 ### Fixed
 
 - Recorder: hook payloads spread over several lines work with macOS's awk.
+- Sign-in works behind VPNs and proxies that inspect TLS (the helper trusts the system's
+  certificate store and `HTTPS_PROXY`), and a failed request says why.
+
+### Security
+
+- The helper never reads `bunfig.toml` or `.env` from the folder it runs in, and always starts in
+  `~/.workstub`; Bun is pinned.
+- The helper's download is checked against checksums that ship with the plugin, not the
+  release's own; releases are reproducible and fail unless they match. Downloads are https-only.
+- Client names are never put in the agent's instructions; names with quotes, line breaks or
+  control characters are refused and dropped.
+- Windows sign-in opens the browser without `cmd.exe`.
+- `~/.workstub` is readable only by you (0700), keys and sign-in 0600.
+- The recovery code is shown only in a terminal; run by the agent, it is saved to a private file.
+- `import` from the release binary finds the plugin's hooks.
+- The status line strips terminal escapes from the account's figures.
+- The recorder strips more secrets (quoted `>`, unclosed heredocs, `/` in URL passwords and AWS
+  keys, GitLab, Hugging Face and Slack app tokens).
+- The summary skill passes the text on stdin, never through a shell.
+- `logout` ends the session on the account too.
 
 ## [0.6.0] - 2026-12-13
 
