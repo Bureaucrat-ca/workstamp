@@ -172,6 +172,26 @@ for (const recorder of list) {
     assert.match(readFileSync(log, "utf8"), /workstub|account|fetch|connect/i);
   });
 
+  // While a session runs, its stops sync at most once a minute: the last sync's start is sync.log's
+  // time, which the hook sets when it starts one.
+  test(`${recorder.name}: a stop within a minute of the last sync starts none; one after a minute does`, () => {
+    const home = freshHome();
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", plan: "x" }));
+    const log = join(home, "sync.log");
+    writeFileSync(log, "");
+    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const stopAfter = (seconds) => {
+      const was = new Date(Date.now() - seconds * 1000);
+      utimesSync(log, was, was);
+      const r = recorder.run("codex", JSON.stringify({ session_id: "often", hook_event_name: "Stop" }), env);
+      assert.equal(r.status, 0, r.stderr);
+      return statSync(log).mtimeMs - was.getTime() > 5000; // the hook stamped it: a sync started
+    };
+    assert.equal(stopAfter(40), false, "40 s after: no sync");
+    assert.equal(stopAfter(75), true, "75 s after: a sync");
+  });
+
   // The agent's folder is a repository someone else may have written: the helper must never
   // start there, where a bunfig.toml or .env could change what it runs or where it connects.
   test(`${recorder.name}: background sync starts in the Workstub folder, not the agent's`, async () => {

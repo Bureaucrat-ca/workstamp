@@ -12,6 +12,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   lines add up to the day everywhere (documents, earnings, the status line, the Work log, MCP and
   the API). Hours you set and invoiced work never change.
 
+- Background sync runs at most once a minute while a session runs (was every 15 minutes), so the
+  account and the status line keep up. It still sends only sessions whose records changed.
+
 ### Fixed
 
 - After a plugin update, the status line no longer shows the old version's cached line: the next

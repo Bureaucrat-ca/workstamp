@@ -11,7 +11,7 @@ Only what can't run anywhere else:
 | Helper command | Why it is local |
 | --- | --- |
 | `login` / `logout` | signs this computer in to the account (browser), so it can sync |
-| `sync` | sends the recorded sessions (run in the background by the recorder) |
+| `sync` | sends the recorded sessions that changed (run in the background by the recorder: at a session start and end, and at a stop at most once a minute) |
 | `import` | reads the agents' transcripts, which only exist on this computer |
 | `statusline [--install\|--uninstall] [--codex]` | prints a cached line; edits `~/.claude/settings.json` or `~/.codex/config.toml` |
 | `statusline --mcp` | Codex's status line: a local MCP server Codex starts (it takes no remote one for this) |
