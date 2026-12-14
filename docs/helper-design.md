@@ -20,6 +20,7 @@ Only what can't run anywhere else:
 | `assign <session> <client>`, `--computer`, `--folder` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the describe skill saves it with the record; it syncs with the entries |
 | `describe [--save\|--check]` | the chats it describes are here; the recorder reads the flag file it keeps |
+| `task "<line>" [--update]` | the line goes into the current session's record, through the recorder |
 | `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computer that recorded them holds |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
 | `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
@@ -76,6 +77,40 @@ nothing new leaves the computer but that line, which syncs like any summary (`su
   agent if it can, and removes the file. Asking who a session is for, or setup, comes first. A Stop
   hook was not used: its only way to reach the agent is to block the stop, which makes the agent
   carry on in front of the user, and a session can go on after any stop.
+
+## Tasks
+
+Decided 2026-12-14 by the owner: "A session can contain multiple tasks. Tasks and sessions have to
+be described as they're being done." The agent names each task it starts for the user, in one
+line for the client, and the line is its entries' description from then on.
+
+- The recorder's context at every SessionStart (a compaction too) and at a session's first prompt
+  when no start was recorded ends with one line (record.awk `task`, record.ps1 `TaskLine`): "On
+  each new task for the user, first run: <helper> task "<what, for the client>" (scope changed:
+  task --update "<line>")." About 35 tokens of words plus the helper's path (25 to 40 tokens),
+  and 13 of the hook's own framing when nothing else is said (measured with Claude Code 2.1.346).
+- `task` (lib/task.mjs) checks the line with the describe rules (one line, at most 100
+  characters, no paths, links, ids, keys), finds the session and runs the recorder (record.sh,
+  record.ps1 on Windows) with a `WorkstubTask` payload, so the line is chained, locked and
+  stripped of secrets like every event: `{"ev":"task","task":...,"update":true?}`. The session:
+  the agent's own id in the command's environment (Claude Code `CLAUDE_CODE_SESSION_ID`, Codex
+  `CODEX_THREAD_ID`, both equal to the hooks' session ids in real runs) when this computer has
+  its record, else the latest open session (no SessionEnd) in the folder the command runs in or
+  above it. It prints nothing when it worked.
+- Time (lib/deliver.mjs `taskStretches`): a task runs from the prompt of the turn it was named in
+  (when no task came since that prompt), else from its own event, to the next task or the end;
+  midnight still splits. A lead-in with no prompt or tool call (the start) is the first task's;
+  other work before the first task is an unnamed stretch. A gap counts in the stretch of the
+  event that starts it, so the stretches add up to the session, and a task event counts as a
+  tool call for timing: recording one never changes the hours. A new task ends the last one, so
+  a session's tasks never overlap.
+- Keys: `<session>|<date>` for work no task names (every record from before, unchanged, so edits,
+  choices and invoices keep pointing at them), `<session>|<date>|<n>` for the n-th task. A task's
+  entry carries its latest line as its summary; nothing else new leaves the computer. Who a task
+  is for is its session's (assignments stay per session). Edits, billable and the invoiced lock
+  are per entry, so per task.
+- The describe skill only describes the unnamed stretch, from the chat said before the first task.
+- The status line reads the session's last task line from its record and puts it after the client.
 
 ## Record keys: one per computer
 

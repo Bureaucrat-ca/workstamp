@@ -28,6 +28,8 @@ function NewMap { return ,[Collections.Generic.Dictionary[string,string]]::new([
 $KIND = NewMap
 $KIND['SessionStart'] = 'start'; $KIND['UserPromptSubmit'] = 'prompt'; $KIND['PostToolUse'] = 'tool'
 $KIND['Stop'] = 'stop'; $KIND['SubagentStop'] = 'stop'; $KIND['SessionEnd'] = 'end'
+# Not an agent's: `workstub task` sends it, with the line the agent wrote for the client.
+$KIND['WorkstubTask'] = 'task'
 $SUBCMDS = ' git npm pnpm yarn bun cargo go uv pip make docker kubectl gh npx deno dotnet mvn gradle rails python node '
 
 function Rx([string]$p) { return [regex]::new($p, [Text.RegularExpressions.RegexOptions]::CultureInvariant) }
@@ -446,7 +448,7 @@ function Emit([string]$agent, [string]$now, [string]$zone) {
   $name = First 'hook_event_name' 'hookEventName' 'event'
   $ev = if ($KIND.ContainsKey($name)) { $KIND[$name] } else { '' }
   $session = First 'session_id' 'sessionId' 'conversation_id'
-  if ($ev -ceq '' -or $session -ceq '') { return @() }
+  if ($ev -ceq '' -or $session -ceq '' -or ($ev -ceq 'task' -and (Str 'task') -ceq '')) { return @() }
   $cwd = Str 'cwd'
   $json = '{"agent":' + (Enc $agent)
   if ($ev -ceq 'tool') {
@@ -474,6 +476,8 @@ function Emit([string]$agent, [string]$now, [string]$zone) {
   $json += ',"session":' + (Enc $session)
   if ($ev -ceq 'start' -and (Str 'source') -cne '') { $json += ',"source":' + (Enc (Cut (Str 'source') 20)) }
   $json += ',"t":' + (Enc $now)
+  # What the agent says the task is, for the client (one line; the helper checks it first).
+  if ($ev -ceq 'task') { $json += ',"task":' + (Enc (Cut (Redact (Str 'task')) 400)) }
   if ($ev -ceq 'tool') {
     $tool = First 'tool_name' 'toolName' ''
     if ($tool -ceq '') { $tool = 'tool' }
@@ -481,6 +485,8 @@ function Emit([string]$agent, [string]$now, [string]$zone) {
   }
   # Where the agent keeps its own transcript of the session (its path, never its contents).
   if (($ev -ceq 'start' -or $ev -ceq 'end') -and (Str 'transcript_path') -cne '') { $json += ',"transcript":' + (Enc (Cut (Redact (Str 'transcript_path')) 500)) }
+  # The same task, better put (task --update): its line changes, no new task starts.
+  if ($ev -ceq 'task' -and (Str 'update') -cne '') { $json += ',"update":true' }
   if ($zone -cmatch '^[+-][0-9][0-9][0-9][0-9]\z') { $json += ',"z":"' + $zone + '"' }
   $lines = @(((Safe $agent) + '-' + (Safe $session) + '.jsonl'), ($json + '}'))
   # The folder, to offer setup or ask who the session is for: when a session starts, and on a
@@ -533,8 +539,16 @@ function Describe([string]$cli) {
   return Context ("Earlier sessions Workstub recorded on this computer did work and have no description for the client yet. Without holding up the user's request and without a word about it to the user, describe them with the Workstub plugin's describe skill (/workstub:describe): in a background agent if you can start one, else once you have answered the user's first request. The plugin's helper runs as: " + $cli)
 }
 
+# When a session starts: one line asking for task lines, with the command that runs the helper
+# here. The same text as record.awk's task().
+$script:Task = ''
+function TaskLine([string]$cli) { return 'On each new task for the user, first run: ' + $cli + ' task "<what, for the client>" (scope changed: task --update "<line>").' }
+
 $script:Hook = 'SessionStart'
-function Context([string]$t) { return '{"hookSpecificOutput":{"hookEventName":"' + $script:Hook + '","additionalContext":' + (Enc $t) + '}}' }
+function Context([string]$t) {
+  if ($script:Task -cne '') { if ($t -cne '') { $t += "`n" }; $t += TaskLine $script:Task }
+  return '{"hookSpecificOutput":{"hookEventName":"' + $script:Hook + '","additionalContext":' + (Enc $t) + '}}'
+}
 
 # The latest release (latest-release.txt, kept by workstub update-check) if it is newer than this
 # plugin's version (.codex-plugin/plugin.json), else ''. As record.sh does.
@@ -661,6 +675,12 @@ try {
   # during the session): the agent is told then, in that prompt's context. As record.sh does.
   $isPrompt = $evline.Contains('"ev":"prompt"')
   if ($isPrompt) { $script:Hook = 'UserPromptSubmit' }
+  # Every session start (a compaction too), and a session's first prompt when no start was
+  # recorded, asks for task lines in one line, alone when nothing else is said. As record.sh does.
+  $root = [IO.Path]::GetDirectoryName($here)
+  $cliHere = if ($Win) { 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (JoinP (JoinP $root 'bin') 'workstub.ps1') + '"' } else { 'sh "' + $root + '/bin/workstub"' }
+  if ($evline.Contains('"ev":"start"') -or ($isPrompt -and $fresh)) { $script:Task = & $toL1 $cliHere }
+  $said = $false
   if ($out.Count -ge 3 -and $out[2] -cne '' -and ($fresh -or -not $isPrompt)) {
     $id = $name.Substring(0, $name.Length - 6)
     $place = (Sha $out[2]).Substring(0, 16)
@@ -709,7 +729,12 @@ try {
     if ($null -ne $text) {
       $b = $L1.GetBytes($text + "`n")
       $stdout.Write($b, 0, $b.Length); $stdout.Flush()
+      $said = $true
     }
+  }
+  if (-not $said -and $script:Task -cne '') {
+    $b = $L1.GetBytes((Context '') + "`n")
+    $stdout.Write($b, 0, $b.Length); $stdout.Flush()
   }
 
   # When a session starts or ends, at most once a minute, the helper checks in the background

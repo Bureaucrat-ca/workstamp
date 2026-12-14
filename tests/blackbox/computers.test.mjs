@@ -12,7 +12,9 @@ before(async () => { server = await startServer(); });
 after(() => server.stop());
 
 const ok = (r) => { assert.equal(r.code, 0, r.out); return r.out; };
-const start = (u, id, cwd) => { const out = u.hook("claude-code", { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" }).stdout; return out ? JSON.parse(out).hookSpecificOutput.additionalContext : null; };
+// What a session start says besides its last line, which always asks for task lines; null: nothing.
+const TASK_LINE = /\n?On each new task for the user, first run: .* task "<what, for the client>" \(scope changed: task --update "<line>"\)\.$/;
+const start = (u, id, cwd) => { const out = u.hook("claude-code", { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" }).stdout; const t = JSON.parse(out).hookSpecificOutput.additionalContext; assert.match(t, TASK_LINE); return t.replace(TASK_LINE, "") || null; };
 const entries = async (u) => (await accountApi(server, u)("GET", `/v1/entries?from=2026-01-01&to=${server.now().toISOString().slice(0, 10)}`)).body.entries;
 const byId = async (u) => Object.fromEntries((await entries(u)).map((e) => [e.session.replace(/^claude-code-/, ""), [e.client, e.clientHow]]));
 

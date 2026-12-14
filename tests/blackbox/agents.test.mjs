@@ -61,6 +61,26 @@ test("Claude Code records a real session through the plugin", { skip: !real && "
   expectReadBack(u, "hello.txt");
 });
 
+// Task lines: the session-start note asks the agent to run `workstub task` as it starts each task
+// for the user. Asked for two different things, Claude Code names two tasks in the record.
+test("Claude Code names each task it starts with workstub task", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, (tc) => {
+  const u = user();
+  const cwd = u.work("tasks");
+  writeFileSync(join(u.env.WORKSTUB_HOME, "places.tsv"), "computer\tAcme\n");
+  const { CLAUDE_CONFIG_DIR, CLAUDE_CODE_SESSION_ID, ...env } = u.env;
+  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+  void CLAUDE_CONFIG_DIR; void CLAUDE_CODE_SESSION_ID;
+  const prompt = "Two separate tasks. First: create a file notes.txt containing the word draft. Second, a different task: create a file todo.txt listing three fruits, one per line.";
+  const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--allowedTools", "Bash,Write,Edit,Read", "--model", "haiku", "--", prompt], { cwd, env, encoding: "utf8", timeout: 240_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(cwd, "notes.txt")) && existsSync(join(cwd, "todo.txt")), r.stdout);
+  const record = spawnSync("sh", ["-c", 'cat "$0"/records/*/claude-code-*.jsonl', u.env.WORKSTUB_HOME], { encoding: "utf8" }).stdout.trim().split("\n").map((l) => JSON.parse(l));
+  const tasks = record.filter((e) => e.ev === "task" && !e.update).map((e) => e.task);
+  tc.diagnostic(`tasks: ${JSON.stringify(tasks)}`);
+  assert.ok(tasks.length >= 2, `${JSON.stringify(tasks)}\n---\n${r.stdout}`);
+  assert.ok(tasks.every((t) => t.length > 3 && t.length <= 100));
+});
+
 // The describe skill: Claude Code, asked as the import's last step would, reads an imported
 // session's chat in short and saves a client-facing line for it, never a count of tool calls.
 test("Claude Code describes an imported session with the describe skill", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, (tc) => {

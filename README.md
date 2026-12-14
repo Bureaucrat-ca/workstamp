@@ -163,8 +163,8 @@ CI) install the plugin in each and check a real session is recorded.
 | The session's folder | Anything that looks like a key, token or password |
 | Where the agent keeps its transcript (the path only) | |
 
-**Sent to your account** when signed in: settings, clients, and one entry per session and day
-(times, hours, summary, client, a hash of the folder, never the folder). Full records go
+**Sent to your account** when signed in: settings, clients, and one entry per session (or task) and day
+(times, hours, summary or task line, client, a hash of the folder, never the folder). Full records go
 encrypted with a key only you hold. Details: [Account and data](docs/account.md) and the
 [privacy policy](https://workstub.dev/privacy).
 

@@ -68,6 +68,10 @@ description one line each. `/workstub:report` covers everything else.
 Each session that did billable work says what it did, in one line for the client ("Fixed the
 deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
 
+- Tasks: as your agent starts each task you give it, it names it (`task "<line>"`; `--update`
+  when the task changes). A session can hold several; each is its own entry, with its own line,
+  hours and invoice line, and the status line shows the current one.
+- Work before a session's first task is described as below.
 - The describe skill writes it for the session you're in, when you ask.
 - After an import, your agent describes the imported sessions, from their chats on this computer.
 - A session that ends without one is described by your next session's agent, quietly.
@@ -78,10 +82,10 @@ deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
 ## Hours
 
 - Active time: the time between recorded events. Your own pauses over ten minutes are left out; time the agent spends working counts, up to two hours at a stretch.
-- Rounded to the quarter hour per session and day.
+- Rounded to the quarter hour per entry: a session, or each of its tasks, per day.
 - Sessions past midnight are split at midnight. Days follow your computer's time zone; work keeps
   the day it had where it was recorded.
-- Overlapping sessions are each billed as recorded and flagged, so you can adjust.
+- Overlapping sessions are flagged, and the same minutes are billed once per client: time shared with an earlier entry of that client is that entry's.
 - Recorded time is kept; your changes are stored beside it.
 
 ## What's recorded
@@ -130,7 +134,7 @@ Ask your agent to add or remove it.
 
 | Document | Format |
 | --- | --- |
-| Timesheet | Excel (`.xlsx`), one row per session and day: times, recorded and billed hours, amounts, totals |
+| Timesheet | Excel (`.xlsx`), one row per session (or task) and day: times, recorded and billed hours, amounts, totals |
 | Work report | PDF, a page of numbers and charts, then what was done each day, with hours |
 | Invoice | PDF, numbered in order, your business details, service period, up to five taxes, payment terms and instructions |
 
@@ -165,6 +169,7 @@ releases for your system and checked against the checksums that ship with the pl
 | `assign --computer [<client>\|several\|none]` | Who this computer's work is for (no answer: shows it) |
 | `assign --folder <client>` (`--none`, `--clear`, `--cwd DIR`) | A rule for a folder |
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
+| `task "<line>" [--update]` | Name the task this session starts now, for the client (`--update`: a better line for the current one) |
 | `describe [--imported] [--limit N] [--json]` | The next sessions without a description, each with its chat in short |
 | `describe --save` | Save descriptions from stdin, one line per session (`<id> <description>`); never over one already written |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
@@ -189,8 +194,8 @@ it shows its client and hours. Nothing decrypted is sent anywhere. Local session
 
 ## Sync and your record key
 
-- Each signed-in computer syncs settings, clients and one entry per session and day (times, hours,
-  summary, client, a hash of the folder). Folder names never leave the computer.
+- Each signed-in computer syncs settings, clients and one entry per session (or task) and day
+  (times, hours, summary or task line, client, a hash of the folder). Folder names never leave the computer.
 - Full records are sent encrypted with the computer's own record key, made at its first sync.
   Only that computer holds it.
 - Its recovery code restores the key if Workstub is installed again on that computer.

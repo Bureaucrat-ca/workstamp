@@ -14,7 +14,7 @@
 | Where | What | Who can read it |
 | --- | --- | --- |
 | Your computer, the [Workstub folder](plugin.md#where-it-keeps-its-files) | Full session records (plain JSONL), clients, summaries, assignments, record key | You |
-| Your account | Settings, business details, clients, one entry per session and day (times, hours, summary, client, a hash of the folder), your edits and manual entries, invoice numbers | You and Workstub |
+| Your account | Settings, business details, clients, one entry per session (or task) and day (times, hours, summary or task line, client, a hash of the folder), your edits and manual entries, invoice numbers | You and Workstub |
 | Your account, encrypted | Full session records; chat backups if you turned them on (Professional) | Only the computer that recorded them (its record key) |
 | Your account, Professional | List of documents made and when they were emailed to you | You and Workstub |
 

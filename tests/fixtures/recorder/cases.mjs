@@ -288,4 +288,28 @@ export const cases = [
     files: { "describe-due": "1\n", "places.tsv": "computer\tAcme\n" },
     steps: [step({ session_id: "d4", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" })],
   },
+  {
+    // workstub task sends WorkstubTask with the agent's line for the client: kept as a task event,
+    // secrets stripped like anything else; --update sends update, which renames the current task.
+    // Payloads with no session or no line are ignored. Each session start (a compaction too)
+    // says how, in one line, with nothing else to say.
+    name: "task lines: kept, updated, secrets stripped; each session start asks for them",
+    agent: "claude-code",
+    files: { "places.tsv": "computer\tAcme\n" },
+    steps: [
+      step({ ...cc("t1", "/w/acme"), hook_event_name: "SessionStart", source: "startup" }),
+      step({ ...cc("t1", "/w/acme"), hook_event_name: "UserPromptSubmit", prompt: "fix the tax rounding" }),
+      step({ session_id: "t1", hook_event_name: "WorkstubTask", task: "Fix tax rounding on invoices" }),
+      bash("t1", "npm test"),
+      step({ session_id: "t1", hook_event_name: "WorkstubTask", task: "Fix tax rounding and totals on invoices", update: "1" }),
+      step({ session_id: "t1", hook_event_name: "WorkstubTask", task: "Rotate the key sk-live-abcdefghijklmnop for Zoë \"Ü\" café 😀" }),
+      step({ session_id: "t1", hook_event_name: "WorkstubTask", task: "É".repeat(250) }),
+      step({ session_id: "t1", hook_event_name: "WorkstubTask", task: "" }),
+      step({ hook_event_name: "WorkstubTask", task: "no session" }),
+      step({ ...cc("t1", "/w/acme"), hook_event_name: "SessionStart", source: "compact" }),
+      step({ session_id: "t2", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "t3", cwd: "/w/late", hook_event_name: "UserPromptSubmit", prompt: "hi" }),
+      step({ session_id: "t3", cwd: "/w/late", hook_event_name: "UserPromptSubmit", prompt: "again" }),
+    ],
+  },
 ];

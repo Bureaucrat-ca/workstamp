@@ -64,8 +64,8 @@ and ledger are deleted after 90 days.
 - Records live in the Workstub folder (`lib/home.mjs`: `~/Library/Application Support/Workstub`,
   `~/.local/share/workstub`, `%APPDATA%\Workstub`; `~/.workstub` before 0.6.1) as plain JSONL. No code, prompts or file contents leave the
   machine, except chats a Professional user opts to keep (`keepChats`), encrypted with their
-  record key so we can't read them. A signed-in computer (free or Professional) syncs settings, clients and one entry per session and day (times, hours,
-  summary, client, a hash of the folder, never the folder); full records go encrypted with a key
+  record key so we can't read them. A signed-in computer (free or Professional) syncs settings, clients and one entry per session (or task) and day (times, hours,
+  summary or task line, client, a hash of the folder, never the folder); full records go encrypted with a key
   only the user holds.
 - What the account keeps, and nothing more: email (and Stripe's billing), business details,
   clients, assignments, entries, edits and manual entries, invoice numbers, the list of documents
