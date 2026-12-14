@@ -5,6 +5,17 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Every session that did billable work gets a one-line description of what it did, written by your
+  own agent from the session's chat on this computer, instead of "N tool calls across M files".
+  After an import the agent describes the imported sessions; a session that ends without one is
+  described quietly by your next session's agent. Only the line leaves the computer, as summaries
+  always have. A description already written is never replaced.
+- `describe` (the next sessions to describe, each with its chat in short), `describe --save` (one
+  line per session on stdin) and the describe skill (`/workstub:describe`).
+- The app installs as an app on phones and computers (Add to Home Screen, Install app).
+
 ## [0.6.7] - 2026-12-14
 
 ### Changed
