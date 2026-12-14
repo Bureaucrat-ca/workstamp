@@ -1,0 +1,148 @@
+# The Workstub plugin
+
+The plugin for Claude Code and Codex: a recorder (hooks), a small helper, two skills and the
+hosted connection to your Workstub account. You use it by talking to your agent.
+
+- [Install, update and uninstall](install.md)
+- [Troubleshooting](troubleshooting.md)
+- [Account and data](account.md)
+- Building on the account: [MCP server](mcp.md), [HTTP API](api.md)
+
+## Get started
+
+1. [Install the plugin](install.md). Recording starts with your next session.
+2. Ask your agent: "Sign Workstub in on this computer." Your browser opens; sign in with Google or
+   an emailed code. Do this once per computer.
+3. Save your record key's recovery code when the agent shows it. Other computers need it.
+4. Add a client: "Add a client Northwind at 120 CAD an hour, billing@northwind.example."
+
+## What to ask
+
+| Ask | Result |
+| --- | --- |
+| "How much have I earned this month?" | Today's and this cycle's hours and amounts per client and currency |
+| "Show my work for last week." | Entries with recorded and billed hours |
+| "Who are this week's unassigned sessions for?" | The agent asks you, then assigns them |
+| "That session was for Northwind." | Assigns it; later sessions in the folder follow |
+| "Mark Tuesday's session as not billable." | Off the bill; recorded time kept |
+| "Bill 1.5 hours for this morning's session." | Billed hours changed |
+| "Add a 2-hour call with Northwind yesterday." | Manual entry |
+| "Import my sessions from before I installed Workstub." | Past sessions added, marked imported |
+| "Add my hours to the status line." | Today's hours and unbilled amount in the status line |
+| "Preview Northwind's November invoice." | Lines, totals, PDFs marked PREVIEW |
+| "Make Northwind's November documents and email them to me." | Timesheet, report and invoice (Professional) |
+| "Show my recovery code." | The record key's recovery code |
+
+Slash commands: `/workstub:summary` writes a client-facing summary of the current session and
+saves it with the record. `/workstub:report` covers everything else.
+
+## Clients and sessions
+
+- A client is a name you add, with a rate, currency and optional email, contact, taxes, payment
+  terms, notes and language (`en`, `fr`, `es`).
+- When a session starts in a folder Workstub can't place, the agent asks: a client, a new client,
+  or not client work.
+- A folder where you always chose the same client gets it automatically (shown as `auto`).
+- Change any session's client later by asking.
+
+## Hours
+
+- Active time: the time between recorded events, leaving out gaps over ten minutes.
+- Rounded to the quarter hour per session and day.
+- Sessions past midnight are split at midnight. Days follow your computer's time zone; work keeps
+  the day it had where it was recorded.
+- Overlapping sessions are each billed as recorded and flagged, so you can adjust.
+- Recorded time is kept; your changes are stored beside it.
+
+## What's recorded
+
+Plain JSON lines in `~/.workstub`, one file per session.
+
+| Recorded | Never recorded |
+| --- | --- |
+| When each event happened, with the computer's UTC offset | Prompts and replies |
+| Which tool ran | Code and file contents |
+| Paths of files touched | Command output |
+| Program names, such as `npm test` | Full commands and arguments |
+| The session's folder | Anything that looks like a key, token or password |
+| Where the agent keeps its transcript (the path only) | |
+
+Each line holds the SHA-256 hash of the line before it, so changed, removed or reordered lines
+show.
+
+## Import
+
+Sessions from before you installed Workstub, rebuilt from the transcripts Claude Code (about 30
+days) and Codex keep on your computer. Only what the recorder would keep is kept. Imported work is
+marked. Safe to run again: recorded and running sessions are skipped.
+
+## Status line
+
+Today's hours and this billing cycle's unbilled amount:
+
+```
+Today 2 h · $240.00 │ Dec 16.3 h · $1,230.00 + US$570.00 unbilled
+```
+
+- **Claude Code**: added to `statusLine` in `settings.json`. An existing status line runs first
+  and Workstub's segment follows. Settings are backed up; removing it restores yours exactly.
+- **Codex**: shown in Codex's footer through its experimental custom status line
+  (`~/.codex/config.toml`; your other settings are kept).
+- Reads a local cache written by sync. Claude Code's never uses the network; while Codex is open,
+  Codex's refreshes the cache from your account at most every 5 minutes.
+- Hide amounts: turn on *Hide amounts* in settings, or set `WORKSTUB_HIDE_AMOUNTS=1`.
+
+Ask your agent to add or remove it.
+
+## Documents (Professional)
+
+| Document | Format |
+| --- | --- |
+| Timesheet | Excel (`.xlsx`), one row per session and day, recorded and billed hours |
+| Work report | PDF, what was done each day, with hours |
+| Invoice | PDF, numbered in order, your business details, up to five taxes, payment terms |
+
+- Per client: rate, currency, taxes, terms, contact, cc list, notes, language (English, French,
+  Spanish).
+- Made on your account, by your agent, the dashboard or the schedule.
+- Scheduled delivery: every week, two weeks or month, emailed to you even with your computers off.
+  An optional client copy follows 48 hours later, with a review-and-approve link.
+- Each document carries Workstub's signature and an RFC 3161 timestamp (DigiCert or Sectigo).
+  Anyone can check it at [workstub.dev/verify](https://workstub.dev/verify), in the browser.
+- Without Professional, your agent previews them: real figures, PDFs marked PREVIEW, no proof.
+
+Verification shows a document is unchanged since it was signed, when it was timestamped, and that
+it lists exactly its records. It does not show the work was correct, the hours were justified, or
+that all work was recorded.
+
+## The helper
+
+What must run on your computer is done by a small helper inside the plugin. Your agent and the
+recorder run it; it isn't on your PATH. On first use it is downloaded from this repository's
+releases for your system and checked against `SHA256SUMS`.
+
+| Command | Does |
+| --- | --- |
+| `status [--json]` | Recording, sign-in, sync, record integrity, unassigned sessions |
+| `login`, `logout` | Sign this computer in (browser) or out. Signed out, it records and sends nothing |
+| `sync` | Send new sessions now. Runs by itself after sessions |
+| `import [--since YYYY-MM-DD] [--agent claude-code\|codex] [--dry-run]` | Import past sessions |
+| `assign <session\|latest> <client>` (`--none`, `--clear`) | Who a session is for |
+| `summary <session\|latest> [text]` | Save or show a session's summary |
+| `statusline [--install\|--uninstall] [--codex]` | The status line |
+| `key [--use <code>] [--save [file]] [--new]` | Show, use, save or replace the record key |
+
+To run one yourself: `sh <plugin folder>/bin/workstub status` (macOS, Linux), or
+`powershell -NoProfile -ExecutionPolicy Bypass -File <plugin folder>\bin\workstub.ps1 status`
+(Windows).
+
+## Sync and your record key
+
+- Each signed-in computer syncs settings, clients and one entry per session and day (times, hours,
+  summary, client, a hash of the folder). Folder names never leave the computer.
+- Full records are sent encrypted with your record key, which only your computers hold.
+- The first sync creates the key and shows its recovery code. On another computer, sign in and
+  give the agent the code.
+- Offline, recording continues; sync catches up later.
+
+See [Account and data](account.md) for what the account keeps, export and deletion.
