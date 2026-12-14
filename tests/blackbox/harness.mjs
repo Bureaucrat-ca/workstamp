@@ -230,7 +230,9 @@ export async function page({ width = 1280, height = 900, locale, colorScheme, ti
   p.setDefaultTimeout(20_000 * Number(process.env.WORKSTUB_SLOW_CPU || 1));
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
-  p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && p.errors.push(m.text()));
+  // Chrome's own error page (a redirect to an address nothing listens on, which some tests wait
+  // for) isn't the app: what fails there, like the pinned fonts, isn't an app error.
+  p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && !m.location()?.url?.startsWith("chrome-error:") && !/chrome-error:/.test(m.text()) && p.errors.push(m.text()));
   // Google's sign-in script, faked: its button signs in through the fake Google (server/fakes.mjs).
   await p.route("https://accounts.google.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_GSI }));
   return p;
