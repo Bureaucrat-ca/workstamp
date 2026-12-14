@@ -36,6 +36,7 @@ export const FULL_SETTINGS = {
 export const FULL_CLIENT = {
   email: "ap@northwind.example", contact: "Claire Dubé", rate: 137.5, currency: "EUR", address: "400 Bank Street\nOttawa ON K2P 1X9", taxId: "EU123456",
   taxes: [{ name: "VAT", rate: 21, number: "NL001" }, { name: "Levy", rate: 0.5 }], cycle: "2weeks", sendDaysBefore: 3, paymentTermsDays: 20, notes: "PO 4471", locale: "es-MX",
+  feePerYear: 400000, feeFrom: "2026-11-16", feeUntil: "2027-11-15", feeDescription: "Consulting services: backend and ML infrastructure engineering",
 };
 
 // Two recorded sessions, in December 2026; the book on this computer and on the account.

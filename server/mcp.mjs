@@ -17,7 +17,7 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with rate, currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil, feeDescription), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
@@ -28,6 +28,9 @@ function tools(server, run) {
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet, work report and invoice are emailed to the user at its end; off: not emailed"),
     sendDaysBefore: z.number().int().min(0).max(14).nullable().optional().describe("Email the documents this many days before the cycle's end (default 0), covering work up to then"),
+    feePerYear: z.number().min(0).nullable().optional().describe("Bill a fixed fee a year instead of hours (null: per hour). Each invoice bills a twelfth per month, prorated by the days it covers; its work lines show hours only"),
+    feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
+    feeDescription: text(400).describe("The fee line's words on the invoice (default \"Fixed fee\")"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
   tool("delete_client", "Delete a client; its work stays in the record.", { ...WRITE, destructiveHint: true },
     { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));
@@ -59,7 +62,7 @@ function tools(server, run) {
     (a) => run("POST", "/v1/entries", {}, a));
   tool("delete_entry", "Delete an entry added by hand. Recorded work can't be deleted; set billable false instead.", { ...WRITE, destructiveHint: true },
     { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
-  tool("earnings", "Today's and this (or the previous) billing cycle's work per client: recorded, billable (the part added by hand is not recorded evidence), unbilled and invoiced hours and amounts, and a status. Amounts are per currency, never added across currencies; null without a rate or with amounts hidden.", READ,
+  tool("earnings", "Today's and this (or the previous) billing cycle's work per client: recorded, billable (the part added by hand is not recorded evidence), unbilled and invoiced hours and amounts, and a status. A fixed-fee client's (billing \"fixed\") unbilled amount is its fee accrued by day in the cycle, less days invoiced. Amounts are per currency, never added across currencies; null without a rate or with amounts hidden.", READ,
     { client: z.string().optional().describe("Only this client"), period: z.enum(["current", "previous"]).optional().describe("The current billing cycle (default) or the one before it") }, (a) => run("GET", "/v1/earnings", a));
   tool("analytics", "Numbers about the user's work in a date range (at most 400 days): this billing cycle per client with a projection to its end, and the range's hours and earnings by month, client and weekday (Monday first). Hours added by hand are billable but not recorded. Earnings are before taxes, per currency, never added across currencies; null without a rate or with amounts hidden.", READ,
     { from: date, to: date, client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/analytics", a));
