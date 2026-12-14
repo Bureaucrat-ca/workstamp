@@ -204,3 +204,18 @@ test("the cached line holds no control characters, and only 3-letter currencies"
     assert.doesNotMatch(readFileSync(join(dir, "home", f), "utf8").replace(/\n$/, ""), /[\x00-\x1f\x7f-\x9f]/, f);
   }
 });
+
+// Money beside hours only when it is what those hours come to: a client with billable hours and no
+// rate leaves the amount out (Spotnana's $1,540 beside 26.6 h of Spotnana's and Radium's work misled).
+test("the line: no amount when some of the hours have no rate", async () => {
+  const { lineOf } = await import("../lib/statusline.mjs");
+  const month = new Date(day).toLocaleString("en", { month: "short" });
+  const cycle = { kind: "month", from: day.slice(0, 8) + "01", to: day };
+  const mixed = { today: day, hidden: false,
+    clients: [{ client: "Spotnana", currency: "USD", rate: 175, today: { billable: 1 }, cycle: { ...cycle, billable: 8.8 } }, { client: "Radium", currency: "USD", rate: null, today: { billable: 0 }, cycle: { ...cycle, billable: 17.8 } }],
+    totals: [{ currency: "USD", today: { billable: 1, amount: 175 }, cycle: { billable: 26.6, unbilled: 1540 } }] };
+  assert.equal(lineOf(mixed), `Today 1 h · US$175.00 │ ${month} 26.6 h`);
+  const both = { ...mixed, clients: mixed.clients.map((c) => ({ ...c, today: { billable: 1 } })), totals: [{ ...mixed.totals[0], today: { billable: 2, amount: 175 } }] };
+  assert.equal(lineOf(both), `Today 2 h │ ${month} 26.6 h`);
+  assert.equal(lineOf(mixed, { hide: true }), `Today 1 h · •••• │ ${month} 26.6 h`);
+});
