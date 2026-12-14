@@ -107,6 +107,10 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .l-hours{grid-area:hours;text-align:right}
 .l-rate{grid-area:rate;text-align:right;color:var(--muted)}
 .l-amount{grid-area:amount;text-align:right}
+.inv-fee .inv-row{grid-template-columns:minmax(0,1fr) 52px 96px 96px;grid-template-areas:"text share monthly amount"}
+.l-share{grid-area:share;text-align:right;color:var(--muted)}
+.l-monthly{grid-area:monthly;text-align:right;color:var(--muted)}
+.inv-work{margin:18px 0 6px}
 .inv-sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 18px;margin-top:10px}
 .inv-sum table{width:auto;min-width:15em;margin-left:auto;font-size:12.5px}
 .inv-sum td{padding:3px 0;border:0}
@@ -119,6 +123,9 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
   .inv-th{display:none}
   .inv-row,.inv-lines.norate .inv-row{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"date date amount" "text text text" "hours rate .";gap:2px 6px;padding:9px 0}
   .inv-lines.norate .inv-row{grid-template-areas:"date date hours" "text text text"}
+  .inv-fee .inv-row{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"text text amount" "share monthly ."}
+  .l-share,.l-monthly{text-align:left;font-size:11.5px}
+  .l-monthly::before{content:"× "}
   .l-text{font-size:13px}
   .l-hours,.l-rate{text-align:left;font-size:11.5px;color:var(--muted)}
   .l-rate::before{content:"× "}
@@ -583,6 +590,8 @@ a.rb-link .rb-num{margin-left:auto}
           <div><p class="caps" id="m-period-l"></p><p id="m-period"></p></div>
           <div class="inv-due"><p class="caps" id="m-due-l"></p><p class="inv-amt" id="m-due"></p><p class="small" id="m-due-note"></p></div>
         </div>
+        <div class="inv-lines inv-fee" id="m-fee" hidden></div>
+        <p class="caps inv-work" id="m-work-l" hidden></p>
         <div class="inv-lines" id="m-lines"></div>
         <div class="inv-sum"><p class="small" id="m-hoursat"></p><table><tbody id="m-totals"></tbody></table></div>
         <div class="total" id="m-total" hidden><span class="k"></span><span class="v"></span></div>

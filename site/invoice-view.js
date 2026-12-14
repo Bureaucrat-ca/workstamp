@@ -3,6 +3,7 @@
 //
 // An invoice payload:
 //   { v: 1, number, issued, due, currency, from: { name, email }, to: { name }, period,
+//     fee?: [{ text, from, to, days, of, monthly, amount }] (a fixed fee, by month),
 //     lines: [{ date, session, hours, amount, text, detail }], total,
 //     sessions: [[recordId, chainHead], ...], root, receipt }
 // root is sha256 over the sorted "recordId:chainHead" list (same as lib/sessions.mjs rootOf).
@@ -62,7 +63,11 @@ function impression(inv, stamped) {
 }
 
 export function render(inv, result) {
-  const lines = inv.lines.map((l) => `
+  // A fixed fee's lines (lib/book.mjs: feeLines) first: the fee carries the amount, the work its hours.
+  const fee = (inv.fee || []).map((l) => `
+      <tr><td><div class="w">${esc(l.text)}</div><div class="s">${esc(day(l.from))} to ${esc(day(l.to))} · ${esc(l.days)}/${esc(l.of)}</div></td>
+      <td class="n"></td><td class="n">${esc(money(l.amount, inv.currency))}</td></tr>`).join("");
+  const lines = fee + inv.lines.map((l) => `
       <tr><td><div class="w">${esc(l.text)}</div>${l.detail ? `<div class="d">${esc(l.detail)}</div>` : ""}<div class="s">${esc(day(l.date))} · ${esc(l.session)}</div></td>
       <td class="n">${esc(l.hours)}</td><td class="n">${l.amount == null ? "" : esc(money(l.amount, inv.currency))}</td></tr>`).join("");
   const seal = result

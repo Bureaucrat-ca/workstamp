@@ -352,6 +352,56 @@ for (const w of WIDTHS) {
     await p.close();
   });
 
+  // A fixed-fee client: Billing set to Fixed fee shows the fee's fields only (no rate); saved,
+  // in the account, after a computer's sync and after a reload; back to Per hour clears them.
+  const FEE_FIELDS = ["feePerYear", "feeFrom", "feeUntil", "feeDescription"];
+  const feeOf = (w) => ({ feePerYear: w === 390 ? 400000 : 120000.5, feeFrom: "2026-11-16", feeUntil: w === 390 ? "2027-11-15" : "2027-06-30", feeDescription: `Consulting services ${w}: backend and ML infrastructure` });
+  test(`${w} px: a fixed-fee client: its fee, dates and description saved, in the account and after a reload; per hour again clears them`, async () => {
+    const name = `Radium ${w}`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, currency: "CAD" });
+    const p = await page(w);
+    await at(p, `#clients/${encodeURIComponent(name)}`);
+    await p.waitForSelector("#cl-billing");
+    assert.equal(await p.inputValue("#cl-billing"), "hour");
+    assert.equal(await p.isVisible("#cl-rate"), true);
+    assert.equal(await p.isVisible("#cl-feePerYear"), false, "per hour: no fee fields");
+    await p.selectOption("#cl-billing", "fixed");
+    assert.equal(await p.isVisible("#cl-rate"), false, "fixed fee: no rate");
+    const want = feeOf(w);
+    for (const k of FEE_FIELDS) await p.fill(`#cl-${k}`, String(want[k]));
+    await save(p, "#cl-form");
+    const c = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    for (const k of FEE_FIELDS) assert.deepEqual(c[k], want[k], `the account's ${k}`);
+    assert.equal(c.rate, undefined, "a fixed-fee client keeps no rate");
+    assert.equal(c.currency, "CAD", "nothing else lost");
+    assert.equal(u.ws("sync").code, 0);
+    const synced = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    for (const k of FEE_FIELDS) assert.deepEqual(synced[k], want[k], `${k} after a computer's sync`);
+    await reload(p);
+    await p.waitForSelector("#cl-billing");
+    assert.equal(await p.inputValue("#cl-billing"), "fixed");
+    const shown = await values(p, FEE_FIELDS.map((k) => `cl-${k}`));
+    for (const k of FEE_FIELDS) assert.equal(shown[`cl-${k}`], String(want[k]), `${k} after a reload`);
+    // The list: its fee a year, no "Set rate".
+    await at(p, "#clients");
+    const row = p.locator("#c-rows tr", { hasText: name });
+    assert.match(await row.textContent(), /\/yr/);
+    assert.equal(await row.locator(".setrate").count(), 0, "a fixed fee is not a missing rate");
+    // Per hour again: the fee's fields cleared, the rate saved.
+    await at(p, `#clients/${encodeURIComponent(name)}`);
+    await p.waitForSelector("#cl-billing");
+    await p.selectOption("#cl-billing", "hour");
+    await p.fill("#cl-rate", "120");
+    await save(p, "#cl-form");
+    const back = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    assert.deepEqual([back.rate, ...FEE_FIELDS.map((k) => back[k])], [120, undefined, undefined, undefined, undefined]);
+    await reload(p);
+    await p.waitForSelector("#cl-billing");
+    assert.deepEqual([await p.inputValue("#cl-billing"), await p.inputValue("#cl-rate")], ["hour", "120"]);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
   test(`${w} px: who a session is for, said in the work log (a new client, then one you have), is in the account and stays after a reload`, async () => {
     const [id, k] = UNASSIGNED[w], date = iso(day(k)), name = `Oak ${w}`;
     const read = async () => (await api("GET", `/v1/entries?from=${date}&to=${date}`)).entries.find((e) => e.session?.endsWith(id));

@@ -107,14 +107,20 @@ function paper(p) {
   $("m-paper").hidden = !v;
   if (!v) { $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
   // Amounts hidden (Settings): every figure in money shows as ••••.
-  const withRate = "rate" in v.head;
-  const cash = (s) => (me.hide && withRate && s ? HIDDEN : s);
+  const withRate = "rate" in v.head, fee = v.fee;
+  const cash = (s) => (me.hide && (withRate || fee) && s ? HIDDEN : s);
   const text = (id, t) => { $(id).textContent = t || ""; };
   text("m-name", v.from.name); text("m-about", v.from.about.join("\n")); text("m-title", v.title);
   $("m-facts").replaceChildren(...v.facts.flatMap(([k, x]) => [el("dt", { textContent: k }), el("dd", { textContent: x })]));
   text("m-to-l", v.to.label); text("m-billto", v.to.name); text("m-to-lines", v.to.lines.join("\n"));
   text("m-period-l", v.period.label); text("m-period", v.period.text);
   text("m-due-l", v.due.label); text("m-due", cash(v.due.amount)); text("m-due-note", v.due.note);
+  // A fixed fee: its lines (words, dates, share, the month's fee, amount), then the work in hours.
+  $("m-fee").hidden = $("m-work-l").hidden = !fee;
+  $("m-fee").replaceChildren(...(fee ? [el("div", { className: "inv-row inv-th", ariaHidden: "true" }, ...[["text", "description"], ["share", "share"], ["monthly", "monthly"], ["amount", "amount"]].map(([c, k]) => el("span", { className: `l-${c}`, textContent: fee.head[k] }))),
+    ...fee.lines.map((l) => el("div", { className: "inv-row line" }, el("span", { className: "l-text" }, l.text, el("small", { textContent: l.dates })),
+      el("span", { className: "l-share", textContent: l.share }), el("span", { className: "l-monthly", textContent: cash(l.monthly) }), el("span", { className: "l-amount", textContent: cash(l.amount) })))] : []));
+  text("m-work-l", fee?.label);
   $("m-lines").classList.toggle("norate", !withRate);
   const cells = (l, fig = cash) => [el("span", { className: "l-date", textContent: l.date }), el("span", { className: "l-text" }, l.text, l.detail ? el("small", { textContent: l.detail }) : null, l.tag ? el("span", { className: "l-tag", textContent: l.tag }) : null),
     el("span", { className: "l-hours", textContent: l.hours }), ...(withRate ? [el("span", { className: "l-rate", textContent: fig(l.rate) }), el("span", { className: "l-amount", textContent: fig(l.amount) })] : [])];

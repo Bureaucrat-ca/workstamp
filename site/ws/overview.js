@@ -103,7 +103,7 @@ const who = (c, line) => el("div", { className: "rb-who" }, el("b", { textConten
 
 function readyRow(e, c) {
   // Without a rate there is no invoice to make, but the timesheet and work report can be.
-  const rated = c.rate != null || e.hidden;
+  const rated = c.rate != null || c.billing === "fixed" || e.hidden;
   const make = el("a", { className: "btn btn-primary", href: "#make", textContent: rated ? "Create invoice" : "Create documents" });
   make.setAttribute("aria-label", rated ? `Create ${c.client}'s invoice` : `Create ${c.client}'s documents`);
   make.addEventListener("click", () => setMake({ client: c.client, from: c.cycle.from, to: c.cycle.to }));
