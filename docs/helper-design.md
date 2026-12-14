@@ -171,6 +171,42 @@ several, or not client work.
   session with no choice or rule asks who the computer's work is for when there's no line, asks
   for the session with `-several`, and says nothing otherwise.
 
+## Each computer keeps only its own clients
+
+Decided 2026-12-14 by the owner: "Each computer keeps only its own clients' data." A work laptop
+held another client's sessions, hours, invoices and name, where the employer's IT could see them.
+The account keeps everything; the app, the MCP server and the API are unchanged.
+
+- Its own clients (lib/scope.mjs: scopeOf): the clients of its own sessions (clientFor, or the
+  invoice a session is on), its own answer (`config.computers[<device id>]`) and the rules of
+  folders it recorded in. Several: only the clients its sessions are for. No sessions and no
+  answer: none.
+- What it keeps (keepOnly), rewritten at every sync (lib/sync.mjs: keepMine), so a computer that
+  held more drops it at its next sync: `clients.json`, `manual.json` (those clients' work added by
+  hand), `adjustments.json` (edits of its own sessions' entries, or of sessions chosen for its
+  clients), `assignments.json` and `places.tsv` (its own sessions' choices, its folders' rules, and
+  choices for its clients), `computers.json` (its own answer only), `documents.json` and
+  `deliveries.json`, and the status line's cache (lib/statusline.mjs: saveCache, its clients'
+  rows, totals counted from them alone: lib/earnings.mjs onlyClients). `profile.json` is not a
+  client's and stays whole.
+- Pushing a filtered copy back: the account's settings were one copy, the newest replacing
+  clients, edits and work added by hand whole, so a filtered copy would have deleted the rest.
+  Now `sync.json` keeps `held`, the client names and keys this computer held after its last sync
+  (before this version: everything it has). Its copy decides only those, kept, changed or
+  removed; every other is the account's, and one the account doesn't have is added (a client
+  added here). The helper merges that against the copy it just read (lib/scope.mjs: mergeHeld,
+  so an account on an older server is safe too) and sends `held` with the settings; the account
+  merges again against its own latest copy (server/records.mjs: saveConfig), so a copy read
+  before another computer's change can't undo it. Choices and computers' answers were already
+  merged per item, the newest winning, so leaving some out removes nothing. Nothing new is
+  stored on the account.
+- Names: setup and the recorder's question already list clients through the MCP server
+  (`list_clients`), live. `assign` reads the account's names at that moment (`GET /v1/clients`)
+  to match case and near-duplicates, and adds a client here only if the account doesn't have it;
+  one only the account has comes with the next sync, once this computer's work is for it.
+- So the status line and Codex's line on a computer show only its clients. `sessions` still
+  reads the account's entries live, and keeps nothing.
+
 ## Runtime: a per-platform binary, fetched and checked on first use
 
 Options considered:
@@ -300,7 +336,7 @@ Scopes (decided 2026-12-13; done in 0.6.1): the authorize request carries `scope
 ## Status line without the network
 
 `sync` (background, after sessions) asks the account for `/v1/earnings` and writes
-`<Workstub folder>/statusline*.txt`. `statusline` only reads that file and prints one line (amounts
+`<Workstub folder>/statusline*.txt`, this computer's own clients only (see above). `statusline` only reads that file and prints one line (amounts
 replaced by •••• when hidden), so a status line refresh never waits on the network.
 In Claude Code the line is the current session's client's: the script reads the session id and
 folder Claude Code passes on stdin, resolves them against `places.tsv` as clientFor does (the

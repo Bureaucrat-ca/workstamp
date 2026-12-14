@@ -31,7 +31,7 @@
 </div></header>
 <main id="main" class="wrap doc legal">
 <h1>Privacy</h1>
-<p class="muted">Last updated December 13, 2026.</p>
+<p class="muted">Last updated December 14, 2026.</p>
 <div class="summary"><b>In short</b> <span class="muted small">(the full text below is what applies)</span>
 <ul>
 <li>Without an account, your records stay on your computer in the Workstub folder (<code>~/Library/Application Support/Workstub</code> on macOS, <code>~/.local/share/workstub</code> on Linux, <code>%APPDATA%\Workstub</code> on Windows; <code>~/.workstub</code> before version 0.6.1) and nothing is sent to us.</li>
@@ -43,7 +43,7 @@
 <p>Workstub records your coding sessions on your own computer. Without an account, nothing is sent to us. With an account, free or Professional, your work is stored on our servers too. This page says exactly what stays with you and what reaches us.</p>
 
 <h2 id="what-the-plugin-records-on-your-computer">What the plugin records, on your computer</h2>
-<p>When your coding agent runs a session, the plugin writes to the Workstub folder: when each event happened (with the computer's UTC offset), which tool ran, the paths of files it touched, the names of programs it ran (for example <code>npm test</code>, not the full command), the session's folder, where your coding agent keeps its own transcript of the session (the path, not its contents), and a hash linking each line to the one before. It never records your prompts, your code, file contents, command output or full commands, and it removes anything that looks like a key, token or password before writing. Summaries you save and the clients you set up are stored there too.</p>
+<p>When your coding agent runs a session, the plugin writes to the Workstub folder: when each event happened (with the computer's UTC offset), which tool ran, the paths of files it touched, the names of programs it ran (for example <code>npm test</code>, not the full command), the session's folder, where your coding agent keeps its own transcript of the session (the path, not its contents), and a hash linking each line to the one before. It never records your prompts, your code, file contents, command output or full commands, and it removes anything that looks like a key, token or password before writing. Summaries you save and the clients you set up are stored there too. On a computer signed in to an account, the folder keeps only the clients that computer's own work is for (with their settings, hours and documents); your other clients stay on your account only.</p>
 <p>These files are plain text you can read, change or delete. The recorder itself makes no network requests. The only download is the plugin's small helper program, from GitHub releases, the first time the plugin runs it (its checksum is checked). On a computer signed in to an account, the helper then sends your work to it, in the background after sessions (see below). The status line it can add to Claude Code reads a file on your computer and makes no network requests. The one it can add to Codex reads the same file and, while Codex is open, asks your account for your earnings at most every 5 minutes; what Codex passes to it (the folder, model and conversation name) stays on your computer. You can check this in the source on GitHub.</p>
 
 <h2 id="your-account">Your account</h2>

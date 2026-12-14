@@ -5,6 +5,18 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Each computer keeps only its own clients' data: the clients of its own sessions, its answer
+  to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
+  work added by hand, edits, choices, documents and figures stay on your account only, and a
+  computer that holds them drops them at its next sync. The status line on a computer shows only
+  its clients. The app, the MCP server and the API still see everything.
+- A computer's sync can no longer remove or change clients, work added by hand or edits it
+  doesn't hold: only what it held after its last sync is decided by its copy.
+- `assign` checks a client's name against your account's clients, read at that moment, so a
+  name the account already has isn't added again on this computer.
+
 ## [0.6.10] - 2026-12-14
 
 ### Added
