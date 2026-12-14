@@ -21,7 +21,7 @@ before(async () => {
   await signIn(server, u, "maya@example.com");
   api = accountApi(server, u);
   assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", currency: "CAD" })).status, 200);
-  assert.equal((await api("PUT", "/v1/clients/Radium", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], feeDescription: "Consulting services: ML infrastructure" })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Radium", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], feeDescription: "Consulting services: backend and ML infrastructure engineering" })).status, 200);
   await startPlan(server, u);
   assert.equal(u.ws("sync").code, 0);
   url = server.url + "/app";
@@ -54,7 +54,7 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   await idle(p);
   const fee = await p.$$eval("#m-fee .line", (ls) => ls.map((l) => Object.fromEntries(["text", "share", "monthly", "amount"].map((k) => [k, l.querySelector(`.l-${k}`).textContent.trim()]))));
   assert.equal(fee.length, 1);
-  assert.match(fee[0].text, /^Consulting services: ML infrastructure.+ to .+/);
+  assert.match(fee[0].text, /^Consulting services: backend and ML infrastructure engineering.+ to .+/);
   assert.match(fee[0].share, /^(\d+)\/\1$/, "the whole month");
   assert.deepEqual([fee[0].monthly, fee[0].amount], ["$33,333.33", "$33,333.33"]);
   assert.equal(await p.textContent("#m-work-l"), "Work");
@@ -65,10 +65,15 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   const range = { client: "Radium", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
   const files = (await api("POST", "/v1/documents", { ...range, make: ["invoice"], preview: "files" })).body.files;
   const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(files[0].data, "base64") }).toString().replace(/\s+/g, " ");
-  for (const v of [fee[0].share, fee[0].monthly, fee[0].amount, "Consulting services: ML infrastructure", total]) assert.ok(pdfText.includes(v), `${v} is on the PDF`);
+  for (const v of [fee[0].share, fee[0].monthly, fee[0].amount, "Consulting services: backend and ML infrastructure", total]) assert.ok(pdfText.includes(v), `${v} is on the PDF`);
   const lines = await p.$$eval("#m-lines .line", (ls) => ls.map((l) => [l.querySelector(".l-date").textContent.trim(), l.querySelector(".l-hours").textContent.trim()]));
   for (const [d, h] of lines) assert.ok(pdfText.includes(d) && pdfText.includes(h), `${d} ${h} is on the PDF`);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
+  // The fee's amount reads on one line (its text's own line boxes), beside its words, on a phone too.
+  const amountLines = await p.locator("#m-fee .line .l-amount").first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+  assert.equal(amountLines, 1, "the fee's amount on one line");
+  const [amount, words] = await Promise.all([".l-amount", ".l-text"].map((s) => p.locator(`#m-fee .line ${s}`).first().boundingBox()));
+  assert.ok(Math.abs(amount.y - words.y) < 4, "beside the fee's words");
   assert.deepEqual(p.errors, []);
   await p.close();
 });

@@ -123,7 +123,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
   .inv-th{display:none}
   .inv-row,.inv-lines.norate .inv-row{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"date date amount" "text text text" "hours rate .";gap:2px 6px;padding:9px 0}
   .inv-lines.norate .inv-row{grid-template-areas:"date date hours" "text text text"}
-  .inv-fee .inv-row{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"text text amount" "share monthly ."}
+  .inv-fee .inv-row{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"text text text amount" "share monthly . ."}
   .l-share,.l-monthly{text-align:left;font-size:11.5px}
   .l-monthly::before{content:"× "}
   .l-text{font-size:13px}
