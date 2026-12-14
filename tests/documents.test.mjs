@@ -5,12 +5,15 @@ process.env.TZ = "America/Toronto";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inflateSync } from "node:zlib";
+import { crc32, inflateRawSync, inflateSync } from "node:zlib";
 import { makeDoc } from "../lib/paperwork.mjs";
 import { rowOf, stats } from "../lib/stats.mjs";
+import { xlsx } from "../lib/xlsx.mjs";
+import { checkSeal, seal, sealLine } from "../site/seal.js";
 import { unzipText } from "./unzip.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "ws-docs-"));
@@ -114,4 +117,47 @@ test("work of 0 h is left out of every document", () => {
   assert.ok(!pdfText(withZero("report").files[0][1]).includes("Opened the repo"), "not in the report");
   assert.ok(!pdfText(withZero("invoice").files.find(([n]) => n.endsWith(".pdf"))[1]).includes("Opened the repo"), "not on the invoice");
   assert.deepEqual(makeDoc({ name: "Northwind", c: client, me, contractor: {}, doc: "timesheet", period, list: [zero], now }), { files: [], empty: true }, "only 0 h: nothing to make");
+});
+
+// A zip's entries as its central directory lists them, each checked against its CRC; and where
+// the end record sits. LibreOffice looks for the end record in the last 512 + 22 bytes only.
+function zipCheck(buf) {
+  let end = buf.length - 22;
+  while (end >= 0 && buf.readUInt32LE(end) !== 0x06054b50) end--;
+  const out = [];
+  for (let at = buf.readUInt32LE(end + 16), i = 0; i < buf.readUInt16LE(end + 10); i++) {
+    const crc = buf.readUInt32LE(at + 16), size = buf.readUInt32LE(at + 20), nameLen = buf.readUInt16LE(at + 28), local = buf.readUInt32LE(at + 42);
+    const name = buf.toString("utf8", at + 46, at + 46 + nameLen);
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const data = inflateRawSync(buf.subarray(start, start + size));
+    assert.equal(buf.readUInt32LE(local + 14), crc, `${name}: local and central CRCs agree`);
+    assert.equal(crc32(data), crc, `${name}: CRC matches its contents`);
+    out.push(name);
+    at += 46 + nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  return { names: out, tail: buf.length - end };
+}
+const keys = generateKeyPairSync("ed25519");
+const pub = keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64url");
+const signer = (m) => sign(null, m, keys.privateKey).toString("base64url");
+
+test("a signed timesheet opens everywhere: the proof sits in a local header's extra field, the zip's end record stays last, and every CRC holds after signing", async () => {
+  const unsigned = make("timesheet", { proof: true }).files[0][1];
+  const signed = Buffer.from(await seal(unsigned, signer));
+  const z = zipCheck(signed);
+  assert.equal(z.tail, 22, "no zip comment: LibreOffice finds the end record");
+  assert.ok(z.names.includes("xl/worksheets/sheet1.xml"));
+  assert.equal(signed.readUInt16LE(28) > 12288, true, "the proof is the first entry's extra field");
+  const r = await checkSeal(signed, pub);
+  assert.equal(r.status, "valid");
+  assert.equal(r.proof.doc, "timesheet");
+  const edited = Buffer.from(signed); edited[edited.length - 30] ^= 1;
+  assert.equal((await checkSeal(edited, pub)).status, "changed");
+});
+
+test("timesheets signed before, with the proof as the zip's comment, still check out", async () => {
+  const old = xlsx([{ name: "Timesheet", rows: [["Date"], [46364]] }], { comment: sealLine({ doc: "timesheet", client: "Northwind", lines: [] }) });
+  const signed = await seal(old, signer);
+  assert.equal(zipCheck(Buffer.from(signed)).tail > 12288, true, "the proof is the comment");
+  assert.equal((await checkSeal(signed, pub)).status, "valid");
 });

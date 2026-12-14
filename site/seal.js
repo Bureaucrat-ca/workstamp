@@ -16,7 +16,8 @@ import { checkToken } from "./tsa.js";
 //   timestamp is Workstub's choice too and can't be swapped for another. PROOF-1 (older
 //   documents): of the message alone; their timestamp is checked, but isn't tied to the signature.
 // The body's kid names Workstub's key that signed (PROOF_KEYS); none means "p1".
-// PDF: the line is a comment after the header. XLSX: it is the zip's comment.
+// PDF: the line is a comment after the header. XLSX: an extra field of the zip's first local
+// header (lib/xlsx.mjs); older timesheets have it as the zip's comment.
 
 export const MARK = "WORKSTUB-PROOF-2";
 const MARKS = ["WORKSTUB-PROOF-1", MARK];

@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- Signed timesheets open in LibreOffice: Workstub's proof moved from the zip's comment, which
+  LibreOffice can't read past 512 bytes, into the file's first header. Older timesheets still verify.
+
 ### Changed
 
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
