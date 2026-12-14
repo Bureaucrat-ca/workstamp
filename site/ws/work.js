@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time, watch, saved as kept } from "/ws/core.js";
 import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
@@ -241,7 +241,7 @@ export async function showEntry(key) {
 // Back to what was recorded: saved now, like the old inline ↺.
 for (const [field, reset] of [["hours", "e-hours-reset"], ["description", "e-desc-reset"]]) $(reset).addEventListener("click", async () => {
   const x = await patch(current, { [field]: null }, $("e-err"));
-  if (x) { Object.assign(current, x); entries.set(current.key, current); showEntry(current.key); }
+  if (x) { Object.assign(current, x); entries.set(current.key, current); kept($("e-form")); showEntry(current.key); }
 });
 
 $("e-form").addEventListener("submit", async (ev) => {
@@ -253,13 +253,16 @@ $("e-form").addEventListener("submit", async (ev) => {
   if ($("e-billable").checked !== !!e.billable) body.billable = $("e-billable").checked;
   if (pickedClient !== undefined && pickedClient !== e.client) body.client = pickedClient;
   if (Object.keys(body).length && !(await patch(e, body, $("e-err")))) return;
+  kept($("e-form"));
   entries.delete(e.key);
   location.hash = "#work";
 });
 
+// Edited and not saved: leaving asks first (site/ws/core.js).
+watch($("e-form"));
 $("e-delete").addEventListener("click", async () => {
   if (!confirm(`Delete this work added by hand (${current.date})?`)) return;
-  try { await call("DELETE", `/v1/entries/${enc(current.key)}`); entries.delete(current.key); location.hash = "#work"; } catch (x) { showErr($("e-err"), x); }
+  try { await call("DELETE", `/v1/entries/${enc(current.key)}`); kept($("e-form")); entries.delete(current.key); location.hash = "#work"; } catch (x) { showErr($("e-err"), x); }
 });
 $("e-chat").addEventListener("click", async () => {
   try { if (await deleteChat(call, chatOf.get(current.session))) { chatOf.delete(current.session); $("e-chat").hidden = true; } } catch (x) { showErr($("e-err"), x); }

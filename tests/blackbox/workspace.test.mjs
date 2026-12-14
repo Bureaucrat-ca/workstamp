@@ -185,3 +185,22 @@ test("clients: a whole row opens the client; changes not saved are asked about b
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("an entry: an edit not saved is asked about before leaving", async () => {
+  const p = await page(pro, { width: 390 });
+  await at(p, "/app#work");
+  await p.locator("#w-rows tr .desc").first().click();
+  await p.waitForFunction(() => location.hash.startsWith("#entry/") && !document.querySelector("[data-view=entry]").hidden);
+  const entry = await p.evaluate(() => location.hash);
+  await p.fill("#e-desc", "Half done");
+  const asked = [];
+  p.once("dialog", (d) => { asked.push(d.message()); d.dismiss(); });
+  await p.click(".tabbar a[data-route=overview]");
+  await p.waitForFunction((h) => location.hash === h, entry);
+  assert.equal(asked.length, 1);
+  assert.equal(await p.inputValue("#e-desc"), "Half done");
+  await p.click("#e-save");
+  await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

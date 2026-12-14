@@ -19,7 +19,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - App, Settings: on a phone, Settings opens on a list of its sections; each section has a way
   back to it.
 - App, Clients and Business settings: leaving with changes not saved asks first; Save can't be
-  pressed twice while saving; a whole client row opens the client.
+  pressed twice while saving; a whole client row opens the client. An entry edited and not
+  saved asks the same.
 - App, Analytics: date presets (this month, last month, last 3 months, this year, last 12 months)
   beside the dates, kept with the client filter across Earnings, Time and Clients.
 - App: no "Free account" label beside your name or on Account & plan; an account without a plan
