@@ -35,7 +35,7 @@ async function payingUser(email) {
   const synced = await signIn(server, u, email);
   assert.match(synced.out, /Sent 1 session/, synced.out);
   const api = accountApi(server, u);
-  assert.equal((await api("PUT", "/v1/clients/acme", { rate: 90, email: "billing@acme.test", schedule: { timesheet: "month" } })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/acme", { rate: 90, email: "billing@acme.test", cycle: "month" })).status, 200);
   assert.equal((await api("PATCH", "/v1/settings", { name: "Dana Wu" })).status, 200);
   await startPlan(server, u);
   const key = await server.api("POST", "/api/apikeys", { name: "MCP" }, await session(u));

@@ -29,7 +29,7 @@ async function freelancer(email) {
   await signIn(server, u, email);
   const api = accountApi(server, u);
   await ok(api("PUT", "/v1/clients/Alderbrook", { rate: 100 }));
-  await ok(api("PUT", "/v1/clients/Birch", { rate: 80, currency: "USD", schedule: { invoice: "week" } }));
+  await ok(api("PUT", "/v1/clients/Birch", { rate: 80, currency: "USD", cycle: "week" }));
   await ok(api("PATCH", "/v1/settings", { name: "Maya Lindqvist" }));
   assert.equal(u.ws("sync").code, 0);
   return { u, api };
