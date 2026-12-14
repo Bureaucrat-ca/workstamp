@@ -103,23 +103,27 @@ export function api(deps) {
     await limit(`login-ip#${ip}`, 20, 3600e3);
     await limit("login-all", 600, 3600e3); // bounds email sent if the per-address limit is dodged
     const code = String(randomInt(0, 1e6)).padStart(6, "0");
-    await store.put(`code#${sha(email)}`, { code: sha(code), tries: 0 }, Math.floor(now() / 1000) + 900);
+    await store.put(`code#${sha(email)}`, { code: sha(code), id: randomBytes(8).toString("hex") }, Math.floor(now() / 1000) + 900);
     await mail(email, "Your Workstub sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstub · workstub.dev`);
     return { sent: true };
   }
 
-  async function verifyCode({ email, code }) {
+  // Each guess is counted before it is compared, atomically (store.incr), so parallel guesses
+  // can't all be checked against the same count: at most 5 per code, then the code is gone. The
+  // right code is taken in one step, so it signs in once. Guesses are also limited per address.
+  async function verifyCode({ email, code }, ip = "?") {
     email = String(email || "").trim().toLowerCase();
+    await limit(`verify-ip#${ip}`, 30, 3600e3);
+    await limit("verify-all", 20_000, 3600e3); // far above real use; bounds a spread-out attack
     const k = `code#${sha(email)}`;
     const rec = await store.get(k);
     if (!rec) throw bad("That code has expired. Ask for a new one.");
-    if (rec.tries >= 5) { await store.del(k); throw bad("Too many wrong codes. Ask for a new one."); }
+    const tries = await store.incr(`code-try#${sha(email)}#${rec.id || rec.code}`, rec.expires || Math.floor(now() / 1000) + 900);
+    if (tries > 5) { await store.del(k); throw bad("Too many wrong codes. Ask for a new one."); }
     const given = Buffer.from(sha(String(code || "").trim()));
-    if (!timingSafeEqual(given, Buffer.from(rec.code))) {
-      await store.put(k, { ...rec, tries: rec.tries + 1 }, rec.expires);
-      throw bad("That code isn't right.");
-    }
-    await store.del(k);
+    if (!timingSafeEqual(given, Buffer.from(rec.code))) throw bad("That code isn't right.");
+    const taken = await store.take(k);
+    if (!taken || taken.code !== rec.code) throw bad("That code has expired. Ask for a new one.");
     return { session: sign({ kind: "session", email, iat: now(), exp: now() + SESSION_DAYS * DAY }) };
   }
 
@@ -383,7 +387,7 @@ export function api(deps) {
     if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats(await member(headers));
     if (method === "POST" && path === "/api/approval") return approval(body);
     if (method === "POST" && path === "/api/login") return login(body, ip);
-    if (method === "POST" && path === "/api/login/verify") return verifyCode(body);
+    if (method === "POST" && path === "/api/login/verify") return verifyCode(body, ip);
     if (method === "POST" && path === "/api/login/oauth") return oauthLogin(headers);
     if (method === "POST" && path === "/api/login/google") return { session: (await googleLogin(body, ip)).session };
     if (method === "GET" && path === "/api/config") return { googleClientId: googleClientId || null };

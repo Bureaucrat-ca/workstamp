@@ -66,3 +66,44 @@ describe("L4: malformed input is the caller's error", () => {
     assert.equal(ranged.status, 400);
   });
 });
+
+describe("M1: emailed codes can't be raced", () => {
+  // The store answers slowly, as DynamoDB does, so parallel guesses overlap.
+  function slow(t) {
+    const s = t.deps.store;
+    const d = () => new Promise((r) => setTimeout(r, 5));
+    return { ...s, get: async (k) => { await d(); return s.get(k); }, put: async (...a) => { await d(); return s.put(...a); } };
+  }
+  test("300 parallel wrong guesses: at most 5 are checked, and the code is gone after", async () => {
+    const { deps, mails } = make();
+    deps.store = slow({ deps });
+    const h = api({ ...deps, site: SITE });
+    const call = async (path, body, ip) => JSON.parse((await respond(h, { method: "POST", url: path, headers: {}, rawBody: JSON.stringify(body), ip }, "x")).body);
+    const email = "victim@example.com";
+    await call("/api/login", { email }, "9.9.9.9");
+    const code = /\b(\d{6})\b/.exec(mails.at(-1)[2])[1];
+    const guesses = Array.from({ length: 300 }, (_, i) => { const g = String(i).padStart(6, "0"); return g === code ? "999999" : g; });
+    const res = await Promise.all(guesses.map((g, i) => call("/api/login/verify", { email, code: g }, `10.0.${i >> 8}.${i & 255}`)));
+    assert.ok(res.filter((r) => r.error === "That code isn't right.").length <= 5);
+    assert.ok(!(await call("/api/login/verify", { email, code }, "9.9.9.9")).session, "the real code no longer works");
+  });
+  test("the right code signs in once, even sent twice at the same time", async () => {
+    const t = make();
+    t.deps.store = slow(t);
+    const h = api({ ...t.deps, site: SITE });
+    const call = async (path, body) => JSON.parse((await respond(h, { method: "POST", url: path, headers: {}, rawBody: JSON.stringify(body), ip: "1" }, "x")).body);
+    await call("/api/login", { email: "a@example.com" });
+    const code = t.codeOf("a@example.com");
+    const both = await Promise.all([call("/api/login/verify", { email: "a@example.com", code }), call("/api/login/verify", { email: "a@example.com", code })]);
+    assert.equal(both.filter((r) => r.session).length, 1);
+  });
+  test("one address can't guess for many accounts", async () => {
+    const { call } = make();
+    let refused = 0;
+    for (let i = 0; i < 40; i++) {
+      await call("POST", "/api/login", { email: `u${i}@example.com` }, null, `5.5.${i}.1`);
+      if ((await call("POST", "/api/login/verify", { email: `u${i}@example.com`, code: "000000" }, null, "6.6.6.6")).status === 429) refused++;
+    }
+    assert.ok(refused >= 10, `refused ${refused}`);
+  });
+});

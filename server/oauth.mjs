@@ -225,7 +225,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
         await login({ email }, ip);
         return signInPage(form, nonce, { email, sent: true });
       }
-      await verifyCode({ email, code: f.code });
+      await verifyCode({ email, code: f.code }, ip);
     } catch (e) {
       if (!e.status || e.status >= 500) throw e;
       return signInPage(form, nonce, { email, sent: !!f.code && !/expired|Too many/.test(e.message), alert: e.message });
