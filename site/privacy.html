@@ -35,7 +35,7 @@
 <ul>
 <li>Without an account, your records stay on your computer in the Workstub folder (<code>~/Library/Application Support/Workstub</code> on macOS, <code>~/.local/share/workstub</code> on Linux, <code>%APPDATA%\Workstub</code> on Windows; <code>~/.workstub</code> before version 0.6.1) and nothing is sent to us.</li>
 <li>With an account, free or paid, each computer you sign in on syncs your work to our servers: readable entries (times, hours, summary, client), client names and settings. Full session records go encrypted with a key only you hold. Folder names and code stay on your computer, and so do your conversations unless you turn on keeping chats (Professional, encrypted with your key; delete any of them yourself, any time).</li>
-<li>The site loads Google Analytics only if you say yes.</li>
+<li>The site uses Google Analytics. In the EU, EEA, UK, Switzerland and Québec it asks first; anywhere, you can turn it off.</li>
 <li>Download or delete what your account holds any time. Your records stay while your account exists; what only Professional makes (the list of documents and deliveries) is deleted 90 days after your plan ends.</li>
 </ul></div>
 <nav class="legal-toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#what-the-plugin-records-on-your-computer">What the plugin records, on your computer</a></li><li><a href="#your-account">Your account</a></li><li><a href="#analytics">The website</a></li><li><a href="#where-its-kept">Where it's kept</a></li><li><a href="#your-choices">Your choices</a></li><li><a href="#who-we-are">Who we are</a></li></ol></nav>
@@ -52,7 +52,7 @@
 <p><strong>Delivery emails</strong> (Professional). Timesheets, work reports and invoices are emailed to you, and only to you, through Amazon SES; we never email your clients. The emails and attachments pass through our server and Amazon SES to be sent and aren't kept; we keep a list of which documents were sent and when.</p>
 
 <h2 id="analytics">The website</h2>
-<p>workstub.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). The site asks before using Google Analytics. If you say yes, it loads Google Analytics to count visits, which pages were seen and which ad or site brought you; if you say no, or your browser sends Global Privacy Control or Do Not Track, it doesn't load and nothing is sent. You can change your answer with the Analytics link at the bottom of every page. The site remembers your answer and, on the account page, your sign-in, in your browser's storage.</p>
+<p>workstub.dev runs on Vercel, which, like any web host, keeps a short log of requests (the page, the browser and the country). The site uses Google Analytics to count visits, which pages were seen and which ad or site brought you. In the EU, EEA, UK, Switzerland and Québec, or when your country isn't known (from Vercel's estimate of where your connection comes from), it asks first and loads only if you say yes. Elsewhere it loads unless you turn it off. If your browser sends Global Privacy Control or Do Not Track, it never loads. The "Analytics: on/off" link at the bottom of every page turns it off or on,. The site keeps your choice and, on the account page, your sign-in, in your browser's storage.</p>
 <p>Messages sent through the contact form are delivered to us by Formspree.</p>
 
 <h2 id="where-its-kept">Where it's kept</h2>

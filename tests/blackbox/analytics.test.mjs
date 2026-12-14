@@ -80,3 +80,49 @@ test("Global Privacy Control: never asked, never loaded", async () => {
   assert.deepEqual(p.google, []);
   await p.close();
 });
+
+// Where the visitor is (Vercel's geolocation headers, which only Vercel can set): asked in the
+// EU/EEA, the UK, Switzerland and Québec, and when the country is unknown; elsewhere Google
+// Analytics loads at once and the footer link turns it off for good.
+const geo = async (headers) => (await fetch(server.url + "/api/geo", { headers })).json();
+test("the banner is only for the EU/EEA, the UK, Switzerland, Québec and unknown places", async () => {
+  assert.deepEqual(await geo({}), { banner: true }, "no country: ask");
+  for (const c of ["FR", "DE", "IE", "NO", "IS", "LI", "GB", "CH"]) assert.equal((await geo({ "x-vercel-ip-country": c })).banner, true, c);
+  assert.equal((await geo({ "x-vercel-ip-country": "CA", "x-vercel-ip-country-region": "QC" })).banner, true, "Québec");
+  assert.equal((await geo({ "x-vercel-ip-country": "CA" })).banner, true, "Canada, province unknown");
+  for (const [c, r] of [["US", "CA"], ["CA", "ON"], ["CA", "BC"], ["JP", ""], ["BR", "SP"]]) assert.equal((await geo({ "x-vercel-ip-country": c, "x-vercel-ip-country-region": r })).banner, false, `${c}-${r}`);
+});
+
+test("outside those places: analytics loads without a banner; the footer link turns it off and on, and the off stays", async () => {
+  const p = await watched();
+  await p.setExtraHTTPHeaders({ "x-vercel-ip-country": "CA", "x-vercel-ip-country-region": "ON" });
+  await p.goto(server.url + "/?utm_source=reddit");
+  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
+  assert.equal(await p.$("#ws-consent"), null);
+  assert.equal(p.google.length, 1);
+  assert.match((await layer(p)).find((a) => a[0] === "config")[2].page_location, /utm_source=reddit/);
+  await p.click("[data-consent]");
+  await p.waitForLoadState();
+  await p.goto(server.url + "/docs");
+  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: off");
+  await p.waitForTimeout(200);
+  assert.equal(p.google.length, 1, "nothing loads once turned off");
+  assert.equal(await p.$("#ws-consent"), null);
+  await p.click("[data-consent]");
+  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
+  assert.equal(p.google.length, 2, "turned back on, it loads");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("in the EU, or with no country known, it asks first", async () => {
+  for (const headers of [{ "x-vercel-ip-country": "FR" }, { "x-vercel-ip-country": "CA", "x-vercel-ip-country-region": "QC" }, {}]) {
+    const p = await watched();
+    await p.setExtraHTTPHeaders(headers);
+    await p.goto(server.url + "/");
+    await p.waitForSelector("#ws-consent");
+    assert.equal(await p.textContent("[data-consent]"), "Analytics: off");
+    assert.deepEqual(p.google, [], JSON.stringify(headers));
+    await p.close();
+  }
+});

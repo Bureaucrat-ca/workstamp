@@ -1,6 +1,9 @@
-// Google Analytics, only after the visitor says yes. Until then nothing is loaded or stored
-// (beyond the choice itself), and browsers that ask not to be tracked (Global Privacy Control,
-// Do Not Track) never see the question.
+// Google Analytics. In the EU/EEA, the UK, Switzerland and Québec, and wherever the place is
+// unknown (/api/geo, asked once per tab), only after the visitor says yes: until then nothing is
+// loaded or stored (beyond the choice itself). Elsewhere it loads unless turned off. The footer
+// link (data-consent, "Analytics: on/off") turns it off or on anywhere, and the choice stays.
+// Browsers that ask not to be tracked (Global Privacy Control, Do Not Track) never load it and
+// never see the question.
 //
 // Where a visit came from (UTM tags, the linking site) is kept for this tab only, so a visitor
 // who says yes on a later page is still credited to the ad that brought them.
@@ -18,9 +21,13 @@
   let on = false;
   window.wsTrack = (name, params = {}) => (on ? gtag("event", name, params) : queue.push([name, params]));
 
+  const label = (state) => document.querySelectorAll("[data-consent]").forEach((a) => (a.textContent = "Analytics: " + state));
+  const labelled = (state) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => label(state)) : label(state));
+
   function start() {
     if (on) return;
     on = true;
+    labelled("on");
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { dataLayer.push(arguments); };
     gtag("js", new Date());
@@ -62,7 +69,7 @@
     if (t.hasAttribute("data-consent")) {
       e.preventDefault();
       if (quiet) return;
-      if (get(localStorage, KEY) === "yes") { set(localStorage, KEY, "no"); location.reload(); } else ask();
+      if (on) { set(localStorage, KEY, "no"); location.reload(); } else { set(localStorage, KEY, "yes"); document.getElementById("ws-consent")?.remove(); start(); }
       return;
     }
     const href = t.getAttribute("href") || "";
@@ -71,8 +78,18 @@
     else if (href.includes("github.com")) wsTrack("github_click");
   });
 
+  labelled("off");
   if (quiet) return;
   const choice = get(localStorage, KEY);
-  if (choice === "yes") start();
-  else if (choice !== "no") (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", ask) : ask());
+  if (choice === "yes") return start();
+  if (choice === "no") return;
+  // Where the visitor is decides whether to ask; not knowing means asking.
+  const known = get(sessionStorage, "ws-geo");
+  const asked = known ? Promise.resolve(known === "ask") : fetch("/api/geo").then((r) => r.json()).then((g) => g.banner !== false, () => true);
+  asked.then((banner) => {
+    set(sessionStorage, "ws-geo", banner ? "ask" : "free");
+    if (!banner) start();
+    else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ask);
+    else ask();
+  });
 })();

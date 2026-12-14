@@ -7,6 +7,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { api, isWeb, respond } from "./app.mjs";
 import { privateKeyObject, rawPublicKey } from "../lib/tokens.mjs";
+import { GET as geo } from "../site/api/geo.js";
 
 const fake = process.argv.includes("--fake");
 const port = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) ?? 8790);
@@ -54,6 +55,12 @@ const server = createServer((req, res) => {
       const out = await handle.web(new Request(site + req.url, { method: req.method, headers: req.headers, body }), req.socket.remoteAddress);
       res.writeHead(out.status, Object.fromEntries(out.headers));
       return res.end(Buffer.from(await out.arrayBuffer()));
+    }
+    // Vercel's function, not the API (site/vercel.json routes it first).
+    if (new URL(req.url, "http://x").pathname === "/api/geo") {
+      const out = geo(new Request(site + req.url, { headers: req.headers }));
+      res.writeHead(out.status, Object.fromEntries(out.headers));
+      return res.end(await out.text());
     }
     if (req.url.startsWith("/api/") || req.url.startsWith("/v1/")) {
       const out = await respond(handle, { method: req.method, url: req.url, headers: req.headers, rawBody: Buffer.concat(chunks).toString(), ip: req.socket.remoteAddress }, site);
