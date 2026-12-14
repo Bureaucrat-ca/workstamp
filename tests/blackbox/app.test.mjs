@@ -287,3 +287,43 @@ test("the email's link opens that client's dates in Work, with a way to resend t
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("theme: Auto follows the device, Light and Dark stay after reload; no analytics link in the app", async () => {
+  const p = await page({ colorScheme: "dark" });
+  await p.goto(url + "#settings/preferences");
+  const canvas = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await p.getByRole("radio", { name: "Auto" }).waitFor();
+  assert.ok(await p.getByRole("radio", { name: "Auto" }).isChecked());
+  const dark = await canvas();
+  await p.getByRole("radio", { name: "Light" }).check();
+  const light = await canvas();
+  assert.notEqual(light, dark);
+  await p.reload();
+  await p.getByRole("radio", { name: "Light" }).waitFor();
+  assert.ok(await p.getByRole("radio", { name: "Light" }).isChecked());
+  assert.equal(await canvas(), light);
+  await p.getByRole("radio", { name: "Dark" }).check();
+  assert.equal(await canvas(), dark);
+  await p.getByRole("radio", { name: "Auto" }).check();
+  assert.equal(await canvas(), dark, "back to the device's choice");
+  assert.equal(await p.locator("[data-consent]").count(), 0);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the account menu shows the business name, not the email, and follows a new name", async () => {
+  const p = await page();
+  await p.goto(url + "#settings/business");
+  await p.locator(".usermenu summary").click();
+  const menu = p.locator(".usermenu .more-menu b");
+  await p.waitForFunction(() => document.querySelector(".usermenu .more-menu b").textContent === "Maya Lindqvist");
+  const name = p.locator("#s-name");
+  await name.fill("Lindqvist Studio");
+  await Promise.all([saved(p, "PATCH"), name.press("Enter")]);
+  await p.waitForFunction(() => document.querySelector(".usermenu .more-menu b").textContent === "Lindqvist Studio");
+  assert.doesNotMatch(await menu.textContent(), /@/);
+  await name.fill("Maya Lindqvist");
+  await Promise.all([saved(p, "PATCH"), name.press("Enter")]);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

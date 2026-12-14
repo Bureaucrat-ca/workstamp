@@ -7,6 +7,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- The app: a Theme choice (Auto, Light, Dark) in Settings, Preferences, for each device; the account
+  menu shows your business name instead of your email; the app no longer loads Google Analytics (and
+  its Analytics link is gone).
 - A session not described yet never says "N tool calls across M files": the app shows no
   description, and documents say "Development work" (in the document's language).
 - The status line shows only the current session's client: its hours and amounts. A session with

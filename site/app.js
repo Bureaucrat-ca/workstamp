@@ -18,7 +18,7 @@ import * as home from "/ws/home.js";
 
 const PRO_ONLY = new Set(["overview", "analytics", "work", "entry", "documents", "make", "clients", "client"]);
 const SETTINGS = ["business", "account", "connections", "data", "preferences"];
-const PRO_SETTINGS = new Set(["business", "preferences"]);
+const PRO_SETTINGS = new Set(["business"]);
 const NAV = { analytics: "overview", entry: "work", make: "documents", client: "clients" };
 const TITLE = { home: "Home", overview: "Overview", analytics: "Analytics", work: "Work log", entry: "Work log", documents: "Documents", make: "Create documents", clients: "Clients", client: "Clients", settings: "Settings" };
 const SET_TITLE = { business: "Business", account: "Account & plan", connections: "Connections", data: "Data & privacy", preferences: "Preferences" };
@@ -80,6 +80,8 @@ function identity() {
   for (const e of document.querySelectorAll("[data-initials]")) e.textContent = initials(me.name || me.email);
 }
 
+addEventListener("ws-identity", identity);
+
 // Sign out (this browser) and start Professional (Stripe's checkout), from wherever they appear.
 document.addEventListener("click", async (ev) => {
   const out = ev.target.closest("[data-signout]");
@@ -101,7 +103,6 @@ document.addEventListener("click", async (ev) => {
 });
 
 async function start() {
-  document.head.append(el("script", { src: "/analytics.js", defer: true }));
   me.session = local.get("ws-session");
   if (!me.session) return signInAgain();
   let p;

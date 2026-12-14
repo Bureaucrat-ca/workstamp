@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131b17" media="(prefers-color-scheme: dark)">
+<script src="/theme.js"></script>
 <meta name="apple-mobile-web-app-title" content="Workstub">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -72,6 +73,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .seg button{min-height:38px;padding:6px 14px;border:0;border-radius:6px;background:none;color:var(--muted);font-weight:600;font-size:14px}
 .seg button:hover{background:var(--soft);color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--soft);color:var(--green)}
+#s-theme label{display:inline-flex;align-items:center;gap:6px;margin:6px 20px 0 0;font-weight:500}
 .ov,.ov-body{display:grid;gap:28px;min-width:0}
 .ov-body>section,.ov-pair>section{min-width:0}
 /* Wide screens: the day chart and the documents side by side, so neither runs the full width */
@@ -84,7 +86,8 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 /* The summary: forest green in either theme; earnings and billable hours lead, the breakdown under */
 .hero{--h-bg:#20583d;--h-ink:#fff;--h-muted:#cfe3d5;--h-line:rgba(255,255,255,.18);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);border-radius:var(--r-lg);background:var(--h-bg);color:var(--h-ink);container-type:inline-size;overflow:hidden}
 .dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
-@media (prefers-color-scheme:dark){html.app .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}}
+@media (prefers-color-scheme:dark){html.app:not(.light) .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}}
+html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .hero-main,.hero-hours{padding:22px 26px 6px;min-width:0;container-type:inline-size}
 .hero-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 24px;padding:14px 26px 18px;border-top:1px solid var(--h-line);margin-top:12px}
 .hero .label{font-size:13px;font-weight:600;color:var(--h-muted);letter-spacing:0;margin:0}
@@ -240,7 +243,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
         <a href="#settings" data-route="settings" data-icon="settings">Settings</a>
       </nav>
     </div>
-    <div class="foot"><a href="/docs" data-icon="help">Help &amp; docs</a><a href="#" data-consent>Analytics</a></div>
+    <div class="foot"><a href="/docs" data-icon="help">Help &amp; docs</a></div>
   </aside>
   <div class="main-col">
     <header class="topbar">
@@ -249,10 +252,9 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
       <details class="usermenu">
         <summary aria-label="Your account"><span class="avatar" data-initials aria-hidden="true"></span></summary>
         <div class="more-menu">
-          <b data-email></b><small data-plan-name></small>
+          <b data-name></b><small data-plan-name></small>
           <a href="#settings/account">Account &amp; plan</a>
           <a href="/docs">Help &amp; docs</a>
-          <a href="#" data-consent>Analytics</a>
           <button type="button" data-signout>Sign out</button>
         </div>
       </details>
@@ -517,7 +519,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
       <a href="#settings/account" data-set="account">Account &amp; plan</a>
       <a href="#settings/connections" data-set="connections">Connections</a>
       <a href="#settings/data" data-set="data">Data &amp; privacy</a>
-      <a href="#settings/preferences" data-set="preferences" data-pro>Preferences</a>
+      <a href="#settings/preferences" data-set="preferences">Preferences</a>
     </nav>
 
     <div class="setpanel" data-set-panel="business" hidden>
@@ -550,7 +552,10 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 
     <div class="setpanel" data-set-panel="preferences" hidden>
       <h2>Preferences</h2>
-      <form class="box" id="s-prefs">
+      <div class="box"><fieldset class="sec" id="s-theme"><legend>Theme</legend>
+        <label><input type="radio" name="theme" value=""> Auto</label><label><input type="radio" name="theme" value="light"> Light</label><label><input type="radio" name="theme" value="dark"> Dark</label>
+      </fieldset></div>
+      <form class="box" id="s-prefs" data-pro>
         <div class="sec">
           <label><input type="checkbox" id="s-hide" name="hideAmounts"> Hide amounts</label>
           <p class="hint">Money shows as •••• in this app, your agent's earnings and the status line.</p>

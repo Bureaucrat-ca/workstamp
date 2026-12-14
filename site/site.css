@@ -18,7 +18,8 @@
    pages, documents and Google's button stay light. Every text pair is WCAG AA (4.5:1 or more:
    muted on soft 5.8, green on pos-bg 6.1, on-green on green 7.9), fields and chart marks 3:1. */
 .dark{--canvas:#131b17;--surface:#1b251f;--soft:#25352b;--ink:#e1e9e1;--muted:#a1b1a5;--line:#35463a;--field:#6b8073;--green:#8dc9a1;--green-2:#a6d6b5;--on-green:#112b1c;--chart-2:#d98c3a;--pos-bg:#223e2c;--neg:#f5a29a;--neg-bg:#462b29;--warn-bg:#3b3421;--warn:#f0d38c;--avatar:#314b39;--shadow:0 8px 28px rgba(0,0,0,.35);color-scheme:dark}
-@media (prefers-color-scheme:dark){html.app,html.app body.ws{--canvas:#131b17;--surface:#1b251f;--soft:#25352b;--ink:#e1e9e1;--muted:#a1b1a5;--line:#35463a;--field:#6b8073;--green:#8dc9a1;--green-2:#a6d6b5;--on-green:#112b1c;--chart-2:#d98c3a;--pos-bg:#223e2c;--neg:#f5a29a;--neg-bg:#462b29;--warn-bg:#3b3421;--warn:#f0d38c;--avatar:#314b39;--shadow:0 8px 28px rgba(0,0,0,.35);color-scheme:dark}}
+@media (prefers-color-scheme:dark){html.app:not(.light),html.app:not(.light) body.ws{--canvas:#131b17;--surface:#1b251f;--soft:#25352b;--ink:#e1e9e1;--muted:#a1b1a5;--line:#35463a;--field:#6b8073;--green:#8dc9a1;--green-2:#a6d6b5;--on-green:#112b1c;--chart-2:#d98c3a;--pos-bg:#223e2c;--neg:#f5a29a;--neg-bg:#462b29;--warn-bg:#3b3421;--warn:#f0d38c;--avatar:#314b39;--shadow:0 8px 28px rgba(0,0,0,.35);color-scheme:dark}}
+html.app.dark,html.app.dark body.ws{--canvas:#131b17;--surface:#1b251f;--soft:#25352b;--ink:#e1e9e1;--muted:#a1b1a5;--line:#35463a;--field:#6b8073;--green:#8dc9a1;--green-2:#a6d6b5;--on-green:#112b1c;--chart-2:#d98c3a;--pos-bg:#223e2c;--neg:#f5a29a;--neg-bg:#462b29;--warn-bg:#3b3421;--warn:#f0d38c;--avatar:#314b39;--shadow:0 8px 28px rgba(0,0,0,.35);color-scheme:dark}
 
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}

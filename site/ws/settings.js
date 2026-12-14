@@ -35,7 +35,7 @@ function saving(form, body) {
     ev.preventDefault();
     const out = form.querySelector(".err"), status = form.querySelector(".status");
     showErr(out); say(status);
-    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; say(status, "Saved."); } catch (e) { showErr(out, e); }
+    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; dispatchEvent(new Event("ws-identity")); say(status, "Saved."); } catch (e) { showErr(out, e); }
   });
 }
 saving($("s-biz"), (f) => {
@@ -45,6 +45,11 @@ saving($("s-biz"), (f) => {
   return body;
 });
 saving($("s-prefs"), () => ({ hideAmounts: $("s-hide").checked }));
+// Theme: this device only, applied as soon as it's picked (site/theme.js).
+for (const r of document.querySelectorAll("#s-theme input")) {
+  r.checked = r.value === window.wsTheme.get();
+  r.addEventListener("change", () => window.wsTheme.set(r.value));
+}
 saving($("s-keep"), () => ({ keepChats: $("s-keepchats").checked }));
 
 // --- Account & plan ---------------------------------------------------------------------------------
