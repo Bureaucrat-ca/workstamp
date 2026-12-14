@@ -26,7 +26,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   Set rate), which opens the assign list or the client's rate. Empty documents lists offer the
   next step.
 - Analytics has three views, Earnings, Time and Clients, over one date range and client; only the
-  view shown is drawn, and charts are never wider than 720 px.
+  view shown is drawn, and charts are never wider than 720 px. Earnings has one figure per
+  currency (per month, then by client when there are several).
 - Work log: sessions that ran at the same time say "Overlaps N sessions" and mark them in the list,
   instead of listing session ids (the entry's screen no longer shows its id either); the "auto"
   chip is gone; entries of no time (0.00 h, left off documents) are behind "Show N with no time"

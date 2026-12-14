@@ -56,7 +56,7 @@ async function load() {
 }
 
 // A long figure (hundreds of millions) takes the whole row rather than breaking inside the number.
-const stat = (label, value, note, lead = false) => el("div", { className: [String(value).length > 11 ? "long" : "", lead ? "lead" : ""].join(" ").trim() }, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
+const stat = (label, value, note, lead = false) => el("div", { className: [String(value).length > 10 ? "long" : "", lead ? "lead" : ""].join(" ").trim() }, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
 const figure = (name, ...kids) => el("figure", { className: "fig" }, el("figcaption", { textContent: name }), ...kids);
 const empty = (text, ...acts) => el("div", { className: "empty" }, el("b", { textContent: text }), acts.length ? el("div", { className: "acts", style: "margin-top:10px" }, ...acts) : null);
 const addClient = () => el("a", { className: "btn btn-primary", href: "#clients", textContent: "Add a client" });
@@ -91,18 +91,20 @@ function earnings(d) {
   if (d.hidden) return [el("dl", { className: "stats wide" }, stat("Earned", HIDDEN, "before taxes", true))];
   const cycleSoFar = (cur) => d.cycle.filter((c) => c.currency === cur && c.amount != null).reduce((a, c) => a + c.amount, 0);
   const curs = d.currencies.filter((c) => c.amount != null);
-  const stats = el("dl", { className: "stats wide" },
-    ...curs.map((c) => stat("Earned", money(c.amount, c.currency), "before taxes", true)),
-    ...curs.map((c) => stat("This cycle so far", money(cycleSoFar(c.currency), c.currency))));
+  // One currency: its figure leads. Several: each its own pair, earned and this cycle.
+  const one = curs.length === 1;
+  const stats = el("dl", { className: "stats wide" }, ...curs.flatMap((c) => [
+    stat("Earned", money(c.amount, c.currency), one ? "before taxes" : null, one), stat("This cycle so far", money(cycleSoFar(c.currency), c.currency))]));
+  // A figure per currency: per month, then by client when there are several.
   const figs = [];
   for (const { currency } of curs) {
     const amount = (m) => m.amounts?.[currency] ?? 0;
-    if (d.months.some((m) => amount(m) > 0)) figs.push(chartFig(`Earnings per month · ${currency}`, (w) => [
-      columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 56))), fmt: (n) => moneyShort(n, currency) }),
-      table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)]))]));
+    if (!d.months.some((m) => amount(m) > 0)) continue;
     const list = d.clients.filter((c) => c.currency === currency && c.amount > 0).sort((a, b) => b.amount - a.amount);
-    if (list.length) figs.push(chartFig(`Earnings by client · ${currency}`, (w) => [
-      hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency) })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })]));
+    figs.push(chartFig(`Earnings · ${currency}`, (w) => [
+      columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))), fmt: (n) => moneyShort(n, currency) }),
+      table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)])),
+      ...(list.length > 1 ? [el("p", { className: "fig-sub", textContent: "By client" }), hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency) })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })] : [])]));
   }
   const unrated = d.clients.filter((c) => c.amount == null && c.hours > 0);
   return [stats,
@@ -120,7 +122,7 @@ function time(d) {
   return [stats, el("div", { className: "figs" },
     chartFig("Billable hours per month", (w) => [
       ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
-      columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 56))) }),
+      columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))) }),
       table(["Month", "Billable", "By hand", "Recorded"], d.months.map((m) => [monthShort(m.month, true), hours(m.hours), hours(m.manual || 0), hours(m.recorded)]))]),
     chartFig("Billable hours by weekday", (w) => [
       columns(d.byWeekday.map((v, i) => ({ parts: [v], label: wd[i], tip: `${wd[i]}: ${hours(v)}` })), { label: "Billable hours by day of the week", width: Math.min(w, 460) }),

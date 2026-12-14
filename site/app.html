@@ -166,26 +166,25 @@ button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-
 .ccard header{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:0 0 10px}
 .ccard h3{margin:0;font-size:16px;overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));gap:10px 16px;margin:0 0 12px}
-.stats.wide{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);padding:16px 18px;margin:0}
+.stats.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px 24px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);padding:16px 18px;margin:0}
 .stats dt{font-size:12.5px;color:var(--muted)}
 .stats dd{margin:2px 0 0;font-size:19px;font-weight:650;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.stats .lead{grid-column:span 2}
+.stats .lead{grid-column:1/-1}
 .ccard .stats dd{font-size:17px}
 .stats .lead dd{font-size:26px;font-weight:720;letter-spacing:-.015em;color:var(--green)}
 .stats small{display:block;font-size:12px;color:var(--muted)}
 .stats .long{grid-column:1/-1}
-.figs{display:grid;gap:12px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));align-items:start}
+.figs{display:grid;gap:12px;min-width:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));align-items:start}
 #n-clients td b{overflow-wrap:anywhere}
 #n-clients td.n{white-space:nowrap}
 .fig{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0;background:var(--surface);min-width:0}
 .fig figcaption{font-weight:650;font-size:14px;margin:0 0 6px}
+.fig-sub{font-weight:650;font-size:13px;color:var(--muted);margin:14px 0 6px}
 .tv summary{cursor:pointer;font-size:13px;color:var(--muted);margin:6px 0 0;min-height:32px;display:flex;align-items:center}
 .tv table{font-size:13.5px;max-width:460px}
 .tv th{white-space:normal}
 .tv th,.tv td{padding-right:10px}
-@media (max-width:640px){.subtabs a{flex:1 1 0;justify-content:center;padding:0 6px}.stats .lead{grid-column:span 2}
-.ccard .stats dd{font-size:17px}
-.stats .lead dd{font-size:23px}}
+@media (max-width:640px){.subtabs a{flex:1 1 0;justify-content:center;padding:0 6px}.stats .lead dd{font-size:23px}.stats.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:10px 16px}}
 @media (max-width:480px){.tv table{font-size:12.5px}.tv th,.tv td{padding:8px 6px 8px 0}}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--muted)}
 .legend li{display:flex;align-items:center;gap:6px}
