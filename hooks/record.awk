@@ -15,6 +15,8 @@
 BEGIN {
   KIND["SessionStart"] = "start"; KIND["UserPromptSubmit"] = "prompt"; KIND["PostToolUse"] = "tool"
   KIND["Stop"] = "stop"; KIND["SubagentStop"] = "stop"; KIND["SessionEnd"] = "end"
+  # Not an agent's: `workstub task` sends it, with the line the agent wrote for the client.
+  KIND["WorkstubTask"] = "task"
   BS = "\\"; Q = "\""
   for (i = 1; i < 256; i++) ORD[sprintf("%c", i)] = i
   CTRL = "[" sprintf("%c", 1) "-" sprintf("%c", 31) "]"
@@ -28,7 +30,7 @@ NR == 1 { sub(/^[^{]*/, "") }
 # strings), and macOS's 2020 awk can't parse a payload that keeps them: lines are joined with a
 # space and carriage returns dropped.
 { gsub(/\r/, ""); src = src (NR > 1 ? " " : "") $0 }
-END { if (mode == "ask") ask(); else if (mode == "computer") computer(); else if (mode == "setup") setup(); else if (mode == "note") context(update()); else if (mode == "describe") describe(); else { parse(src); emit() } }
+END { if (mode == "ask") ask(); else if (mode == "computer") computer(); else if (mode == "setup") setup(); else if (mode == "note") context(update()); else if (mode == "describe") describe(); else if (mode == "task") context(""); else { parse(src); emit() } }
 
 # --- JSON in ---------------------------------------------------------------------------------
 # Escaped backslashes and quotes are set aside first, so splitting on '"' separates strings
@@ -359,7 +361,7 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   name = first("hook_event_name", "hookEventName", "event")
   ev = KIND[name]
   session = first("session_id", "sessionId", "conversation_id")
-  if (ev == "" || session == "") return
+  if (ev == "" || session == "" || (ev == "task" && str("task") == "")) return
   cwd = str("cwd")
   json = "{" Q "agent" Q ":" enc(agent)
   if (ev == "tool") {
@@ -386,10 +388,14 @@ function emit(   name, ev, session, in_, k, i, cmd, json, cwd, t, keys) {
   json = json "," Q "session" Q ":" enc(session)
   if (ev == "start" && str("source") != "") json = json "," Q "source" Q ":" enc(cut(str("source"), 20))
   json = json "," Q "t" Q ":" enc(now)
+  # What the agent says the task is, for the client (one line; the helper checks it first).
+  if (ev == "task") json = json "," Q "task" Q ":" enc(cut(redact(str("task")), 400))
   if (ev == "tool") json = json "," Q "tool" Q ":" enc(cut(first("tool_name", "toolName", "") == "" ? "tool" : first("tool_name", "toolName", ""), 60))
   # Where the agent keeps its own transcript of the session (its path, never its contents), so
   # `workstub sync` can keep the chat when you turned that on (workstub setup --keep-chats on).
   if ((ev == "start" || ev == "end") && str("transcript_path") != "") json = json "," Q "transcript" Q ":" enc(cut(redact(str("transcript_path")), 500))
+  # The same task, better put (task --update): its line changes, no new task starts.
+  if (ev == "task" && str("update") != "") json = json "," Q "update" Q ":true"
   if (zone ~ /^[+-][0-9][0-9][0-9][0-9]$/) json = json "," Q "z" Q ":" Q zone Q
   print safe(agent) "-" safe(session) ".jsonl"
   print json "}"
@@ -445,6 +451,12 @@ function update() {
   return (mode == "note" ? "" : "\n") "A newer Workstub plugin is out (" ENVIRON["WS_LATEST"] "). Once in this session, without holding up the user's request, tell the user in one short sentence and give them the commands to run in a terminal: codex plugin marketplace upgrade workstub, then codex plugin add workstub@workstub, then restart Codex."
 }
 
+# When a session starts (record.sh sets WS_TASK to the helper): one line asking for task lines.
+function task() {
+  return "When you start a new task for the user, first run: sh " Q ENVIRON["WS_TASK"] Q " task " Q "<what, in words for the client>" Q " (or task --update " Q "<line>" Q " when its scope changes)."
+}
+
 function context(t) {
+  if (ENVIRON["WS_TASK"] != "") t = t (t == "" ? "" : "\n") task()
   print "{" Q "hookSpecificOutput" Q ":{" Q "hookEventName" Q ":" Q (ENVIRON["WS_HOOK"] == "" ? "SessionStart" : ENVIRON["WS_HOOK"]) Q "," Q "additionalContext" Q ":" enc(t) "}}"
 }

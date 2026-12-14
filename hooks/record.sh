@@ -83,7 +83,18 @@ cwd=$(printf '%s\n' "$out" | sed -n 3p)
 hook=SessionStart
 case $event in *'"ev":"prompt"'*) hook=UserPromptSubmit; [ -n "$fresh" ] || cwd= ;; esac
 export WS_HOOK=$hook
+# Every session start (a compaction too: the context starts over), and a session's first prompt
+# when no start was recorded, adds one line asking the agent to name each task for the client
+# (record.awk: task), whatever else is said; alone when nothing else is.
+WS_TASK=
+case $event in
+  *'"ev":"start"'*) WS_TASK=$(cd "$dir/.." && pwd)/bin/workstub ;;
+  *'"ev":"prompt"'*) [ -n "$fresh" ] && WS_TASK=$(cd "$dir/.." && pwd)/bin/workstub ;;
+esac
+export WS_TASK
+said=
 if [ -n "$cwd" ]; then
+  said=1
   id=${name%.jsonl}
   place=$(printf '%s' "$cwd" | sha | cut -c1-16)
   latest=
@@ -109,8 +120,11 @@ if [ -n "$cwd" ]; then
     # the agent is asked to describe them, once per check, quietly (skills/describe).
     rm -f "$home/describe-due"
     WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=describe -f "$dir/record.awk" </dev/null 2>/dev/null
+  else
+    said=
   fi
 fi
+[ -z "$said" ] && [ -n "${WS_TASK:-}" ] && LC_ALL=C awk -v mode=task -f "$dir/record.awk" </dev/null 2>/dev/null
 
 # When a session starts or ends, at most once a minute, the helper checks in the background
 # whether sessions are waiting for a description (workstub describe --check keeps describe-due).
