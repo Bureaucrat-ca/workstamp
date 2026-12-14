@@ -75,6 +75,8 @@ const layoutProblems = (p) => p.evaluate(() => {
     if (r.left < -0.5 || r.right > W + 0.5) out.push(`off the screen: ${name(e)}`);
     // Text (money above all) wider than its own box.
     if (e.children.length === 0 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") out.push(`text overflows: ${name(e)}`);
+    // Text squeezed into a sliver: a name broken every few letters, ten lines and more.
+    if (e.children.length === 0 && e.textContent.trim().length > 20 && r.height > 10 * (parseFloat(getComputedStyle(e).lineHeight) || 20)) out.push(`squeezed: ${name(e)}`);
     for (let a = e.parentElement; a && a !== view; a = a.parentElement) {
       if (getComputedStyle(a).overflowX === "visible") continue;
       const b = a.getBoundingClientRect();
