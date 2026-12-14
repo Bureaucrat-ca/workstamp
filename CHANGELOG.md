@@ -7,6 +7,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Work report: the hours-by-weekday and billed-vs-recorded charts are gone; the work by day starts
+  on the first page. Each entry shows its evidence (session, agent, files changed, time recorded),
+  or an "Added by hand" tag; a day's heading never ends a page.
 - Invoice and work report: signed ones say where to verify them ("Verify at workstub.dev/verify", a
   link) at the foot of each page, with the record in small print under it. A long invoice keeps its
   totals and payment terms with at least its last line, never alone on a page.

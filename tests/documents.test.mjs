@@ -188,23 +188,52 @@ test("the timesheet in French: its own words, the same numbers and formats", () 
   assert.equal(cellsOf(sheet).I11.v, "1096.88");
 });
 
-test("the work report: a page of numbers and vector charts in Workstub's green (no images), then the work day by day", () => {
+test("the work report: the numbers, hours per day as vector bars in Workstub's green, then the work day by day; no weekday chart", () => {
   const buf = make("report").files[0][1];
   const text = pdfText(buf);
   const s = stats(list.filter((v) => v.billable).map((v) => rowOf({ ...v })), { from: "2026-12-01", to: "2026-12-31", rate: 112.5 });
   for (const w of ["WORK REPORT", "Northwind", "December 1, 2026 to December 31, 2026",
     "HOURS", "9.75", "AMOUNT", "$1,096.88", "SESSIONS", "3", "DAYS WORKED", "3",
     "Average per day worked", "3.25 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.45 h", "Added by hand", "1.00 h",
-    "Hours per day", "Hours by weekday", "Mon", "Sun",
-    "Work by day", "Tuesday, December 8, 2026", "Checkout: retries no longer charge twice", "Wednesday, December 9, 2026", "Moved invoices to the new billing API", "Monday, December 14, 2026", "Planning call with the team"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "Hours per day", "Work by day", "Tuesday, December 8, 2026", "Checkout: retries no longer charge twice", "Wednesday, December 9, 2026", "Moved invoices to the new billing API", "Monday, December 14, 2026", "Planning call with the team"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["Hours by weekday", "Billed vs recorded", "Mon Tue"]) assert.ok(!text.includes(w), `no "${w}"`);
   assert.equal(s.hours, 9.75);
   assert.equal(s.daysWorked, 3);
   assert.ok(!/\d\s?%/.test(text), "no percentage of recorded time");
-  assert.ok(pages(buf) >= 2, "numbers first, then the work");
+  assert.ok(pageTexts(buf)[0].includes("Work by day"), "a short report's work starts on its first page");
   assert.ok(!buf.toString("latin1").includes("/Image"), "charts are drawn, not pictures");
   const ops = drawn(buf);
   assert.ok(ops.includes("0.125 0.345 0.239 rg"), "bars in #20583d");
-  assert.ok((ops.match(/ c\b/g) || []).length > 20, "bars with rounded ends (curves)");
+  assert.ok((ops.match(/ c\b/g) || []).length > 8, "bars with rounded ends (curves)");
+});
+
+test("the work report's work by day: each day's entries under it, in order, with the day's billed total; each entry's evidence; recorded and added by hand told apart", () => {
+  const pages = pageTexts(make("report", { proof: true }).files[0][1]);
+  const text = pages.join(" ");
+  const work = text.slice(text.indexOf("Work by day"));
+  const at = (w) => { const i = work.indexOf(w); assert.ok(i >= 0, `missing "${w}"\n${work}`); return i; };
+  // Days in order, each followed by its own entries, then the next day.
+  const order = ["Tuesday, December 8, 2026 3.50 h", "Checkout: retries no longer charge twice", "Added an idempotency key",
+    "Wednesday, December 9, 2026 5.25 h", "Moved invoices to the new billing API", "Fixed the CSV export's dates",
+    "Monday, December 14, 2026 1.00 h", "Planning call with the team"];
+  order.reduce((prev, w) => { const i = at(w); assert.ok(i > prev, `"${w}" in order`); return i; }, -1);
+  // Recorded work: its session, agent, files and recorded time (the evidence), and the hours billed.
+  assert.match(work, /Checkout: retries no longer charge twice .*?3\.50 h/);
+  assert.match(work, /s_000001 · claude-code · 3 files changed · 3\.40 h recorded/);
+  // Work added by hand: marked as such, with no recorded time or session.
+  assert.match(work, /Planning call with the team .*?ADDED BY HAND/);
+  assert.ok(!/Planning call with the team[^]*?h recorded/.test(work), "no recorded time for work added by hand");
+  assert.ok(text.includes("Verify at workstub.dev/verify"));
+});
+
+test("the work report never leaves a day's heading at the foot of a page", () => {
+  const many = Array.from({ length: 40 }, (_, i) => entry(1 + (i % 9), `2026-12-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`, 1, `Task ${i + 1}${i % 3 ? "" : "\nA second line of detail about this task, long enough to wrap in the report."}`, { session: `s${i}`, key: `k${i}` }));
+  const pages = pageTexts(make("report", { list: many }).files[0][1]);
+  assert.ok(pages.length >= 3);
+  for (const [i, p] of pages.entries()) {
+    const days = [...p.matchAll(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), December \d+, 2026/g)];
+    if (days.length) assert.match(p.slice(days.at(-1).index), /Task \d+/, `page ${i + 1}: its last day heading has work under it`);
+  }
 });
 
 test("work that isn't billable is left out of every document, like the invoice", () => {
