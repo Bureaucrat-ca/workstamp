@@ -39,7 +39,7 @@ jobs:
   # Only what runs on the user's Mac: the recorder (macOS's own sh and BSD awk), import and the
   # plugin's helper (with its status line script); then the helper behind a VPN the Mac trusts.
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
