@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, me, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
 import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
@@ -262,7 +262,7 @@ export function fromLink() {
   if (!client || !isDay.test(from || "") || !isDay.test(to || "") || !clients.some((c) => c.name === client)) return;
   setWork({ client, from, to });
   const status = el("span", { className: "status", role: "status" });
-  $("w-resend").replaceChildren(el("span", { className: "small", style: "flex:1 1 16em", textContent: `${client}, ${day(from)} to ${day(to)}: changed something? Resend the documents to ${me.email}.` }),
+  $("w-resend").replaceChildren(el("span", { className: "small", style: "flex:1 1 16em", textContent: `${client}, ${day(from)} to ${day(to)}` }),
     resendButton(client, from, to, (m) => { status.textContent = m; }, (e) => showErr($("w-err"), e)), status);
   $("w-resend-box").hidden = false;
 }

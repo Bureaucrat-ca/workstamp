@@ -35,7 +35,7 @@ async function account(client, { now, profile = {} } = {}) {
   return { store, rec, mails, run, acct: () => store.get(`acct#${sha(EMAIL)}`) };
 }
 
-test("on the billing day: one email to the owner, three documents, the total in the subject, a few stats, and the link to edit and resend", async () => {
+test("on the billing day: one email to the owner, three documents, the total in the subject, a few stats, and the link to resend", async () => {
   fresh();
   recordSession({ id: "a", cwd: "/w/acme", start: "2026-12-01T09:00:00-05:00", minutes: 120 });
   recordSession({ id: "b", cwd: "/w/acme", start: "2026-12-09T09:00:00-05:00", minutes: 300 });
@@ -56,7 +56,9 @@ test("on the billing day: one email to the owner, three documents, the total in 
   assert.match(m.text, /2 days worked/);
   assert.match(m.text, /biggest day Dec 9 \(6 h\)/i);
   assert.match(m.text, /https:\/\/workstub\.dev\/app\?client=Acme&from=2026-12-01&to=2026-12-31#work/);
-  assert.match(m.text, /Resend documents/);
+  assert.match(m.text, /^Resend documents: https:\/\/workstub\.dev\/app\?/m);
+  assert.match(m.html, />Resend documents<\/a>/);
+  assert.doesNotMatch(m.text + m.html, /Something to change|edit a description|the hours|look right/i, "invoiced work is locked: no invitation to edit it");
   assert.match(m.html, /\$800\.00/);
   assert.doesNotMatch(m.text + m.html, /approve|client copy|48 hours/i);
   // Listed with the documents, so the app can resend it; run again, nothing is sent twice.

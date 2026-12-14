@@ -27,6 +27,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   making the same invoice again keeps its own. Create documents says "N sessions already
   invoiced, left out"; the API and MCP answers have `alreadyInvoiced`. Scheduled delivery too.
 - A document's `entries` lists only the work on it (billable, more than 0 h).
+- Invoiced work stays its invoice's client: a folder rule or a computer's answer no longer moves it.
+- The delivery email and the Work log's resend line keep only Resend documents, without
+  suggesting edits.
 - Who the work is for is answered once per computer, at setup: one client, several, or not client
   work. With one, every session on that computer, imported ones too, is that client's, with no
   question. With several, each session asks. Folders no longer decide.
