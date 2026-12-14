@@ -5,7 +5,7 @@ description: The user's Workstub hours, clients, earnings and documents: show or
 
 Workstub has two parts:
 
-- **The account**, through the `workstub` MCP server's tools: clients (`list_clients`, `update_client`), business details (`get_settings`, `update_settings`), work (`list_entries`, `update_entry`, `add_entry`, `delete_entry`), `earnings`, documents (`preview_documents`, `make_documents`), and chat backups (`list_chats`, `delete_chat`, `delete_all_chats`). Use these for everything about hours, clients, money and documents. They come with the plugin and work on every account, free or Professional. Signing this computer in (`login`) signs them in too; where that isn't possible, the agent's own sign-in for the server opens in the browser.
+- **The account**, through the `workstub` MCP server's tools: clients (`list_clients`, `update_client`, `delete_client`), settings (`get_settings`, `update_settings`, also `hideAmounts` and `keepChats`), work (`list_entries`, `update_entry`, `add_entry`, `delete_entry`), `earnings`, documents (`preview_documents`, `make_documents`, `list_documents`), and chat backups (`list_chats`, `delete_chat`, `delete_all_chats`). Use these for everything about hours, clients, money and documents. They come with the plugin and work on every account, free or Professional. Signing this computer in (`login`) signs them in too; where that isn't possible, the agent's own sign-in for the server opens in the browser.
 - **This computer**, through the plugin's helper: `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`; on Windows without `sh` (PowerShell), `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" <command>`. On first use it downloads its binary from the GitHub release and checks its checksum; that can take a few seconds. Commands:
   - `status [--json]`: is it recording, is this computer signed in, is it syncing, are the records intact, how many sessions have no client yet.
   - `login`: signs this computer in, in the browser, so its sessions sync to the account. Without it, nothing recorded here reaches the account. `logout` stops it.
@@ -29,6 +29,7 @@ Examples:
 - "Delete my chat backups": `list_chats`, show them, ask the user, then `delete_chat` (one) or `delete_all_chats` with `confirm: true`. Deleting needs no plan.
 - "Make the November invoice and email it to the client": Workstub emails documents only to the user. Say so, then `make_documents` with `send: "me"` so they can forward them.
 - "How did this month go?" or "Which client pays best?": `analytics` for the dates.
+- "Resend Acme's November documents": `make_documents` for the same dates with `send: "me"` (the invoice keeps its number); `list_documents` shows what was made and emailed.
 - "Email me Acme's documents two days before the month ends": `update_client` with `cycle: "month"` and `sendDaysBefore: 2`.
 
 Steps for documents:
