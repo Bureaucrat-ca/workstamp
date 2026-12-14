@@ -75,7 +75,9 @@ jobs:
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
           - part: hook commands under Windows PowerShell 5.1
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
-          - part: PowerShell 7
+          - part: record.ps1 under PowerShell 7
+            tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
+          - part: hook commands under PowerShell 7
             tests: tests/recorder-golden.test.mjs tests/recorder.test.mjs
           - part: none
             tests: tests/import.test.mjs tests/helper.test.mjs tests/statusline.test.mjs tests/update.test.mjs tests/lock.test.mjs
