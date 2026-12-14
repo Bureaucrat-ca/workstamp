@@ -87,10 +87,25 @@ export function api(deps) {
   const read = (t, kind) => readToken(t, kind, now(), pub);
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
-  async function limit(name, max, windowMs) {
+  async function count(name, windowMs) {
     const slot = Math.floor(now() / windowMs);
-    const n = await store.incr(`rate#${name}#${slot}`, Math.ceil(((slot + 1) * windowMs) / 1000) + 60);
-    if (n > max) throw new HttpError(429, "Too many attempts. Try again later.");
+    return store.incr(`rate#${name}#${slot}`, Math.ceil(((slot + 1) * windowMs) / 1000) + 60);
+  }
+  async function limit(name, max, windowMs) {
+    if ((await count(name, windowMs)) > max) throw new HttpError(429, "Too many attempts. Try again later.");
+  }
+  // The network an address is in (IPv4 /24, IPv6 /48): one machine rarely has only one address.
+  const netOf = (ip) => (ip.includes(":") ? ip.split(":").slice(0, 3).join(":") + "::/48" : ip.split(".").slice(0, 3).join(".") + ".0/24");
+  // Codes emailed in all: the owner is told when an hour passes ALERT_AT (once that hour), and
+  // only past CAP (far above real use, a bound on cost) does anyone get refused.
+  const ALERT_AT = 600, CAP = 10_000;
+  async function mailBudget() {
+    const n = await count("login-all", 3600e3);
+    if (n === ALERT_AT + 1) {
+      console.error(`ALARM: more than ${ALERT_AT} sign-in codes emailed this hour`);
+      if (alertTo) await mail(alertTo, "Workstub: many sign-in codes this hour", `More than ${ALERT_AT} sign-in codes were emailed in the last hour. Sign-ins keep working until ${CAP}. Look at the workstub-api logs for where they come from.\n`).catch(() => {});
+    }
+    if (n > CAP) throw new HttpError(429, "Too many attempts. Try again later.");
   }
 
   // Who may do what. Tokens (all signed by this server, lib/tokens.mjs):
@@ -138,7 +153,8 @@ export function api(deps) {
     if (!EMAIL.test(email)) throw bad("Enter a valid email address.");
     await limit(`login#${sha(email)}`, 5, 3600e3);
     await limit(`login-ip#${ip}`, 20, 3600e3);
-    await limit("login-all", 600, 3600e3); // bounds email sent if the per-address limit is dodged
+    await limit(`login-net#${netOf(ip)}`, 60, 3600e3);
+    await mailBudget();
     const code = String(randomInt(0, 1e6)).padStart(6, "0");
     await store.put(`code#${sha(email)}`, { code: sha(code), id: randomBytes(8).toString("hex") }, Math.floor(now() / 1000) + 900);
     await mail(email, "Your Workstub sign-in code", `Your code is ${code}\n\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\n\nWorkstub · workstub.dev`);
@@ -151,6 +167,7 @@ export function api(deps) {
   async function verifyCode({ email, code }, ip = "?") {
     email = String(email || "").trim().toLowerCase();
     await limit(`verify-ip#${ip}`, 30, 3600e3);
+    await limit(`verify-net#${netOf(ip)}`, 100, 3600e3);
     await limit("verify-all", 20_000, 3600e3); // far above real use; bounds a spread-out attack
     const k = `code#${sha(email)}`;
     const rec = await store.get(k);
@@ -166,11 +183,12 @@ export function api(deps) {
 
   // Signed in by Google: the same session as an emailed code, for the email Google verified.
   const verifyGoogle = googleVerifier({ clientId: googleClientId, jwks: googleJwks, now });
+  // Its own limits: signing in with Google sends no email, so it doesn't use up the codes'.
   async function googleLogin({ credential }, ip) {
-    await limit(`login-ip#${ip}`, 20, 3600e3);
+    await limit(`google-ip#${ip}`, 30, 3600e3);
     const email = await verifyGoogle(credential);
     if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
-    await limit(`login#${sha(email)}`, 5, 3600e3);
+    await limit(`google#${sha(email)}`, 20, 3600e3);
     return { email, session: newSession(email, "site") };
   }
 

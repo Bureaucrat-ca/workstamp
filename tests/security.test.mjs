@@ -362,3 +362,44 @@ describe("M4: synced settings are checked like the API's, and mail headers can't
     assert.throws(() => mime({ from: "w@w.example", to: "a@b.example", cc: Array.from({ length: 8 }, (_, i) => `c${i}@d.example`), subject: "s", text: "t", attachments: [] }));
   });
 });
+
+describe("M5: only Vercel reaches the API, and one person can't lock others out", () => {
+  test("the function URL refuses requests without Vercel's secret header; the visitor's address is Vercel's x-forwarded-for", async () => {
+    const { fromVercel } = await import("../server/lambda.mjs");
+    assert.equal(fromVercel({}, "s3cret-value"), false);
+    assert.equal(fromVercel({ "x-workstub-origin": "guess" }, "s3cret-value"), false);
+    assert.equal(fromVercel({ "x-workstub-origin": "s3cret-value" }, "s3cret-value"), true);
+    assert.equal(fromVercel({}, ""), true, "not configured yet: as before");
+  });
+  test("every route to the API in vercel.json sets the secret header from Vercel's environment, after dropping the visitor's", async () => {
+    const { readFileSync } = await import("node:fs");
+    const v = JSON.parse(readFileSync(new URL("../site/vercel.json", import.meta.url)));
+    assert.equal(v.rewrites, undefined, "rewrites can't add request headers: routes do");
+    const proxied = v.routes.filter((r) => /lambda-url/.test(r.dest || ""));
+    for (const p of ["/api/login", "/v1/settings", "/mcp", "/oauth/token", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server/mcp"]) {
+      const r = proxied.find((r) => new RegExp(`^${r.src}$`).test(p));
+      assert.ok(r, p);
+      assert.deepEqual(r.transforms.map((x) => [x.op, x.target.key]), [["delete", "x-workstub-origin"], ["set", "x-workstub-origin"]], p);
+      assert.equal(r.transforms[1].args, "$WORKSTUB_ORIGIN_SECRET");
+      assert.deepEqual(r.transforms[1].env, ["WORKSTUB_ORIGIN_SECRET"]);
+    }
+  });
+  test("asking for codes for someone doesn't stop them signing in with Google", async () => {
+    const { call, googleToken } = make();
+    for (let i = 0; i < 6; i++) await call("POST", "/api/login", { email: "victim@example.com" }, null, `9.9.${i}.9`);
+    assert.equal((await call("POST", "/api/login", { email: "victim@example.com" }, null, "7.7.7.7")).status, 429);
+    assert.equal((await call("POST", "/api/login/google", { credential: googleToken("victim@example.com") }, null, "7.7.7.7")).status, 200);
+  });
+  test("many codes in an hour alert the owner; others still get theirs", async () => {
+    const { call, mails } = make();
+    for (let i = 0; i < 620; i++) await call("POST", "/api/login", { email: `junk${i}@attacker.example` }, null, `10.${i >> 6}.${i & 63}.1`);
+    assert.equal((await call("POST", "/api/login", { email: "someone@else.example" }, null, "8.8.8.8")).status, 200);
+    assert.equal(mails.filter((m) => m[0] === "owner@workstub.test" && /many sign-in codes/.test(m[1])).length, 1);
+  });
+  test("one network can't send codes without end, whatever its addresses", async () => {
+    const { call } = make();
+    let refused = 0;
+    for (let i = 0; i < 80; i++) if ((await call("POST", "/api/login", { email: `n${i}@example.com` }, null, `10.1.2.${i}`)).status === 429) refused++;
+    assert.equal(refused, 20);
+  });
+});

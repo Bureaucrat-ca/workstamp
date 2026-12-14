@@ -1,38 +1,126 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/:path*",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/api/:path*"
+      "src": "/api/(.*)",
+      "dest": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/api/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-workstub-origin"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-workstub-origin"
+          },
+          "args": "$WORKSTUB_ORIGIN_SECRET",
+          "env": [
+            "WORKSTUB_ORIGIN_SECRET"
+          ]
+        }
+      ]
     },
     {
-      "source": "/v1/:path*",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/v1/:path*"
+      "src": "/v1/(.*)",
+      "dest": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/v1/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-workstub-origin"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-workstub-origin"
+          },
+          "args": "$WORKSTUB_ORIGIN_SECRET",
+          "env": [
+            "WORKSTUB_ORIGIN_SECRET"
+          ]
+        }
+      ]
     },
     {
-      "source": "/mcp",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/mcp"
+      "src": "/mcp",
+      "dest": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/mcp",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-workstub-origin"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-workstub-origin"
+          },
+          "args": "$WORKSTUB_ORIGIN_SECRET",
+          "env": [
+            "WORKSTUB_ORIGIN_SECRET"
+          ]
+        }
+      ]
     },
     {
-      "source": "/oauth/:path*",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/oauth/:path*"
+      "src": "/oauth/(.*)",
+      "dest": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/oauth/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-workstub-origin"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-workstub-origin"
+          },
+          "args": "$WORKSTUB_ORIGIN_SECRET",
+          "env": [
+            "WORKSTUB_ORIGIN_SECRET"
+          ]
+        }
+      ]
     },
     {
-      "source": "/.well-known/oauth-protected-resource",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/.well-known/oauth-protected-resource"
-    },
-    {
-      "source": "/.well-known/oauth-authorization-server",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/.well-known/oauth-authorization-server"
-    },
-    {
-      "source": "/.well-known/oauth-protected-resource/:path*",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/.well-known/oauth-protected-resource/:path*"
-    },
-    {
-      "source": "/.well-known/oauth-authorization-server/:path*",
-      "destination": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/.well-known/oauth-authorization-server/:path*"
+      "src": "/\\.well-known/(oauth-protected-resource|oauth-authorization-server)(/.*)?",
+      "dest": "https://vxk4bceaj5p25pp2ecxyplagzy0cibhd.lambda-url.ca-central-1.on.aws/.well-known/$1$2",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-workstub-origin"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-workstub-origin"
+          },
+          "args": "$WORKSTUB_ORIGIN_SECRET",
+          "env": [
+            "WORKSTUB_ORIGIN_SECRET"
+          ]
+        }
+      ]
     }
   ],
   "headers": [

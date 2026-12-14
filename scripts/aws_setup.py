@@ -10,7 +10,8 @@
 - Lambda "workstub-api" (server/lambda.mjs): Node 22, arm64, function URL. workstub.dev/api/*
   is rewritten to it by Vercel (site/vercel.json). Its role may use the table, send mail as
   workstub.dev and write its own logs (kept 14 days). At most 20 run at once.
-- Settings from .env: WORKSTUB_SIGNING_KEY, and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
+- Settings from .env: WORKSTUB_SIGNING_KEY, WORKSTUB_ORIGIN_SECRET (the same value as Vercel's
+  environment variable of that name: only requests through workstub.dev carry it), and Stripe's key: STRIPE_LIVE_SECRET_KEY (restricted,
   live) once it's there, else the sandbox's STRIPE_SECRET_KEY. Prints which one went out.
 - Bucket "workstub-records-<account>": the encrypted session records and chats computers upload
   (encrypted again at rest, private). Not versioned: an upload replaces what it overwrites, so the
@@ -163,7 +164,11 @@ def function(role_arn: str, code: bytes):
     print("Stripe:", "LIVE" if "_live_" in stripe_key else "sandbox")
     variables = {"STRIPE_SECRET_KEY": stripe_key, "WORKSTUB_SIGNING_KEY": e["WORKSTUB_SIGNING_KEY"],
                  "WORKSTUB_TABLE": TABLE, "WORKSTUB_BUCKET": BUCKET, "MAIL_FROM": f"Workstub <hello@{DOMAIN}>", "STRIPE_MANAGED_PAYMENTS": e.get("STRIPE_MANAGED_PAYMENTS", "on"),
-                 "ALERT_EMAIL": e.get("ALERT_EMAIL", ""), "GOOGLE_CLIENT_ID": e.get("GOOGLE_CLIENT_ID", "")}
+                 "ALERT_EMAIL": e.get("ALERT_EMAIL", ""), "GOOGLE_CLIENT_ID": e.get("GOOGLE_CLIENT_ID", ""),
+                 # Only Vercel's routes send it (site/vercel.json); without it the URL takes anyone.
+                 "WORKSTUB_ORIGIN_SECRET": e.get("WORKSTUB_ORIGIN_SECRET", "")}
+    if not variables["WORKSTUB_ORIGIN_SECRET"]:
+        print("WARNING: WORKSTUB_ORIGIN_SECRET isn't in .env: the function URL answers anyone, and client addresses can be forged")
     group = f"/aws/lambda/{NAME}"
     try:
         logs.create_log_group(logGroupName=group, tags=TAGS)
