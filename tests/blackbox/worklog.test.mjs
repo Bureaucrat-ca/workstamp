@@ -56,3 +56,49 @@ test("work log: Overlaps N sessions leads to them; no session ids or auto chips;
   assert.equal(p.errors.length, 0, p.errors.join("\n"));
   await p.close();
 });
+
+test("invoiced work: a chip to its document, a status filter, no Edit, and left out of a new invoice in one line", async () => {
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist" })).status, 200);
+  const made = await api("POST", "/v1/documents", { client: "Alderbrook", from: day(2), to: day(2), make: ["invoice"] });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const { number, id } = made.body.document;
+  const p = await newPage({ width: 1280 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#work");
+  await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 2);
+  await idle(p);
+  const alder = p.locator("#w-rows tr", { hasText: "Alderbrook" }), fern = p.locator("#w-rows tr", { hasText: "Fernhill" });
+  const chip = alder.getByRole("link", { name: `Invoiced · ${number}` });
+  assert.equal(await chip.getAttribute("href"), `#documents/${id}`);
+  assert.equal(await alder.getByRole("link", { name: /^Edit/ }).count(), 0, "invoiced work is read-only");
+  assert.equal(await fern.getByRole("link", { name: /^Edit/ }).count(), 1);
+  assert.equal(await fern.getByRole("link", { name: /^Invoiced/ }).count(), 0);
+
+  // The status filter, beside the others.
+  assert.deepEqual(await p.$$eval("#w-status option", (o) => o.map((x) => x.textContent)), ["All", "Billable", "Invoiced", "Not billable"]);
+  const only = async (status, want) => {
+    await p.selectOption("#w-status", status);
+    await p.waitForFunction((n) => document.querySelectorAll("#w-rows tr").length === n && document.querySelector("#w-list").hidden === (n === 0), want.length);
+    await idle(p);
+    return assert.deepEqual(await p.$$eval("#w-rows tr small", (s) => s.map((x) => x.textContent)), want, status);
+  };
+  await only("invoiced", ["Alderbrook"]);
+  await only("billable", ["Fernhill"]);
+  await only("not-billable", []);
+  await only("", ["Fernhill", "Alderbrook"]);
+
+  // The chip leads to the document.
+  await chip.click();
+  await p.waitForFunction(() => !document.querySelector("[data-view=documents]").hidden && document.querySelector("#d-rows tr.hl"));
+  assert.match(await p.textContent("#d-rows tr.hl"), new RegExp(number));
+
+  // A new invoice for the month leaves it out, in one line.
+  await p.goto(server.url + "/app#make");
+  await p.selectOption("#m-client", "Alderbrook");
+  await p.waitForFunction(() => document.querySelector("#m-left")?.textContent);
+  assert.equal(await p.textContent("#m-left"), "1 session already invoiced, left out");
+  assert.equal(p.errors.length, 0, p.errors.join("\n"));
+  await p.close();
+});
