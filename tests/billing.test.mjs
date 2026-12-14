@@ -75,7 +75,7 @@ const preview = async (call, client, from, to) => (await call("POST", "/v1/docum
 
 for (const [where, open] of Object.entries(books)) {
   describe(`billing on ${where === "local" ? "this computer" : "the account"}`, () => {
-    test("1. concurrent sessions: each is billed as recorded, and each shows what it ran alongside", async () => {
+    test("1. concurrent sessions: the same minutes are billed once per client, and each shows what it ran alongside", async () => {
       fresh();
       recordSession({ id: "alpha", cwd: "/work/a", start: "2026-12-08T10:00:00-05:00", minutes: 60 });
       recordSession({ id: "beta", cwd: "/work/a2", start: "2026-12-08T10:30:00-05:00", minutes: 60 });
@@ -90,9 +90,17 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(by.beta.overlaps.sort(), [by.alpha.short, by.gamma.short].sort());
       assert.deepEqual(by.gamma.overlaps.sort(), [by.alpha.short, by.beta.short].sort());
       assert.deepEqual(by.later.overlaps, []);
-      // Overlapping time is billed per session, as recorded: totals are the sum of the lines.
+      // The same minutes are billed once per client: beta's half hour alongside alpha is alpha's,
+      // so Alder's total is the union of the time (10:00 to 11:30, then 14:00 to 14:30), not 2.5 h.
+      // gamma is another client's: its time alongside alpha stays its own.
+      assert.equal(by.alpha.hours, 1);
+      assert.equal(by.beta.recorded, 1, "recorded as it ran");
+      assert.equal(by.beta.hours, 0.5);
+      assert.equal(by.beta.shared, 0.5);
+      assert.equal(by.gamma.hours, 0.5);
+      assert.equal(by.alpha.shared, undefined);
       const alder = await preview(call, "Alder", "2026-12-08", "2026-12-08");
-      assert.equal(alder.hours, 2.5);
+      assert.equal(alder.hours, 2);
       assert.equal(alder.hours, alder.lines.reduce((a, e) => a + e.hours, 0));
       assert.ok(alder.lines.find((e) => e.session.endsWith("alpha")).overlaps.length === 2, "the preview's lines carry it too");
     });

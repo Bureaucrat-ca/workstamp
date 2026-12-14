@@ -81,7 +81,7 @@ deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
 - Rounded to the quarter hour per session and day.
 - Sessions past midnight are split at midnight. Days follow your computer's time zone; work keeps
   the day it had where it was recorded.
-- Overlapping sessions are each billed as recorded and flagged, so you can adjust.
+- Overlapping sessions are flagged, and the same minutes are billed once per client: time shared with an earlier entry of that client is that entry's.
 - Recorded time is kept; your changes are stored beside it.
 
 ## What's recorded

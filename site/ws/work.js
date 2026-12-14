@@ -212,7 +212,8 @@ export async function showEntry(key) {
     ...fact("Recorded", manual ? "Added by hand" : hrs(e.recorded)),
     ...fact("Time", manual || !e.end ? null : `${time(e.start)} – ${time(e.end)}`),
     ...fact("Source", source(e)),
-    ...fact("Overlaps", e.overlaps?.length ? `${number(e.overlaps.length)} ${e.overlaps.length === 1 ? "session" : "sessions"}` : null));
+    ...fact("Overlaps", e.overlaps?.length ? `${number(e.overlaps.length)} ${e.overlaps.length === 1 ? "session" : "sessions"}` : null),
+    ...fact("Shared", e.shared ? hrs(e.shared) : null));
   $("e-client-box").replaceChildren(clientPicker(e, "Client", (c) => { pickedClient = c; }, "e-client"));
   $("e-hours").value = e.hours;
   $("e-desc").value = e.description;
