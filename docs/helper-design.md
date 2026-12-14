@@ -172,6 +172,15 @@ Recording never needs the network. Without a connection, `sync` fails quietly an
 after the next session; the status line shows the last cached figures. The 7-day offline
 entitlement is dropped: no documents are made on the computer.
 
+## One sync at a time
+
+`sync` holds `sync.lock` in the Workstub folder (lib/lock.mjs) while it runs; a second one waits
+its turn (up to 2 minutes). A lock whose process is gone, or not refreshed for 5 minutes, is taken
+over. Each upload carries the session's event count, chain head and last event time; the server
+keeps them beside the record and answers `{older: true}` (taken as done) to a copy with fewer
+events, or as many in another history whose last event isn't later, so a late upload never
+replaces a newer copy.
+
 The status line script is plain sh on macOS and Linux and Windows PowerShell 5.1 on Windows
 (`statusline.ps1`, run as `powershell -NoProfile -ExecutionPolicy Bypass -File ...`; the user's own
 status line is run with `cmd /c`). Both read only the cache files.

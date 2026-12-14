@@ -5,7 +5,8 @@
 //   /fake/mail?to=          the last email sent to that address (JSON)
 //   /fake/sent?to=          every email sent to that address: subjects and attachment names
 //   /fake/schedule          runs the daily delivery now (served by dev.mjs)
-//   /fake/blobs             the stored encrypted records: keys and sizes
+//   /fake/blobs[?heads]     the stored encrypted records: keys and sizes (with heads: the notes
+//                           beside them instead, records/<h>/heads/<session>)
 //   /fake/store             everything kept readable (accounts, entries), as stored
 //   /fake/checkout?id=      completes a fake Stripe Checkout and redirects to its success URL
 //   /fake/portal?email=     the fake Stripe portal: cancels the plan at once
@@ -165,7 +166,7 @@ export function installFakes() {
       return json({ tampered: true });
     }
     if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
-    if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
+    if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].filter(([k]) => u.searchParams.has("heads") === k.includes("/heads/")).map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/fail") { const e = u.searchParams.get("email"); u.searchParams.get("off") ? stripe.failing.delete(e) : stripe.failing.add(e); return json({ failing: [...stripe.failing].length }); }
     if (u.pathname === "/fake/google-token") return json({ credential: google.token(Object.fromEntries(u.searchParams)) });
     if (u.pathname === "/fake/clock") { offset += Number(u.searchParams.get("add") || 0); return json({ now: now() }); }
