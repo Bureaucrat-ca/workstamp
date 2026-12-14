@@ -86,7 +86,9 @@ The release, step by step:
 3. Tag `v<version>` and push. `.github/workflows/release.yml` (actions pinned by commit) builds in
    a read-only job, fails if `dist/SHA256SUMS` differs from `bin/SHA256SUMS`, runs
    `tests/binary.test.mjs` on the real binary, then a separate job with `contents: write` uploads
-   them. It never replaces a file already on the release (no `--clobber`).
+   them. It never replaces a file already on the release (no `--clobber`). The repository's
+   releases are immutable, so the release is made as a draft with its files, then published; a
+   release published without them can't be repaired (v0.6.1): release the next version.
 
 Changing Bun means changing `.bun-version` (and the sums, at the next release). If a build ever
 stops being reproducible, the release fails before uploading anything.
