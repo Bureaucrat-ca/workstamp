@@ -62,7 +62,8 @@ function clientForm(c) {
   own.addEventListener("change", () => { taxBox.hidden = !own.checked; });
   // Billing: per hour (a rate) or a fixed fee (a year's fee, its dates and its words on the
   // invoice); only the chosen one's fields show, and saving clears the other's.
-  const billing = el("select", { id: id("billing"), name: "billing" }, ...[["hour", "Per hour"], ["fixed", "Fixed fee"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.feePerYear != null ? "fixed" : "hour") === v })));
+  // Under the section's own "Billing" heading: named for screen readers, no second label.
+  const billing = el("select", { id: id("billing"), name: "billing", ariaLabel: "Billing" }, ...[["hour", "Per hour"], ["fixed", "Fixed fee"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.feePerYear != null ? "fixed" : "hour") === v })));
   const hourly = field("rate", "Rate per hour", { type: "number", min: 0, step: "any" });
   const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" }),
     field("feeDescription", "Fee description", { maxLength: 400, placeholder: "Fixed fee" }, true)];
@@ -81,7 +82,7 @@ function clientForm(c) {
       field("taxId", "Tax ID"),
       field("address", "Address", { rows: 3, maxLength: 400 }, true))),
     sec("Billing", el("div", { className: "fields" },
-      el("div", {}, el("label", { htmlFor: id("billing"), textContent: "Billing" }), billing),
+      el("div", { className: "wide" }, billing),
       hourly,
       ...fixed,
       field("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaults.currency }),

@@ -363,6 +363,9 @@ for (const w of WIDTHS) {
     await at(p, `#clients/${encodeURIComponent(name)}`);
     await p.waitForSelector("#cl-billing");
     assert.equal(await p.inputValue("#cl-billing"), "hour");
+    // One "Billing" on screen: the section's heading; the choice is named for screen readers.
+    assert.equal(await p.locator("#cl-form").getByText("Billing", { exact: true }).count(), 1, "no second Billing label");
+    assert.equal(await p.getByRole("combobox", { name: "Billing", exact: true }).count(), 1, "the choice is named Billing");
     assert.equal(await p.isVisible("#cl-rate"), true);
     assert.equal(await p.isVisible("#cl-feePerYear"), false, "per hour: no fee fields");
     await p.selectOption("#cl-billing", "fixed");
