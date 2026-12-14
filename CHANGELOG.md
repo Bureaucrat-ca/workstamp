@@ -5,7 +5,6 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
-## [0.6.11] - 2026-12-14
 ### Added
 
 - Docs: a page per topic at workstub.dev/docs/… (installation, Claude Code, Codex, first session,
@@ -39,6 +38,13 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   beside the dates, kept with the client filter across Earnings, Time and Clients.
 - App: no "Free account" label beside your name or on Account & plan; an account without a plan
   shows just the offer.
+
+## [0.6.11] - 2026-12-14
+### Added
+
+
+### Changed
+
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a
