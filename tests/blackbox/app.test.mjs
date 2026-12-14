@@ -312,6 +312,7 @@ test("theme: Auto follows the device, Light and Dark stay after reload; no analy
 });
 
 test("the account menu shows the business name, not the email, and follows a new name", async () => {
+  assert.equal((await accountApi(server, u)("PATCH", "/v1/settings", { name: "Maya Lindqvist" })).status, 200); // other tests rename it
   const p = await page();
   await p.goto(url + "#settings/business");
   await p.locator(".usermenu summary").click();

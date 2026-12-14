@@ -58,8 +58,10 @@ test("a free account is kept out of the workspace, not out of its settings, and 
     assert.equal(w.view, "home", path);
     assert.ok(["", "#home"].includes(w.hash), `${path} -> ${w.hash}`);
   }
-  for (const section of ["account", "connections", "data"]) assert.equal((await at(p, `/app#settings/${section}`)).hash, `#settings/${section}`);
-  for (const section of ["business", "preferences"]) assert.equal((await at(p, `/app#settings/${section}`)).hash, "#settings/account", `${section} is Professional's`);
+  for (const section of ["account", "connections", "data", "preferences"]) assert.equal((await at(p, `/app#settings/${section}`)).hash, `#settings/${section}`);
+  assert.equal(await p.isVisible("#s-theme"), true, "the theme is everyone's");
+  assert.equal(await p.isVisible("#s-prefs"), false, "hiding amounts is Professional's");
+  assert.equal((await at(p, "/app#settings/business")).hash, "#settings/account", "business is Professional's");
   assert.equal(await p.isVisible("[data-set=business]"), false);
   assert.equal(await p.isVisible("#buy [data-plan=pro]"), true, "Professional is offered");
   assert.equal(await p.isVisible("#manage"), false);
