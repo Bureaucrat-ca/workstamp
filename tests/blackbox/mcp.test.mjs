@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "analytics", "delete_all_chats", "delete_chat", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_entries", "make_documents", "preview_documents", "set_computer", "update_client", "update_entry", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "make_documents", "preview_documents", "set_computer", "update_client", "update_entry", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -277,5 +277,59 @@ test("chat backups through MCP: listed, and deleted one or all only once the use
   assert.deepEqual(await sessions(), ["claude-code-m2", "claude-code-m3"]);
   assert.equal((await body("delete_all_chats", { confirm: true })).deleted, 2);
   assert.deepEqual(await sessions(), []);
+  await mcp.close();
+});
+
+// An MCP client signed in to this account (the browser sign-in, then the SDK's client).
+async function connect(email) {
+  const client = await (await register()).json();
+  const { code: c, verifier } = await authorize(client.client_id, email);
+  const issued = await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier });
+  const mcp = new Client({ name: "test", version: "1.0.0" });
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + issued.body.access_token } } }));
+  const body = async (name, args = {}) => { const r = await mcp.callTool({ name, arguments: args }); assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`); return JSON.parse(r.content[0].text); };
+  return { mcp, body };
+}
+
+test("what the app does, the agent does: documents listed, a client deleted, amounts hidden and chats kept, as /v1 shows", async () => {
+  const email = "parity@example.com";
+  const session = await professional(email);
+  const plan = (await server.api("GET", "/api/plan", null, session)).body.token;
+  const v1 = async (path) => (await server.api("GET", path, null, plan)).body;
+  const { mcp, body } = await connect(email);
+  const tools = Object.fromEntries((await mcp.listTools()).tools.map((t) => [t.name, t]));
+
+  // Documents: what was made, as the app's history lists it, emailed or not.
+  assert.equal(tools.list_documents.annotations.readOnlyHint, true);
+  assert.deepEqual(await body("list_documents"), { documents: [] });
+  const day = server.now().toLocaleDateString("en-CA");
+  await body("update_settings", { name: "Parity Co" });
+  await body("add_entry", { client: "northwind", date: day, hours: 1, description: "Review" });
+  await body("make_documents", { client: "northwind", from: day, to: day, make: ["invoice"] });
+  await body("make_documents", { client: "northwind", from: day, to: day, make: ["invoice"], send: "me" });
+  const listed = await body("list_documents");
+  assert.deepEqual(listed, await v1("/v1/documents"));
+  assert.equal(listed.documents.length, 2);
+  assert.equal(listed.documents[0].sent.to, email, "newest first, with where it was emailed");
+  assert.equal(listed.documents[0].number, listed.documents[1].number, "made again, the invoice keeps its number");
+
+  // Preferences: hidden amounts and kept chats, as the app's Settings sets them.
+  const set = await body("update_settings", { hideAmounts: true, keepChats: true });
+  assert.deepEqual([set.hideAmounts, set.keepChats], [true, true]);
+  const s = await v1("/v1/settings");
+  assert.deepEqual([s.hideAmounts, s.keepChats], [true, true]);
+  assert.equal((await v1("/v1/earnings")).clients[0].today.amount, null, "amounts hidden");
+  await body("update_settings", { hideAmounts: false, keepChats: false });
+  const off = await v1("/v1/settings");
+  assert.deepEqual([off.hideAmounts, off.keepChats], [false, false]);
+
+  // Clients: deleted, with its work kept.
+  await body("update_client", { name: "acme" });
+  assert.equal(tools.delete_client.annotations.destructiveHint, true);
+  assert.deepEqual(await body("delete_client", { name: "acme" }), { deleted: "acme" });
+  assert.deepEqual((await v1("/v1/clients")).clients.map((c) => c.name), ["northwind"]);
+  const gone = await mcp.callTool({ name: "delete_client", arguments: { name: "acme" } });
+  assert.ok(gone.isError);
+  assert.match(gone.content[0].text, /no such client/);
   await mcp.close();
 });

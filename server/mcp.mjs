@@ -29,6 +29,8 @@ function tools(server, run) {
     cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet, work report and invoice are emailed to the user at its end; off: not emailed"),
     sendDaysBefore: z.number().int().min(0).max(14).nullable().optional().describe("Email the documents this many days before the cycle's end (default 0), covering work up to then"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
+  tool("delete_client", "Delete a client; its work stays in the record.", { ...WRITE, destructiveHint: true },
+    { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
   tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
     name: text(120), address: text(400), email: text(200), phone: text(60), notes: text(1000),
@@ -37,6 +39,8 @@ function tools(server, run) {
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     taxIds: z.array(z.object({ name: z.string(), number: z.string() })).max(5).nullable().optional(),
+    hideAmounts: z.boolean().optional().describe("Money shows as •••• and earnings amounts are null"),
+    keepChats: z.boolean().optional().describe("Professional: keep each new session's chat on the account, encrypted. Only when the user asks"),
   }, (a) => run("PATCH", "/v1/settings", {}, a));
   tool("list_entries", "Work entries in a date range, with your changes applied. Each has a key for update_entry and delete_entry, and client: a name, false (not client work) or null (unassigned), with clientHow: \"you\" (chosen for the session), \"auto\" (its folder's rule), \"computer\" (the answer of the computer that recorded it) or null. device: the computer that recorded it. invoice: the invoice it is on ({ id, number }) or null; invoiced work can't be changed.", READ,
     { from: date, to: date, client: z.string().optional().describe("Only this client, or \"none\" for unassigned work (ask the user who it is for)"),
@@ -77,6 +81,8 @@ function tools(server, run) {
       const { chats } = await run("GET", "/v1/chats");
       return { confirm: `Nothing was deleted. Ask the user to confirm deleting all ${chats.length} chat backups (it can't be undone), then call delete_all_chats again with confirm: true.`, count: chats.length };
     });
+
+  tool("list_documents", "Documents made, newest first, with their invoice number, total and when they were emailed (scheduled: by the billing cycle).", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document as a PDF marked PREVIEW, with no proof: to look at, not to send. Free on every account.",

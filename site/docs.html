@@ -102,14 +102,14 @@ codex plugin add workstub@workstub</code></pre>
 <pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
 <div class="scroll"><table class="stack">
 <tr><th>Tool</th><th>What it does</th></tr>
-<tr><td><code>list_clients</code>, <code>update_client</code></td><td>Clients: rate, currency, email (printed on the invoice), contact, payment terms, notes, locale, billing cycle and how many days early to send. <code>update_client</code> adds one or changes the fields given.</td></tr>
-<tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details used on invoices.</td></tr>
+<tr><td><code>list_clients</code>, <code>update_client</code>, <code>delete_client</code></td><td>Clients: rate, currency, email (printed on the invoice), contact, payment terms, notes, locale, billing cycle and how many days early to send. <code>update_client</code> adds one or changes the fields given; <code>delete_client</code> keeps its work.</td></tr>
+<tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details used on invoices, hidden amounts and chat backups.</td></tr>
 <tr><td><code>list_entries</code></td><td>Work entries in a date range, with your changes; <code>client: "none"</code> for the unassigned; <code>status</code>: billable, invoiced or not-billable.</td></tr>
 <tr><td><code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code></td><td>Change an entry's hours, description, billable or client; add work by hand; delete work added by hand.</td></tr>
 <tr><td><code>earnings</code></td><td>Today's and this billing cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
 <tr><td><code>analytics</code></td><td>Numbers for a date range: this cycle per client with a projection, and hours and earnings by month, client and weekday.</td></tr>
 <tr><td><code>preview_documents</code></td><td>The lines and totals documents would have. With <code>files: true</code>, the documents as PDFs marked PREVIEW. Free.</td></tr>
-<tr><td><code>make_documents</code></td><td>Professional: makes the documents with proof, and with <code>send: "me"</code> emails them to you.</td></tr>
+<tr><td><code>make_documents</code>, <code>list_documents</code></td><td>Professional: makes the documents with proof, and with <code>send: "me"</code> emails them to you; made again for the same dates, they resend. <code>list_documents</code>: what was made and when it was emailed.</td></tr>
 <tr><td><code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code></td><td>Your chat backups: list them, and delete one or all. Your agent asks you first; nothing is deleted without <code>confirm: true</code>. No plan needed.</td></tr>
 </table></div>
 
