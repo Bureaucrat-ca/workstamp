@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-14
+
 ### Changed
 
 - Each computer has its own record key, made at its first sync. A second computer syncs at once,
