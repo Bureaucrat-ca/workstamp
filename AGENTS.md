@@ -42,7 +42,7 @@ approvals and ledger are deleted after 90 days.
   (cases in `tests/fixtures/recorder/`): change both together. Manifests: `hooks/claude-hooks.json`, `hooks/codex-hooks.json`,
   `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`.
 - `bin/workstub`: sh launcher that downloads the release binary (`bin/workstub.ps1` on Windows); `bin/workstub.mjs`: the
-  plugin's helper (status, login, logout, sync, import, statusline, key, assign, summary), run by
+  plugin's helper (status, login, logout, sync, import, statusline, key, assign, summary, setup, token), run by
   the hooks and skills, never installed on PATH. It imports no document code. See
   `docs/helper-design.md`.
 - `lib/`: sessions and chains, periods (`deliver.mjs`), documents (`documents.mjs`, `pdf.mjs`,
@@ -60,7 +60,8 @@ approvals and ledger are deleted after 90 days.
 
 ## Promises
 
-- Records live in `~/.workstub` as plain JSONL. No code, prompts or file contents leave the
+- Records live in the Workstub folder (`lib/home.mjs`: `~/Library/Application Support/Workstub`,
+  `~/.local/share/workstub`, `%APPDATA%\Workstub`; `~/.workstub` before 0.7) as plain JSONL. No code, prompts or file contents leave the
   machine, except chats a Professional user opts to keep (`keepChats`), encrypted with their
   record key so we can't read them. A signed-in computer (free or Professional) syncs settings, clients and one entry per session and day (times, hours,
   summary, client, a hash of the folder, never the folder); full records go encrypted with a key

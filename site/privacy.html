@@ -33,7 +33,7 @@
 <p class="muted">Last updated December 13, 2026.</p>
 <div class="summary"><b>In short</b> <span class="muted small">(the full text below is what applies)</span>
 <ul>
-<li>Without an account, your records stay on your computer in <code>~/.workstub</code> and nothing is sent to us.</li>
+<li>Without an account, your records stay on your computer in the Workstub folder (<code>~/Library/Application Support/Workstub</code> on macOS, <code>~/.local/share/workstub</code> on Linux, <code>%APPDATA%\Workstub</code> on Windows; <code>~/.workstub</code> before version 0.7) and nothing is sent to us.</li>
 <li>With an account, free or paid, each computer you sign in on syncs your work to our servers: readable entries (times, hours, summary, client), client names and settings. Full session records go encrypted with a key only you hold. Folder names and code stay on your computer, and so do your conversations unless you turn on keeping chats (Professional, encrypted with your key; delete any of them yourself, any time).</li>
 <li>The site loads Google Analytics only if you say yes.</li>
 <li>Download or delete what your account holds any time. Your records stay while your account exists; what only Professional makes (the list of documents, deliveries and approvals) is deleted 90 days after your plan ends.</li>
@@ -42,7 +42,7 @@
 <p>Workstub records your coding sessions on your own computer. Without an account, nothing is sent to us. With an account, free or Professional, your work is stored on our servers too. This page says exactly what stays with you and what reaches us.</p>
 
 <h2 id="what-the-plugin-records-on-your-computer">What the plugin records, on your computer</h2>
-<p>When your coding agent runs a session, the plugin writes to <code>~/.workstub</code>: when each event happened (with the computer's UTC offset), which tool ran, the paths of files it touched, the names of programs it ran (for example <code>npm test</code>, not the full command), the session's folder, where your coding agent keeps its own transcript of the session (the path, not its contents), and a hash linking each line to the one before. It never records your prompts, your code, file contents, command output or full commands, and it removes anything that looks like a key, token or password before writing. Summaries you save and the clients you set up are stored there too.</p>
+<p>When your coding agent runs a session, the plugin writes to the Workstub folder: when each event happened (with the computer's UTC offset), which tool ran, the paths of files it touched, the names of programs it ran (for example <code>npm test</code>, not the full command), the session's folder, where your coding agent keeps its own transcript of the session (the path, not its contents), and a hash linking each line to the one before. It never records your prompts, your code, file contents, command output or full commands, and it removes anything that looks like a key, token or password before writing. Summaries you save and the clients you set up are stored there too.</p>
 <p>These files are plain text you can read, change or delete. The recorder itself makes no network requests. The only download is the plugin's small helper program, from GitHub releases, the first time the plugin runs it (its checksum is checked). On a computer signed in to an account, the helper then sends your work to it, in the background after sessions (see below). The status line it can add to Claude Code reads a file on your computer and makes no network requests. The one it can add to Codex reads the same file and, while Codex is open, asks your account for your earnings at most every 5 minutes; what Codex passes to it (the folder, model and conversation name) stays on your computer. You can check this in the source on GitHub.</p>
 
 <h2 id="your-account">Your account</h2>
@@ -60,7 +60,7 @@
 <p>What your account stores and short-lived sign-in codes are kept by Amazon Web Services in Canada. Stripe, Amazon SES and Google (if you accept analytics) keep what they need for their part.</p>
 
 <h2 id="your-choices">Your choices</h2>
-<p>Delete <code>~/.workstub</code> to remove local records. Ask your agent to sign a computer out of Workstub (the plugin runs <code>workstub logout</code>) to stop it syncing and forget your sign-in there. Delete your account on the account page to remove what we hold, or write to <a href="mailto:support@workstub.dev">support@workstub.dev</a> to see, correct or delete it. We answer within 30 days.</p>
+<p>Delete the Workstub folder to remove local records. Ask your agent to sign a computer out of Workstub (the plugin runs <code>workstub logout</code>) to stop it syncing and forget your sign-in there. Delete your account on the account page to remove what we hold, or write to <a href="mailto:support@workstub.dev">support@workstub.dev</a> to see, correct or delete it. We answer within 30 days.</p>
 
 <h2 id="who-we-are">Who we are</h2>
 <p>Workstub is operated by Bureaucrat Inc., a Canadian corporation. Contact: <a href="mailto:support@workstub.dev">support@workstub.dev</a>.</p>

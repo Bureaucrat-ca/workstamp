@@ -17,12 +17,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bin\workstub.ps1 status   # 
 | Started a new session since installing? | Recording starts with the next session. |
 | Codex: hooks trusted? | Open Codex, type `/hooks`, trust Workstub's hooks. |
 | Plugin enabled? | Claude Code: `/plugin`. Codex: `codex plugin list`. |
-| `~/.workstub/records` has files? | If not, the hooks aren't running; reinstall the plugin. |
+| The [Workstub folder](plugin.md#where-it-keeps-its-files)'s `records` has files? | If not, the hooks aren't running; reinstall the plugin. |
 
 ## The helper won't download
 
-On first use the plugin downloads its helper from this repository's releases into
-`~/.workstub/bin` and checks it against the plugin's own `bin/SHA256SUMS`.
+On first use the plugin downloads its helper from this repository's releases into the
+[Workstub folder](plugin.md#where-it-keeps-its-files)'s `bin` and checks it against the plugin's own `bin/SHA256SUMS`.
 
 | Message | Meaning and fix |
 | --- | --- |
@@ -47,8 +47,10 @@ On first use the plugin downloads its helper from this repository's releases int
 `status` says `Account: not signed in`, or the agent can't reach your account:
 
 1. Ask: "Sign Workstub in on this computer." Complete the sign-in in the browser that opens.
+   That one sign-in is also your agent's: the plugin gives its connection to your account a
+   token from this computer's sign-in.
 2. Claude Code: if the agent still can't use your account, run `/mcp`, choose `workstub` and
-   sign in.
+   reconnect (or sign in there, which works too).
 3. No browser on this machine? The helper prints the sign-in link; open it on any browser.
 
 Signed out, Workstub keeps recording locally and sends nothing.
@@ -57,7 +59,7 @@ Signed out, Workstub keeps recording locally and sends nothing.
 
 | Symptom | Fix |
 | --- | --- |
-| `status` shows sync behind | Ask "Sync Workstub now." Errors are in `~/.workstub/sync.log`. |
+| `status` shows sync behind | Ask "Sync Workstub now." Errors are in `sync.log` in the [Workstub folder](plugin.md#where-it-keeps-its-files). |
 | "Your account already has a record key from another computer" | Give the agent the recovery code from your first computer ("Use my Workstub recovery code …"). |
 | Lost the recovery code everywhere | Any computer that still syncs can show it ("Show my recovery code"). If none can, start over with a new key: the encrypted copies on the account are deleted and resent; hours, clients and settings stay. |
 | Offline | Recording continues; sync runs again after the next session. |
@@ -81,3 +83,16 @@ Open a [bug report](https://github.com/bureaucrat-ca/workstub/issues/new?templat
 output of `status --json` (counts, dates and your email; no prompts, code or folders), or ask in
 [Discussions](https://github.com/bureaucrat-ca/workstub/discussions). Account and billing:
 [support@workstub.dev](mailto:support@workstub.dev).
+
+## The folder moved
+
+After updating from a version before 0.7, Workstub's files move from `~/.workstub` to the
+[Workstub folder](plugin.md#where-it-keeps-its-files). Nothing to do; a few cases:
+
+| Symptom | Meaning and fix |
+| --- | --- |
+| `~/.workstub` is still there, with a status line installed | It moves the next time the helper runs ("Show my Workstub status."), which also points the status line at the new folder. |
+| The helper names files left in `~/.workstub` | Both folders had them, with different contents. The new folder's are in use; compare and delete the old ones. If it names `keys.json` or `account.json`, and the old one was the one in use, sign in again or enter your recovery code. |
+| `~/.workstub` on another disk than the new folder | The hooks only rename; the helper copies across disks, checks the copy, then removes the old folder. |
+| Setup is offered at every session start | Setup wasn't finished. Run `/workstub:setup`, or skip steps; finishing it stops the offer. Signing out brings it back. |
+

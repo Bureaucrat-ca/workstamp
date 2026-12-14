@@ -66,7 +66,7 @@ tr.miss{display:none}
 codex plugin add workstub@workstub</code></pre>
 <p>Recording starts with your next session.</p>
 <h3>Sign in</h3>
-<p>Ask your agent to sign this computer in to Workstub. It opens the sign-in page in your browser (Google, or a code we email you; no password, no card), and from then on this computer's sessions sync to your account. Do the same on each computer you work on. Connect the MCP server too, so your agent can use your account: in Claude Code, run <code>/mcp</code> and choose <em>workstub</em>.</p>
+<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. It signs this computer in (your browser opens once: Google, or a code we email you; no password, no card), asks who the folder's work is for, and offers to import your past sessions and to add your hours to the status line. Every step can be skipped; until setup is finished, it's offered again when a session starts. Do it on each computer you work on. The plugin includes the connection to your account, and that one sign-in is your agent's too: there's no MCP server to add or connect.</p>
 
 <h2 id="ask">What to ask</h2>
 <p>Ask in your own words. For example:</p>
@@ -80,7 +80,7 @@ codex plugin add workstub@workstub</code></pre>
 <li>"Make the November invoice for Acme and email it to them." Your agent tells you who will get it and asks first.</li>
 <li>"Add my hours to the status line."</li>
 </ul>
-<p><code>/workstub:summary</code> writes a client-facing summary of the current session; <code>/workstub:report</code> handles the rest.</p>
+<p><code>/workstub:setup</code> sets Workstub up on this computer; <code>/workstub:summary</code> writes a client-facing summary of the current session; <code>/workstub:report</code> handles the rest.</p>
 
 <h2 id="clients">Clients and sessions</h2>
 <p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). You can change any session's client through your agent or in the app.</p>
@@ -98,7 +98,7 @@ codex plugin add workstub@workstub</code></pre>
 <p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data (chat backups included) keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, approvals and the delivery record. Documents you already downloaded are untouched.</p>
 
 <h2 id="mcp">MCP server</h2>
-<p>Your agent reads and changes your account through the MCP server at <code>https://workstub.dev/mcp</code>, on any account, free or Professional. You sign in in the browser; there's no key to copy. The Claude Code and Codex plugins already include it. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
+<p>Your agent reads and changes your account through the MCP server at <code>https://workstub.dev/mcp</code>, on any account, free or Professional. You sign in in the browser; there's no key to copy. The Claude Code and Codex plugins already include it, signed in by the plugin's own sign-in. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
 <pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
 <div class="scroll"><table class="stack">
 <tr><th>Tool</th><th>What it does</th></tr>
@@ -136,7 +136,10 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>login</code>, <code>logout</code></td><td>Signs this computer in to your account in the browser, or out. Signed out, it keeps recording and sends nothing.</td></tr>
 <tr><td><code>sync</code></td><td>Sends new sessions to your account. Runs by itself after each session.</td></tr>
 <tr><td><code>import [--since date] [--agent claude-code|codex] [--dry-run]</code></td><td>Adds your sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on your computer (Claude Code keeps about 30 days), with only what recording keeps and marked as imported. Sessions already recorded or still running are skipped, so it's safe to run again.</td></tr>
-<tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for, when the session-start question is answered. <code>--none</code>: not client work. <code>--clear</code>: forget the choice.</td></tr>
+<tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for, when the session-start question is answered. <code>--none</code>: not client work. <code>--clear</code>: forget the choice. A name close to one of your clients' (<em>acme inc</em> for <em>Acme</em>) is checked with you first; <code>--new</code> adds it anyway.</td></tr>
+<tr><td><code>import --by-folder</code></td><td>Imported sessions without a client, grouped by folder, to say who each folder's work is for.</td></tr>
+<tr><td><code>setup [--done|--reset]</code></td><td>Whether setup is finished. The setup skill marks it done; until then, a session start offers it.</td></tr>
+<tr><td><code>token</code></td><td>Your agent's sign-in to your account, from this computer's: a short-lived token for the MCP server.</td></tr>
 <tr><td><code>summary &lt;session|latest&gt; [text]</code></td><td>Saves what a session was about, in your words (the summary skill).</td></tr>
 <tr><td><code>statusline [--install|--uninstall] [--codex]</code></td><td>Today's hours and this cycle's unbilled amount in Claude Code's status line, or with <code>--codex</code> in Codex's. See <a href="#statusline">Status line</a>.</td></tr>
 <tr><td><code>key [--use &lt;code&gt;] [--save [file]] [--new]</code></td><td>Shows your record key's recovery code, uses it on another computer, saves it to a file only you can read, or starts over with a new key.</td></tr>
@@ -156,7 +159,7 @@ codex plugin add workstub@workstub</code></pre>
 <p>Invoices round each line's amount to the cent; the subtotal is the sum of the lines, and each tax is rounded on the subtotal.</p>
 
 <h2 id="recorded">What's recorded</h2>
-<p>The recorder writes to <code>~/.workstub</code> on your computer, as plain JSON lines you can read.</p>
+<p>The recorder writes to the Workstub folder on your computer, as plain JSON lines you can read: <code>~/Library/Application Support/Workstub</code> on macOS, <code>~/.local/share/workstub</code> on Linux (or <code>$XDG_DATA_HOME/workstub</code>), <code>%APPDATA%\Workstub</code> on Windows. Versions before 0.7 used <code>~/.workstub</code>; it moves to the new folder by itself.</p>
 <div class="scroll"><table>
 <tr><th>Recorded</th><th>Never recorded</th></tr>
 <tr><td>When each event happened, with the computer's UTC offset</td><td>Prompts and replies</td></tr>
@@ -173,7 +176,7 @@ codex plugin add workstub@workstub</code></pre>
 
 <h2 id="sync">Sync and your record key</h2>
 <p>Each signed-in computer syncs to your account, free or Professional: your settings and clients, and one readable entry per session and day (times, hours, summary, and who it is for). Every session syncs, client work or not. The full session record is sent too, encrypted with a record key only you hold. Folder names never leave the computer: an entry carries a short hash of its folder, so the account can apply the same automatic choices. Your code and conversations aren't sent (except chats you choose to keep, with Professional).</p>
-<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. Your agent can show it again or save it to <code>~/Workstub/workstub-recovery-code.txt</code> (only you can read it). On another computer, sign in and give it the code (<code>key --use</code>). <strong>Lost the code?</strong> If one of your computers still syncs, ask for it there. If none does, <code>key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
+<p>The first sync makes your record key and shows its recovery code. Save it somewhere safe: without it, nobody can read the backed-up records, us included. Your agent can show it again: it saves it to <code>recovery-code.txt</code> in the Workstub folder (only you can read it) and says where. On another computer, sign in and give it the code (<code>key --use</code>). <strong>Lost the code?</strong> If one of your computers still syncs, ask for it there. If none does, <code>key --new</code> starts over: the encrypted records and chats your account holds are deleted (nobody can read them without the old code), this computer makes a new key and code and sends everything again, and your other computers ask for the new code before they sync again. Your records on each computer, and your account's hours, clients and settings, stay.</p>
 
 <h2 id="data">Your data</h2>
 <p>Download or delete everything your account holds any time from your <a href="/account">account page</a>; deleting is immediate. Your records stay while your account exists, with or without a plan, up to 1 GB; 90 days after a Professional plan ends we delete what only Professional made (the list of documents, deliveries and approvals). See <a href="/privacy">Privacy</a> for exactly what the server keeps.</p>

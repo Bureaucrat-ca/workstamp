@@ -28,15 +28,12 @@ nothing is recorded until you do.
 
 ### Sign in
 
-Recording starts with your next session, signed in or not. To sync to your account, ask your
-agent:
-
-```
-Sign Workstub in on this computer.
-```
-
-Your browser opens; sign in with Google or an emailed code. Do this on each computer. In Claude
-Code, if the agent says it can't reach your account, run `/mcp`, choose `workstub` and sign in.
+Recording starts with your next session, signed in or not. In that session your agent offers to
+set Workstub up (or run `/workstub:setup`): sign in once in the browser (Google or an emailed
+code), say who the folder's work is for, and optionally import past sessions and add the status
+line. Do this on each computer. The MCP server comes with the plugin, and the one sign-in is
+your agent's too. In Claude Code, if the agent says it can't reach your account, run `/mcp`,
+choose `workstub` and reconnect.
 
 ## Update
 
@@ -78,8 +75,9 @@ Your records, sign-in and record key are kept.
    codex plugin marketplace remove workstub
    ```
 
-4. Optionally, delete local data: `~/.workstub` (records, settings, the helper binary). If you
-   saved a recovery code to `~/Workstub/workstub-recovery-code.txt`, delete it too.
+4. Optionally, delete local data: the [Workstub folder](plugin.md#where-it-keeps-its-files) (records, settings, the recovery code
+   file, the helper binary). From versions before 0.7, also `~/.workstub` and
+   `~/Workstub/workstub-recovery-code.txt` if they are still there.
 
 Removing the plugin doesn't delete your account. To download or delete it, see
 [Account and data](account.md).

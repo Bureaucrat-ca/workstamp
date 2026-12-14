@@ -37,14 +37,10 @@ codex plugin marketplace add bureaucrat-ca/workstub
 codex plugin add workstub@workstub
 ```
 
-Recording starts with your next session. Then ask your agent:
-
-```
-Sign Workstub in on this computer.
-```
-
-Your browser opens: sign in with Google or an emailed code. Free account, no card. No Node.js or
-anything else to install. Details: [Install, update and uninstall](docs/install.md).
+Recording starts with your next session. In it, your agent offers to set Workstub up (or run
+`/workstub:setup`): one browser sign-in (Google or an emailed code), who the folder's work is for,
+and optionally your past sessions and the status line. Free account, no card. No Node.js, MCP
+server or anything else to install or connect. Details: [Install, update and uninstall](docs/install.md).
 
 ## See it work
 
@@ -80,6 +76,7 @@ Workstub server seeded with sample sessions; the freelancer and clients are made
 | "Add my hours to the status line." | Today's hours and the cycle's unbilled amount, always visible |
 | "Preview Northwind's November invoice." | Totals, and PDFs marked PREVIEW |
 | "Make it and email it to them." | The real documents, sent after you confirm the recipients (Professional) |
+| `/workstub:setup` | Sign-in, who this folder's work is for, past sessions, status line |
 | `/workstub:summary` | A client-facing summary of the current session, saved with its record |
 
 When a session starts in a folder Workstub can't place, your agent asks who it's for. Folders where
@@ -144,12 +141,13 @@ CI) install the plugin in each and check a real session is recorded.
 
 ## Architecture and data
 
-<img src="brand/readme/architecture.png" alt="Your computer: Claude Code or Codex, the recorder hooks and the helper write to ~/.workstub. Your Workstub account: work records (free), documents (Professional), your client." width="100%">
+<img src="brand/readme/architecture.png" alt="Your computer: Claude Code or Codex, the recorder hooks and the helper write to the Workstub folder. Your Workstub account: work records (free), documents (Professional), your client." width="100%">
 
 ([SVG](brand/readme/architecture.svg))
 
 - **Recorder**: `hooks/record.sh` + `record.awk` (POSIX sh and awk), or `hooks/record.ps1` on
-  Windows. It is the only code that decides what is kept. Writes plain JSONL to `~/.workstub`.
+  Windows. It is the only code that decides what is kept. Writes plain JSONL to the Workstub folder (`~/Library/Application Support/Workstub`,
+  `~/.local/share/workstub` or `%APPDATA%\Workstub`; [details](docs/plugin.md#where-it-keeps-its-files)).
 - **Helper**: a small binary inside the plugin for sign-in, sync, import, the status line and your
   record key. Downloaded from this repository's [releases](https://github.com/bureaucrat-ca/workstub/releases)
   on first use and checked against the checksums that ship with the plugin. Not on your PATH.

@@ -19,6 +19,8 @@ Only what can't run anywhere else:
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
+| `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
+| `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
 
 `assign` and `summary` stay because the recorder's SessionStart prompt (hooks/record.awk, owned
 by the Windows branch too) and the summary skill call them, and because the session they name
@@ -42,7 +44,7 @@ Options considered:
    and windows-x64, attached to the GitHub release matching the plugin's version. The plugin's
    launchers (`bin/workstub` for sh, `bin/workstub.ps1` on Windows, merged from main) download the
    binary on first use, check it against the plugin's own `bin/SHA256SUMS` and keep it in
-   `~/.workstub/bin`. This is what the CLI already did, and what the Windows branch reuses, so
+   `<Workstub folder>/bin`. This is what the CLI already did, and what the Windows branch reuses, so
    the encryption design stays as it is (no change needed to what leaves the computer).
 
 The helper runs in folders other people wrote: the agent's project, where the skills and the
@@ -50,7 +52,7 @@ recorder's background sync would start it. A bun executable reads `bunfig.toml` 
 runs code) and `.env` from the folder it starts in, so the binaries are built with
 `--no-compile-autoload-dotenv --no-compile-autoload-bunfig` (and no tsconfig or package.json),
 with the bun version pinned in `.bun-version`; and the launchers and the recorder start the helper
-in `~/.workstub`, never the caller's folder (the caller's folder is passed as `WORKSTUB_CWD` for
+in the Workstub folder, never the caller's folder (the caller's folder is passed as `WORKSTUB_CWD` for
 paths typed on the command line). `tests/binary.test.mjs` builds the real binary and runs it in a
 folder with a hostile `bunfig.toml` and `.env` (CI's Linux job, and the release before upload).
 
@@ -115,7 +117,7 @@ commands can't sign each other out the way a rotating refresh token would.
 ## Status line without the network
 
 `sync` (background, after sessions) asks the account for `/v1/earnings` and writes
-`~/.workstub/statusline.json`. `statusline` only reads that file and prints one line (amounts
+`<Workstub folder>/statusline*.txt`. `statusline` only reads that file and prints one line (amounts
 replaced by •••• when hidden), so a status line refresh never waits on the network.
 `--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
 (original run with the same stdin, Workstub's segment appended), after backing up settings;
@@ -128,7 +130,7 @@ Codex (decided 2026-12-13) has no status line command; its experimental custom s
 skips servers with an HTTP origin, so workstub.dev/mcp can't serve it;
 tui/src/chatwidget/statusline_reader.rs). So `statusline --install --codex` adds a
 `[mcp_servers.workstub_statusline]` that runs `statusline --mcp` (through
-`~/.workstub/codex-statusline.sh`, which finds the launcher or the newest binary after plugin
+`<Workstub folder>/codex-statusline.sh`, which finds the launcher or the newest binary after plugin
 updates). Each read prints the cached line: two file reads, no network, and Codex's state (folder,
 model, thread name) stays in the process. While Codex is open it refreshes the cache from
 `/v1/earnings` at most every 5 minutes across all windows (the cache files' times are the claim),
@@ -145,3 +147,71 @@ entitlement is dropped: no documents are made on the computer.
 The status line script is plain sh on macOS and Linux and Windows PowerShell 5.1 on Windows
 (`statusline.ps1`, run as `powershell -NoProfile -ExecutionPolicy Bypass -File ...`; the user's own
 status line is run with `cmd /c`). Both read only the cache files.
+
+## Where it keeps its files
+
+Decided 2026-12-13. One folder, the system's place for application data: macOS
+`~/Library/Application Support/Workstub`, Linux `$XDG_DATA_HOME/workstub` (default
+`~/.local/share/workstub`; a relative `XDG_DATA_HOME` is ignored, as the spec says), Windows
+`%APPDATA%\Workstub`. `WORKSTUB_HOME` overrides it. Settings don't go to `$XDG_CONFIG_HOME`: they
+are copies of the account's, kept beside the records they describe, and one folder is one thing to
+back up, copy or delete. The rules are in `lib/home.mjs` (helper), `hooks/home.sh` (recorder, sh
+launcher) and `hooks/home.ps1` (Windows recorder and launcher), held together by
+`tests/recorder-golden.test.mjs` and `tests/blackbox/home.test.mjs`.
+
+Before 0.7 it was `~/.workstub` (`%USERPROFILE%\.workstub`). The folder in use is the new one if
+it exists or the old one doesn't, else the old one, so every component agrees whatever ran first.
+Moving it:
+
+- The hooks and launchers, when only the old folder exists, rename it under a lock
+  (`~/.workstub.lock`, created exclusively; one older than a minute is from a crashed run). A
+  hook that finds the lock taken waits up to 3 seconds, then looks again. sh copies across
+  volumes (`cp -Rp`, `diff -r`, then removes the old one); PowerShell only renames. They leave
+  `moved-from` for the helper to tell the user. They don't move a folder a status line still
+  points into (`statusline-original.json`, `codex-statusline.json`): Claude Code's settings and
+  Codex's config name files in it.
+- The helper, at every start, does the rest under the same lock: renames, or across volumes
+  copies each file, checks its bytes and removes the original, keeping modes and times. When both
+  folders exist it merges: what only the old one has moves, identical files are dropped, and a
+  file that differs stays in the old folder and is named (the new folder's `keys.json` and
+  `account.json` are never replaced). After a move it points Claude Code's status line and
+  Codex's at the new folder. `WORKSTUB_HOME` equal to the old folder counts as unset, because
+  Codex's status line config from before 0.7 sets it.
+- The recovery code file, which went to `~/Workstub` (a folder for documents made on the computer,
+  gone since documents are made on the account), moves to `recovery-code.txt` in the Workstub
+  folder; `~/Workstub` is removed if empty. The helper prints the new path.
+
+## First-run setup
+
+Decided 2026-12-13. Plugins can't run anything at install, so setup starts with the first session:
+while `setup-done` is missing from the Workstub folder, the recorder's SessionStart output
+(`hooks/record.awk: setup`, `record.ps1: Setup`) asks the agent to offer setup in its first reply,
+without holding up the user's request, instead of asking who the session is for. The skill
+(`skills/setup`, `/workstub:setup`) signs in, asks who the folder's work is for (near-duplicate
+names are confirmed: `lib/names.mjs`, and `assign` refuses them without `--new`), offers import
+(`import --by-folder` groups what has no client by folder, naming only the folder's last part) and
+the status line, then runs `setup --done`. Skipped, it's offered at the next session start only
+(the note is SessionStart's). Signing out removes the flag. Codex reads the same SessionStart
+output and the same skills.
+
+## One sign-in for the MCP server
+
+Before: `login` signed the helper in, and Claude Code ran its own OAuth for the MCP server, so two
+browser sign-ins. Claude Code's plugin MCP servers take `headersHelper`, a command whose JSON
+output becomes the request headers, run at each connection and again after a 401
+(code.claude.com/docs/en/mcp, "Use dynamic headers"); `${CLAUDE_PLUGIN_ROOT}` is expanded in it
+and an `Authorization` header from it replaces Claude Code's OAuth. `.claude-plugin/plugin.json`
+runs `workstub token`: signed in, a short-lived token of scope `mcp` traded for the session
+(`POST /api/token/mcp`, kept in `mcp-token.json` until a minute before it ends); otherwise, or if
+the account doesn't answer, `{}`, and Claude Code signs in itself (checked with Claude Code
+2.1.346: "Successfully retrieved 0 headers", then the server needs sign-in). Claude Code removes
+variables named like secrets from a plugin helper's environment, so the token is read from the
+file, never the environment. The helper must finish in 10 seconds: the first run, which downloads
+the binary, may not, and Claude Code then shows the server as needing sign-in until it reconnects.
+
+Codex has `http_headers_helper` too (codex-rs `config/src/mcp_types.rs`), but not yet here:
+a plugin's MCP fields don't expand the plugin's folder (the command would have to find the Workstub
+folder from `$HOME`, which differs by system, and Codex passes few variables), a failing helper
+fails the connection with no OAuth fallback, its Windows shell is unverified, and credentials from
+`codex mcp login` (the marketplace's `authentication: ON_INSTALL`) take precedence over the helper.
+

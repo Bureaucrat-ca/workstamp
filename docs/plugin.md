@@ -1,7 +1,8 @@
 # The Workstub plugin
 
-The plugin for Claude Code and Codex: a recorder (hooks), a small helper, two skills and the
-hosted connection to your Workstub account. You use it by talking to your agent.
+The plugin for Claude Code and Codex: a recorder (hooks), a small helper, three skills and the
+hosted connection to your Workstub account (the MCP server comes with the plugin; there is
+nothing else to add). You use it by talking to your agent.
 
 - [Install, update and uninstall](install.md)
 - [Troubleshooting](troubleshooting.md)
@@ -11,10 +12,18 @@ hosted connection to your Workstub account. You use it by talking to your agent.
 ## Get started
 
 1. [Install the plugin](install.md). Recording starts with your next session.
-2. Ask your agent: "Sign Workstub in on this computer." Your browser opens; sign in with Google or
-   an emailed code. Do this once per computer.
-3. Save your record key's recovery code when the agent shows it. Other computers need it.
-4. Add a client: "Add a client Northwind at 120 CAD an hour, billing@northwind.example."
+2. In that first session, your agent offers to set Workstub up (or run `/workstub:setup` any
+   time). It goes step by step, and each step can be skipped:
+   1. Sign in: your browser opens once; sign in with Google or an emailed code. Once per
+      computer. This also connects your agent to your account.
+   2. Who this folder's work is for: one of your clients, a new client, or not client work. A
+      name close to an existing client's ("acme inc" for Acme) is checked with you first.
+   3. Optionally, import your sessions from before Workstub, then say who each folder's are for.
+   4. Optionally, add today's hours to the status line (in Codex, it replaces the built-in footer
+      items while it's on).
+   Until setup is finished, it's offered again at the start of each session, never mid-session.
+3. Save your record key's recovery code when the agent shows where it is. Other computers need it.
+4. Add a client's details: "Northwind is 120 CAD an hour, billing@northwind.example."
 
 ## What to ask
 
@@ -33,8 +42,9 @@ hosted connection to your Workstub account. You use it by talking to your agent.
 | "Make Northwind's November documents and email them to me." | Timesheet, report and invoice (Professional) |
 | "Show my recovery code." | The record key's recovery code |
 
-Slash commands: `/workstub:summary` writes a client-facing summary of the current session and
-saves it with the record. `/workstub:report` covers everything else.
+Slash commands: `/workstub:setup` sets Workstub up on this computer. `/workstub:summary` writes a
+client-facing summary of the current session and saves it with the record. `/workstub:report`
+covers everything else.
 
 ## Clients and sessions
 
@@ -56,7 +66,7 @@ saves it with the record. `/workstub:report` covers everything else.
 
 ## What's recorded
 
-Plain JSON lines in `~/.workstub`, one file per session.
+Plain JSON lines in the Workstub folder, one file per session.
 
 | Recorded | Never recorded |
 | --- | --- |
@@ -147,3 +157,23 @@ To run one yourself: `sh <plugin folder>/bin/workstub status` (macOS, Linux), or
 - Offline, recording continues; sync catches up later.
 
 See [Account and data](account.md) for what the account keeps, export and deletion.
+
+## Where it keeps its files
+
+One folder, the system's usual place for an application's data. It holds the records, settings
+copied from your account, the sign-in, your record key and its recovery code file, the status
+line's cache and the helper's binary.
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Workstub` |
+| Linux | `$XDG_DATA_HOME/workstub`, by default `~/.local/share/workstub` |
+| Windows | `%APPDATA%\Workstub` |
+
+`WORKSTUB_HOME` puts it elsewhere. Versions before 0.7 used `~/.workstub` (`%USERPROFILE%\.workstub`
+on Windows): the first session or helper run after updating moves it, whole, and the helper says
+so. If both folders exist, the helper merges them: files only in the old folder move over, and any
+file that differs between the two stays in the old folder, untouched, and is named (the new folder's
+record key and sign-in are always the ones kept). The recovery code file moves from
+`~/Workstub/workstub-recovery-code.txt` to `recovery-code.txt` in the Workstub folder.
+

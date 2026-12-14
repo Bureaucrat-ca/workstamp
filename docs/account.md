@@ -13,7 +13,7 @@
 
 | Where | What | Who can read it |
 | --- | --- | --- |
-| Your computer, `~/.workstub` | Full session records (plain JSONL), clients, summaries, assignments, record key | You |
+| Your computer, the [Workstub folder](plugin.md#where-it-keeps-its-files) | Full session records (plain JSONL), clients, summaries, assignments, record key | You |
 | Your account | Settings, business details, clients, one entry per session and day (times, hours, summary, client, a hash of the folder), your edits and manual entries, invoice numbers | You and Workstub |
 | Your account, encrypted | Full session records; chat backups if you turned them on (Professional) | Only you (your record key) |
 | Your account, Professional | List of documents made and where they were sent, client approvals | You and Workstub |
@@ -27,8 +27,8 @@ Limits: 1 GB of records per account; 2,000 requests a day through your agent and
 ## Record key
 
 - Created by the first sync. Encrypts your full records before they leave the computer.
-- The first sync shows its recovery code. Ask your agent to show it again, or to save it to
-  `~/Workstub/workstub-recovery-code.txt` (readable only by you).
+- The first sync shows its recovery code. Ask your agent to show it again: it saves it to
+  `recovery-code.txt` in the [Workstub folder](plugin.md#where-it-keeps-its-files) (readable only by you) and says where.
 - New computer: sign in, then give the agent the code.
 - Lost on every computer: start over with a new key. The encrypted records and chats on the
   account are deleted (nobody can read them without the old code), this computer resends
@@ -39,7 +39,7 @@ Limits: 1 GB of records per account; 2,000 requests a day through your agent and
 | What | How |
 | --- | --- |
 | Everything the account holds, readable, as JSON | [workstub.dev/account](https://workstub.dev/account) → *Download your data* |
-| Raw records | Copy `~/.workstub` (plain JSON lines, one file per session) |
+| Raw records | Copy the [Workstub folder](plugin.md#where-it-keeps-its-files) (plain JSON lines, one file per session) |
 | Entries, clients, settings, documents list | The [API](api.md) with a key from the account page |
 
 ## Delete
@@ -49,7 +49,7 @@ Limits: 1 GB of records per account; 2,000 requests a day through your agent and
 | The whole account | Account page → *Delete account*, type your email | Immediately; cancels Professional |
 | Chat backups | Ask your agent, or the account page | Immediately; a deleted chat is never resent |
 | One computer's sign-in | Ask your agent to sign this computer out | Immediately; it keeps recording locally |
-| Local records | Delete `~/.workstub` | Immediately |
+| Local records | Delete the [Workstub folder](plugin.md#where-it-keeps-its-files) | Immediately |
 
 After a Professional plan ends, recording, sync, your records, hours, earnings, export and
 deletion keep working. 90 days later, what only Professional made on our side (the documents

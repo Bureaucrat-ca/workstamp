@@ -6,10 +6,11 @@ Professional. Each tool calls the [/v1 API](api.md) on the signed-in account and
 
 ## Connect
 
-The Claude Code and Codex plugins already include it. In Claude Code, run `/mcp` and choose
-`workstub` to sign in.
+The Claude Code and Codex plugins already include it: nothing to add. In Claude Code the plugin
+signs it in with the computer's own sign-in (the setup skill's `login`); until then, or if that
+doesn't work, `/mcp` → `workstub` signs in directly. Codex signs in with its own OAuth.
 
-Other clients need remote MCP (Streamable HTTP) with OAuth. For example:
+Clients without the plugin need remote MCP (Streamable HTTP) with OAuth. For example:
 
 ```sh
 claude mcp add --transport http workstub https://workstub.dev/mcp

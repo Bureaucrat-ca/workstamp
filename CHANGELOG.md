@@ -7,12 +7,22 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Added
 
+- Setup in the first session: until Workstub is set up, the agent offers it at session start
+  (sign-in, who the folder's work is for, past sessions, status line); `/workstub:setup` any time.
+- One browser sign-in: in Claude Code, the plugin's MCP server takes its token from the helper's
+  sign-in (`headersHelper`), and falls back to Claude Code's own sign-in until the account gives
+  one.
+- A new client's name close to an existing one ("acme inc" for Acme) is checked before it's added.
 - Codex status line: today's and this cycle's hours and earnings in Codex's footer.
 - Chat backups: list and delete one or all, through your agent, the account page, the dashboard
   and `/v1`, with or without a plan. Deleting asks for confirmation.
 
 ### Changed
 
+- Workstub's folder is the system's place for application data: `~/Library/Application
+  Support/Workstub` (macOS), `~/.local/share/workstub` (Linux, `XDG_DATA_HOME`), `%APPDATA%\Workstub`
+  (Windows). `~/.workstub` is moved there by the first session or helper run, merged safely if
+  both exist; the recovery code file moves from `~/Workstub` into it.
 - `npm test` runs in about 6 seconds and before every push.
 
 ### Fixed
@@ -24,7 +34,7 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 ### Security
 
 - The helper never reads `bunfig.toml` or `.env` from the folder it runs in, and always starts in
-  `~/.workstub`; Bun is pinned.
+  the Workstub folder; Bun is pinned.
 - The helper's download is checked against checksums that ship with the plugin, not the
   release's own; releases are reproducible and fail unless they match. Downloads are https-only.
 - Client names are never put in the agent's instructions; names with quotes, line breaks or

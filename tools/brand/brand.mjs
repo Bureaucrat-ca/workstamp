@@ -54,7 +54,7 @@ const arch = `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="580" 
   ${box(L + 24, 76, LW - 48, 84, "Claude Code or Codex", ["You ask in your own words; the agent uses the plugin."])}
   ${box(L + 24, 196, 226, 180, "Recorder (hooks)", ["sh + awk, or PowerShell", "Times, tools, file paths,", "program names, folder", "No prompts, code or output", "Secrets stripped"])}
   ${box(L + 270, 196, 226, 180, "Helper", ["Sign-in, sync, import", "Status line (local cache)", "Record key (stays here)", "From GitHub releases,", "SHA256-checked"])}
-  ${box(L + 24, 412, LW - 48, 124, "~/.workstub", ["Plain JSONL records, one file per session", "Each line holds the hash of the line before it", "(a hash chain): readable, exportable, yours"], { fill: "#fffdf3", stroke: C.gold })}
+  ${box(L + 24, 412, LW - 48, 124, "Workstub folder", ["Plain JSONL records, one file per session", "Each line holds the hash of the line before it", "(a hash chain): readable, exportable, yours"], { fill: "#fffdf3", stroke: C.gold })}
   ${arrow(L + 137, 160, L + 137, 196)}${arrow(L + 137, 376, L + 137, 412)}${arrow(L + 383, 412, L + 383, 376)}
   <rect x="${R}" y="20" width="${RW}" height="540" rx="14" fill="${C.forest}"/>
   <text x="${R + 24}" y="56" font-family="${FONT}" font-weight="700" font-size="18" fill="#fff">Your Workstub account</text>
