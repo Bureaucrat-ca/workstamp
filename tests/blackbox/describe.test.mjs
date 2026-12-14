@@ -26,7 +26,9 @@ const shortOf = (out, text) => out.split("\n== ").find((b) => b.includes(`you: $
 
 test("after an import: list the sessions to describe, save one line each, and the Work log shows them; a described session is kept", async () => {
   const u = user(server);
-  const t = server.now().getTime() - 26 * 60 * MIN;
+  // Two days ago at 10:00: the three sessions never cross midnight, whatever the time of the run.
+  const d = new Date(server.now()); d.setDate(d.getDate() - 2); d.setHours(10, 0, 0, 0);
+  const t = d.getTime();
   past(u, "deploy", "/w/acme", t, "The deploy script fails its TLS check on the new host", "Fixed: the deploy script now trusts the new CA.");
   past(u, "totals", "/w/acme", t + 60 * MIN, "Invoice totals are off by a cent", "Rounded each line to the cent; totals match.");
   const gone = past(u, "gone", "/w/acme", t + 120 * MIN, "Something", "Done.");
