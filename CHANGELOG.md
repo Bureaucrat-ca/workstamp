@@ -5,6 +5,28 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Verify page: each check (Workstub's signature, the independent timestamp, the timestamp sealed by
+  Workstub) says passed, failed or incomplete; a changed file's details are marked unverified. One
+  line says what integrity doesn't show.
+- Work report: the hours-by-weekday and billed-vs-recorded charts are gone; the work by day starts
+  on the first page. Each entry shows its evidence (session, agent, files changed, time recorded),
+  or an "Added by hand" tag; a day's heading never ends a page.
+- Invoice and work report: signed ones say where to verify them ("Verify at workstub.dev/verify", a
+  link) at the foot of each page, with the record in small print under it. A long invoice keeps its
+  totals and payment terms with at least its last line, never alone on a page.
+- Timesheet: a green title band with your name, money in the client's currency, wrapped
+  descriptions on lightly striped rows, totals that apps recompute on opening (their values kept
+  for viewers that don't), landscape printing one page wide with the header row on every page, and
+  a Verification sheet (where to check it, the record and each session's record head) in place of
+  About.
+
+### Fixed
+
+- Signed timesheets open in LibreOffice: Workstub's proof moved from the zip's comment, which
+  LibreOffice can't read past 512 bytes, into the file's first header. Older timesheets still verify.
+
 ### Added
 
 - Docs: a page per topic at workstub.dev/docs/… (installation, Claude Code, Codex, first session,
@@ -45,25 +67,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
-- Verify page: each check (Workstub's signature, the independent timestamp, the timestamp sealed by
-  Workstub) says passed, failed or incomplete; a changed file's details are marked unverified. One
-  line says what integrity doesn't show.
-- Work report: the hours-by-weekday and billed-vs-recorded charts are gone; the work by day starts
-  on the first page. Each entry shows its evidence (session, agent, files changed, time recorded),
-  or an "Added by hand" tag; a day's heading never ends a page.
-- Invoice and work report: signed ones say where to verify them ("Verify at workstub.dev/verify", a
-  link) at the foot of each page, with the record in small print under it. A long invoice keeps its
-  totals and payment terms with at least its last line, never alone on a page.
-- Timesheet: a green title band with your name, money in the client's currency, wrapped
-  descriptions on lightly striped rows, totals that apps recompute on opening (their values kept
-  for viewers that don't), landscape printing one page wide with the header row on every page, and
-  a Verification sheet (where to check it, the record and each session's record head) in place of
-  About.
 
 ### Fixed
 
-- Signed timesheets open in LibreOffice: Workstub's proof moved from the zip's comment, which
-  LibreOffice can't read past 512 bytes, into the file's first header. Older timesheets still verify.
 
 ### Changed
 
