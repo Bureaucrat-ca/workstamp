@@ -228,3 +228,39 @@ test("per-client rows: an unassigned session gets its own row, hours only", asyn
   const rows = Object.fromEntries(clientRows(e).trim().split("\n").map((l) => { const [k, ...v] = l.split("\t"); return [k, v]; }));
   assert.deepEqual(rows["-unassigned"], ["Unassigned · Today 1.3 h", "Unassigned · Today 1.3 h", "Unassigned · Today 0 h", "Unassigned · Today 0 h"]);
 });
+
+// The current task (workstub task) after the client's name: the latest line in the session's
+// record, read by the script itself, so the line follows the task with no sync.
+test("the current task shows after the client's name, from the session's record", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-task-"));
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CLAUDE_CONFIG_DIR: join(dir, "claude"), WORKSTUB_API: "http://127.0.0.1:9" };
+  process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
+  const { saveCache, scripts } = await import("../lib/statusline.mjs");
+  const c = { client: "Radium", currency: "CAD", rate: 100, today: { billable: 2, amount: 200 }, cycle: { kind: "month", from: day.slice(0, 8) + "01", to: day, billable: 2, unbilled: { amount: 200 } } };
+  saveCache({ ...earnings, clients: [c], totals: [{ currency: "CAD", today: { billable: 2, amount: 200 }, cycle: { billable: 2, unbilled: 200 } }], unassigned: { today: 0.5, sessions: 1 } });
+  writeFileSync(join(env.WORKSTUB_HOME, "places.tsv"), "claude-code-t1\tRadium\nclaude-code-t2\tRadium\nclaude-code-nobody\t-none\n");
+  mkdirSync(join(env.WORKSTUB_HOME, "records", "2026-12"), { recursive: true });
+  const rec = (id, lines) => writeFileSync(join(env.WORKSTUB_HOME, "records", "2026-12", `claude-code-${id}.jsonl`), lines.map((l) => JSON.stringify({ agent: "claude-code", session: id, t: "2026-12-08T15:00:00.000Z", ...l, prev: "0", h: "0" })).join("\n") + "\n");
+  rec("t1", [{ ev: "start", cwd: "/w" }, { ev: "task", task: "Fix rounding" }, { ev: "tool", tool: "Bash" }, { ev: "task", task: "Fix tax rounding", update: true }]);
+  rec("t2", [{ ev: "start", cwd: "/w" }, { ev: "task", task: "Rename the \"Pay\" button \\ café, and check every invoice total" }]);
+  rec("u1", [{ ev: "start", cwd: "/w" }, { ev: "task", task: "Look into the build" }]);
+  rec("nobody", [{ ev: "start", cwd: "/w" }, { ev: "task", task: "Tidy notes" }]);
+  rec("plain", [{ ev: "start", cwd: "/w" }]);
+  const month = new Date().toLocaleString("en", { month: "short" });
+  const runners = [["sh", (dirOf) => ["sh", [join(dirOf, "statusline.sh")]]]];
+  const pwsh = process.env.WORKSTUB_PWSH || (WIN ? "powershell.exe" : null);
+  if (pwsh) runners.push(["PowerShell", (dirOf) => [pwsh, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dirOf, "statusline.ps1")]]]);
+  for (const [name, cmdOf] of runners) {
+    if (WIN && name === "sh") continue;
+    const s = scripts();
+    writeFileSync(join(env.WORKSTUB_HOME, "statusline.sh"), s.sh);
+    writeFileSync(join(env.WORKSTUB_HOME, "statusline.ps1"), "﻿" + s.ps1);
+    const [cmd, args] = cmdOf(env.WORKSTUB_HOME);
+    const show = (session) => spawnSync(cmd, args, { input: JSON.stringify({ session_id: session, cwd: "/w" }), encoding: "utf8", env }).stdout.trim();
+    assert.equal(show("t1"), `Radium · Fix tax rounding · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: the latest line, --update included`);
+    assert.equal(show("t2"), `Radium · Rename the "Pay" button \\ café, and… · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: cut at 40 characters`);
+    assert.equal(show("u1"), "Unassigned · Look into the build · Today 0.5 h", name);
+    assert.equal(show("nobody"), "Not client work · Tidy notes", name);
+    assert.equal(show("plain"), "Unassigned · Today 0.5 h", `${name}: no task, as before`);
+  }
+});
