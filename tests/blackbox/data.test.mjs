@@ -203,8 +203,9 @@ test("90 days after a plan ends, what only Professional made goes; the records s
   // Still a free account: new work syncs.
   await signIn(server, u, email);
   u.record({ id: "d2", cwd: u.work("acme"), start: server.now().getTime() - HOUR, minutes: 30 });
+  // The hook started a sync in the background already; this one sends it or waits its turn.
   const r = u.ws("sync");
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /Sent 1 session/);
+  assert.match(r.out, /Sent 1 session|up to date/);
   assert.equal((await heldFor(email, h)).records, 2);
 });
