@@ -135,3 +135,15 @@ test("Windows: a Claude Code transcript's place from its folder, with Windows pa
   assert.equal(claudeTranscriptPath("C:\\Users\\Zoë\\.claude", "C:\\work\\acme app", "c1", win32), "C:\\Users\\Zoë\\.claude\\projects\\C--work-acme-app\\c1.jsonl");
   assert.equal(claudeTranscriptPath("/home/z/.claude", "/w/acme", "c1"), "/home/z/.claude/projects/-w-acme/c1.jsonl");
 });
+
+test("a transcript file is read line by line, the same as its text", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const p = join(mkdtempSync(join(tmpdir(), "ws-chat-")), "t.jsonl");
+  writeFileSync(p, CLAUDE + "{\"type\":\"user\",\"timestamp\":\"" + T(20) + "\",\"message\":{\"content\":\"last line, no newline, Zoë\"}}");
+  const { fileLines } = await import("../lib/chat.mjs");
+  const lines = fileLines(p);
+  assert.deepEqual(parseChat(lines).items.map((i) => i.text).at(-1), "last line, no newline, Zoë");
+  assert.equal(parseChat(lines).items.length, parseChat(CLAUDE).items.length + 1);
+});
