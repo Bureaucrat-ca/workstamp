@@ -1,5 +1,7 @@
 // The outside world in production: Stripe over HTTPS, email through Amazon SES, storage in
 // DynamoDB. server/fakes.mjs has the same shapes for tests.
+import { randomBytes } from "node:crypto";
+
 const STRIPE = "https://api.stripe.com/v1";
 
 export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
@@ -56,16 +58,31 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
   };
 }
 
+// What goes into a header must be one line, so no value can add headers or parts: addresses must
+// be plain addresses (no CR, LF, quotes, commas or angle brackets), file names keep only safe
+// characters, and a message goes to at most MAX_RECIPIENTS addresses.
+export const MAX_RECIPIENTS = 8;
+const ADDRESS = /^[^\s@"'<>,;:\\()[\]]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,}$/i;
+export function recipients(to, cc) {
+  const all = [to, ...[cc ?? []].flat()];
+  if (all.length > MAX_RECIPIENTS) throw new Error(`mail: at most ${MAX_RECIPIENTS} recipients`);
+  for (const a of all) if (typeof a !== "string" || !ADDRESS.test(a)) throw new Error("mail: not a plain email address");
+  return all;
+}
+export const safeName = (n) => String(n).replace(/[^\w.-]/g, "_").slice(0, 120) || "file";
+
 // Plain text mail, or with attachments a MIME message ({ name, data: base64 }). cc: an address or a list.
 export function mime({ from, to, cc, replyTo, subject, text, attachments }) {
-  const b = "ws-" + Math.random().toString(36).slice(2);
+  recipients(to, cc);
+  if (replyTo) recipients(replyTo);
+  const b = "ws-" + randomBytes(12).toString("hex");
   const wrap = (s) => s.replace(/.{1,76}/g, "$&\r\n");
   const type = (n) => (n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : n.endsWith(".html") ? "text/html" : n.endsWith(".csv") ? "text/csv" : "text/markdown");
   const subj = /^[\x20-\x7e]*$/.test(subject) ? subject : `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`;
   return [
     `From: ${from}`, `To: ${to}`, ...(cc?.length ? [`Cc: ${[cc].flat().join(", ")}`] : []), ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subj}`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${b}"`, "",
     `--${b}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(Buffer.from(text).toString("base64")),
-    ...attachments.flatMap((a) => [`--${b}`, `Content-Type: ${type(a.name)}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, "Content-Transfer-Encoding: base64", "", wrap(a.data)]),
+    ...attachments.map((a) => ({ ...a, name: safeName(a.name), data: String(a.data).replace(/[^A-Za-z0-9+/=]/g, "") })).flatMap((a) => [`--${b}`, `Content-Type: ${type(a.name)}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, "Content-Transfer-Encoding: base64", "", wrap(a.data)]),
     `--${b}--`, "",
   ].join("\r\n");
 }
@@ -74,10 +91,14 @@ export async function sesMail() {
   const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
   const ses = new SESv2Client({ region: process.env.AWS_REGION || "ca-central-1" });
   const from = process.env.MAIL_FROM || "Workstub <hello@workstub.dev>";
-  return (to, subject, text, attachments = [], { cc, replyTo } = {}) =>
-    ses.send(new SendEmailCommand(attachments.length
+  return (to, subject, text, attachments = [], { cc, replyTo } = {}) => {
+    recipients(to, cc);
+    if (replyTo) recipients(replyTo);
+    subject = String(subject).replace(/[\r\n]+/g, " ");
+    return ses.send(new SendEmailCommand(attachments.length
       ? { Destination: { ToAddresses: [to], ...(cc?.length ? { CcAddresses: [cc].flat() } : {}) }, Content: { Raw: { Data: Buffer.from(mime({ from, to, cc, replyTo, subject, text, attachments })) } } }
       : { FromEmailAddress: from, Destination: { ToAddresses: [to] }, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+  };
 }
 
 // DynamoDB: one table, key "pk", TTL attribute "expires" (seconds).

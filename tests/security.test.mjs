@@ -314,3 +314,51 @@ describe("M3: the 1 GB cap counts what is really kept", () => {
     assert.equal(await counted(), 0);
   });
 });
+
+describe("M4: synced settings are checked like the API's, and mail headers can't be injected", () => {
+  async function device(t, email) {
+    const tok = await connect(t, { email, scope: "device", redirect: "http://127.0.0.1:5555/callback" });
+    return (await t.call("POST", "/api/login/oauth", null, tok.access_token)).body.session;
+  }
+  const dev = { id: "dev-00000001", public: "A".repeat(43) };
+  const sync = (t, s, config) => t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", config: { updated: new Date(t.deps.now()).toISOString(), ...config } }, s);
+  test("a cc list of 60, a bad address, a name with quotes or a forged invoice number are refused or dropped", async () => {
+    const t = make();
+    const s = await device(t, "pro@example.com");
+    const cc = Array.from({ length: 60 }, (_, i) => `target${i}@victims.example`);
+    assert.equal((await sync(t, s, { clients: { Acme: { email: "first@victims.example", cc } } })).status, 400);
+    assert.equal((await sync(t, s, { clients: { Acme: { email: "a@b.example\r\nBcc: x@y.example" } } })).status, 400);
+    assert.equal((await sync(t, s, { clients: { 'Ac"me\r\nX': {} } })).status, 400);
+    assert.equal((await sync(t, s, { clients: { Acme: { currency: "cad" } } })).status, 400);
+    const evil = '1.pdf"\r\nContent-Type: text/html\r\n\r\n<h1>x</h1>';
+    const ok = await sync(t, s, { profile: { from: "Totally Legit", numbers: { "Acme|a|b": evil }, seq: 5 }, clients: { Acme: { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" } } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.config.profile.numbers, undefined, "invoice numbers are the account's, never a computer's");
+    assert.deepEqual(ok.body.config.clients.Acme, { email: "a@b.example", cc: ["c@d.example"], dueDays: 30, opened: "2026-01-01T00:00:00.000Z" });
+  });
+  test("a time far in the future is refused; a little ahead counts as now", async () => {
+    const t = make();
+    const s = await device(t, "a@example.com");
+    assert.equal((await sync(t, s, { updated: "3000-01-01T00:00:00Z" })).status, 400);
+    const r = await sync(t, s, { updated: new Date(t.deps.now() + 30 * 60e3).toISOString() });
+    assert.equal(r.status, 200);
+    assert.ok(Date.parse(r.body.config.updated) <= t.deps.now());
+  });
+  test("a site session can't add a computer; a device session can, up to 25", async () => {
+    const t = make();
+    const site = await t.session("a@example.com");
+    assert.equal((await t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", config: {} }, site)).status, 403);
+    const s = await device(t, "a@example.com");
+    for (let i = 0; i < 25; i++) assert.equal((await t.call("POST", "/api/sync/config", { device: { id: `dev-${String(i).padStart(8, "0")}`, public: "A".repeat(43) }, keyfp: "0123456789abcdef", config: {} }, s)).status, 200);
+    assert.equal((await t.call("POST", "/api/sync/config", { device: { id: "dev-99999999", public: "A".repeat(43) }, keyfp: "0123456789abcdef", config: {} }, s)).status, 409);
+    assert.equal((await t.call("POST", "/api/sync/config", { device: dev, keyfp: "0123456789abcdef", config: {} }, site)).status, 200, "a known computer's settings, from the site's session, are fine");
+  });
+  test("mime(): file names and addresses can't add headers or parts; at most 8 recipients", async () => {
+    const { mime } = await import("../server/outside.mjs");
+    const raw = mime({ from: "W <w@w.example>", to: "a@b.example", subject: "s", text: "t", attachments: [{ name: 'Invoice 1.pdf"\r\nContent-Type: text/html\r\n\r\n<h1>', data: "AAAA" }] });
+    assert.doesNotMatch(raw, /\r\nContent-Type: text\/html/);
+    assert.match(raw, /filename="Invoice_1.pdf___Content-Type__text_html_____h1_"/);
+    assert.throws(() => mime({ from: "w@w.example", to: "a@b.example\r\nBcc: c@d.example", subject: "s", text: "t", attachments: [] }));
+    assert.throws(() => mime({ from: "w@w.example", to: "a@b.example", cc: Array.from({ length: 8 }, (_, i) => `c${i}@d.example`), subject: "s", text: "t", attachments: [] }));
+  });
+});

@@ -23,7 +23,7 @@ import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { REVIEW_MS, clientSubject, due, letter, listFor, makeDoc, periodName } from "../lib/paperwork.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { formats, localeOf, t } from "../lib/i18n.mjs";
-import { mergeAssignments, withClients } from "../lib/book.mjs";
+import { CLIENT, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
 import { seal } from "../site/seal.js";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -37,6 +37,57 @@ const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 const FIRST_MONTH = "2025-01";
 const MAX_GONE = 5000;
 const MAX_DEVICES = 25; // computers' keys one account may register // deleted chats remembered so no computer sends them again
+
+// Settings a computer sends (POST /api/sync/config), checked with the API's own parsers
+// (lib/book.mjs), in the names they are stored under. Fields the server never uses are dropped;
+// invoice numbers (profile seq, numbers) are only ever counted here, so a computer's are ignored.
+// Throws Invalid, naming the field.
+const NAME_CHARS = /[\u0000-\u001f\u007f"<>]/;
+const ISO = (v) => typeof v === "string" && v.length <= 40 && !isNaN(Date.parse(v));
+const pick = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
+function within(what, fn) { try { return fn(); } catch (e) { if (e instanceof Invalid) throw new Invalid(`${what}: ${e.message}`); throw e; } }
+export function cleanConfig(config) {
+  const obj = (v, what) => { if (v != null && (typeof v !== "object" || Array.isArray(v))) throw new Invalid(`${what} must be an object`); return v || {}; };
+  const clients = {};
+  for (const [name, c] of Object.entries(obj(config.clients, "clients"))) {
+    if (NAME_CHARS.test(name)) throw new Invalid(`client name ${JSON.stringify(name.slice(0, 80))} has a character a name can't have`);
+    within(`client ${name}`, () => {
+      clientName(name);
+      const { dueDays, opened, ...rest } = obj(c, "client");
+      const parsed = parseClient(pick({ ...rest, ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, CLIENT));
+      const { paymentTermsDays, ...out } = parsed;
+      clients[name] = { ...out, ...(paymentTermsDays != null ? { dueDays: paymentTermsDays } : {}), ...(ISO(opened) ? { opened } : {}) };
+      for (const [k, v] of Object.entries(clients[name])) if (v === null) delete clients[name][k];
+    });
+  }
+  const { from, dueDays, tz, ...me } = obj(config.profile, "profile");
+  const profile = within("settings", () => {
+    const p = parseSettings(pick({ ...me, ...(from != null ? { name: from } : {}), ...(dueDays != null ? { paymentTermsDays: dueDays } : {}) }, SETTINGS));
+    const { name, paymentTermsDays, ...rest } = p;
+    const out = { ...rest, ...(name != null ? { from: name } : {}), ...(paymentTermsDays != null ? { dueDays: paymentTermsDays } : {}) };
+    if (tz != null) { try { if (typeof tz !== "string" || tz.length > 64) throw 0; new Intl.DateTimeFormat("en", { timeZone: tz }); out.tz = tz; } catch { throw new Invalid("tz must be a time zone like America/Toronto"); } }
+    for (const [k, v] of Object.entries(out)) if (v === null) delete out[k];
+    return out;
+  });
+  const adjustments = {};
+  for (const [k, v] of Object.entries(obj(config.adjustments, "adjustments"))) within(`change to ${k}`, () => {
+    if (k.length > 300) throw new Invalid("the entry key is too long");
+    adjustments[k] = typeof v === "number" ? parseEdit({ hours: v }).hours : parseEdit(pick(v, ["hours", "description", "billable"]));
+  });
+  const manual = {};
+  for (const [k, m] of Object.entries(obj(config.manual, "manual"))) within(`work added by hand ${k}`, () => {
+    if (!/^m_[0-9a-f]{6,32}$/.test(k)) throw new Invalid("its key isn't one Workstub makes");
+    manual[k] = { key: k, ...parseManual(pick(m, ["client", "date", "hours", "description", "billable"])), ...(ISO(m?.added) ? { added: m.added } : {}) };
+  });
+  const assignments = {};
+  for (const [session, a] of Object.entries(obj(config.assignments, "assignments"))) within(`who session ${session.slice(0, 60)} is for`, () => {
+    if (!/^[\w.-]{1,200}$/.test(session) || !ISO(a?.at)) throw new Invalid("not a session's choice");
+    if (a.place != null && !/^[0-9a-f]{16}$/.test(a.place)) throw new Invalid("place must be a hash");
+    if ("client" in a && a.client !== null && (typeof a.client !== "string" || NAME_CHARS.test(a.client))) throw new Invalid("client must be a name or null");
+    assignments[session] = { ...("client" in a ? { client: a.client === null ? null : clientName(a.client) } : {}), ...(a.place ? { place: a.place } : {}), at: a.at };
+  });
+  return { clients, profile, adjustments, manual, assignments, updated: config.updated };
+}
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
 async function inZone(tz, fn) {
@@ -120,15 +171,20 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     const a = await account(email);
     checkDevice(a, device, register);
     checkKey(a, keyfp);
-    if (!config || typeof config !== "object" || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
-    if (!a.config || !(Date.parse(a.config.updated) > Date.parse(config.updated))) {
-      const clients = {};
-      for (const [name, c] of Object.entries(config.clients || {})) { const { paths, ...rest } = c; clients[name] = rest; }
-      a.config = { clients, profile: config.profile || {}, adjustments: config.adjustments || {}, manual: config.manual || {}, assignments: a.config?.assignments, updated: config.updated || new Date(now()).toISOString() };
+    if (!config || typeof config !== "object" || Array.isArray(config) || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
+    // Newest wins, so a time in the future would win over every later change: more than an hour
+    // ahead is a wrong clock; less, it counts as now.
+    if (config.updated != null && !ISO(config.updated)) throw bad("Settings' time is missing.");
+    if (Date.parse(config.updated) > now() + 3600e3) throw bad("This computer's clock is ahead of the real time. Set it right, then run: workstub sync");
+    let clean;
+    try { clean = cleanConfig(config); } catch (e) { if (e instanceof Invalid) throw bad(`Your settings can't be synced: ${e.message}`); throw e; }
+    const updated = new Date(Math.min(Date.parse(config.updated) || now(), now())).toISOString();
+    if (!a.config || !(Date.parse(a.config.updated) > Date.parse(updated))) {
+      a.config = { clients: clean.clients, profile: clean.profile, adjustments: clean.adjustments, manual: clean.manual, assignments: a.config?.assignments, updated };
       // Invoice numbers are counted here, so two computers never give out the same one.
       if (a.numbers) Object.assign(a.config.profile, { seq: a.numbers.seq, numbers: a.numbers.numbers });
     }
-    a.config.assignments = mergeAssignments(a.config.assignments, config.assignments);
+    a.config.assignments = mergeAssignments(a.config.assignments, clean.assignments);
     await saveAccount(a);
     await store.addToSet("accounts", email);
     return { config: a.config };
@@ -302,7 +358,7 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   async function mailDocuments(a, name, c, items, files, toClient = false, doc = {}) {
     const me = a.config.profile;
     if (toClient) {
-      const cc = [...(c.cc || []), a.email];
+      const cc = [...(c.cc || []).slice(0, 5), a.email]; // at most 5 copies (lib/book.mjs), and you
       const approve = doc.id ? approveLink(a, name, c, items, files, doc) : undefined;
       await mail(c.email, clientSubject({ c, me, items }), letter({ name: "", c, me, items, forClient: true, approve }), attach(files), { cc, replyTo: a.email });
       return { to: c.email, cc };
