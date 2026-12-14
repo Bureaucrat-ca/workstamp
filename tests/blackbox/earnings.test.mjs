@@ -119,7 +119,7 @@ test("statusline --install adds it to Claude Code after your own status line, wi
   assert.deepEqual(JSON.parse(readFileSync(settingsFile, "utf8")), { model: "opus" });
 });
 
-test("the status line shows the current session's client: its hours and unbilled; not client work, hours only; unassigned, everything", async () => {
+test("the status line shows only the current session's client: its hours and unbilled; not client work or unassigned, no other client's figures", async () => {
   const { u } = await freelancer("earn5@example.com");
   const config = join(u.dir, "claude");
   mkdirSync(config, { recursive: true });
@@ -131,15 +131,15 @@ test("the status line shows the current session's client: its hours and unbilled
   assert.equal(show({ session_id: "a1", cwd: u.work("alder") }), "Alderbrook · Today 2 h · $200.00 │ Dec 2 h · $200.00 unbilled".replace("Dec", new Date().toLocaleString("en", { month: "short" })));
   assert.match(show({ session_id: "b1", cwd: u.work("birch") }), /^Birch · Today 1 h · US\$80\.00 │ Wk .+ 1 h · US\$80\.00 unbilled$/);
   assert.match(show({ session_id: "b1" }, { WORKSTUB_HIDE_AMOUNTS: "1" }), /^Birch · Today 1 h · •••• │ Wk .+ 1 h · •••• unbilled$/);
-  assert.equal(show({ session_id: "u1", cwd: u.work("other") }), all, "unassigned: everything");
+  assert.equal(show({ session_id: "u1", cwd: u.work("other") }), "Unassigned · Today 0.8 h", "unassigned: its own hours only");
   assert.equal(show({}), all);
   // A folder rule, then the computer's answer, decide a session with no choice of its own.
   assert.equal(u.ws("assign", "--folder", "Birch", "--cwd", u.work("other")).code, 0);
   assert.match(show({ session_id: "new", cwd: u.work("other") }), /^Birch · /);
   assert.equal(u.ws("assign", "--computer", "none").code, 0);
-  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), "Today 3 h", "not client work: hours only");
+  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), "Not client work", "not client work: no client's figures");
   assert.equal(u.ws("assign", "--computer", "several").code, 0);
-  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), all);
+  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), "Unassigned · Today 0.8 h");
   // A long name is kept short.
   assert.equal(u.ws("assign", "claude-code-u1", "Northwind Studio International", "--new").code, 0);
   assert.equal(u.ws("sync").code, 0);

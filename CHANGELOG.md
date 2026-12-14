@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- A session not described yet never says "N tool calls across M files": the app shows no
+  description, and documents say "Development work" (in the document's language).
+- The status line shows only the current session's client: its hours and amounts. A session with
+  no client shows its own unassigned hours; not client work shows no figures. An amount appears only
+  when every client with hours in it has a rate.
 - Shorter skill descriptions (about half the context per turn), and the summary skill is now part
   of the describe skill (`/workstub:describe`).
 

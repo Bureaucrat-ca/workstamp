@@ -10,7 +10,7 @@ tag="workstub-ci:$(cat package-lock.json tests/ci/Dockerfile | sha256sum | cut -
 docker image inspect "$tag" >/dev/null 2>&1 ||
   tar -cf - package.json package-lock.json tests/ci/Dockerfile | docker build -q -t "$tag" -f tests/ci/Dockerfile - >/dev/null
 files="${*:-}"
-unit=; [ -n "$files" ] || { unit="node --test tests/*.test.mjs &&"; files="tests/blackbox/*.test.mjs"; }
+unit=; [ -n "$files" ] || { unit="node --test tests/*.test.mjs && mkdir -p /bsd && ln -sf \$(command -v original-awk) /bsd/awk && PATH=/bsd:\$PATH node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs &&"; files="tests/blackbox/*.test.mjs"; }
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | docker run --rm -i --cpus=4 --memory=16g "$tag" sh -c "
   mkdir /w && cd /w && tar -xf - && ln -s /deps/node_modules node_modules &&
   CI=true $unit WORKSTUB_DEV=1 CI=true node --test --test-concurrency=6 --test-timeout=90000 $files"

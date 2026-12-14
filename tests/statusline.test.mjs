@@ -219,3 +219,12 @@ test("the line: no amount when some of the hours have no rate", async () => {
   assert.equal(lineOf(both), `Today 2 h │ ${month} 26.6 h`);
   assert.equal(lineOf(mixed, { hide: true }), `Today 1 h · •••• │ ${month} 26.6 h`);
 });
+
+// Only the client in scope: a session with no client yet shows its unassigned hours, never other
+// clients' hours or money.
+test("per-client rows: an unassigned session gets its own row, hours only", async () => {
+  const { clientRows } = await import("../lib/statusline.mjs");
+  const e = { ...earnings, unassigned: { today: 1.25, sessions: 2 } };
+  const rows = Object.fromEntries(clientRows(e).trim().split("\n").map((l) => { const [k, ...v] = l.split("\t"); return [k, v]; }));
+  assert.deepEqual(rows["-unassigned"], ["Unassigned · Today 1.3 h", "Unassigned · Today 1.3 h", "Unassigned · Today 0 h", "Unassigned · Today 0 h"]);
+});

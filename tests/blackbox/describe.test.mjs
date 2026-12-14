@@ -62,7 +62,7 @@ test("after an import: list the sessions to describe, save one line each, and th
   const said = entries.map((e) => e.description).sort();
   assert.equal(said.length, 3, JSON.stringify(said));
   assert.deepEqual(said.filter((d) => d.startsWith("Fixed")), ["Fixed invoice totals rounding to the cent", "Fixed the deploy script's TLS check"]);
-  assert.match(said.find((d) => !d.startsWith("Fixed")), /^\d+ tool calls across \d+ files?$/, "still undescribed: the count stays");
+  assert.equal(said.find((d) => !d.startsWith("Fixed")), "", "still undescribed: no description, never a count");
   const p = await page();
   try {
     await p.goto(server.url + "/account");
