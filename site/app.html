@@ -31,6 +31,12 @@ button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-
 a.chip{text-decoration:underline;text-underline-offset:2px}
 #w-rows tr.hl td,#d-rows tr.hl td{background:var(--warn-bg)}
 @media (max-width:860px){#w-rows tr{padding:9px 14px;gap:2px 10px}#w-rows .desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#w-rows td.c-work small{display:inline;margin-right:8px}#w-rows .tags{display:inline-flex;margin:0;vertical-align:middle}#w-rows .tags .badge{font-size:12px;padding:1px 7px;min-height:24px;line-height:22px}#w-rows td.c-rec,#w-rows td.c-src{font-size:12px}#w-rows td.c-rec.same{display:none}#w-rows td.c-act{order:-1;margin-left:0}#w-rows .view{min-height:30px;padding:3px 12px}}
+#w-rows tr.go{cursor:pointer}
+#w-rows tr.go:hover td{background:var(--soft)}
+#w-rows td.c-day{display:none}
+@media (min-width:641px){#w-rows td,#w-ask-rows td{padding-top:9px;padding-bottom:9px}#w-rows td.c-work small{display:inline;margin-right:8px}#w-rows .tags{display:inline-flex;margin:0;vertical-align:middle}}
+/* Phones (cards from 640 px, site.css): grouped by day, the day and its billed hours over its first card */
+@media (max-width:640px){#w-rows td.c-date{display:none}#w-rows td.c-work{order:-2;flex:1 1 10em;min-width:0}#w-rows td.c-day{display:block;flex:1 1 100%;order:-3;margin:-9px -14px 4px;padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-weight:650;font-size:13.5px;font-variant-numeric:tabular-nums}#w-rows tr.go:hover td{background:none}#w-rows tr.go:hover td.c-day{background:var(--soft)}}
 .notime{margin:-8px 0 0;font-size:14px}
 .notime:has(button[hidden]){display:none}
 @media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}

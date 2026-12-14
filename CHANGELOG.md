@@ -10,6 +10,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - App, Overview: unbilled leads with its own hours; the cycle's billable hours and invoiced
   amounts (per currency) sit apart; invoiced clients and recent documents are compact rows that
   open the work or the document; Analytics is linked from the activity chart.
+- App, Work log: on phones the cards are grouped by day under the day's billed hours; the
+  desktop table is more compact; a whole row opens its entry (invoiced work stays locked).
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a
