@@ -5,6 +5,17 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Every session that did billable work gets a one-line description of what it did, written by your
+  own agent from the session's chat on this computer, instead of "N tool calls across M files".
+  After an import the agent describes the imported sessions; a session that ends without one is
+  described quietly by your next session's agent. Only the line leaves the computer, as summaries
+  always have. A description already written is never replaced.
+- `describe` (the next sessions to describe, each with its chat in short), `describe --save` (one
+  line per session on stdin) and the describe skill (`/workstub:describe`).
+- The app installs as an app on phones and computers (Add to Home Screen, Install app).
+
 ### Changed
 
 - Who the work is for is answered once per computer, at setup: one client, several, or not client
@@ -16,6 +27,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   US$1,540.00 unbilled". Not client work: today's hours only. Unassigned: every client's, as before.
 - A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
   on `update_entry`. Rules from before keep working.
+
+## [0.6.7] - 2026-12-14
+
+### Changed
 
 - Each computer has its own record key, made at its first sync. A second computer syncs at once,
   with no recovery code to enter. A session's record and chat can only be read on the computer that

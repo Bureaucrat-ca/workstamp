@@ -37,6 +37,7 @@ helper's binary and checks it; that can take a few seconds.
    `import`. Sessions already recorded or imported are skipped, so it's safe to run again later.
    With one client or not client work, nothing more to ask. With several, the imported sessions
    wait to be assigned; the user can ask any time who they're for.
+   Last, without asking, give the imported sessions their descriptions with the describe skill (`describe --imported`).
 
 4. **Status line (optional).** Offer today's hours and this cycle's unbilled amount in the status
    line:

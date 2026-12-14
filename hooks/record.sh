@@ -104,8 +104,25 @@ if [ -n "$cwd" ]; then
     WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=$ask -f "$dir/record.awk" </dev/null 2>/dev/null
   elif [ -n "$latest" ]; then
     WS_LATEST=$latest LC_ALL=C awk -v mode=note -f "$dir/record.awk" </dev/null 2>/dev/null
+  elif [ -s "$home/describe-due" ]; then
+    # Earlier sessions did work and have no description (describe-due, kept by the helper below):
+    # the agent is asked to describe them, once per check, quietly (skills/describe).
+    rm -f "$home/describe-due"
+    WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=describe -f "$dir/record.awk" </dev/null 2>/dev/null
   fi
 fi
+
+# When a session starts or ends, at most once a minute, the helper checks in the background
+# whether sessions are waiting for a description (workstub describe --check keeps describe-due).
+# Only once set up, with the helper already on this computer: a hook never downloads it.
+case $event in *'"ev":"start"'*|*'"ev":"end"'*)
+  if [ -f "$home/setup-done" ] && [ -z "$(find "$home/describe-checked" -mmin -1 2>/dev/null)" ] &&
+    { [ -n "${WORKSTUB_DEV:-}${WORKSTUB_BIN:-}" ] || ls "$home"/bin/workstub-* >/dev/null 2>&1; }; then
+    touch "$home/describe-checked" 2>/dev/null
+    cli=$(cd "$dir/../bin" 2>/dev/null && pwd)/workstub
+    (cd "$home" && nohup sh "$cli" describe --check >/dev/null 2>&1 &) 2>/dev/null
+  fi ;;
+esac
 
 # Workstub Professional: when a session starts or ends, or at most every 15 minutes while it
 # runs, new work is sent to the account in the background (workstub sync), so documents can be

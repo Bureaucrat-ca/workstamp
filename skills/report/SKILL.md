@@ -34,7 +34,7 @@ Examples:
 Steps for documents:
 1. If no client was named, `list_clients`. Check for unassigned work with `list_entries` (`client: "none"`) and ask who it is for.
 2. `preview_documents` for the period; show the hours and total. Ask whether any hours should change; change them with `update_entry`. With `files: true` the preview comes as PDFs marked PREVIEW, to look at.
-3. Sessions without a summary show tool and file counts. Offer to summarize sessions from this conversation with the summary skill; for other sessions, read what was done first with the review skill (`chat <short id>`), then `update_entry` with a `description`.
+3. Sessions without a summary show tool and file counts. Describe them first with the describe skill (sessions recorded on this computer); for this conversation, the summary skill; for others, read what was done with the review skill (`chat <short id>`), then `update_entry` with a `description`.
 4. `make_documents`. Only add `send: "me"` when the user asked to have them emailed. Without Workstub Professional it answers with a message for the user (what their work comes to and the link to upgrade): show it as it is, without adding to it.
 
 If the MCP tools aren't there, or answer that the user isn't signed in, run the helper's `status`: if this computer isn't signed in, `login`. If the tools still aren't there after that, the user reconnects the workstub server (in Claude Code: /mcp).

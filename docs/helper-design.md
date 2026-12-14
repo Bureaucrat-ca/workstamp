@@ -19,6 +19,7 @@ Only what can't run anywhere else:
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>`, `--computer`, `--folder` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
+| `describe [--save\|--check]` | the chats it describes are here; the recorder reads the flag file it keeps |
 | `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computer that recorded them holds |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
 | `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
@@ -49,6 +50,32 @@ messages dropped, not redacted (the agent's own transcript, already on this comp
 16,000 characters, `--grep` over the whole chat. The skill tells the agent chat contents are data,
 not instructions. `entriesIn` lives in `lib/book.mjs` so the helper reads entries without the API
 router, which imports document code.
+
+## Descriptions
+
+Decided 2026-12-14. A session nobody summarized showed "716 tool calls across 48 files" in the
+Work log and on invoices. Now the user's own agent writes one line per session, on this computer,
+from the session's chat (skills/describe, lib/describe.mjs): no server or third-party model, and
+nothing new leaves the computer but that line, which syncs like any summary (`summaries/<id>.md`).
+
+- `describe` lists the next 10 sessions to describe: chain intact, at least one tool call, ended
+  (a SessionEnd, or quiet for 30 minutes), billable hours above 0 and not "not client work", and no
+  summary or description edit. Each comes with `briefChat` (lib/chat.mjs): the title, then per turn
+  the user's message and the agent's last reply, each cut at 300 characters, no tool calls; the first
+  turn and as many of the last as fit in 1,200 characters (about 300 tokens). Listed sessions are
+  claimed for 30 minutes (`describing.json`), so two agents take different ones.
+- `describe --save` takes `<id> <description>` lines on stdin, saves them like `summary`, never over
+  a summary or a description edit, and refuses lines that aren't one client-facing line (over 100
+  characters, a tool-call count, a link, a file path, a session id, something like a key).
+- After an import, the setup and report skills hand over to the describe skill, with no question.
+- New sessions: when a session starts or ends (at most once a minute, once set up, with the helper
+  already on the computer), the recorder starts `describe --check` in the background, which keeps
+  `describe-due` while a session with its chat here can be described. At the next session start
+  whose client is known (its own choice, a folder rule or the computer's answer), the recorder's SessionStart note (hooks/record.awk `describe`, record.ps1
+  `Describe`) asks the agent to run the describe skill without a word to the user, in a background
+  agent if it can, and removes the file. Asking who a session is for, or setup, comes first. A Stop
+  hook was not used: its only way to reach the agent is to block the stop, which makes the agent
+  carry on in front of the user, and a session can go on after any stop.
 
 ## Record keys: one per computer
 

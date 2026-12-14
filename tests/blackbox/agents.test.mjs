@@ -10,6 +10,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { accountApi, signIn, startServer, user } from "./harness.mjs";
+import { age, claudeSession } from "./transcripts.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const real = process.env.WORKSTUB_REAL_AGENTS === "1";
@@ -58,6 +59,32 @@ test("Claude Code records a real session through the plugin", { skip: !real && "
   assert.ok(existsSync(join(cwd, "hello.txt")));
   expectRecorded(u, "claude-code", "hello.txt");
   expectReadBack(u, "hello.txt");
+});
+
+// The describe skill: Claude Code, asked as the import's last step would, reads an imported
+// session's chat in short and saves a client-facing line for it, never a count of tool calls.
+test("Claude Code describes an imported session with the describe skill", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, (tc) => {
+  const u = user();
+  const cwd = u.work("acme");
+  const t = Date.now() - 26 * 3600e3, MIN = 60e3;
+  const steps = [{ at: t, prompt: "The deploy script fails its TLS check against the new staging host. Fix it." }];
+  for (let m = 4; m < 40; m += 4) steps.push({ at: t + m * MIN, tool: "Bash", input: { command: "sh deploy.sh --check" } });
+  steps.push({ at: t + 40 * MIN, reply: true, text: "Fixed: deploy.sh now trusts the staging host's new certificate authority, and the TLS check passes." });
+  claudeSession(u, { id: "past-deploy", cwd, steps });
+  age(u.env.CLAUDE_CONFIG_DIR, t + 60 * MIN);
+  assert.match(u.ws("import").out, /Imported 1 session/);
+  assert.equal(u.ws("assign", "claude-code-past-deploy", "Acme").code, 0);
+  const { CLAUDE_CONFIG_DIR, ...env } = u.env;
+  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+  void CLAUDE_CONFIG_DIR;
+  const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--allowedTools", "Bash", "--model", "haiku", "I just imported my past sessions into Workstub. Describe them."], { cwd, env, encoding: "utf8", timeout: 300_000 });
+  assert.equal(r.status, 0, r.stderr);
+  const line = u.ws("summary", "claude-code-past-deploy").out.trim();
+  assert.doesNotMatch(line, /no summary yet|tool calls?/i, `${line}\n---\n${r.stdout}`);
+  assert.ok(line.length <= 100 && !line.includes("\n"), line);
+  assert.match(line, /TLS|certificate|deploy/i, line);
+  tc.diagnostic(`described as: ${line}`);
+  assert.match(u.ws("describe").out, /^Nothing to describe\.$/m);
 });
 
 // One sign-in: Claude Code gets the workstub MCP server's headers from the plugin's helper
