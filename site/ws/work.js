@@ -34,7 +34,9 @@ export async function loadWork() {
     chatOf = new Map(chats.map((c) => [c.session, c]));
     entries = new Map(list.map((e) => [e.key, e]));
     const ask = list.filter((e) => e.client === null);
-    const rest = list.filter((e) => e.client !== null && (!status || (status === "billable") === !!e.billable));
+    // Newest first: today's work at the top.
+    const rest = list.filter((e) => e.client !== null && (!status || (status === "billable") === !!e.billable))
+      .sort((x, y) => (y.date + (y.start || "")).localeCompare(x.date + (x.start || "")));
     const bySession = new Map();
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
     $("w-ask-rows").replaceChildren(...[...bySession.values()].map(askRow));
