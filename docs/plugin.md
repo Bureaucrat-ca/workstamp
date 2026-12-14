@@ -82,7 +82,9 @@ deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
 ## Hours
 
 - Active time: the time between recorded events. Your own pauses over ten minutes are left out; time the agent spends working counts, up to two hours at a stretch.
-- Rounded to the quarter hour per entry: a session, or each of its tasks, per day.
+- Each entry (a session, or one of its tasks, on a day) is billed its exact time; each client's day
+  rounds to the quarter hour, on its largest line, so the lines add up. Hours you set and invoiced
+  work never change.
 - Sessions past midnight are split at midnight. Days follow your computer's time zone; work keeps
   the day it had where it was recorded.
 - Overlapping sessions are flagged, and the same minutes are billed once per client: time shared with an earlier entry of that client is that entry's.

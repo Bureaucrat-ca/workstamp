@@ -14,6 +14,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Rounding: each entry is billed its exact time (to 2 decimals), and each client's day rounds to
+  the nearest quarter hour on its largest line, so three 7-minute tasks bill 0.25 h, not 0 h. The
+  lines add up to the day everywhere (documents, earnings, the status line, the Work log, MCP and
+  the API). Hours you set and invoiced work never change.
 - Work log: View instead of Edit, and compact cards on phones (no "Recorded" word or time when it
   says nothing new).
 - The same minutes are billed once per client: when two sessions for one client run at the same

@@ -59,8 +59,8 @@ Workstub server seeded with sample sessions; the freelancer and clients are made
   tools, which files. Past sessions imported from your agents' transcripts. Records are
   hash-chained, so changes show.
 - **Earnings visibility.** Today's and this billing cycle's hours and earnings per client and
-  currency, in your agent and in the status line. Hours are active time, rounded to the quarter
-  hour; you decide what's billed.
+  currency, in your agent and in the status line. Hours are active time, each day rounded to the
+  quarter hour; you decide what's billed.
 - **Paperwork, automated** (Professional). Excel timesheets, PDF work reports and invoices in
   English, French or Spanish, with your taxes and terms, emailed to you at the end of each client's billing cycle, ready to forward. Each
   carries a proof anyone can check.

@@ -256,7 +256,7 @@ a longer one answers `400`.
 | `device` | the computer that recorded it |
 | `place` | a hash of the folder it ran in, never the folder |
 | `recorded` | hours recorded (active time); `null` for manual entries |
-| `hours` | hours billed: your edit, else `recorded` rounded to the quarter hour |
+| `hours` | hours billed: your edit, else `recorded`, with the client's day rounded to the quarter hour on its largest entry (invoiced work: as invoiced) |
 | `edited` | which fields you changed |
 | `overlaps` | short ids of other recorded sessions that ran at the same time that day |
 | `imported` | `true` when rebuilt from an agent's transcript by `import` |

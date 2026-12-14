@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entries, entryKey, localDate, periodEnd, periodStart, totals } from "../lib/deliver.mjs";
+import { dayEntries, localDate, periodEnd, periodStart } from "../lib/deliver.mjs";
+import { roundDays } from "../lib/book.mjs";
 
 const at = (s) => new Date(s); // local time, as the computer sees it
+// A period's entries (whole days: periods start at midnight).
+const entries = (list, from, until) => { const first = localDate(Date.parse(from)), last = localDate(Date.parse(until) - 1); return list.flatMap((s) => dayEntries({ kinds: [], zones: [], ...s })).filter((e) => e.date >= first && e.date <= last); };
 
 test("weeks start Monday, months on the 1st, two-week periods follow the anchor week", () => {
   assert.equal(localDate(periodStart("week", at("2026-12-10T15:00"))), "2026-12-07");
@@ -27,16 +30,17 @@ test("a session crossing a period's end is split between periods, never counted 
   assert.equal(week2[0].date, "2026-12-07");
 });
 
-test("billable hours default to recorded time and can be changed per entry", () => {
-  const times = Array.from({ length: 13 }, (_, i) => new Date(at("2026-12-08T10:00").getTime() + i * 5 * 60e3).toISOString());
-  const s = { id: "codex-y", agent: "codex", times, files: [], tools: 0, chain: { head: "h" }, cwd: "/w" };
-  const range = [at("2026-12-07").toISOString(), at("2026-12-14").toISOString()];
-  const [e] = entries([s], ...range);
-  assert.equal(e.billable, 1);
-  const [adj] = entries([s], ...range, { [entryKey("codex-y", "2026-12-08")]: 0.5 });
-  assert.equal(adj.billable, 0.5);
-  assert.equal(adj.adjusted, true);
-  assert.deepEqual(totals([adj], 100), { recorded: 3600e3, billable: 0.5, amount: 50 });
+test("each line is billed exactly; a client's day rounds to the quarter hour on its largest line; set hours and other clients stay", () => {
+  const e = (key, hours, more = {}) => ({ key, kind: "recorded", client: "Alder", date: "2026-12-08", billable: true, recorded: hours, hours, edited: [], ...more });
+  const out = roundDays([e("a", 0.12), e("b", 0.3), e("c", 0.12), e("set", 1, { edited: ["hours"] }), e("x", 0.12, { client: "Birch" }), e("off", 2, { billable: false }), e("u", 0.07, { client: null })]);
+  const h = Object.fromEntries(out.map((x) => [x.key, x.hours]));
+  assert.deepEqual(h, { a: 0.12, b: 0.26, c: 0.12, set: 1, x: 0, off: 2, u: 0.07 });
+  assert.equal(Math.round((h.a + h.b + h.c + h.set) * 100) / 100, 1.5, "Alder's day: 1.54 rounds to 1.5");
+  // Rounding down would take the largest line below 0: the day rounds up instead.
+  const up = roundDays([e("small", 0.05), e("set", 1.08, { edited: ["hours"] })]);
+  assert.deepEqual(up.map((x) => x.hours), [0.17, 1.08]);
+  // Again on a part of the day (a document leaving work out): from the exact hours.
+  assert.deepEqual(roundDays(out.filter((x) => x.key !== "b")).filter((x) => x.client === "Alder" && x.billable).map((x) => x.hours), [0.13, 0.12, 1]);
 });
 
 test("deliveries: on the billing day less the days before it, each from where the last one stopped", async () => {
