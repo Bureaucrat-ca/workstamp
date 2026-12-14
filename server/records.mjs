@@ -171,7 +171,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   // --use (its own code, after a reinstall). What that computer encrypted with its old key (its
   // sessions' records and chats) can't be read any more, so it is deleted, and the computer's
   // fingerprint becomes the new key's. Other computers' records, the entries, settings and
-  // documents stay. The owner is emailed. Safe to repeat: keyReset.pending marks a deletion and
+  // documents stay. The owner is emailed when something was deleted. Safe to repeat: keyReset.pending marks a deletion and
   // email not yet done, and asking again for the key it already has changes nothing.
   // fresh: the person signed in just now (app.mjs); needed to change anything, else `stale` is
   // the answer (403). A computer not seen before just starts with the key (register: app.mjs syncer).
@@ -184,7 +184,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const d = a.devices[device.id];
     if (keyOf(a, device.id) === keyfp && !d.keyReset?.pending) { if (!d.keyfp) { d.keyfp = keyfp; await saveAccount(a); } return { keyfp, deleted: 0 }; }
     if (!fresh) throw new HttpError(403, stale, { signIn: true });
-    const at = d.keyReset?.pending ? d.keyReset.at : new Date(now()).toISOString();
+    const carried = !!d.keyReset?.pending, at = carried ? d.keyReset.at : new Date(now()).toISOString();
     Object.assign(d, { keyfp, keyReset: { at, pending: true } });
     await saveAccount(a);
     let deleted = 0, freed = 0;
@@ -196,7 +196,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       if (!key.includes("/heads/")) freed += kept.bytes; // heads aren't counted (saveSession)
     }
     a.bytes = Math.max(0, (a.bytes || 0) - freed);
-    await mail(email, "Your Workstub record key was replaced", [
+    if (deleted || carried) await mail(email, "Your Workstub record key was replaced", [
       `On ${at.slice(0, 16).replace("T", " ")} UTC, one of your computers started over with a new record key (workstub key --new).`,
       "The encrypted records and chats it had sent with its old key were deleted. Your hours, clients, settings and documents are unchanged.",
       "", "If this wasn't you, sign in at workstub.dev/account and contact support: support@workstub.dev", "", "Workstub · workstub.dev"].join("\n"));
@@ -538,7 +538,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return {
       settings: { ...(cfg.profile || {}), ...(a.numbers || {}) }, clients: cfg.clients || {}, assignments: cfg.assignments || {},
       edits: cfg.adjustments || {}, manual: cfg.manual || {}, entries, documents: a.documents || [], ledger: a.ledger || {},
-      devices: a.devices || {},
+      devices: Object.fromEntries(Object.entries(a.devices || {}).map(([id, d]) => [id, { public: d.public, added: d.added }])),
       records: {
         note: "Each session's full record, encrypted with your record key, which we never see. The originals are on your computer: workstub keeps them in ~/.workstub.",
         items: stored.filter((b) => !b.key.slice(prefix.length).includes("/")).map((b) => ({ session: b.key.slice(prefix.length), bytes: b.bytes })),

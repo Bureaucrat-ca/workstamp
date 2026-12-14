@@ -434,7 +434,7 @@ export function api(deps) {
     const p = await member(headers);
     await limit(`keyreset#${sha(p.email)}`, 5, DAY);
     const fresh = now() - (p.auth ?? p.iat) <= FRESH_MS;
-    return rec.resetKey(p.email, body, { fresh, register: isDevice(p), stale: p.scope === "site" ? "To be sure it's you, sign in again on workstub.dev/account, then do this within 10 minutes." : "To be sure it's you, sign this computer in again first (workstub login), then start over with a new record key within 10 minutes." });
+    return rec.resetKey(p.email, body, { fresh, register: isDevice(p), stale: p.scope === "site" ? "To be sure it's you, sign in again on workstub.dev/account, then do this within 10 minutes." : "To be sure it's you, sign this computer in again first (workstub login), then run this again within 10 minutes." });
   }
 
   async function exportAccount(headers) {
