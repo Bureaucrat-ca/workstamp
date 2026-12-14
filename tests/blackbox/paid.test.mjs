@@ -183,8 +183,18 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   await vp.setInputFiles("#file", pdfFile);
   await vp.waitForSelector(".verdict.valid:has-text('unchanged since')");
   assert.match(await vp.textContent("#lines"), new RegExp(mine.short));
+  // Each check passed, failed or incomplete: the signature passes; the timestamp, from a live
+  // authority, may be there or not, but is never shown as passed on its own.
+  const checksNow = () => vp.locator("#checks li").evaluateAll((li) => li.map((x) => [x.className, x.querySelector("b").textContent]));
+  const good = await checksNow();
+  assert.deepEqual(good[0], ["pass", "Workstub signature"]);
+  assert.equal(good[1][1], "Independent timestamp");
+  assert.ok(good.every(([state]) => ["pass", "fail", "incomplete"].includes(state)), JSON.stringify(good));
   await vp.setInputFiles("#file", pdfFile.replace(".pdf", "-edited.pdf"));
   await vp.waitForSelector(".verdict.bad:has-text('Changed after Workstub made it')");
+  assert.deepEqual((await checksNow())[0], ["fail", "Workstub signature"]);
+  assert.ok(!(await checksNow()).some(([state]) => state === "pass"), "nothing passes in a changed file");
+  assert.match(await vp.textContent("#lines-title"), /unverified/);
   assert.deepEqual(vp.errors, []);
   await vp.close();
 

@@ -7,6 +7,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Verify page: each check (Workstub's signature, the independent timestamp, the timestamp sealed by
+  Workstub) says passed, failed or incomplete; a changed file's details are marked unverified. One
+  line says what integrity doesn't show.
 - Work report: the hours-by-weekday and billed-vs-recorded charts are gone; the work by day starts
   on the first page. Each entry shows its evidence (session, agent, files changed, time recorded),
   or an "Added by hand" tag; a day's heading never ends a page.

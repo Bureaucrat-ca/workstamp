@@ -107,6 +107,10 @@ test("verify says what it found: no proof in a free sample, and nothing for othe
   const sample = Buffer.from(await (await fetch(server.url + "/samples/invoice.pdf")).arrayBuffer());
   await p.setInputFiles("#file", { name: "invoice.pdf", mimeType: "application/pdf", buffer: sample });
   await p.waitForSelector(".verdict:has-text('no Workstub proof')");
+  assert.deepEqual(await p.locator("#checks li").evaluateAll((li) => li.map((x) => `${x.className}: ${x.querySelector("b").textContent}`)), ["incomplete: Workstub signature"], "nothing to check: incomplete, not passed");
+  // One line on what integrity doesn't show; no explanatory list.
+  assert.match(await p.textContent("#limits"), /^Integrity only: not the work's quality or the billing's accuracy\./);
+  assert.equal(await p.locator("main ul:not(#checks), main h2").count(), 0);
   await p.setInputFiles("#file", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await p.waitForSelector(".verdict:has-text('not a PDF or XLSX')");
   assert.deepEqual(p.errors, []);
