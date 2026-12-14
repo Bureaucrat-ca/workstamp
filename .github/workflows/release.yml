@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: .bun-version
       - name: Check the tag matches the plugin version
         run: |
           version=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -n 1)
@@ -23,6 +23,11 @@ jobs:
       - run: scripts/build.sh
       - name: Smoke test
         run: dist/workstub-linux-x64 help
+      # The binary as users get it ignores a bunfig.toml and .env in the folder it runs in.
+      - name: Test the built helper
+        run: node --test tests/binary.test.mjs
+        env:
+          WORKSTUB_REQUIRE_BUN: "1"
       - name: Upload to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

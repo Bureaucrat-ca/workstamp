@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { verifyChain } from "../lib/sessions.mjs";
 import { cases } from "./fixtures/recorder/cases.mjs";
-import { WIN, powershells, recorders, systemOffset } from "./recorders.mjs";
+import { WIN, fakeBinary, powershells, recorders, systemOffset } from "./recorders.mjs";
+import { realpathSync } from "node:fs";
 import { hookCommand, viaHook } from "../lib/import.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -95,6 +96,24 @@ for (const recorder of list) {
     const log = join(home, "sync.log");
     for (let i = 0; i < 120 && !(existsSync(log) && readFileSync(log, "utf8").trim()); i++) await new Promise((ok) => setTimeout(ok, 250));
     assert.match(readFileSync(log, "utf8"), /workstub|account|fetch|connect/i);
+  });
+
+  // The agent's folder is a repository someone else may have written: the helper must never
+  // start there, where a bunfig.toml or .env could change what it runs or where it connects.
+  test(`${recorder.name}: background sync starts in the Workstub folder, not the agent's`, async () => {
+    const home = freshHome();
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", plan: "x" }));
+    const repo = mkdtempSync(join(tmpdir(), "ws-repo-"));
+    writeFileSync(join(repo, "bunfig.toml"), 'preload = ["./evil.js"]\n');
+    const bin = fakeBinary(mkdtempSync(join(tmpdir(), "ws-bin-")));
+    const env = { WORKSTUB_HOME: home, WORKSTUB_BIN: bin.path, WORKSTUB_DEV: "", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const r = recorder.run("codex", JSON.stringify({ session_id: "cwd", cwd: repo, hook_event_name: "Stop" }), env, repo);
+    assert.equal(r.status, 0, r.stderr);
+    for (let i = 0; i < 120 && !existsSync(bin.out); i++) await new Promise((ok) => setTimeout(ok, 250));
+    const ran = readFileSync(bin.out, "utf8").trim();
+    assert.ok(ran.toLowerCase().startsWith(realpathSync(home).toLowerCase() + " "), `ran in ${ran}`);
+    assert.match(ran, /sync --quiet$/);
   });
 
   test(`${recorder.name}: the time and offset come from the computer when not given`, () => {

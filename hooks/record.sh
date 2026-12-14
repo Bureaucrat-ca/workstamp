@@ -82,7 +82,10 @@ fi
 case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
   if grep -q '"plan"' "$home/account.json" 2>/dev/null; then
     case $event in *'"ev":"stop"'*) [ -n "$(find "$home/sync.log" -mmin -15 2>/dev/null)" ] && exit 0 ;; esac
-    (nohup sh "$dir/../bin/workstub" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
+    # Started in the Workstub folder, never the agent's: the project may hold files (bunfig.toml,
+    # .env) that a program reads from the folder it starts in.
+    cli=$(cd "$dir/../bin" 2>/dev/null && pwd)/workstub
+    (cd "$home" && nohup sh "$cli" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
     touch "$home/sync.log" 2>/dev/null
   fi ;;
 esac

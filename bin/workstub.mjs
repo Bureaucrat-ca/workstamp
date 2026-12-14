@@ -134,7 +134,7 @@ async function showCode(code, ask) {
 async function key() {
   const code = flag("use"), yes = has("yes");
   if (args.includes("--save")) {
-    try { return console.log(`Saved to ${writeRecoveryCode(resolve(flag("save") || codeFile()))}; only you can read it.`); } catch (e) { fail(e.message); }
+    try { return console.log(`Saved to ${writeRecoveryCode(resolve(process.env.WORKSTUB_CWD || ".", flag("save") || codeFile()))}; only you can read it.`); } catch (e) { fail(e.message); }
   }
   if (has("new")) return newKey(yes);
   if (code) {

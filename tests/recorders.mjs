@@ -2,7 +2,7 @@
 // hooks/record.ps1 under Windows PowerShell 5.1 and the CLI is bin/workstub.ps1; elsewhere
 // hooks/record.sh and the sh launcher bin/workstub (both run bin/workstub.mjs with WORKSTUB_DEV=1).
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,7 +24,7 @@ function manifest(file, agent, shell) {
   return command;
 }
 
-const exec = (cmd, args, input, env) => spawnSync(cmd, args, { input, env: { ...process.env, ...env }, encoding: "utf8", timeout: 60_000 });
+const exec = (cmd, args, input, env, cwd) => spawnSync(cmd, args, { input, cwd, env: { ...process.env, ...env }, encoding: "utf8", timeout: 60_000 });
 const plugin = { CLAUDE_PLUGIN_ROOT: ROOT.replace(/[\\/]$/, ""), PLUGIN_ROOT: ROOT.replace(/[\\/]$/, "") };
 // Codex runs a hook in PowerShell as -Command <command> plus these lines (codex-rs hooks command_runner).
 const CODEX_TAIL = "\nif ($?) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nexit 1";
@@ -36,17 +36,17 @@ export const powershells = () => [...(WIN ? [["Windows PowerShell 5.1", "powersh
 export function recorders() {
   const list = [];
   if (!WIN) {
-    list.push({ name: "record.sh", run: (agent, input, env) => exec("sh", [RECORD_SH, agent], input, env) });
-    list.push({ name: "hook commands under sh", run: (agent, input, env) => exec("sh", ["-c", manifest(agent === "codex" ? "codex-hooks.json" : "claude-hooks.json", agent, "sh")], input, { ...env, ...plugin }) });
+    list.push({ name: "record.sh", run: (agent, input, env, cwd) => exec("sh", [RECORD_SH, agent], input, env, cwd) });
+    list.push({ name: "hook commands under sh", run: (agent, input, env, cwd) => exec("sh", ["-c", manifest(agent === "codex" ? "codex-hooks.json" : "claude-hooks.json", agent, "sh")], input, { ...env, ...plugin }, cwd) });
   }
-  if (gitBash) list.push({ name: "record.sh under Git Bash", run: (agent, input, env) => exec("sh", [RECORD_SH.replaceAll("\\", "/"), agent], input, env) });
+  if (gitBash) list.push({ name: "record.sh under Git Bash", run: (agent, input, env, cwd) => exec("sh", [RECORD_SH.replaceAll("\\", "/"), agent], input, env, cwd) });
   for (const [label, exe] of powershells()) {
-    list.push({ name: `record.ps1 under ${label}`, run: (agent, input, env) => exec(exe, [...PS, "-File", RECORD_PS1, agent], input, env) });
+    list.push({ name: `record.ps1 under ${label}`, run: (agent, input, env, cwd) => exec(exe, [...PS, "-File", RECORD_PS1, agent], input, env, cwd) });
     if (WIN) list.push({
       name: `hook commands under ${label}`,
-      run: (agent, input, env) => agent === "codex"
-        ? exec(exe, ["-NoProfile", "-Command", manifest("codex-hooks.json", agent, "ps") + CODEX_TAIL], input, { ...env, ...plugin })
-        : exec(exe, ["-NoProfile", "-Command", manifest("claude-hooks.json", agent, "ps")], input, { ...env, ...plugin }),
+      run: (agent, input, env, cwd) => agent === "codex"
+        ? exec(exe, ["-NoProfile", "-Command", manifest("codex-hooks.json", agent, "ps") + CODEX_TAIL], input, { ...env, ...plugin }, cwd)
+        : exec(exe, ["-NoProfile", "-Command", manifest("claude-hooks.json", agent, "ps")], input, { ...env, ...plugin }, cwd),
     });
   }
   return list;
@@ -81,4 +81,19 @@ export function systemOffset() {
   const m = Number(spawnSync(process.execPath, ["-e", "process.stdout.write(String(-new Date().getTimezoneOffset()))"], { env, encoding: "utf8" }).stdout);
   const a = Math.abs(m);
   return `${m < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}${String(a % 60).padStart(2, "0")}`;
+}
+
+// A stand-in for the helper's binary (WORKSTUB_BIN) that writes the folder it was started in,
+// and its arguments, to <dir>/ran.txt: where the launcher and the recorder run the helper from.
+export function fakeBinary(dir) {
+  const out = join(dir, "ran.txt");
+  if (WIN) {
+    const p = join(dir, "fake-workstub.cmd");
+    writeFileSync(p, `@echo off\r\n>>"${out}" echo %CD% %*\r\n`);
+    return { path: p, out };
+  }
+  const p = join(dir, "fake-workstub");
+  writeFileSync(p, `#!/bin/sh\necho "$(pwd -P) $*" >> '${out}'\n`);
+  chmodSync(p, 0o755);
+  return { path: p, out };
 }

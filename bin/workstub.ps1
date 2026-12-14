@@ -30,6 +30,7 @@ function Run([string]$exe, [string[]]$pre, [string[]]$rest) {
   $psi.FileName = $exe
   $psi.Arguments = (@(@($pre) + @($rest)) | ForEach-Object { Quote $_ }) -join ' '
   $psi.UseShellExecute = $false
+  $psi.WorkingDirectory = $root
   $p = [Diagnostics.Process]::Start($psi)
   $p.WaitForExit()
   exit $p.ExitCode
@@ -39,6 +40,15 @@ $here = $PSScriptRoot
 # Where this launcher is, for what the helper sets up to run it later (Codex's status line).
 $env:WORKSTUB_LAUNCHER = Join-Path $here 'workstub.ps1'
 $argv = [string[]]@($args)
+
+# The helper never starts in the caller's folder (the agent's project, which someone else may have
+# written): it runs in the Workstub folder, and is told where it was called from for paths given
+# on the command line (key --save <file>).
+$env:WORKSTUB_CWD = (Get-Location).ProviderPath
+$root = if ($env:WORKSTUB_HOME) { $env:WORKSTUB_HOME } else { Join-Path $env:USERPROFILE '.workstub' }
+[void](New-Item -ItemType Directory -Force -Path $root)
+Set-Location -LiteralPath $root
+[Environment]::CurrentDirectory = $root
 
 if ($env:WORKSTUB_BIN) { Run $env:WORKSTUB_BIN @() $argv }
 if ($env:WORKSTUB_DEV -eq '1') {
@@ -58,7 +68,6 @@ if (-not $version) { Die "can't read the version from $manifest" }
 $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($cpu -ne 'AMD64' -and $cpu -ne 'ARM64') { Die "only 64-bit Windows is supported (this is $cpu)" }
 
-$root = if ($env:WORKSTUB_HOME) { $env:WORKSTUB_HOME } else { Join-Path $env:USERPROFILE '.workstub' }
 $dir = Join-Path $root 'bin'
 $bin = Join-Path $dir "workstub-$version.exe"
 

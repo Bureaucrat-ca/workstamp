@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { recordSession } from "./sample.mjs";
-import { hook as record, workstub } from "./recorders.mjs";
+import { fakeBinary, hook as record, workstub } from "./recorders.mjs";
+import { realpathSync } from "node:fs";
 
 let dir;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_OUT = join(dir, "out"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
@@ -103,4 +104,17 @@ test("folders kept by older versions, with Windows backslashes, still move their
   writeFileSync(join(process.env.WORKSTUB_HOME, "clients.json"), JSON.stringify({ northwind: { paths: ["C:\\work\\northwind"], rate: 110, opened: "2026-11-01T00:00:00.000Z" } }));
   assert.equal(status().recording.unassigned, 1, "northwind2 isn't inside northwind");
   assert.match(ws("assign", "claude-code-wa", "--clear").stdout, /unassigned|northwind/);
+});
+
+// Skills run the helper from the project folder, which may hold a bunfig.toml or .env written by
+// someone else: the launcher starts the helper in the Workstub folder instead.
+test("the launcher runs the helper from the Workstub folder, not the caller's", () => {
+  const repo = join(dir, "repo");
+  mkdirSync(repo);
+  writeFileSync(join(repo, "bunfig.toml"), 'preload = ["./evil.js"]\n');
+  const bin = fakeBinary(dir);
+  const r = workstub(["status"], { cwd: repo, env: { ...process.env, WORKSTUB_BIN: bin.path } });
+  assert.equal(r.status, 0, r.stderr);
+  const ran = readFileSync(bin.out, "utf8").trim();
+  assert.ok(ran.toLowerCase().startsWith(realpathSync(process.env.WORKSTUB_HOME).toLowerCase() + " "), `ran in ${ran}`);
 });

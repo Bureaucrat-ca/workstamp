@@ -597,12 +597,15 @@ try {
       # process, then added to sync.log (UTF-8, as record.sh's >> leaves it).
       $cmdText = '$o = [IO.Path]::GetTempFileName(); $e = [IO.Path]::GetTempFileName(); ' +
         'Start-Process -FilePath ' + (& $lit $self) + ' -ArgumentList ' + (& $lit ('-NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '" sync --quiet')) +
-        ' -RedirectStandardOutput $o -RedirectStandardError $e -Wait -NoNewWindow; ' +
+        ' -WorkingDirectory ' + (& $lit $home_) + ' -RedirectStandardOutput $o -RedirectStandardError $e -Wait -NoNewWindow; ' +
         '[IO.File]::AppendAllText(' + (& $lit $log) + ', [IO.File]::ReadAllText($o) + [IO.File]::ReadAllText($e)); Remove-Item -LiteralPath $o, $e'
       $psi = [Diagnostics.ProcessStartInfo]::new()
       $psi.FileName = $self
       $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdText))
       $psi.UseShellExecute = $true
+      # Started in the Workstub folder, never the agent's: the project may hold files (bunfig.toml,
+      # .env) that a program reads from the folder it starts in.
+      $psi.WorkingDirectory = $home_
       $psi.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
       [void][Diagnostics.Process]::Start($psi)
       if (-not [IO.File]::Exists($log)) { [IO.File]::WriteAllBytes($log, [byte[]]@()) }

@@ -14,9 +14,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The real helper binary, built with the pinned bun, for tests/binary.test.mjs.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
       - run: sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npx playwright install --with-deps chromium
       - run: npm test
+        env:
+          WORKSTUB_REQUIRE_BUN: "1"
       - run: npm run blackbox
   # Native Windows, no WSL: the recorder (hooks/record.ps1) must write the same bytes as
   # record.sh under Windows PowerShell 5.1 (on every Windows), PowerShell 7 and Git Bash, and the

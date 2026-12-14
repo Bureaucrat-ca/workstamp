@@ -45,6 +45,15 @@ Options considered:
    `~/.workstub/bin`. This is what the CLI already did, and what the Windows branch reuses, so
    the encryption design stays as it is (no change needed to what leaves the computer).
 
+The helper runs in folders other people wrote: the agent's project, where the skills and the
+recorder's background sync would start it. A bun executable reads `bunfig.toml` (whose `preload`
+runs code) and `.env` from the folder it starts in, so the binaries are built with
+`--no-compile-autoload-dotenv --no-compile-autoload-bunfig` (and no tsconfig or package.json),
+with the bun version pinned in `.bun-version`; and the launchers and the recorder start the helper
+in `~/.workstub`, never the caller's folder (the caller's folder is passed as `WORKSTUB_CWD` for
+paths typed on the command line). `tests/binary.test.mjs` builds the real binary and runs it in a
+folder with a hostile `bunfig.toml` and `.env` (CI's Linux job, and the release before upload).
+
 The binary is the plugin's, not a product: no installer, no PATH entry, no docs telling users to
 run it. Users talk to their agent; the skill runs the helper when it must.
 

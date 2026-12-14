@@ -19,6 +19,15 @@ here=$(cd "$(dirname "$self")" && pwd)
 WORKSTUB_LAUNCHER=$here/workstub
 export WORKSTUB_LAUNCHER
 
+# The helper never starts in the caller's folder (the agent's project, which someone else may have
+# written): it runs in the Workstub folder, and is told where it was called from for paths given
+# on the command line (key --save <file>).
+WORKSTUB_CWD=$(pwd)
+export WORKSTUB_CWD
+root=${WORKSTUB_HOME:-$HOME/.workstub}
+(umask 077 && mkdir -p "$root") 2>/dev/null || :
+cd "$root" 2>/dev/null || cd / || die "can't change to $root"
+
 [ -n "${WORKSTUB_BIN:-}" ] && exec "$WORKSTUB_BIN" "$@"
 if [ "${WORKSTUB_DEV:-}" = 1 ] && command -v node >/dev/null 2>&1; then
   exec node "$here/workstub.mjs" "$@"
@@ -45,7 +54,7 @@ if [ "$os" = windows ]; then
   [ "$arch" = x64 ] || die "only 64-bit Intel/AMD Windows is supported"
 fi
 
-dir=${WORKSTUB_HOME:-$HOME/.workstub}/bin
+dir=$root/bin
 bin=$dir/workstub-$version$ext
 
 if [ ! -x "$bin" ]; then
