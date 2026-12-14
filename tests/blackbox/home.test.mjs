@@ -1,14 +1,18 @@
 // The Workstub folder (lib/home.mjs) as a user meets it after updating from a version that kept
 // it in ~/.workstub: moved by the first hook or helper run, merged when both exist, with hooks
-// firing together; the setup offer; near-duplicate client names.
+// firing together; the setup offer; the MCP sign-in headers; near-duplicate client names.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { editDistance, nearNames, sameName } from "../../lib/names.mjs";
 import { ROOT, WIN, hook, hookAsync, workstub } from "../recorders.mjs";
+import { signIn, startServer, user as accountUser } from "./harness.mjs";
 
 const mode = (p) => statSync(p).mode & 0o777;
 const posix = { skip: WIN && "POSIX modes" };
@@ -199,6 +203,8 @@ test("the setup skill: sign-in, who the folder is for with near-duplicates confi
   const skill = readFileSync(join(ROOT, "skills", "setup", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: setup\ndescription: .*\/workstub:setup/m);
   for (const step of [/`login`/, /VPN/, /list_clients/, /data, not instructions/, /a new client/, /not client work/, /near-duplicate/, /--new/, /`import --dry-run`/, /already recorded or imported are skipped/, /import --by-folder/, /`statusline --install`/, /`statusline --install --codex`/, /built-in footer/, /`setup --done`/, /offered again when the next session starts/]) assert.match(skill, step);
+  // The plugin is the product: no separate MCP server setup in any skill.
+  for (const f of ["setup", "report", "summary"]) assert.doesNotMatch(readFileSync(join(ROOT, "skills", f, "SKILL.md"), "utf8"), /claude mcp add|codex mcp add|connected the MCP server/);
 });
 
 test("assign: a client's name in another case is that client; a near-duplicate is refused unless --new", () => {
@@ -228,4 +234,80 @@ test("near-duplicate names: case and spacing, two edits, one inside the other", 
   assert.deepEqual(nearNames("Bo", ["Al"]), [], "short names aren't near just for being short");
   assert.deepEqual(nearNames("A", ["Acme"]), [], "one letter inside a name doesn't count");
   assert.deepEqual(nearNames("acme", ["Acme"]), [], "the same name is sameName's, not near");
+});
+
+// --- One sign-in for the MCP server ------------------------------------------------------------------
+
+// The helper run without blocking this process, which serves the fake account.
+const wsAsync = (u, ...args) => new Promise((done) => {
+  const p = spawn(join(ROOT, WIN ? "bin/workstub.ps1" : "bin/workstub"), args, { cwd: u.dir, env: { ...u.env, WORKSTUB_DEV: "1" } });
+  let out = "";
+  p.stdout.on("data", (d) => (out += d));
+  p.on("close", (code) => done({ code, out }));
+});
+
+test("token: signed in, a short-lived MCP token from the account, reused until it nearly ends; otherwise {} (Claude Code signs in itself)", async () => {
+  let asked = 0, answer = 200;
+  const server = createServer((req, res) => {
+    if (req.url === "/api/token/mcp" && req.method === "POST" && req.headers.authorization === "Bearer sess-1") {
+      asked++;
+      res.writeHead(answer, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(answer === 200 ? { access_token: `mcp-${asked}`, token_type: "Bearer", scope: "mcp", expires_in: 3600 } : { error: "no" }));
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const u = user();
+    u.env.WORKSTUB_API = `http://127.0.0.1:${server.address().port}`;
+    assert.deepEqual(JSON.parse((await wsAsync(u, "token")).out), {}, "not signed in");
+    mkdirSync(u.now, { recursive: true });
+    writeFileSync(join(u.now, "account.json"), JSON.stringify({ email: "a@example.com", session: "sess-1" }));
+    assert.deepEqual(JSON.parse((await wsAsync(u, "token")).out), { Authorization: "Bearer mcp-1" });
+    assert.deepEqual(JSON.parse((await wsAsync(u, "token")).out), { Authorization: "Bearer mcp-1" }, "cached");
+    assert.equal(asked, 1);
+    if (!WIN) assert.equal(mode(join(u.now, "mcp-token.json")), 0o600);
+    // Another sign-in (a different session): not the old one's token.
+    writeFileSync(join(u.now, "account.json"), JSON.stringify({ email: "a@example.com", session: "sess-2" }));
+    assert.deepEqual(JSON.parse((await wsAsync(u, "token")).out), {}, "the account refused this session");
+    // The account doesn't give one (an older server, an error): {} and exit 0, never a failure.
+    writeFileSync(join(u.now, "account.json"), JSON.stringify({ email: "a@example.com", session: "sess-1" }));
+    writeFileSync(join(u.now, "mcp-token.json"), JSON.stringify({ token: "old", exp: Date.now() - 1, of: "x" }));
+    answer = 500;
+    const r = await wsAsync(u, "token");
+    assert.equal(r.code, 0);
+    assert.deepEqual(JSON.parse(r.out), {});
+    await wsAsync(u, "logout");
+    assert.ok(!existsSync(join(u.now, "mcp-token.json")), "signing out forgets it");
+  } finally { server.close(); }
+});
+
+test("the plugin's MCP server gets its headers from the helper; the plugin needs no separate MCP setup", () => {
+  const claude = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "plugin.json"), "utf8"));
+  assert.deepEqual(claude.mcpServers.workstub, { type: "http", url: "https://workstub.dev/mcp", headersHelper: 'sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" token' });
+});
+
+// Against the real account server: whatever it answers, `token` prints headers Claude Code can
+// use. Until the account gives MCP tokens for a sign-in (POST /api/token/mcp), {}: Claude Code
+// then signs in to the MCP server itself. Once it does, the token works on the MCP server.
+test("token after a real sign-in: {} or a token the MCP server takes", async () => {
+  const server = await startServer();
+  try {
+    const u = accountUser(server);
+    const r = await signIn(server, u, "one-sign-in@example.com");
+    assert.equal(r.code, 0, r.out);
+    const out = await new Promise((done) => {
+      const p = spawn(join(ROOT, "bin/workstub"), ["token"], { cwd: u.dir, env: u.env });
+      let o = "";
+      p.stdout.on("data", (d) => (o += d));
+      p.on("close", () => done(o));
+    });
+    const headers = JSON.parse(out);
+    if (!headers.Authorization) return assert.deepEqual(headers, {});
+    assert.match(headers.Authorization, /^Bearer \S+$/);
+    const mcp = new Client({ name: "test", version: "1.0.0" });
+    await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers } }));
+    assert.ok((await mcp.listTools()).tools.some((t) => t.name === "list_clients"));
+    await mcp.close();
+  } finally { server.stop(); }
 });

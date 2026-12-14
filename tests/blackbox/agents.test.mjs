@@ -3,8 +3,9 @@
 //   WORKSTUB_REAL_AGENTS=1 node --test tests/blackbox/agents.test.mjs
 // Claude Code uses the signed-in account; Codex uses OpenRouter (OPENROUTER_API_KEY).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -43,6 +44,35 @@ test("Claude Code records a real session through the plugin", { skip: !real && "
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(cwd, "hello.txt")));
   expectRecorded(u, "claude-code", "hello.txt");
+});
+
+// One sign-in: Claude Code gets the workstub MCP server's headers from the plugin's helper
+// (plugin.json headersHelper -> workstub token), which asks the account for an MCP token with this
+// computer's sign-in. A local stand-in for the account sees that request; it answers no token, so
+// nothing is sent to workstub.dev and Claude Code falls back to its own sign-in. (Claude Code
+// connects a plugin's MCP server when the model first looks for its tools, hence the prompt.)
+test("Claude Code asks the plugin's helper for the MCP server's headers", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, async () => {
+  const seen = [];
+  const account = createServer((req, res) => { seen.push(`${req.method} ${req.url} ${req.headers.authorization || ""}`); res.writeHead(404); res.end(); });
+  await new Promise((ok) => account.listen(0, "127.0.0.1", ok));
+  try {
+    const u = user();
+    const { CLAUDE_CONFIG_DIR, ...env } = u.env;
+    if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+    void CLAUDE_CONFIG_DIR;
+    env.WORKSTUB_API = `http://127.0.0.1:${account.address().port}`;
+    mkdirSync(env.WORKSTUB_HOME, { recursive: true });
+    writeFileSync(join(env.WORKSTUB_HOME, "account.json"), JSON.stringify({ email: "a@example.com", session: "sess-headers" }));
+    const r = await new Promise((done) => {
+      const p = spawn("claude", ["-p", "--plugin-dir", ROOT, "--model", "haiku", "Call the workstub MCP server's list_clients tool and say what it answered."], { cwd: u.work("headers"), env, stdio: ["ignore", "pipe", "pipe"] });
+      let err = "";
+      p.stderr.on("data", (d) => (err += d));
+      const t = setTimeout(() => p.kill(), 180_000);
+      p.on("close", (code) => { clearTimeout(t); done({ code, err }); });
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.ok(seen.includes("POST /api/token/mcp Bearer sess-headers"), JSON.stringify(seen));
+  } finally { account.close(); }
 });
 
 test("Codex records a real session through the plugin", { skip: (!real && "set WORKSTUB_REAL_AGENTS=1") || (!CODEX && "codex not installed") || (!process.env.OPENROUTER_API_KEY && "OPENROUTER_API_KEY not set") }, () => {

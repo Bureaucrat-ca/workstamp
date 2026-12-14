@@ -15,7 +15,7 @@ import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryP
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
-import { AccountError, account, accountToken, apiBase, call, netError, planToken, saveAccount } from "../lib/account.mjs";
+import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
@@ -39,6 +39,7 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
   workstub setup --done|--reset  setup finished (the agent stops offering it) or to offer again
+  workstub token                 the MCP server's sign-in headers, for the agent (JSON)
 
 Records: ${home()}`;
 
@@ -242,6 +243,7 @@ async function logout() {
     try { await Promise.race([call("POST", "/api/logout", {}, session), gaveUp]); } catch (e) { if (!(e instanceof AccountError)) throw e; }
   }
   saveAccount({});
+  forgetMcpToken();
   rmSync(join(home(), "setup-done"), { force: true });
   console.log("Signed out. This computer keeps recording; nothing is sent to your account until you sign in again.");
 }
@@ -371,6 +373,15 @@ function setup() {
   console.log(setupDone() ? "Workstub is set up on this computer." : "Workstub isn't set up on this computer yet.");
 }
 
+// Claude Code's headersHelper for the workstub MCP server (.claude-plugin/plugin.json): the
+// headers to send, as JSON. Signed in here, a short-lived MCP token, so there's no second browser
+// sign-in; otherwise {} and Claude Code signs in to the MCP server itself (OAuth). Always exits 0.
+async function token() {
+  let t = null;
+  try { t = await mcpToken(); } catch {}
+  console.log(JSON.stringify(t ? { Authorization: `Bearer ${t}` } : {}));
+}
+
 // The folder moved from ~/.workstub (lib/home.mjs): a status line installed from there is pointed
 // at the new place. Said on stderr, which never mixes with what a status line or headersHelper reads.
 function moveHome() {
@@ -382,7 +393,7 @@ function moveHome() {
   } catch (e) { process.stderr.write(`workstub: couldn't move the Workstub folder to ${home()}: ${e.message}\n`); }
 }
 
-const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup };
+const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary, setup, token };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];

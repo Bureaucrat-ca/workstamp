@@ -5,13 +5,13 @@ description: The user's Workstub hours, clients, earnings, timesheets, work repo
 
 Workstub has two parts:
 
-- **The account**, through the `workstub` MCP server's tools: clients (`list_clients`, `update_client`), business details (`get_settings`, `update_settings`), work (`list_entries`, `update_entry`, `add_entry`, `delete_entry`), `earnings`, documents (`preview_documents`, `make_documents`), and chat backups (`list_chats`, `delete_chat`, `delete_all_chats`). Use these for everything about hours, clients, money and documents. They work on every account, free or Professional, once the user has connected the MCP server (it opens a browser sign-in the first time).
+- **The account**, through the `workstub` MCP server's tools: clients (`list_clients`, `update_client`), business details (`get_settings`, `update_settings`), work (`list_entries`, `update_entry`, `add_entry`, `delete_entry`), `earnings`, documents (`preview_documents`, `make_documents`), and chat backups (`list_chats`, `delete_chat`, `delete_all_chats`). Use these for everything about hours, clients, money and documents. They come with the plugin and work on every account, free or Professional. Signing this computer in (`login`) signs them in too; where that isn't possible, the agent's own sign-in for the server opens in the browser.
 - **This computer**, through the plugin's helper: `sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" <command>`; on Windows without `sh` (PowerShell), `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}\bin\workstub.ps1" <command>`. On first use it downloads its binary from the GitHub release and checks its checksum; that can take a few seconds. Commands:
   - `status [--json]`: is it recording, is this computer signed in, is it syncing, are the records intact, how many sessions have no client yet.
   - `login`: signs this computer in, in the browser, so its sessions sync to the account. Without it, nothing recorded here reaches the account. `logout` stops it.
   - `sync`: sends new sessions now (it runs by itself after each session).
   - `import [--since YYYY-MM-DD] [--agent claude-code|codex] [--dry-run]`: sessions from before Workstub, rebuilt from the transcripts Claude Code and Codex keep (Claude Code keeps about 30 days), marked imported. Safe to run again; sessions still running, this one included, are left for later.
-  - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks.
+  - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks. A name close to an existing client's is refused, naming it: ask the user, and add `--new` only if it really is another client.
   - `statusline --install` / `--uninstall`: today's hours and this cycle's unbilled amount in Claude Code's status line, after the user's own status line if they have one. It reads what the last sync kept and never uses the network.
   - `statusline --install --codex` / `--uninstall --codex`: the same line in Codex's footer. Ask first: it edits `~/.codex/config.toml` (marked lines, put back exactly on uninstall) and, while on, replaces Codex's built-in footer items. The user restarts Codex to see it.
   - `key`: the recovery code for the record key, which other computers need. Run by you, it never shows the code: it saves it to a file only the user can read and says where. To see the code, the user runs the same command in their own terminal (give them the full command, with the plugin's path). Never ask the user to paste the code into this conversation; they enter it on another computer themselves (`key --use <code>`, in that computer's terminal).
@@ -21,7 +21,8 @@ Examples:
 - "Mark that as not billable": `list_entries` for the day, then `update_entry` with `billable: false`.
 - "Add a 2h call with Acme yesterday": `add_entry`.
 - "Who are these sessions for?": `list_entries` with `client: "none"`, ask the user, then `update_entry` with `client`.
-- "Import my past sessions": helper `import --dry-run`, show what would come in, then `import`. Then `list_entries` with `client: "none"` and ask who the imported work is for.
+- "Import my past sessions": helper `import --dry-run`, show what would come in, then `import` (sessions already recorded or imported are skipped). Then `import --by-folder` lists the imported sessions without a client by folder: ask who each folder's work is for and `assign` as the line shows.
+- "Set up Workstub": the setup skill (/workstub:setup).
 - "Delete my chat backups": `list_chats`, show them, ask the user, then `delete_chat` (one) or `delete_all_chats` with `confirm: true`. Deleting needs no plan.
 - "Make the November invoice and email it to the client": `list_clients` to check the client's email, tell the user who will get it (the client's email, its cc list and them) and ask first, then `make_documents` with `send: "client"`.
 
@@ -31,6 +32,6 @@ Steps for documents:
 3. Sessions without a summary show tool and file counts. Offer to summarize sessions from this conversation with the summary skill; you can't summarize other sessions, whose records hold no content.
 4. `make_documents`. Only add `send` when the user asked to email them, and confirm the recipients first. Without Workstub Professional it answers with a message for the user (what their work comes to and the link to upgrade): show it as it is, without adding to it.
 
-If the MCP tools aren't there, or answer that the user isn't signed in, run the helper's `status`: if this computer isn't signed in, `login`.
+If the MCP tools aren't there, or answer that the user isn't signed in, run the helper's `status`: if this computer isn't signed in, `login`. If the tools still aren't there after that, the user reconnects the workstub server (in Claude Code: /mcp).
 
 When explaining verification, say exactly this much: it shows the records have not changed since the document was made and that the document lists exactly them. It does not show that the work was correct, that the hours were justified, or that all work was recorded.

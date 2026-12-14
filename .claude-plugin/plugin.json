@@ -21,7 +21,8 @@
   "mcpServers": {
     "workstub": {
       "type": "http",
-      "url": "https://workstub.dev/mcp"
+      "url": "https://workstub.dev/mcp",
+      "headersHelper": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/workstub\" token"
     }
   }
 }
