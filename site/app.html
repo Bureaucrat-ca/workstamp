@@ -52,6 +52,10 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 /* Make */
 .make{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
 .make .box+.box{margin-top:16px}
+.make-side{position:sticky;top:16px}
+.make-go{margin-top:16px}
+.make-go .status,.make-go .err{margin:10px 0 0}
+.make-go .status:empty,.make-go .err:empty{display:none}
 #m-rows td:first-child{width:1%}
 #m-rows input{vertical-align:middle}
 .make .filters>div{max-width:none}
@@ -237,7 +241,7 @@ a.rb-link .rb-num{margin-left:auto}
 #del-form{display:grid;gap:4px;max-width:440px;margin:12px 0 0}
 #del-form p{margin:0 0 8px}
 #del-form button{justify-self:start;margin-top:10px}
-@media (max-width:1060px){.make{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1060px){.make{grid-template-columns:minmax(0,1fr)}.make-side{position:static}.make-go #m-go{flex:1 1 auto}}
 @media (max-width:640px){
   .facts{grid-template-columns:minmax(0,1fr);gap:0}
   .facts dd{margin-bottom:6px}
@@ -489,21 +493,22 @@ a.rb-link .rb-num{margin-left:auto}
             <label><input type="checkbox" name="doc" value="invoice" checked> Invoice</label>
           </div>
         </div>
-        <div class="sec">
-          <div class="acts"><button class="btn-primary" id="m-go">Make</button><span id="m-send" hidden></span></div>
-          <p class="status" id="m-status" role="status" style="margin:10px 0 0"></p>
-          <p class="err" id="m-err" role="alert" style="margin:10px 0 0"></p>
-        </div>
       </form>
     </div>
-    <div>
-      <div class="shead"><h2>Preview</h2></div>
+    <!-- 3. The preview, then Make under it: on phones the steps read in order -->
+    <div class="make-side">
+      <div class="shead"><h2>3. Preview</h2></div>
       <div class="paper" id="m-paper">
         <div class="top"><h3>Invoice</h3><span>PREVIEW</span></div>
         <p id="m-who" style="margin:0 0 10px"></p>
         <table class="lines"><thead><tr><th>Work</th><th>Hours</th></tr></thead><tbody id="m-lines"></tbody></table>
         <table><tbody id="m-totals"></tbody></table>
         <div class="total" id="m-total" hidden></div>
+      </div>
+      <div class="make-go">
+        <div class="acts"><button class="btn-primary" id="m-go" form="m-make">Make</button><span id="m-send" hidden></span></div>
+        <p class="status" id="m-status" role="status"></p>
+        <p class="err" id="m-err" role="alert"></p>
       </div>
     </div>
   </div>

@@ -14,6 +14,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   desktop table is more compact; a whole row opens its entry (invoiced work stays locked).
 - App, Documents: each emailed document says who it went to; Resend shows only once a document
   was emailed; Verify is beside Create documents.
+- App, Create documents: three steps (work, documents, preview) with Make under the preview, so
+  a phone reads them in order; on a desktop the preview stays in view beside the work.
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a

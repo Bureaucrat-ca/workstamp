@@ -159,3 +159,19 @@ test("work log: days with their totals on a phone, a compact table on a desktop,
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("create documents: work, then which documents, then the preview, then Make, in that order on a phone", async () => {
+  const p = await newPage({ width: 390 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#make");
+  await p.selectOption("#m-client", "Fernhill");
+  await p.waitForSelector("#m-totals tr");
+  await idle(p);
+  const tops = await p.evaluate(() => ["#m-rows", "#m-make", "#m-paper", "#m-go"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  assert.deepEqual([...tops].sort((a, b) => a - b), tops, "in reading order");
+  assert.deepEqual(await p.$$eval("[data-view=make] h2", (hs) => hs.map((h) => h.textContent)), ["1. Work", "2. Documents", "3. Preview"]);
+  assert.ok((await p.locator("#m-go").boundingBox()).height >= 43.5);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
