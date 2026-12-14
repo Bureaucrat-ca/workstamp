@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
-import { importSessions, unrecorded } from "../lib/import.mjs";
+import { NoHooks, hooksDir, importSessions, unrecorded } from "../lib/import.mjs";
 import { sessions } from "../lib/sessions.mjs";
 import { readLines } from "../lib/store.mjs";
 
@@ -116,4 +116,10 @@ test("sessions written to in the last half hour are left for later; unrecorded c
   r = await importSessions();
   assert.equal(r.imported.length, 1);
   assert.equal(unrecorded(), 0);
+});
+
+test("the hooks are found next to the launcher, never in a compiled binary's virtual folder", () => {
+  assert.equal(hooksDir({ WORKSTUB_LAUNCHER: join("/p", "bin", "workstub") }), join("/p", "hooks"));
+  for (const here of ["file:///$bunfs/root/workstub", "file:///B:/~BUN/root/workstub.exe"]) assert.throws(() => hooksDir({}, here), NoHooks);
+  assert.match(hooksDir({}, "file:///repo/lib/import.mjs"), /[\\/]repo[\\/]hooks[\\/]?$/);
 });

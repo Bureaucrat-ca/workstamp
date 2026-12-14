@@ -15,7 +15,7 @@ import { Invalid, assign as choose, clientFor, clientName, learned } from "../li
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, planToken, saveAccount } from "../lib/account.mjs";
-import { AGENTS, importHint, importSessions } from "../lib/import.mjs";
+import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 import { openBrowser } from "../lib/browser.mjs";
@@ -286,7 +286,9 @@ async function importCmd() {
   if (agent !== undefined && !AGENTS.includes(agent)) fail(`--agent is ${AGENTS.join(" or ")}`);
   if (since !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(since) || isNaN(Date.parse(since)))) fail("--since takes a date like 2026-11-01");
   const tty = process.stderr.isTTY;
-  const r = await importSessions({ since, agent, dryRun, progress: (i, n) => tty && n > 1 && process.stderr.write(`\rReading transcripts ${i + 1}/${n}...`) });
+  let r;
+  try { r = await importSessions({ since, agent, dryRun, progress: (i, n) => tty && n > 1 && process.stderr.write(`\rReading transcripts ${i + 1}/${n}...`) }); }
+  catch (e) { if (e instanceof NoHooks) fail(e.message); throw e; }
   if (tty) process.stderr.write("\r\x1b[K");
   const { imported: got, skipped, failed } = r;
   const why = [skipped.recorded && `${skipped.recorded} already recorded`, skipped.recent && `${skipped.recent} still in progress (run this again once ${skipped.recent === 1 ? "it's" : "they're"} done)`, skipped.before && `${skipped.before} before ${since}`, skipped.empty && `${skipped.empty} with no work in ${skipped.empty === 1 ? "it" : "them"}`].filter(Boolean);
