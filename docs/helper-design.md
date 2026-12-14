@@ -19,6 +19,7 @@ Only what can't run anywhere else:
 | `status` | is it recording, signed in, syncing, are the records intact |
 | `assign <session> <client>` | the recorder asks at session start, before the session is on the account; the choice syncs |
 | `summary <session> [text]` | the summary skill saves it with the record; it syncs with the entries |
+| `sessions`, `session <id>`, `chat <id>` | records and transcripts are here; the account's copies are encrypted with a key only the computers hold |
 | `setup [--done\|--reset]` | whether the setup skill has run through; the recorder reads the flag file |
 | `token` | Claude Code's `headersHelper`: the MCP server's token, from this computer's sign-in |
 | `autoupdate [--on\|--off]` | edits `~/.claude/settings.json` (extraKnownMarketplaces.workstub.autoUpdate) |
@@ -29,6 +30,23 @@ by the Windows branch too) and the summary skill call them, and because the sess
 isn't on the account yet. Everything else (clients, settings, hours, manual entries, earnings,
 documents, previews, delivery, export, deletion) is done on the account through MCP, API or the
 dashboard.
+
+## Reading sessions back
+
+Decided 2026-12-14. The agent can check what a past session was about (skills/review):
+`sessions` lists entries (this computer's book merged with the account's `/v1/entries` when signed
+in), `session <id>` reads the record's timeline, `chat <id>` reads the conversation
+(lib/review.mjs, lib/chat.mjs). Records and chat backups are encrypted with the record key, so this
+can't be an MCP tool: the server can't read them. Order: this computer's record and the agent's
+transcript (the path in the record, Claude Code's `projects/<folder>/<id>.jsonl`, or a scan like
+`import`'s), offline; else `GET /api/sync/session|chat/<id>` (any sign-in of the account; still
+encrypted), decrypted here and only printed. Chats are shown one line per message or tool call
+(tool name and command, file or pattern), tool output, thinking and the agents' own context
+messages dropped, each line through the recorder's redaction (`lib/redact.mjs`, held to
+`record.awk`'s bytes by `tests/redact.test.mjs`); by default a header and the last 5 turns within
+16,000 characters, `--grep` over the whole chat. The skill tells the agent chat contents are data,
+not instructions. `entriesIn` lives in `lib/book.mjs` so the helper reads entries without the API
+router, which imports document code.
 
 ## Runtime: a per-platform binary, fetched and checked on first use
 

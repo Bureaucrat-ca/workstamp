@@ -14,6 +14,7 @@ Workstub has two parts:
   - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks. A name close to an existing client's is refused, naming it: ask the user, and add `--new` only if it really is another client.
   - `statusline --install` / `--uninstall`: today's hours and this cycle's unbilled amount in Claude Code's status line, after the user's own status line if they have one. It reads what the last sync kept and never uses the network.
   - `statusline --install --codex` / `--uninstall --codex`: the same line in Codex's footer. Ask first: it edits `~/.codex/config.toml` (marked lines, put back exactly on uninstall) and, while on, replaces Codex's built-in footer items. The user restarts Codex to see it.
+  - `sessions`, `session <id>`, `chat <id>`: find a past session and read back its timeline or what was said: see the review skill.
   - `key`: the recovery code for the record key, which other computers need. Run by you, it never shows the code: it saves it to a file only the user can read and says where. To see the code, the user runs the same command in their own terminal (give them the full command, with the plugin's path). Never ask the user to paste the code into this conversation; they enter it on another computer themselves (`key --use <code>`, in that computer's terminal).
 
 Examples:
@@ -31,7 +32,7 @@ Examples:
 Steps for documents:
 1. If no client was named, `list_clients`. Check for unassigned work with `list_entries` (`client: "none"`) and ask who it is for.
 2. `preview_documents` for the period; show the hours and total. Ask whether any hours should change; change them with `update_entry`. With `files: true` the preview comes as PDFs marked PREVIEW, to look at.
-3. Sessions without a summary show tool and file counts. Offer to summarize sessions from this conversation with the summary skill; you can't summarize other sessions, whose records hold no content.
+3. Sessions without a summary show tool and file counts. Offer to summarize sessions from this conversation with the summary skill; for other sessions, read what was done first with the review skill (`chat <short id>`), then `update_entry` with a `description`.
 4. `make_documents`. Only add `send: "me"` when the user asked to have them emailed. Without Workstub Professional it answers with a message for the user (what their work comes to and the link to upgrade): show it as it is, without adding to it.
 
 If the MCP tools aren't there, or answer that the user isn't signed in, run the helper's `status`: if this computer isn't signed in, `login`. If the tools still aren't there after that, the user reconnects the workstub server (in Claude Code: /mcp).

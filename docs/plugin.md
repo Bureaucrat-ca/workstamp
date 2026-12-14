@@ -1,6 +1,6 @@
 # The Workstub plugin
 
-The plugin for Claude Code and Codex: a recorder (hooks), a small helper, three skills and the
+The plugin for Claude Code and Codex: a recorder (hooks), a small helper, four skills and the
 hosted connection to your Workstub account (the MCP server comes with the plugin; there is
 nothing else to add). You use it by talking to your agent.
 
@@ -41,10 +41,11 @@ nothing else to add). You use it by talking to your agent.
 | "Preview Northwind's November invoice." | Lines, totals, PDFs marked PREVIEW |
 | "Make Northwind's November documents and email them to me." | Timesheet, report and invoice (Professional) |
 | "Show my recovery code." | The record key's recovery code |
+| "What did I do in Tuesday's Acme session?" | The agent finds it and reads back its timeline or chat |
 
 Slash commands: `/workstub:setup` sets Workstub up on this computer. `/workstub:summary` writes a
-client-facing summary of the current session and saves it with the record. `/workstub:report`
-covers everything else.
+client-facing summary of the current session and saves it with the record. `/workstub:review`
+looks back at a past session to check what was done. `/workstub:report` covers everything else.
 
 ## Clients and sessions
 
@@ -143,10 +144,23 @@ releases for your system and checked against the checksums that ship with the pl
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
 | `key [--use <code>] [--save [file]] [--new]` | Show, use, save or replace the record key |
+| `sessions [--from --to --client --agent --grep TEXT [--chats] --json]` | Past sessions (30 days by default) with their short ids |
+| `session <id> [--json]` | A session's timeline: stretches, tools, programs, files, hours, client. No message contents |
+| `chat <id> [--tail N] [--grep TEXT] [--json]` | What was said and done: the last 5 turns by default, redacted |
 
 To run one yourself: `sh <plugin folder>/bin/workstub status` (macOS, Linux), or
 `powershell -NoProfile -ExecutionPolicy Bypass -File <plugin folder>\bin\workstub.ps1 status`
 (Windows).
+
+## Looking back at a session
+
+Your agent can check what a past session was about (the review skill): `sessions` finds it,
+`session <id>` shows its timeline from the record, `chat <id>` reads back the conversation, one
+line per message or tool call, without tool output, secrets redacted with the recorder's rules.
+The chat comes from the agent's transcript on this computer; if it's gone (Claude Code keeps about
+30 days) or the session ran on another computer, from your account's chat backup (Professional,
+chat backup on), decrypted on this computer with your record key. Sessions from other computers
+need this one signed in. Nothing decrypted is sent anywhere. Local sessions work offline.
 
 ## Sync and your record key
 
