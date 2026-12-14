@@ -132,3 +132,25 @@ test("every page runs under the site's Content-Security-Policy (site/vercel.json
   assert.equal((await fetch(server.url + "/api/config")).headers.get("content-security-policy"), null, "the API's pages keep their own");
   await p.close();
 });
+
+test("the homepage leads with its headline, Install for free, a Claude Code status line in Workstub's format, and a real sample invoice", async () => {
+  const { clientRows } = await import("../../lib/statusline.mjs");
+  const p = await page({ width: 390 });
+  await p.goto(server.url + "/");
+  assert.equal((await p.innerText("h1")).replace(/\s+/g, " ").trim(), "Your work. On the record.");
+  assert.ok(await p.getByRole("link", { name: "Install for free" }).isVisible());
+  // The status line shown is the one the helper writes for a client with a task (lib/statusline.mjs).
+  const shown = (await p.textContent(".tw .foot")).replace(/\s+/g, " ").trim();
+  const cycle = { kind: "month", from: "2026-12-01", to: "2026-12-31" };
+  const e = { today: "2026-12-14", clients: [{ client: "Radium", currency: "CAD", rate: 120, today: { billable: 2, amount: 240 }, cycle: { ...cycle, billable: 21, unbilled: { amount: 2520 } } }] };
+  const row = clientRows({ ...e, totals: [] }).split("\n")[0].split("\t")[1];
+  assert.equal(shown, row.replace("Radium · ", "Radium · Fix tax rounding · "));
+  // The invoice is the real sample, large on a phone.
+  const img = await p.$eval(".papers .invoice img", (i) => ({ src: i.getAttribute("src"), w: i.getBoundingClientRect().width }));
+  assert.equal(img.src, "/samples/preview/invoice.webp");
+  assert.ok(img.w >= 300, `invoice ${img.w}px wide`);
+  // Pricing is what it was: Free at $0, Professional at US$19 a month, the same features.
+  assert.deepEqual(await p.$$eval("#pricing li", (li) => li.map((l) => l.textContent.trim())), ["Automatic recording and sync", "Hours and earnings, in your agent", "Hosted MCP and API", "Document previews, marked PREVIEW", "Timesheets, work reports and invoices", "A proof in each document", "Emailed to you each billing cycle", "The web app"]);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

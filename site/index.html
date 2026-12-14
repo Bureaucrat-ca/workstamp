@@ -11,22 +11,34 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 /* Homepage (design kit v2: home.html). Shared pieces (header, buttons, tabs, .cmd, footer) are in site.css. */
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:48px;padding-top:64px;padding-bottom:48px}
+.hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.25fr);align-items:center;gap:40px;padding-top:64px;padding-bottom:48px}
 .hero h1{font-size:56px;letter-spacing:-.045em;line-height:1.03;margin:0}
 .hero .lead{max-width:30em;margin:18px 0 0}
 .hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .hero .fine{font-size:13px;color:var(--muted);margin:14px 0 0}
-.tw{background:#132a22;color:#d8e8dc;border:1px solid #254537;border-radius:10px;overflow:hidden;box-shadow:0 18px 44px #16382719;font:13px/1.65 var(--mono)}
-.tw .bar{display:flex;gap:7px;align-items:center;padding:12px 16px;background:#1b352b;border-bottom:1px solid #345244;color:#b0c7b6;font-size:11px}
+.tw{background:#12392d;color:#e4efe7;border:1px solid #254537;border-radius:12px;overflow:hidden;box-shadow:0 18px 44px #16382719;font:13.5px/1.6 var(--mono)}
+.tw .bar{display:flex;gap:7px;align-items:center;padding:11px 16px;background:#1b352b;border-bottom:1px solid #2c4a3d;color:#b0c7b6;font-size:11px}
 .tw .bar i{width:7px;height:7px;border-radius:50%;background:#6a8373}
 .tw .bar span:last-child{margin-left:auto}
-.tw .body{padding:20px 22px}
-.tw .body p{margin:0}
-.tw .q{color:#9fc4a9}
-.tw .money{color:#f5c542;font-weight:700;font-size:27px;letter-spacing:-.03em}
-.tw .foot{border-top:1px solid #345244;padding:11px 16px;color:#b9dfc4;font-size:11px;background:#10251d}
-.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.chip{border:1px solid var(--line);border-radius:7px;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);color:var(--ink);text-decoration:none;min-width:0}
+.tw .body{padding:18px 20px 6px}
+.tw .body p{margin:0 0 10px}
+.tw .you{background:#2b4a3e;margin:0 -8px 10px!important;padding:2px 8px;border-radius:3px;color:#fff}
+.tw .dot{color:#e4efe7}
+.tw .dim{color:#9dbfad;margin-top:-8px!important}
+.tw b{font-weight:700}
+.tw .earn{width:auto;font-size:inherit;margin:0 0 14px 18px;border-collapse:collapse}
+.tw .earn td{border:0;padding:0 18px 0 0;color:#e4efe7;white-space:nowrap}
+.tw .earn tr:first-child td:last-child{color:#f5c542;font-weight:700}
+.tw .input{margin:4px 20px 0;padding:7px 0;border-top:1px solid #6f8a7c;border-bottom:1px solid #6f8a7c}
+.tw .input i{display:inline-block;width:.6em;height:1.1em;vertical-align:-3px;border:1px solid #f5c542}
+.tw .foot{padding:9px 20px 16px;color:#b9cfc1;font-size:12px}
+.tw .foot span{display:inline-block}
+.papers{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
+.papers .invoice{display:block;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:20px 20px 0;max-height:520px;overflow:hidden}
+.papers .invoice img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 6px 24px rgba(23,56,43,.16)}
+.papers .others{display:grid;gap:8px}
+.papers .small{grid-column:1/-1;margin:0}
+.chip{border:1px solid var(--line);border-radius:7px;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:52px;background:var(--surface);color:var(--ink);text-decoration:none;min-width:0}
 .chip:hover{border-color:var(--green)}
 .chip b{display:block;font-size:14px}
 .chip small{display:block;color:var(--muted);font-size:12px}
@@ -41,20 +53,12 @@
 .setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:24px}
 .setup h3{margin:0 0 12px;font-size:17px}
 .setup .small{margin:8px 0 0}
-.flow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;margin-top:24px;align-items:start}
+.flow{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px;margin-top:24px;align-items:start}
 .flow ol{list-style:none;padding:0;margin:0;display:grid;gap:18px;counter-reset:s}
 .flow li{counter-increment:s}
 .flow li b{display:block;font-size:17px}
 .flow li b::before{content:"0" counter(s) " · ";color:var(--green)}
 .flow li span{color:var(--muted)}
-.docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.sample{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);display:flex;flex-direction:column}
-.sample .pv{display:block;height:200px;overflow:hidden;background:var(--soft);border-bottom:1px solid var(--line);padding:12px 12px 0}
-.sample .pv img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 3px rgba(23,56,43,.15)}
-.sample .body{padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sample .body b{flex:1;font-size:14px;min-width:0}
-.sample .body a{font-size:14px;margin-left:auto}
-@media (min-width:961px){.sample .body a{flex-basis:100%;margin-left:0}}
 .flow .small{margin:12px 0 0}
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
 .plan{border:1px solid var(--line);border-radius:10px;padding:26px;background:var(--surface);display:flex;flex-direction:column}
@@ -83,14 +87,15 @@
 @media (max-width:640px){
   .hero h1{font-size:38px}
   .hero .actions .btn{flex:1 1 auto}
-  .tw{font-size:12px}
-  .tw .body{padding:16px}
-  .tw .money{font-size:24px}
-  .chips{display:none}
+  .tw{font-size:12.5px;border-radius:10px;margin:0 calc(-1 * var(--pad) + 8px)}
+  .tw .body{padding:14px 14px 4px}
+  .tw .input{margin:4px 14px 0}
+  .tw .foot{padding:8px 14px 14px;font-size:12px}
+  .tw .earn{margin-left:14px}
+  .papers{grid-template-columns:minmax(0,1fr)}
+  .papers .invoice{padding:12px 12px 0;max-height:none}
   .mk{padding:40px 0}
   .mk h2{font-size:25px}
-  .docs{grid-template-columns:minmax(0,1fr)}
-  .sample .pv{height:130px}
   .plan{padding:20px}
 }
 </style>
@@ -129,22 +134,18 @@
     <p class="fine">Open-source recorder · Free account · No card</p>
   </div>
   <div>
-    <div class="tw" role="img" aria-label="Example: asked how much was earned this month, the agent answers CAD $1,590.00 for Alderbrook Market, 13.25 billable hours, and has the invoice, timesheet and work report ready.">
-      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Claude Code</span><span>sample</span></div>
+    <div class="tw" role="img" aria-label="Example of Claude Code with Workstub. Asked how much was earned this month, the agent answers: December so far, Radium, 21 hours, $2,520.00 unbilled; today 2 hours, $240.00. Then it fixes tax rounding, and the status line reads: Radium · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled.">
+      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Claude Code</span><span>Example</span></div>
       <div class="body" aria-hidden="true">
-        <p class="q">❯ How much have I earned this month?</p>
-        <p style="margin-top:12px">November · Alderbrook Market</p>
-        <p class="money">CAD $1,590.00</p>
-        <p>13.25 billable hours · 10 entries</p>
-        <p class="q" style="margin-top:16px">❯ Preview the invoice.</p>
-        <p style="margin-top:4px">✓ Invoice, timesheet and work report ready.</p>
+        <p class="you">❯ How much have I earned this month?</p>
+        <p><span class="dot">●</span> December so far:</p>
+        <table class="earn"><tr><td>Radium</td><td>21 h</td><td>$2,520.00 unbilled</td></tr><tr><td>Today</td><td>2 h</td><td>$240.00</td></tr></table>
+        <p class="you">❯ Fix the tax rounding on invoice totals</p>
+        <p><span class="dot">●</span> <b>Update</b>(src/tax.ts)</p>
+        <p class="dim">&nbsp; ⎿ Rounds each tax once, on the subtotal</p>
       </div>
-      <div class="foot" aria-hidden="true">Today 1h · $120 │ Nov 13.25h · $1,590 unbilled</div>
-    </div>
-    <div class="chips">
-      <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
-      <a class="chip" href="/samples/work-report.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Work report</b><small>Sample</small></span></a>
-      <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
+      <div class="input" aria-hidden="true">❯ <i></i></div>
+      <div class="foot" aria-hidden="true"><span>Radium · Fix tax rounding · Today 2 h · $240.00</span> <span>│ Dec 21 h · $2,520.00 unbilled</span></div>
     </div>
   </div>
 </section>
@@ -176,7 +177,7 @@
     <div>
       <h3>Then sign in with your agent</h3>
       <div class="cmd"><code>Sign Workstub in on this computer.</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
-      <p class="small muted">Google or an emailed code. <a href="/docs#install">Install guide</a></p>
+      <p class="small muted">Google or an emailed code. <a href="/docs/install">Install guide</a></p>
     </div>
   </div>
 </div></section>
@@ -189,25 +190,16 @@
       <li><b>Review</b><span>Ask your agent: assign clients, change hours, check earnings.</span></li>
       <li><b>Create and deliver</b><span>Timesheet, work report and invoice, emailed to you each billing cycle.</span></li>
     </ol>
-    <div>
-      <div class="docs">
-        <article class="sample">
-          <a class="pv" href="/samples/timesheet.xlsx" tabindex="-1" aria-hidden="true"><img src="/samples/preview/timesheet.webp" width="680" height="415" alt="" loading="lazy"></a>
-          <div class="body"><span class="t x" aria-hidden="true">XLSX</span><b>Timesheet</b><a href="/samples/timesheet.xlsx" download>Download</a></div>
-        </article>
-        <article class="sample">
-          <a class="pv" href="/samples/work-report.pdf" tabindex="-1" aria-hidden="true"><img src="/samples/preview/work-report.webp" width="680" height="880" alt="" loading="lazy"></a>
-          <div class="body"><span class="t" aria-hidden="true">PDF</span><b>Work report</b><a href="/samples/work-report.pdf" download>Download</a></div>
-        </article>
-        <article class="sample">
-          <a class="pv" href="/samples/invoice.pdf" tabindex="-1" aria-hidden="true"><img src="/samples/preview/invoice.webp" width="680" height="880" alt="" loading="lazy"></a>
-          <div class="body"><span class="t" aria-hidden="true">PDF</span><b>Invoice</b><a href="/samples/invoice.pdf" download>Download</a></div>
-        </article>
+    <div class="papers">
+      <a class="invoice" href="/samples/invoice.pdf" download><img src="/samples/preview/invoice.webp" width="680" height="880" alt="A sample invoice made by Workstub: business and client details, invoice number, service period, dated lines with hours, rate and amount, taxes and the total." loading="lazy"></a>
+      <div class="others">
+        <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
+        <a class="chip" href="/samples/work-report.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Work report</b><small>Sample</small></span></a>
+        <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
       </div>
-      <p class="small muted">Sample documents, without a proof. Professional documents carry one anyone can <a href="/verify">verify</a>.</p>
+      <p class="small muted">Samples carry no proof. Professional documents carry one anyone can <a href="/verify">verify</a>.</p>
     </div>
-  </div>
-</div></section>
+  </div></section>
 
 <section class="mk" id="pricing" aria-labelledby="price-h"><div class="wrap">
   <h2 id="price-h">Pricing</h2>
@@ -243,7 +235,7 @@
   <h2 id="faq-h">Questions</h2>
   <div class="faq">
     <details><summary>Which coding agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows.</p></details>
-    <details><summary>What does it record?</summary><p>When each event happened, which tool ran, the paths of files touched, program names (like <code>npm test</code>) and the session's folder. Never your prompts, replies, code, file contents or command output. <a href="/docs#recorded">What's recorded</a></p></details>
+    <details><summary>What does it record?</summary><p>When each event happened, which tool ran, the paths of files touched, program names (like <code>npm test</code>) and the session's folder. Never your prompts, replies, code, file contents or command output. <a href="/docs/recording#recorded">What's recorded</a></p></details>
     <details><summary>What does a free account keep on your server?</summary><p>Each session's record, encrypted with a key only you hold, and one entry per task and day (its times, hours, task line, client and a hash of the folder) so your account can count your hours. Never code, prompts or chats. Up to 1 GB, kept while the account exists; export or delete it any time. <a href="/privacy">Privacy</a></p></details>
     <details><summary>How do I cancel Professional?</summary><p>Any time, from your <a href="/app#settings/account">account settings</a>. Your plan runs to the end of the period you paid for. Recording, sync, your hours and earnings, the MCP server, the API, export and delete stay free. Documents kept on our server are deleted 90 days after the plan ends; the ones you downloaded are yours.</p></details>
     <details><summary>What's the difference between a preview and a document?</summary><p>Free accounts download previews marked PREVIEW. Professional makes the real documents, with a proof, and emails them to you each billing cycle.</p></details>

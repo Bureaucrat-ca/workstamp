@@ -11,6 +11,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   recording, tasks, clients, status line, documents, CLI, MCP and API, sync, integrity, encrypted
   records, account, troubleshooting, uninstall), with a sidebar, a phone menu and copyable code.
   Old links to /docs#… open the new page.
+- Homepage: leads with Claude Code showing Workstub's status line for a client and its task, and
+  the real sample invoice, large on phones.
 
 ### Changed
 
