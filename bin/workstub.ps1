@@ -1,7 +1,7 @@
 # Runs workstub on Windows without Node or sh: bin/workstub for PowerShell. On first use,
 # downloads the standalone binary from the GitHub release matching .claude-plugin/plugin.json,
 # checks its sha256 against the plugin's own bin\SHA256SUMS (never the release's: its files can
-# be replaced), keeps it in $env:WORKSTUB_HOME or %USERPROFILE%\.workstub\bin and runs it.
+# be replaced), keeps it in <Workstub folder>\bin (hooks/home.ps1) and runs it.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File workstub.ps1 <command> [options]
 #   WORKSTUB_BIN=C:\path\to\binary   run that binary instead (tests, dev)
 #   WORKSTUB_DEV=1                   run bin/workstub.mjs with node, if node is installed
@@ -46,7 +46,11 @@ $argv = [string[]]@($args)
 # written): it runs in the Workstub folder, and is told where it was called from for paths given
 # on the command line (key --save <file>).
 $env:WORKSTUB_CWD = (Get-Location).ProviderPath
-$root = if ($env:WORKSTUB_HOME) { $env:WORKSTUB_HOME } else { Join-Path $env:USERPROFILE '.workstub' }
+# The Workstub folder (hooks/home.ps1), moved from %USERPROFILE%\.workstub first if it's still there.
+# The binary is kept in the new folder even when the old one is still in use: the helper moves it.
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path (Split-Path $here -Parent) 'hooks\home.ps1'))))
+$ws = WsHome
+$root = if ($ws.Home -eq $ws.Old) { $ws.New } else { $ws.Home }
 [void](New-Item -ItemType Directory -Force -Path $root)
 Set-Location -LiteralPath $root
 [Environment]::CurrentDirectory = $root

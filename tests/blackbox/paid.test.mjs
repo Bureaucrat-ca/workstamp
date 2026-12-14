@@ -33,8 +33,8 @@ const recoveryCode = (out) => /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(out)?.[1]
 const codeIn = (u) => {
   const r = u.ws("key");
   assert.equal(recoveryCode(r.out), undefined, "printed: " + r.out);
-  assert.match(r.out, /saved in .*workstub-recovery-code\.txt/);
-  return recoveryCode(readFileSync(join(u.out, "workstub-recovery-code.txt"), "utf8"));
+  assert.match(r.out, /saved in .*recovery-code\.txt/);
+  return recoveryCode(readFileSync(u.codeFile, "utf8"));
 };
 const ok = async (r) => { const x = await r; assert.equal(x.status, 200, JSON.stringify(x.body)); return x.body; };
 // Documents made by the account, written to the user's folder like a download.

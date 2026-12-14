@@ -14,13 +14,16 @@ import { ROOT, WIN } from "./recorders.mjs";
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const target = () => `${process.platform === "darwin" ? "darwin" : "linux"}-${process.arch === "arm64" ? "arm64" : "x64"}`;
 
-// A copy of the plugin (launcher, manifest, sums) and a fake release.
+// A copy of the plugin (launcher, the folder rules it shares with the recorder, manifest, sums)
+// and a fake release.
 function setup({ sums }) {
   const dir = mkdtempSync(join(tmpdir(), "ws-launch-"));
   const plugin = join(dir, "plugin");
   mkdirSync(join(plugin, "bin"), { recursive: true });
   mkdirSync(join(plugin, ".claude-plugin"));
   cpSync(join(ROOT, "bin", "workstub"), join(plugin, "bin", "workstub"));
+  mkdirSync(join(plugin, "hooks"));
+  cpSync(join(ROOT, "hooks", "home.sh"), join(plugin, "hooks", "home.sh"));
   writeFileSync(join(plugin, ".claude-plugin", "plugin.json"), '{\n  "version": "9.9.9"\n}\n');
   const release = join(dir, "release");
   mkdirSync(release);

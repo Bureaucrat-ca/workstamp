@@ -24,8 +24,8 @@ const recoveryCode = (out) => /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(out)?.[1]
 const codeIn = (u) => {
   const r = u.ws("key");
   assert.equal(recoveryCode(r.out), undefined, "printed: " + r.out);
-  assert.match(r.out, /saved in .*workstub-recovery-code\.txt/);
-  return recoveryCode(readFileSync(join(u.out, "workstub-recovery-code.txt"), "utf8"));
+  assert.match(r.out, /saved in .*recovery-code\.txt/);
+  return recoveryCode(readFileSync(u.codeFile, "utf8"));
 };
 const recordKeyOf = (u) => Buffer.from(JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "keys.json"), "utf8")).record, "base64");
 const tokens = (u) => JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8"));
@@ -45,7 +45,7 @@ test("start over with a new key: old backups go, this computer sends everything 
   desk.hook("claude-code", { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" });
   const first = await signIn(server, desk, email);
   assert.equal(first.code, 0, first.out);
-  const codeFile = join(desk.out, "workstub-recovery-code.txt");
+  const codeFile = desk.codeFile;
   // Run by the agent, not in a terminal: the new code goes to a file only the user can read.
   assert.equal(recoveryCode(first.out), undefined, "the code isn't printed for the agent:\n" + first.out);
   assert.ok(first.out.includes(codeFile), first.out);

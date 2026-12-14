@@ -1,6 +1,6 @@
 # The recorder for Windows without sh: the same as record.sh + record.awk, line for line, in
 # Windows PowerShell 5.1 (on every Windows 10 and 11) or PowerShell 7. Reads the hook payload on
-# stdin and appends one event to ~/.workstub/records/YYYY-MM/<agent>-<session>.jsonl; each line
+# stdin and appends one event to <Workstub folder>/records/YYYY-MM/<agent>-<session>.jsonl; each line
 # carries the hash of the one before it.
 #
 # Records must be byte for byte what record.awk writes, so that a record made on Windows checks
@@ -530,11 +530,10 @@ if ($Emit) {
 
 try {
   $here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($env:CLAUDE_PLUGIN_ROOT) { JoinP $env:CLAUDE_PLUGIN_ROOT 'hooks' } else { $env:PLUGIN_ROOT + [IO.Path]::DirectorySeparatorChar + 'hooks' }
-  $home_ = $env:WORKSTUB_HOME
-  if (-not $home_) {
-    $user = if ($Win -and $env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { [Environment]::GetFolderPath('UserProfile') }
-    $home_ = JoinP $user '.workstub'
-  }
+  # The Workstub folder (hooks/home.ps1: %APPDATA%\Workstub, moved there from %USERPROFILE%\.workstub
+  # the first time), loaded the way the hook loads this file: no second start, no execution policy.
+  . ([scriptblock]::Create([IO.File]::ReadAllText((JoinP $here 'home.ps1'))))
+  $home_ = (WsHome).Home
   $toL1 = { param($s) $L1.GetString([Text.Encoding]::UTF8.GetBytes([string]$s)) }
 
   $now = & $toL1 $env:WORKSTUB_NOW

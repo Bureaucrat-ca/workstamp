@@ -45,13 +45,14 @@ function hostileRepo() {
 
 test("the built helper ignores a bunfig.toml and .env in the folder it runs in", { skip: !hasBun && "no bun" }, () => {
   const { dir, repo, user } = hostileRepo();
-  const env = { ...process.env, HOME: user, USERPROFILE: user };
-  delete env.WORKSTUB_HOME; delete env.WORKSTUB_API; delete env.WORKSTUB_DEV; delete env.WORKSTUB_BIN;
+  const env = { ...process.env, HOME: user, USERPROFILE: user, APPDATA: join(user, "AppData", "Roaming") };
+  delete env.WORKSTUB_HOME; delete env.WORKSTUB_API; delete env.WORKSTUB_DEV; delete env.WORKSTUB_BIN; delete env.XDG_DATA_HOME;
   const r = spawnSync(bin, ["help"], { cwd: repo, env, encoding: "utf8", timeout: 60_000 });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(!existsSync(join(dir, "PWNED")), "bunfig.toml's preload ran");
   assert.ok(!r.stdout.includes("evil-home"), ".env was read: " + r.stdout);
-  assert.match(r.stdout, new RegExp(`Records: ${join(user, ".workstub").replace(/[\\.]/g, "\\$&")}`));
+  const data = process.platform === "win32" ? join(user, "AppData", "Roaming", "Workstub") : process.platform === "darwin" ? join(user, "Library", "Application Support", "Workstub") : join(user, ".local", "share", "workstub");
+  assert.ok(r.stdout.includes(`Records: ${data}`), r.stdout);
 });
 
 // import runs the recorder's own rules (hooks/record.awk, or record.ps1 on Windows) over past

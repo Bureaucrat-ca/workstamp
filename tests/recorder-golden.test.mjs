@@ -5,7 +5,7 @@
 // record.sh after an intended change; review its diff.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,12 +75,79 @@ for (const recorder of list) {
     });
   }
 
-  test(`${recorder.name}: records go to .workstub in the user's home folder (%USERPROFILE% on Windows)`, () => {
-    const user = mkdtempSync(join(tmpdir(), "Zoë Ünï "));
-    const env = { WORKSTUB_HOME: "", HOME: user, USERPROFILE: user, WORKSTUB_NOW: "2026-12-08T15:00:00.000Z", WORKSTUB_OFFSET: "-0500" };
-    const r = recorder.run("codex", JSON.stringify({ session_id: "h", hook_event_name: "Stop" }), env);
+  // The Workstub folder (lib/home.mjs): the system's place for application data, moved there
+  // from ~/.workstub (%USERPROFILE%\.workstub) by the first hook after an update.
+  const userEnv = (user, more = {}) => ({ WORKSTUB_HOME: "", HOME: user, USERPROFILE: user, APPDATA: join(user, "AppData", "Roaming"), XDG_DATA_HOME: "", WORKSTUB_NOW: "2026-12-08T15:00:00.000Z", WORKSTUB_OFFSET: "-0500", ...more });
+  const dataDir = (user) => WIN ? join(user, "AppData", "Roaming", "Workstub") : process.platform === "darwin" ? join(user, "Library", "Application Support", "Workstub") : join(user, ".local", "share", "workstub");
+  const newUser = () => mkdtempSync(join(tmpdir(), "Zoë Ünï "));
+  const stop = (id) => JSON.stringify({ session_id: id, hook_event_name: "Stop" });
+  const mode = (p) => statSync(p).mode & 0o777;
+  const oldFolder = (user, files = {}) => {
+    const old = join(user, ".workstub");
+    mkdirSync(join(old, "records", "2026-11"), { recursive: true, mode: 0o700 });
+    writeFileSync(join(old, "records", "2026-11", "codex-before.jsonl"), "{\"before\":1}\n");
+    writeFileSync(join(old, "keys.json"), "{\"old\":1}\n", { mode: 0o600 });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(old, name), text);
+    return old;
+  };
+
+  test(`${recorder.name}: records go to the system's data folder (%APPDATA% on Windows, XDG on Linux)`, () => {
+    const user = newUser();
+    const r = recorder.run("codex", stop("h"), userEnv(user));
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(Object.keys(walk(join(user, ".workstub", "records"))), ["2026-12/codex-h.jsonl"]);
+    assert.deepEqual(Object.keys(walk(join(dataDir(user), "records"))), ["2026-12/codex-h.jsonl"]);
+    assert.ok(!existsSync(join(user, ".workstub")), "no ~/.workstub");
+    // (PowerShell elsewhere than Windows makes folders with its own modes; sh runs there.)
+    if (!WIN && !recorder.name.startsWith("record.ps1")) assert.equal(mode(dataDir(user)), 0o700);
+  });
+
+  if (!WIN && process.platform !== "darwin") test(`${recorder.name}: XDG_DATA_HOME, when absolute, is where the folder goes`, () => {
+    const user = newUser();
+    const r = recorder.run("codex", stop("x"), userEnv(user, { XDG_DATA_HOME: join(user, "data") }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(Object.keys(walk(join(user, "data", "workstub", "records"))), ["2026-12/codex-x.jsonl"]);
+  });
+
+  test(`${recorder.name}: an old ~/.workstub is moved to the new folder whole, with its modes, and recording goes on there`, () => {
+    const user = newUser();
+    const old = oldFolder(user);
+    const r = recorder.run("codex", stop("m"), userEnv(user));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!existsSync(old), "the old folder is gone");
+    assert.ok(!existsSync(old + ".lock"), "no lock left");
+    const now = dataDir(user);
+    assert.deepEqual(Object.keys(walk(join(now, "records"))), ["2026-11/codex-before.jsonl", "2026-12/codex-m.jsonl"]);
+    assert.equal(readFileSync(join(now, "keys.json"), "utf8"), "{\"old\":1}\n");
+    if (!WIN) { assert.equal(mode(now), 0o700); assert.equal(mode(join(now, "keys.json")), 0o600); }
+  });
+
+  test(`${recorder.name}: with both folders, the hook records in the new one and leaves the old one for the helper to merge`, () => {
+    const user = newUser();
+    const old = oldFolder(user);
+    mkdirSync(dataDir(user), { recursive: true });
+    const r = recorder.run("codex", stop("b"), userEnv(user));
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(Object.keys(walk(join(dataDir(user), "records"))), ["2026-12/codex-b.jsonl"]);
+    assert.deepEqual(Object.keys(walk(join(old, "records"))), ["2026-11/codex-before.jsonl"]);
+  });
+
+  test(`${recorder.name}: a status line installed from the old folder keeps it there until the helper moves it`, () => {
+    const user = newUser();
+    const old = oldFolder(user, { "statusline-original.json": "{\"statusLine\":null}\n" });
+    const r = recorder.run("codex", stop("s"), userEnv(user));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!existsSync(dataDir(user)), "not moved");
+    assert.deepEqual(Object.keys(walk(join(old, "records"))), ["2026-11/codex-before.jsonl", "2026-12/codex-s.jsonl"]);
+  });
+
+  test(`${recorder.name}: WORKSTUB_HOME still decides, and nothing is moved`, () => {
+    const user = newUser();
+    const old = oldFolder(user);
+    const r = recorder.run("codex", stop("w"), userEnv(user, { WORKSTUB_HOME: join(user, "elsewhere") }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(existsSync(join(old, "keys.json")));
+    assert.ok(!existsSync(dataDir(user)));
+    assert.deepEqual(Object.keys(walk(join(user, "elsewhere", "records"))), ["2026-12/codex-w.jsonl"]);
   });
 
   test(`${recorder.name}: with Workstub Professional, a session start runs workstub sync in the background`, async () => {

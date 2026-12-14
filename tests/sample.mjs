@@ -6,10 +6,10 @@
 // is chained here the way record.sh does: the awk line plus ,"prev":...,"h":sha256(prev + line).
 // tests/recorder.test.mjs holds it to the bytes record.sh writes. The recorder's own behavior
 // (locks, asking for the client, background sync) is tested there and in recorder-golden.
+import { home as workstubHome } from "../lib/home.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { hookCommand } from "../lib/import.mjs";
 
@@ -26,7 +26,7 @@ export function recordPayloads(agent, items) {
   const r = spawnSync(cmd, args, { input, encoding: "utf8", maxBuffer: 64 << 20 });
   if (r.status !== 0) throw new Error(`record.awk: ${r.stderr || r.error}`);
   const blocks = r.stdout.replaceAll("\r\n", "\n").split("\x1e\n");
-  const home = process.env.WORKSTUB_HOME || join(homedir(), ".workstub");
+  const home = workstubHome();
   items.forEach((item, i) => {
     const [name, event] = (blocks[i] || "").split("\n");
     if (!name || !event) return;

@@ -9,7 +9,7 @@ import { fakeBinary, hook as record, workstub } from "./recorders.mjs";
 import { realpathSync } from "node:fs";
 
 let dir;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_OUT = join(dir, "out"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ws-cli-")); process.env.WORKSTUB_HOME = join(dir, "home"); process.env.WORKSTUB_API = "http://127.0.0.1:9"; });
 const ws = (...a) => workstub(a, { cwd: dir });
 const hook = (p) => record("claude-code", p);
 
@@ -140,7 +140,7 @@ test("the recovery code never goes to an agent: saved to a private file, the pat
   const r = ws("key");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!(r.stdout + r.stderr).includes(code), "the code was printed");
-  const file = join(process.env.WORKSTUB_OUT, "workstub-recovery-code.txt");
+  const file = join(process.env.WORKSTUB_HOME, "recovery-code.txt");
   assert.ok(r.stdout.includes(file), r.stdout);
   assert.match(r.stdout, /own terminal/);
   assert.ok(readFileSync(file, "utf8").includes(code));

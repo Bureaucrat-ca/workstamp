@@ -1,21 +1,19 @@
 #!/bin/sh
 # Hook entry point for every agent: reads the hook payload on stdin and appends one event to the
-# session's record, ~/.workstub/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
+# session's record, <Workstub folder>/records/YYYY-MM/<agent>-<session>.jsonl. Each line carries the
 # hash of the one before it, so a changed, removed or reordered line shows.
 # Needs only sh, awk and a sha256 tool (sha256sum, shasum or openssl): nothing to install.
 # hooks/record.ps1 is the same recorder for Windows without sh; both write the same bytes.
 # Never blocks or fails the agent: any problem and it exits 0 without output.
 #   sh record.sh <agent>
 agent=${1:-unknown}
-# What it makes (~/.workstub, the records, sync.log) is its owner's only.
+# What it makes (the Workstub folder, the records, sync.log) is its owner's only.
 umask 077
 dir=$(dirname "$0")
-home=${WORKSTUB_HOME:-$HOME/.workstub}
-# Windows with Git Bash: the CLI keeps records in %USERPROFILE%\.workstub, which $HOME may not be.
-# (Without Git Bash, hooks/record.ps1 records instead.)
-if [ -z "$WORKSTUB_HOME" ] && [ -n "${USERPROFILE:-}" ]; then
-  case $(uname -s 2>/dev/null) in MINGW* | MSYS* | CYGWIN*) home=$(cygpath -u "$USERPROFILE" 2>/dev/null || printf '%s' "$USERPROFILE")/.workstub ;; esac
-fi
+# The Workstub folder (hooks/home.sh: the system's place for application data, moved there from
+# ~/.workstub the first time). Without Git Bash on Windows, hooks/record.ps1 records instead.
+. "$dir/home.sh" 2>/dev/null || exit 0
+ws_home
 
 now=$WORKSTUB_NOW
 if [ -z "$now" ]; then

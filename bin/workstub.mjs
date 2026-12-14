@@ -6,9 +6,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
-import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { home, secureHome } from "../lib/store.mjs";
+import { migrate, migrationNote, recoveryCodePath } from "../lib/home.mjs";
 import { placeOf, sameFolder, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, saveAssignments, saveClients, summaryOf, summaryPath } from "../lib/clients.mjs";
 import { Invalid, assign as choose, clientFor, clientName, learned } from "../lib/book.mjs";
@@ -16,8 +16,8 @@ import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.m
 import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
-import { install as installLine, printLine, uninstall as uninstallLine } from "../lib/statusline.mjs";
-import { installCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
+import { install as installLine, printLine, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
+import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
 import { openBrowser } from "../lib/browser.mjs";
 
 const HELP = `workstub: the Workstub plugin's helper. Ask your agent for your hours, clients, earnings and
@@ -52,7 +52,6 @@ const asJson = has("json");
 const fail = (msg) => { process.stderr.write(`workstub: ${msg}\n`); process.exit(1); };
 const fmtDur = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "2-digit" });
-const outRoot = () => process.env.WORKSTUB_OUT || join(homedir(), "Workstub");
 
 // Who each session is for (lib/book.mjs: clientFor): { client: name | false | null, clientHow }.
 function whoFor() {
@@ -131,7 +130,7 @@ function lines() {
   return ask;
 }
 
-const codeFile = () => join(outRoot(), "workstub-recovery-code.txt");
+const codeFile = recoveryCodePath;
 const KEEP = "Keep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.";
 // The recovery code is shown only in a terminal. Run by an agent, the output goes into its
 // context and transcript: the code is saved to a file only the user can read, and the path shown.
@@ -330,11 +329,22 @@ async function importCmd() {
 }
 
 
+// The folder moved from ~/.workstub (lib/home.mjs): a status line installed from there is pointed
+// at the new place. Said on stderr, which never mixes with what a status line or headersHelper reads.
+function moveHome() {
+  try {
+    const r = migrate();
+    if (r.moved) { repoint(r.moved.from); repointCodex(r.moved.from); }
+    const note = migrationNote(r);
+    if (note) process.stderr.write(note + "\n");
+  } catch (e) { process.stderr.write(`workstub: couldn't move the Workstub folder to ${home()}: ${e.message}\n`); }
+}
+
 const commands = { status, login, logout, sync, import: importCmd, statusline, key, assign: assignCmd, summary };
 
 if (import.meta.main || import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("workstub.mjs") || process.argv[1]?.endsWith("/workstub")) {
   const cmd = commands[args[0]];
-  if (cmd) secureHome();
+  if (cmd) { moveHome(); secureHome(); }
   if (!cmd) { console.log(HELP); process.exit(args[0] && !["help", "-h", "--help"].includes(args[0]) ? 1 : 0); }
   Promise.resolve(cmd()).catch((e) => fail(e instanceof AccountError ? e.message : e.stack || e.message));
 }

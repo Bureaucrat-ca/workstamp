@@ -307,7 +307,7 @@ test("the hours' amount is the invoice's subtotal, each line rounded; sessions a
   const dir = fresh();
   for (const [i, id] of ["a1", "a2", "a3"].entries()) recordSession({ id, cwd: "/work/a", start: `2026-12-1${i + 4}T10:00:00-05:00`, minutes: 15 });
   recordSession({ id: "other", cwd: "/work/b", start: "2026-12-14T10:05:00-05:00", minutes: 8 });
-  const ws = (...a) => workstub(a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_OUT: join(dir, "out") } });
+  const ws = (...a) => workstub(a, { cwd: dir, env: { ...process.env, WORKSTUB_API: "http://127.0.0.1:9" } });
   for (const id of ["a1", "a2", "a3"]) assert.equal(ws("assign", `claude-code-${id}`, "Alder").status, 0);
   const call = api(localBook(), { now: () => new Date("2026-12-16T15:00:00Z") });
   assert.equal((await call("PUT", "/v1/clients/Alder", {}, { rate: 85.5 })).status, 200);

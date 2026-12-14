@@ -1,6 +1,6 @@
 // Black-box harness: runs Workstub the way a user does. A real server process (server/dev.mjs
 // --fake: Stripe, email and storage faked), the real helper and hook as subprocesses, each with its
-// own ~/.workstub, and a real browser for the site. Tests see only what a user could see:
+// own Workstub folder, and a real browser for the site. Tests see only what a user could see:
 // command output, files, emails in the fake mailbox, HTTP answers and rendered pages.
 //
 // Time: server.advance(ms) moves the server's clock and, through tests/blackbox/clock.mjs loaded
@@ -46,11 +46,11 @@ export async function startServer() {
   };
 }
 
-// A user: their own home folder, work folder, documents folder and CLI pointed at the server.
+// A user: their own Workstub folder, work folder and helper pointed at the server.
 export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
   // The agents' own folders (their transcripts, for workstub import) are the user's too, never this computer's.
-  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_OUT: join(dir, "out"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex") };
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex") };
   const work = (name) => { const p = join(dir, "work", name); mkdirSync(p, { recursive: true }); return p; };
   const clocked = () => (server?.offset() ? { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ""} --import ${CLOCK}`.trim(), WORKSTUB_TEST_CLOCK: String(server.offset()) } : env);
   // run({ input, env }, ...args): with what is typed (stdin) and extra environment.
@@ -83,7 +83,7 @@ export function user(server) {
     hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
     hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
   };
-  return { dir, env, clocked, out: join(dir, "out"), ws, run, crashAfter, typed, hook, hookAt, session, record, work };
+  return { dir, env, clocked, codeFile: join(dir, "home", "recovery-code.txt"), ws, run, crashAfter, typed, hook, hookAt, session, record, work };
 }
 
 // Signs a user's computer in the way the helper does it: `workstub login` prints the browser

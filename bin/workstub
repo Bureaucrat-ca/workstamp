@@ -2,7 +2,7 @@
 # Runs workstub without Node: on first use, downloads the standalone binary for this
 # machine from the GitHub release matching .claude-plugin/plugin.json, checks its sha256 against
 # the plugin's own bin/SHA256SUMS (never the release's: its files can be replaced), keeps it in
-# ${WORKSTUB_HOME:-$HOME/.workstub}/bin and runs it.
+# <Workstub folder>/bin (hooks/home.sh) and runs it.
 #   WORKSTUB_BIN=/path/to/binary   run that binary instead (tests, dev)
 #   WORKSTUB_DEV=1                 run bin/workstub.mjs with node, if node is installed
 set -eu
@@ -25,7 +25,12 @@ export WORKSTUB_LAUNCHER
 # on the command line (key --save <file>).
 WORKSTUB_CWD=$(pwd)
 export WORKSTUB_CWD
-root=${WORKSTUB_HOME:-$HOME/.workstub}
+# The Workstub folder (hooks/home.sh), moved from ~/.workstub first if it's still there. The binary
+# is kept in the new folder even when the old one is still in use: the helper moves that one.
+. "$here/../hooks/home.sh"
+ws_home
+root=$home
+[ "$home" = "$ws_old" ] && root=$ws_new
 (umask 077 && mkdir -p "$root") 2>/dev/null || :
 cd "$root" 2>/dev/null || cd / || die "can't change to $root"
 
