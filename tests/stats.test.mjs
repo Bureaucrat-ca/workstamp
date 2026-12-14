@@ -29,7 +29,7 @@ test("one client's work: hours, sessions, days worked, average, longest day, eve
   assert.deepEqual(s.byDay.map((d) => d.hours), [3, 0, 3.5, 0, 0, 0, 1.25]);
   assert.deepEqual(s.byWeekday, [1.25, 3, 0, 3.5, 0, 0, 0], "Monday first");
   assert.equal(s.manual, 1.25, "billed hours added by hand");
-  assert.equal(s.billedShare, Math.round((6.5 / 7.4) * 1000) / 1000, "recorded work's billed hours over its recorded hours: work added by hand has no recorded time to compare with");
+  assert.ok(!("billedShare" in s), "no percentage of recorded time: work added by hand has none, and it read as 8,000%");
   // The money is the invoice's: each line rounded, taxes on the subtotal.
   const lines = list.filter((e) => e.billable && e.hours > 0);
   assert.deepEqual(s.money, totals(lines, 85.5, [{ name: "GST", rate: 5 }]));
@@ -39,7 +39,7 @@ test("one client's work: hours, sessions, days worked, average, longest day, eve
 test("no rate: hours only, money is null; no work: zeros, no longest day", () => {
   assert.equal(stats([rowOf(rec("a", "Acme", "2026-12-01", 1, 1))]).money, null);
   const none = stats([], { from: "2026-12-01", to: "2026-12-02" });
-  assert.deepEqual([none.hours, none.daysWorked, none.avgPerDay, none.longest, none.byDay.length, none.billedShare], [0, 0, 0, null, 2, null]);
+  assert.deepEqual([none.hours, none.daysWorked, none.avgPerDay, none.longest, none.byDay.length], [0, 0, 0, null, 2]);
 });
 
 test("analytics: this cycle per client with a projection, and overall by month, client and weekday; currencies never summed", () => {

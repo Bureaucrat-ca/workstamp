@@ -87,11 +87,12 @@ test("the work report: a page of numbers and vector charts in Workstub's green (
   const s = stats(list.filter((v) => v.billable).map((v) => rowOf({ ...v })), { from: "2026-12-01", to: "2026-12-31", rate: 112.5 });
   for (const w of ["WORK REPORT", "Northwind", "December 1, 2026 to December 31, 2026",
     "HOURS", "9.75", "AMOUNT", "$1,096.88", "SESSIONS", "3", "DAYS WORKED", "3",
-    "Average per day worked", "3.25 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.45 h", "Billed vs recorded",
+    "Average per day worked", "3.25 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.45 h", "Added by hand", "1.00 h",
     "Hours per day", "Hours by weekday", "Mon", "Sun",
     "Work by day", "Tuesday, December 8, 2026", "Checkout: retries no longer charge twice", "Wednesday, December 9, 2026", "Moved invoices to the new billing API", "Monday, December 14, 2026", "Planning call with the team"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.equal(s.hours, 9.75);
   assert.equal(s.daysWorked, 3);
+  assert.ok(!/\d\s?%/.test(text), "no percentage of recorded time");
   assert.ok(pages(buf) >= 2, "numbers first, then the work");
   assert.ok(!buf.toString("latin1").includes("/Image"), "charts are drawn, not pictures");
   const ops = drawn(buf);
