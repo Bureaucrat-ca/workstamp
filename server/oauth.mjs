@@ -17,7 +17,8 @@
 //           (a grant) the person sees and can remove on /account.
 //   device  the plugin's helper signing this computer in (bin/workstub.mjs login): only swapped
 //           once at POST /api/login/oauth for a device session. Only for a redirect back to this
-//           computer (http://127.0.0.1 / localhost); no refresh token.
+//           computer (http://127.0.0.1 / localhost); no refresh token. The device session then
+//           trades for short MCP tokens at POST /api/token/mcp (server/app.mjs).
 // Until the next release, a token asked for with no scope at all by a client with such a
 // redirect is also accepted at /api/login/oauth (compat: the helper from before scopes).
 //

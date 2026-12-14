@@ -114,7 +114,7 @@ that once for a 90-day device session (`POST /api/login/oauth`). A session token
 single-use, so the background sync and the user's own commands can't sign each other out the way
 a rotating refresh token would.
 
-Scopes (decided 2026-12-13, server side done): the authorize request carries `scope=device`.
+Scopes (decided 2026-12-13; done in 0.6.1): the authorize request carries `scope=device`.
 - `scope=device` is accepted only with a loopback redirect; the sign-in page then says "Sign this
   computer in". Its access token (10 minutes, no refresh token) works only at
   `POST /api/login/oauth`, which answers a session with `scope: "device"`.
@@ -133,8 +133,12 @@ Scopes (decided 2026-12-13, server side done): the authorize request carries `sc
   redirect (today's helper) gets an MCP-scope token marked `compat`, still accepted at
   `/api/login/oauth`. Remove `compat` from server/oauth.mjs and app.mjs once helpers send
   `scope=device`.
-- `POST /api/logout` with the session revokes it (`workstub logout` should call it before
-  forgetting the token); 401 answers with `signIn: true` mean the token was revoked.
+- `POST /api/logout` with the session revokes it (`workstub logout` calls it before forgetting
+  the token); 401 answers with `signIn: true` mean the token was revoked.
+- `POST /api/token/mcp` with a device session (403 for a site session) answers an MCP token of an
+  hour (`scope: "mcp"`, never past the session's end) carrying the session's id (`sid`): signing
+  that session out, signing out everywhere or deleting the account ends it. It makes no
+  connection on /account: the computer is the connection.
 
 ## Status line without the network
 

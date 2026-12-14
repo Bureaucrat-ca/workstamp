@@ -17,6 +17,8 @@
 //   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
 //   POST /api/login/oauth     Bearer mcp (scope device) -> {session}   the plugin's helper signs a computer in
 //                             through the MCP sign-in (browser), then keeps a device session
+//   POST /api/token/mcp       Bearer device session -> {access_token, token_type, scope: "mcp", expires_in}
+//                             an hour on /mcp for this computer's agent (no second sign-in)
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (charged from day one; no trial)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
@@ -132,7 +134,8 @@ export function api(deps) {
   //   session, scope "device" (or no scope: sessions from before scopes): a computer signed in by
   //     the plugin's helper (POST /api/login/oauth). Sync, the plan, /v1.
   //   plan: Professional, from /api/plan; like a session for sync and /v1, and for stamps and deliveries.
-  //   mcp: OAuth access tokens (server/oauth.mjs). Scope "mcp": only /mcp. Scope "device": only
+  //   mcp: OAuth access tokens (server/oauth.mjs), and a device session's own (POST /api/token/mcp,
+  //     with sid). Scope "mcp": only /mcp. Scope "device": only
   //     POST /api/login/oauth, swapped once for a device session.
   // auth: when the person last proved who they are (a code or Google); deleting the account and
   // starting over with a new record key need that within FRESH_MS.
@@ -142,11 +145,12 @@ export function api(deps) {
   const newSession = (email, scope, auth = now()) => sign({ kind: "session", scope, email, iat: now(), exp: now() + SESSION_DAYS * DAY, auth, jti: randomBytes(9).toString("base64url") });
 
   // A token still counts unless the account was deleted, or signed out everywhere, after it was
-  // made, or it was signed out itself (its jti), or (MCP) its connection was removed.
+  // made, or it was signed out itself (its jti) or the session it came from (sid), or (MCP) its
+  // connection was removed.
   async function live(p) {
     const [gone, auth] = await Promise.all([store.get(`deleted#${sha(p.email)}`), store.get(`auth#${sha(p.email)}`)]);
     if (gone && !(p.iat > gone.at)) throw new HttpError(401, "This account was deleted. Sign in again: ask your agent to sign Workstub in.", { signIn: true });
-    if ((auth?.after && !(p.iat > auth.after)) || (p.jti && auth?.jtis?.[p.jti])) throw new HttpError(401, "You were signed out. Sign in again.", { signIn: true });
+    if ((auth?.after && !(p.iat > auth.after)) || (p.jti && auth?.jtis?.[p.jti]) || (p.sid && auth?.jtis?.[p.sid])) throw new HttpError(401, "You were signed out. Sign in again.", { signIn: true });
     if (p.kind === "mcp" && p.grant && !(await store.get(`oauth-grant#${p.grant}`))) throw new HttpError(401, "This connection was removed. Connect again.");
     return p;
   }
@@ -241,6 +245,22 @@ export function api(deps) {
     if (!(t.scope === "device" || t.compat)) throw new HttpError(403, "This sign-in is for the MCP server only.");
     await live(t);
     return { email: t.email, session: newSession(t.email, "device", t.auth ?? t.iat) };
+  }
+
+  // One sign-in (bin/workstub.mjs token, Claude Code's headersHelper): a computer's device session
+  // trades for an MCP token of an hour, tied to that session (sid): signing the computer out,
+  // signing out everywhere or deleting the account ends it. No connection (grant) is made: the
+  // computer is the connection. Sessions from before scopes count as device sessions.
+  const MCP_TOKEN_MS = 3600e3;
+  async function mcpToken(headers) {
+    const p = read(tokenOf(headers), "session");
+    if (!p) throw new HttpError(401, SIGN_IN, { signIn: true });
+    if (p.scope === "site") throw new HttpError(403, "This is for a computer signed in with workstub login.");
+    await live(p);
+    await limit(`records#${sha(p.email)}`, 2000, DAY);
+    const iat = now(), exp = Math.min(iat + MCP_TOKEN_MS, p.exp); // never past its session: a signed-out jti is kept until then
+    const access_token = sign({ kind: "mcp", scope: "mcp", email: p.email, sid: p.jti, auth: p.auth, iat, exp });
+    return { access_token, token_type: "Bearer", scope: "mcp", expires_in: Math.floor((exp - iat) / 1000) };
   }
 
   async function portal(headers) {
@@ -524,6 +544,7 @@ export function api(deps) {
     if (method === "POST" && path === "/api/login") return login(body, ip);
     if (method === "POST" && path === "/api/login/verify") return verifyCode(body, ip);
     if (method === "POST" && path === "/api/login/oauth") return oauthLogin(headers);
+    if (method === "POST" && path === "/api/token/mcp") return mcpToken(headers);
     if (method === "POST" && path === "/api/login/google") return { session: (await googleLogin(body, ip)).session };
     if (method === "GET" && path === "/api/config") return { googleClientId: googleClientId || null };
     if (method === "GET" && path === "/api/plan") return plan(headers);

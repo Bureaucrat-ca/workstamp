@@ -464,3 +464,62 @@ describe("L6: sign-in tokens have their own key", () => {
     assert.equal((await t.call("GET", "/api/plan", null, other)).status, 401);
   });
 });
+
+describe("One sign-in: the helper's device session trades for short MCP tokens (POST /api/token/mcp)", () => {
+  async function device(t, email) {
+    const tok = await connect(t, { email, scope: "device", redirect: "http://127.0.0.1:5555/callback" });
+    return (await t.call("POST", "/api/login/oauth", null, tok.access_token)).body.session;
+  }
+  test("a device session gets a 1-hour token of scope mcp that /mcp takes and nothing else does", async () => {
+    const t = make();
+    const s = await device(t, "a@example.com");
+    const r = await t.call("POST", "/api/token/mcp", {}, s);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(Object.keys(r.body).sort(), ["access_token", "expires_in", "scope", "token_type"]);
+    assert.equal(r.body.token_type, "Bearer");
+    assert.equal(r.body.scope, "mcp");
+    assert.equal(r.body.expires_in, 3600);
+    assert.equal((await mcpCall(t, r.body.access_token)).status, 200);
+    for (const [m, p, b] of [["POST", "/api/token/mcp", {}], ["POST", "/api/login/oauth"], ["GET", "/v1/settings"], ["GET", "/api/sync/config"], ["GET", "/api/plan"], ["POST", "/api/apikeys", { name: "x" }]]) {
+      const x = await t.call(m, p, b, r.body.access_token);
+      assert.ok(x.status === 401 || x.status === 403, `${m} ${p}: ${x.status}`);
+    }
+    t.advance(3601e3);
+    assert.equal((await mcpCall(t, r.body.access_token)).status, 401, "it ends after an hour");
+  });
+  test("no session or a bad one: 401; a site session or an MCP token: refused", async () => {
+    const t = make();
+    assert.equal((await t.call("POST", "/api/token/mcp", {})).status, 401);
+    assert.equal((await t.call("POST", "/api/token/mcp", {}, "nope")).status, 401);
+    assert.equal((await t.call("POST", "/api/token/mcp", {}, await t.session("a@example.com"))).status, 403);
+    const app = await connect(t, { email: "a@example.com" });
+    assert.equal((await t.call("POST", "/api/token/mcp", {}, app.access_token)).status, 401);
+  });
+  test("signing the computer out, signing out everywhere or deleting the account ends its MCP tokens", async () => {
+    const t = make();
+    const email = "a@example.com";
+    const s = await device(t, email), other = await device(t, email);
+    const mine = (await t.call("POST", "/api/token/mcp", {}, s)).body.access_token;
+    const theirs = (await t.call("POST", "/api/token/mcp", {}, other)).body.access_token;
+    assert.equal((await t.call("POST", "/api/logout", {}, s)).status, 200);
+    assert.equal((await mcpCall(t, mine)).status, 401, "this computer's token stops");
+    assert.equal((await mcpCall(t, theirs)).status, 200, "another computer's doesn't");
+    assert.equal((await t.call("POST", "/api/token/mcp", {}, s)).status, 401);
+    t.advance(1000);
+    assert.equal((await t.call("POST", "/api/logout", { everywhere: true }, await t.session(email))).status, 200);
+    assert.equal((await mcpCall(t, theirs)).status, 401, "everywhere");
+    t.advance(1000);
+    const later = await device(t, email);
+    const tok = (await t.call("POST", "/api/token/mcp", {}, later)).body.access_token;
+    assert.equal((await mcpCall(t, tok)).status, 200);
+    t.advance(1000);
+    assert.equal((await t.call("POST", "/api/account/delete", { confirm: email }, await t.session(email))).status, 200);
+    assert.equal((await mcpCall(t, tok)).status, 401, "deleted");
+  });
+  test("these tokens make no connection: nothing new on /account", async () => {
+    const t = make();
+    const s = await device(t, "a@example.com");
+    await t.call("POST", "/api/token/mcp", {}, s);
+    assert.deepEqual((await t.call("GET", "/api/connections", null, await t.session("a@example.com"))).body.connections, []);
+  });
+});
