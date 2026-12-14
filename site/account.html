@@ -8,7 +8,7 @@
 <meta name="description" content="Sign in to Workstub and manage Workstub Professional.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
-<style>.step[hidden]{display:none}.row{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}#buy{margin:16px 0}#buy .btn-lg{white-space:normal;text-align:left}#s-plan h2{font-size:20px;margin-top:28px}#s-plan h2:first-child{margin-top:8px}#key-list{padding-left:20px}#key-list li{margin:4px 0}.aside{text-align:center;margin-top:20px}.narrow.wide-plan{max-width:680px}#err{margin:12px 0 0}</style>
+<style>.step[hidden]{display:none}.row{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}#buy{margin:16px 0}#buy .btn-lg{white-space:normal;text-align:left}#s-plan h2{font-size:20px;margin-top:28px}#s-plan h2:first-child{margin-top:8px}#key-list{padding-left:20px}#key-list li{margin:4px 0}.aside{text-align:center;margin-top:20px}.narrow.wide-plan{max-width:680px}#err{margin:12px 0 0}#del-form[hidden]{display:none}#chat-list td{vertical-align:middle}.n{text-align:right;white-space:nowrap}.nw{white-space:nowrap}.del{min-height:0;padding:0 6px;border:0;background:none;color:var(--muted);font-size:13px}.del:hover{background:none;color:var(--fg)}.empty{border:1px dashed var(--border);border-radius:var(--r-lg);padding:16px 20px;margin:8px 0}.empty p{margin:4px 0 0}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -64,6 +64,9 @@
     <input id="del-email" type="email" autocomplete="off" required>
     <button type="submit">Delete everything</button>
   </form>
+  <h2>Chat backups</h2>
+  <p class="small muted">Chats kept with Keep each session's chat (Professional), encrypted so only you can read them. Delete any of them, any time, with or without a plan.</p>
+  <div id="chat-list"></div>
 </section>
 <p class="err" id="err" role="alert"></p>
 </div>
@@ -102,6 +105,7 @@
       show("s-plan");
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
       listKeys();
+      import("/chats.js").then((m) => m.chatBackups($("chat-list"), api)).catch((x) => err(x.message));
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
       $("plan-title").textContent = p.plan ? "Workstub Professional" : "Start Workstub Professional";
       $("plan-text").textContent = p.plan ? "Active until " + new Date(p.end || p.until).toLocaleDateString("en-CA", { dateStyle: "medium" }) + "." : "Your account is free: your computers sync to it, and your agent can use it through the MCP server and the API. Professional makes, proves and delivers your documents.";

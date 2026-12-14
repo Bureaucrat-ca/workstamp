@@ -60,6 +60,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
 .earn .c a{margin-left:auto}
 .empty{border:1px dashed var(--border);border-radius:var(--r-lg);padding:20px;margin:12px 0;max-width:720px}
 .empty p{margin:4px 0 0}
+#s-chats{max-width:720px}
 .gate{max-width:820px;padding:32px 0}
 .gate .panel h2{font-size:20px;margin:0 0 4px}
 @media (max-width:720px){.gate .panel{border:1px solid var(--border);padding:20px}}
@@ -105,7 +106,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
       <h2>Who is this for?</h2>
       <div class="scroll">
         <table>
-          <thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th></tr></thead>
+          <thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th>Client</th><th><span class="trap">Actions</span></th></tr></thead>
           <tbody id="w-ask-rows"></tbody>
         </table>
       </div>
@@ -183,11 +184,14 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
       </fieldset>
       <fieldset><legend>Chats</legend>
         <label><input type="checkbox" id="s-keepchats" name="keepChats"> Keep each session's chat</label>
-        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them; write to <a href="mailto:support@workstub.dev">support@workstub.dev</a> or delete your account to remove them.</p>
+        <p class="small muted">Professional: your agent's transcript of each session is kept with its record, encrypted so only you can read it. Off stops new uploads; chats already kept stay until you delete them in Chat backups below, or on your <a href="/account">account page</a>, with or without a plan.</p>
       </fieldset>
       <div class="actions"><button class="btn-primary">Save</button><span class="status" role="status"></span></div>
       <p class="err" role="alert"></p>
     </form>
+
+    <h2>Chat backups</h2>
+    <div id="s-chats"></div>
 
     <h2>Recovery code</h2>
     <div id="s-recovery">

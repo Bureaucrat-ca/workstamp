@@ -7,11 +7,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
-import { accountApi, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
-after(() => server.stop());
+after(async () => { server.stop(); await closeBrowser(); });
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const blobs = async () => (await server.fake("/fake/blobs")).json();
@@ -184,3 +184,99 @@ test("chats are listed and deleted one by one or all, through /v1, for any accou
   assert.deepEqual(await kept(), ["claude-code-d5"]);
 });
 
+
+// A computer keeping chats for three sessions on a Professional account, and a browser signed in to it.
+async function keeping(email) {
+  const h = sha(email);
+  const u = user(server);
+  chatSession(u, "w1", u.work("acme"), join(u.dir, "w1.jsonl"), "chat w1");
+  for (const id of ["w2", "w3"]) chatSession(u, id, u.work("elsewhere"), join(u.dir, `${id}.jsonl`), `chat ${id}`);
+  assert.equal(u.ws("assign", "claude-code-w1", "Acme").code, 0);
+  await signIn(server, u, email);
+  await startPlan(server, u);
+  assert.equal((await accountApi(server, u)("PATCH", "/v1/settings", { keepChats: true })).status, 200);
+  u.ws("sync");
+  const kept = async () => (await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`)).map((b) => b.key.slice(`records/${h}/chats/`.length)).sort();
+  assert.equal((await kept()).length, 3);
+  const p = await page();
+  await p.goto(server.url + "/account");
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
+  return { u, p, kept };
+}
+// Answers the next confirm() dialog; returns its message.
+const answer = (p, yes) => new Promise((ok) => p.once("dialog", async (d) => { const m = d.message(); await (yes ? d.accept() : d.dismiss()); ok(m); }));
+
+test("the app: a session with a chat backup has Delete chat, confirmed; Settings lists every chat with Delete and Delete all", async () => {
+  const { p, kept } = await keeping("app-chats@example.com");
+  await p.goto(server.url + "/app");
+  const row = p.locator("#w-rows tr", { hasText: "Acme" }).first();
+  await row.waitFor();
+  const del = row.getByRole("button", { name: /^Delete chat/ });
+  await del.waitFor();
+  // Sessions waiting for a client show it too.
+  assert.equal(await p.locator("#w-ask-rows").getByRole("button", { name: /^Delete chat/ }).count(), 2);
+
+  // Cancelled: nothing goes. Confirmed: that chat goes, and its button with it.
+  let asked = answer(p, false);
+  await del.click();
+  assert.match(await asked, /Delete the chat backup of claude-code-w1/);
+  assert.equal((await kept()).length, 3);
+  asked = answer(p, true);
+  await del.click();
+  await asked;
+  await del.waitFor({ state: "detached" });
+  assert.deepEqual(await kept(), ["claude-code-w2", "claude-code-w3"]);
+
+  // Settings: the list, with each chat's session, client, day and size.
+  await p.goto(server.url + "/app#settings");
+  const list = p.locator("#s-chats");
+  await list.locator("tbody tr").first().waitFor();
+  assert.equal(await list.locator("tbody tr").count(), 2);
+  const first = list.locator("tbody tr", { hasText: "claude-code-w2" });
+  assert.match(await first.textContent(), /\d{4}-\d\d-\d\d/);
+  assert.match(await first.textContent(), /\d+ (B|KB)/);
+  asked = answer(p, true);
+  await first.getByRole("button", { name: /^Delete/ }).click();
+  await asked;
+  await p.waitForFunction(() => document.querySelectorAll("#s-chats tbody tr").length === 1);
+  assert.deepEqual(await kept(), ["claude-code-w3"]);
+  asked = answer(p, false);
+  await list.getByRole("button", { name: "Delete all chats" }).click();
+  assert.match(await asked, /all 1 chat backup/);
+  assert.deepEqual(await kept(), ["claude-code-w3"]);
+  asked = answer(p, true);
+  await list.getByRole("button", { name: "Delete all chats" }).click();
+  await asked;
+  await list.getByText("No chat backups").waitFor();
+  assert.deepEqual(await kept(), []);
+  assert.match(await p.textContent("#settings"), /delete them/);
+  assert.doesNotMatch(await p.textContent("#settings"), /support@workstub\.dev/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the account page lists and deletes chat backups after Professional ends, when the app is closed to the account", async () => {
+  const { u, p, kept } = await keeping("lapsed-chats@example.com");
+  const manage = (await server.api("POST", "/api/portal", null, sessionOf(u))).body.url;
+  assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
+  await p.goto(server.url + "/app");
+  await p.locator("#gate").waitFor();
+
+  await p.goto(server.url + "/account");
+  const list = p.locator("#chat-list");
+  await list.locator("tbody tr").first().waitFor();
+  assert.equal(await list.locator("tbody tr").count(), 3);
+  assert.match(await list.locator("tbody tr", { hasText: "claude-code-w1" }).textContent(), /Acme/);
+  let asked = answer(p, true);
+  await list.locator("tbody tr", { hasText: "claude-code-w1" }).getByRole("button", { name: /^Delete/ }).click();
+  await asked;
+  await p.waitForFunction(() => document.querySelectorAll("#chat-list tbody tr").length === 2);
+  assert.deepEqual(await kept(), ["claude-code-w2", "claude-code-w3"]);
+  asked = answer(p, true);
+  await list.getByRole("button", { name: "Delete all chats" }).click();
+  await asked;
+  await list.getByText("No chat backups").waitFor();
+  assert.deepEqual(await kept(), []);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

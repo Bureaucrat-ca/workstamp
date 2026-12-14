@@ -1,5 +1,7 @@
 // The Workstub app at workstub.dev/app (Professional): your work, documents and settings, over
-// the API (lib/api.mjs), with the plan token got with the account sign-in.
+// the API (lib/api.mjs), with the plan token got with the account sign-in. Chat backups can also
+// be listed and deleted on the account page, which needs no plan (site/chats.js).
+import { chatBackups, deleteChat, listChats } from "/chats.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
@@ -81,7 +83,8 @@ async function loadWork() {
   const [from, to, client] = [$("w-from").value, $("w-to").value, $("w-client").value];
   if (!from || !to) return;
   try {
-    const { entries } = await call("GET", `/v1/entries?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`);
+    const [{ entries }, chats] = await Promise.all([call("GET", `/v1/entries?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`), listChats(call).catch(() => [])]);
+    chatOf = new Map(chats.map((c) => [c.session, c]));
     const ask = entries.filter((e) => e.client === null), rest = entries.filter((e) => e.client !== null);
     const bySession = new Map();
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
@@ -144,6 +147,20 @@ function clientPicker(e, label, pick) {
 // for its place: the list is loaded again.
 async function choose(e, client) { if (await patch(e, { client })) loadWork(); }
 
+// Sessions with a chat backup: Delete chat, asked first, on each of their rows.
+let chatOf = new Map();
+function chatButton(e) {
+  const chat = chatOf.get(e.session);
+  if (!chat) return null;
+  const b = el("button", { type: "button", className: "del", textContent: "Delete chat" });
+  b.setAttribute("aria-label", `Delete chat, ${e.date}`);
+  b.addEventListener("click", async () => {
+    showErr($("w-err"));
+    try { if (await deleteChat(call, chat)) loadWork(); } catch (x) { showErr($("w-err"), x); }
+  });
+  return b;
+}
+
 // Work rebuilt from the agent's transcript (workstub import), not recorded as it happened.
 const importedTag = (e) => (e.imported ? el("span", { className: "tag", textContent: "imported" }) : null);
 
@@ -154,6 +171,7 @@ function askRow(list) {
     el("td", { className: "desc" }, e.description, importedTag(e)),
     el("td", { className: "n", textContent: hm(list.reduce((a, x) => a + x.recorded, 0)) }),
     el("td", {}, clientPicker(e, `Who is this for, ${e.date}`, (client) => choose(e, client))),
+    el("td", {}, chatButton(e)),
   );
 }
 
@@ -197,7 +215,7 @@ function workRow(e) {
     el("td", { className: "n", textContent: hm(e.recorded) }),
     el("td", { className: "n hours" }, hours),
     el("td", {}, billable),
-    el("td", {}, del),
+    el("td", {}, del, manual ? null : chatButton(e)),
   );
   return tr;
 }
@@ -357,6 +375,7 @@ async function loadSettings() {
     f.elements.hideAmounts.checked = !!s.hideAmounts;
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
+    chatBackups($("s-chats"), call);
     await loadClients();
   } catch (e) { showErr(f.querySelector(".err"), e); }
 }
