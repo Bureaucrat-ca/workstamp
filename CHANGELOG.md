@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-13
+
 ### Added
 
 - Numbers in the app (Professional): this billing cycle per client (hours, earned so far, where it
@@ -177,7 +179,8 @@ same release.
 - CLI as standalone binaries, downloaded on first use.
 - Weekly timesheets, work reports and invoices by email.
 
-[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...v0.6.2
 [0.6.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.4.0...v0.5.0
