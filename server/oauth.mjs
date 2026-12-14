@@ -151,8 +151,7 @@ ${body}
 </form>`;
     const body = device
       ? `<h1>Sign this computer in</h1>
-<p class="muted">Workstub's plugin on this computer asks to sync your sessions to your account. You go back to <strong>${host}</strong> (this computer) after.</p>
-<p class="small muted">Only continue if you just asked your agent to sign Workstub in.</p>`
+<p class="muted">Only continue if you just asked your agent to sign Workstub in.</p>`
       : `<h1>Connect ${named}</h1>
 <p>After you sign in, you go back to <strong class="host">${host}</strong>.</p>
 <p class="muted">The app named itself ${named}; Workstub doesn't check that name. Only continue if you just added Workstub to an app you trust, and ${host} is that app's address. It will be able to read and change your hours, clients and settings and make documents, until you remove it on your account page.</p>`;
