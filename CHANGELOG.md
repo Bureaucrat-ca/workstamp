@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-14
+
 ### Fixed
 
 - On a Mac, the recorder's secret redaction could garble the text around a token now and then
