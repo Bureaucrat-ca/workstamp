@@ -3,8 +3,10 @@
 //
 // Kept readable, to make documents from (DynamoDB, encrypted at rest):
 //   acct#<h>             { email, config: { clients, profile, adjustments, manual, assignments,
-//                          updated }, devices: { id: { public, added } }, keyfp, ledger,
-//                          oldKeys: record keys replaced (workstub key --new), keyReset: { at, pending },
+//                          updated }, devices: { id: { public, added, keyfp, keyReset: { at, pending } } },
+//                          keys: a digest of the devices' key fingerprints (the write guard), ledger,
+//                          keyfp, oldKeys: before 2026-12-14 the account's one record key, and the
+//                          ones it replaced: the key of every computer registered then (checkKey),
 //                          months: months with entries, lapsed: when the plan was first seen ended,
 //                          bytes: the encrypted records' and chats' total size (at most STORAGE_CAP),
 //                          counted from what each upload replaces in S3 (storedSize) }
@@ -115,58 +117,90 @@ const months = (from, until) => {
 // signProof (sign, if not given): receipts anyone may check.
 export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
-  // Every write expects the record key the account had when read, so a write that started before
-  // workstub key --new can't put the old key back. expect: the key it may replace (resetKey only).
-  async function saveAccount(a, expect = a.keyfp) {
+  // Every write expects the computers' record keys the account had when read (a digest of their
+  // fingerprints, `keys`), so a write that started before workstub key --new can't put an old key back.
+  const keysOf = (a) => sha(JSON.stringify(Object.keys(a.devices || {}).sort().map((id) => [id, a.devices[id].keyfp || ""]))).slice(0, 16);
+  async function saveAccount(a) {
+    const expect = a.keys;
+    a.keys = keysOf(a);
     const { expires, ...rest } = a;
-    if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keyfp", expect }))) throw bad("Your account's record key just changed. Run: workstub sync");
+    if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keys", expect }))) throw bad("Your account just changed. Run: workstub sync");
   }
 
   // register: whether this token may add a computer not seen before (a computer's own token, not
   // the site's: app.mjs syncer). An account has at most MAX_DEVICES.
-  function checkDevice(a, device, register = true) {
+  // keyfp: the record key a computer not seen before starts with (its own, checkKey).
+  function checkDevice(a, device, register = true, keyfp) {
     if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstub sync");
     const known = a.devices[device.id];
     if (known && known.public !== device.public) throw bad("This computer's key doesn't match the one registered for it.");
     if (known) return;
     if (!register) throw new HttpError(403, "Only a signed-in computer can add itself to the account. Sign it in: workstub login");
     if (Object.keys(a.devices).length >= MAX_DEVICES) throw new HttpError(409, `This account has ${MAX_DEVICES} computers already. Write to support@workstub.dev.`);
-    a.devices[device.id] = { public: device.public, added: new Date(now()).toISOString() };
+    a.devices[device.id] = { public: device.public, added: new Date(now()).toISOString(), ...(keyfp ? { keyfp } : {}) };
   }
 
-  function checkKey(a, keyfp) {
-    if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("This computer has no record key yet. Run: workstub sync");
-    a.keyfp ??= keyfp;
-    if (a.keyfp === keyfp) return;
-    if (a.oldKeys?.includes(keyfp)) throw bad("Your account has a new record key, made on another computer. Enter its recovery code: workstub key --use <code>");
-    throw bad("This computer uses a different record key than your account. Enter your recovery code: workstub key --use <code>");
+  // Each computer has its own record key; what it uploads must be encrypted with it. A computer
+  // registered before keys were per computer has the account's key from then (a.keyfp), unless it
+  // was left on one replaced since (oldKeys): that one becomes its own, and resend says its
+  // records went with it. Returns { resend } then.
+  const FP = /^[0-9a-f]{16}$/;
+  const keyOf = (a, id) => a.devices[id]?.keyfp ?? a.keyfp ?? null;
+  function checkKey(a, device, keyfp) {
+    if (!FP.test(keyfp || "")) throw bad("This computer has no record key yet. Run: workstub sync");
+    const d = a.devices[device.id], have = keyOf(a, device.id);
+    if (!have) { d.keyfp = keyfp; return {}; }
+    if (have === keyfp) return {};
+    if (!d.keyfp && a.oldKeys?.includes(keyfp)) { d.keyfp = keyfp; return { resend: true }; }
+    throw bad("This computer's record key changed. Enter its recovery code: workstub key --use <code>\nLost it? Start over: workstub key --new");
+  }
+  // A key of a computer registered with this request, else the checks above.
+  const deviceKey = (a, device, keyfp, register) => {
+    if (FP.test(keyfp || "")) checkDevice(a, device, register, keyfp); else checkDevice(a, device, register);
+    return checkKey(a, device, keyfp);
+  };
+
+  // The sessions a computer sent: their entries name it (saveSession).
+  async function sessionsOf(email, a, id) {
+    const out = new Set();
+    for (const m of a.months || entryMonths(a)) for (const e of Object.values((await store.get(`entries#${sha(email)}#${m}`)) || {})) if (e?.device === id && e.session) out.add(e.session);
+    return out;
   }
 
-  // Starting over with a new record key (workstub key --new), for someone who lost the recovery
-  // code: what was encrypted with the old key (records and chats) can't be read by anyone any
-  // more, so it is deleted, and the account takes the new key's fingerprint. The readable entries,
-  // settings and documents stay. The old fingerprint is remembered so computers still using it
-  // are told what happened, and the owner is emailed. Safe to repeat: keyReset.pending marks a
-  // deletion and email not yet done, and asking again for the key it already has changes nothing.
+  // A computer's new record key: workstub key --new (a new one, for someone who lost the code) or
+  // --use (its own code, after a reinstall). What that computer encrypted with its old key (its
+  // sessions' records and chats) can't be read any more, so it is deleted, and the computer's
+  // fingerprint becomes the new key's. Other computers' records, the entries, settings and
+  // documents stay. The owner is emailed. Safe to repeat: keyReset.pending marks a deletion and
+  // email not yet done, and asking again for the key it already has changes nothing.
   // fresh: the person signed in just now (app.mjs); needed to change anything, else `stale` is
-  // the answer (403). Asking again for the key the account has already (after a crash) needs nothing.
-  async function resetKey(email, { keyfp }, { fresh = true, stale = "Sign in again first." } = {}) {
-    if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
+  // the answer (403). A computer not seen before just starts with the key (register: app.mjs syncer).
+  async function resetKey(email, { device, keyfp }, { fresh = true, stale = "Sign in again first.", register = true } = {}) {
+    if (!FP.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
+    if (!device) throw bad("Update the Workstub plugin, then run: workstub key --new");
     const a = await account(email);
-    if (a.keyfp === keyfp && !a.keyReset?.pending) return { keyfp, deleted: 0 };
+    if (!a.devices[device.id]) { checkDevice(a, device, register, keyfp); await saveAccount(a); return { keyfp, deleted: 0 }; }
+    checkDevice(a, device, register);
+    const d = a.devices[device.id];
+    if (keyOf(a, device.id) === keyfp && !d.keyReset?.pending) { if (!d.keyfp) { d.keyfp = keyfp; await saveAccount(a); } return { keyfp, deleted: 0 }; }
     if (!fresh) throw new HttpError(403, stale, { signIn: true });
-    if (a.keyfp && a.keyfp !== keyfp) a.oldKeys = [...(a.oldKeys || []).filter((k) => k !== a.keyfp), a.keyfp].slice(-20);
-    a.oldKeys = a.oldKeys?.filter((k) => k !== keyfp);
-    const at = a.keyReset?.pending ? a.keyReset.at : new Date(now()).toISOString(), was = a.keyfp;
-    Object.assign(a, { keyfp, keyReset: { at, pending: true } });
-    await saveAccount(a, was);
-    const deleted = await blobs.removeAll(`records/${sha(email)}/`);
-    a.bytes = 0;
+    const at = d.keyReset?.pending ? d.keyReset.at : new Date(now()).toISOString();
+    Object.assign(d, { keyfp, keyReset: { at, pending: true } });
+    await saveAccount(a);
+    let deleted = 0, freed = 0;
+    for (const s of await sessionsOf(email, a, device.id)) for (const key of [`records/${sha(email)}/${s}`, `records/${sha(email)}/heads/${s}`, `records/${sha(email)}/chats/${s}`]) {
+      const kept = (await blobs.list(key)).find((b) => b.key === key);
+      if (!kept) continue;
+      await blobs.remove(key);
+      deleted++;
+      if (!key.includes("/heads/")) freed += kept.bytes; // heads aren't counted (saveSession)
+    }
+    a.bytes = Math.max(0, (a.bytes || 0) - freed);
     await mail(email, "Your Workstub record key was replaced", [
-      `On ${at.slice(0, 16).replace("T", " ")} UTC, your Workstub account started over with a new record key (workstub key --new).`,
-      "The encrypted records and chats made with the old key were deleted. Your hours, clients, settings and documents are unchanged. Your other computers ask for the new recovery code before they sync again.",
+      `On ${at.slice(0, 16).replace("T", " ")} UTC, one of your computers started over with a new record key (workstub key --new).`,
+      "The encrypted records and chats it had sent with its old key were deleted. Your hours, clients, settings and documents are unchanged.",
       "", "If this wasn't you, sign in at workstub.dev/account and contact support: support@workstub.dev", "", "Workstub · workstub.dev"].join("\n"));
-    a.keyReset = { at };
+    d.keyReset = { at };
     await saveAccount(a);
     return { keyfp, deleted };
   }
@@ -175,8 +209,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   // per session, the newest choice winning.
   async function saveConfig(email, { config, device, keyfp }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device, register);
-    checkKey(a, keyfp);
+    const { resend } = deviceKey(a, device, keyfp, register);
     if (!config || typeof config !== "object" || Array.isArray(config) || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
     // Newest wins, so a time in the future would win over every later change: more than an hour
     // ahead is a wrong clock; less, it counts as now.
@@ -193,7 +226,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     a.config.assignments = mergeAssignments(a.config.assignments, clean.assignments);
     await saveAccount(a);
     await store.addToSet("accounts", email);
-    return { config: a.config };
+    return { config: a.config, ...(resend ? { resend } : {}) };
   }
 
   async function getConfig(email) {
@@ -201,15 +234,16 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     // The documents made on the account, without who they went to: earnings counts the
     // invoices on each computer, offline.
     const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, hours, subtotal, total, currency }));
-    return { config: a.config || null, keyfp: a.keyfp || null, oldKeys: a.oldKeys || [], documents, deletedChats: await deletedChats(email) };
+    // keyfp null, oldKeys []: helpers from before keys were per computer asked another computer's
+    // recovery code when the account named a key not theirs; now each makes its own.
+    return { config: a.config || null, keyfp: null, oldKeys: [], documents, deletedChats: await deletedChats(email) };
   }
 
   // One session: its encrypted record and its readable entries, each signed by the computer.
   // The server stamps what it received: the record's hash and the time.
   async function saveSession(email, { device, keyfp, session, blob, entries }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device, register);
-    checkKey(a, keyfp);
+    deviceKey(a, device, keyfp, register);
     if (!SESSION.test(session?.id || "") || !/^[0-9a-f]{64}$/.test(session?.head || "")) throw bad("The session is missing its id or head.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted record is missing or too large.");
     if (!Array.isArray(entries) || entries.length > 400) throw bad("Too many entries.");
@@ -276,8 +310,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
 
   async function saveChat(email, { device, keyfp, session, blob }) {
     const a = await account(email);
-    checkDevice(a, device);
-    checkKey(a, keyfp);
+    deviceKey(a, device, keyfp, true);
     if (!SESSION.test(session || "")) throw bad("The session is missing its id.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted chat is missing or too large.");
     if ((await deletedChats(email)).includes(session)) return { deleted: session };

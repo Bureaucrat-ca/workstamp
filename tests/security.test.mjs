@@ -195,13 +195,13 @@ test("H1: starting over with a new record key needs this computer signed in with
   const device = { id: "dev-00000001", public: "A".repeat(43) };
   assert.equal((await t.call("POST", "/api/sync/config", { device, keyfp: "0123456789abcdef", config: { updated: new Date(t.deps.now()).toISOString() } }, s)).status, 200);
   t.advance(11 * 60e3);
-  const r = await t.call("POST", "/api/sync/key", { keyfp: "1111111111111111" }, s);
+  const r = await t.call("POST", "/api/sync/key", { device, keyfp: "1111111111111111" }, s);
   assert.equal(r.status, 403);
   assert.match(r.body.error, /workstub login/);
-  assert.equal((await t.call("POST", "/api/sync/key", { keyfp: "0123456789abcdef" }, s)).status, 200, "the key it has already: nothing to confirm");
+  assert.equal((await t.call("POST", "/api/sync/key", { device, keyfp: "0123456789abcdef" }, s)).status, 200, "the key it has already: nothing to confirm");
   const again = await connect(t, { email: "k@example.com", scope: "device", redirect: "http://127.0.0.1:5555/callback" });
   const fresh = (await t.call("POST", "/api/login/oauth", null, again.access_token)).body.session;
-  assert.equal((await t.call("POST", "/api/sync/key", { keyfp: "1111111111111111" }, fresh)).status, 200);
+  assert.equal((await t.call("POST", "/api/sync/key", { device, keyfp: "1111111111111111" }, fresh)).status, 200);
 });
 
 describe("M2: a deleted account stays deleted", () => {
