@@ -21,6 +21,8 @@ test("Codex's status line: today's and this cycle's hours and earnings, from the
   const day = server.now().toLocaleDateString("en-CA");
   await ok(api("PUT", "/v1/clients/acme", { rate: 100 }));
   await ok(api("POST", "/v1/entries", { client: "acme", date: day, hours: 2, description: "Review" }));
+  // This computer's work is for acme: it keeps acme's figures (each computer keeps only its own clients').
+  assert.equal(u.ws("assign", "--computer", "acme").code, 0);
   assert.equal(u.ws("sync").code, 0);
 
   // What Codex sends: start, then a read with its own state attached; one JSON-RPC message a line.

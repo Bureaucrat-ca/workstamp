@@ -351,3 +351,17 @@ test("a session whose client has no row shows no Workstub figures, only your own
     assert.equal(show({ cwd: "/w" }), "Today 9 h · US$1,540.00 unbilled", `${name}: no session: the whole line`);
   }
 });
+
+test("the cache holds only this computer's own clients (held after its last sync): their rows, and totals of theirs alone", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-"));
+  const home = join(dir, "home");
+  process.env.WORKSTUB_HOME = home;
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, "sync.json"), JSON.stringify({ sessions: {}, held: { clients: ["Alder"], manual: [], adjustments: [] } }));
+  const { printLine, saveCache } = await import("../lib/statusline.mjs");
+  const cycle = { ...earnings.clients[0].cycle, recorded: 0, manual: 0, invoiced: { count: 0, amount: 0 } };
+  const row = (client, today, billable) => ({ client, currency: "CAD", rate: 100, today: { recorded: today, billable: today, amount: today * 100 }, cycle: { ...cycle, billable, unbilled: { hours: billable, amount: billable * 100 } } });
+  saveCache({ ...earnings, clients: [row("Alder", 2, 10), row("Birch", 5, 30)], totals: [{ currency: "CAD", today: { billable: 7, amount: 700 }, cycle: { billable: 40, unbilled: 4000 } }] });
+  for (const f of ["statusline.txt", "statusline-hidden.txt", "statusline-stale.txt", "statusline-stale-hidden.txt", "statusline-clients.tsv"]) assert.doesNotMatch(readFileSync(join(home, f), "utf8"), /Birch/, f);
+  assert.match(printLine(), /^Today 2 h · \$200\.00 │ \w+ 10 h · \$1,000\.00 unbilled$/);
+});

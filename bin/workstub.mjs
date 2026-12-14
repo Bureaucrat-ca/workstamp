@@ -12,7 +12,7 @@ import { migrate, migrationNote, recoveryCodePath } from "../lib/home.mjs";
 import { nearNames, sameName } from "../lib/names.mjs";
 import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, computers, saveAssignments, saveClients, saveComputers, saveSummary, summaryOf, thisComputer } from "../lib/clients.mjs";
-import { Invalid, answerOf, assign as choose, clientFor, clientName, folderRule, learned, parseComputer, setComputer } from "../lib/book.mjs";
+import { Invalid, answerOf, assign as choose, clientFor, clientName, folderRule, learned, parseComputer, setComputer, validClientName } from "../lib/book.mjs";
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { device, pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
@@ -93,17 +93,27 @@ function whoFor() {
 }
 const label = ({ client, clientHow }) => (client ? client : client === false ? "not client" : "unassigned") + (clientHow === "auto" ? " (folder)" : "");
 
-// A client by name, added if new. A name that is an existing client's but for case or spacing is
-// that client; one close to an existing client's (lib/names.mjs) is refused, naming it, unless
-// --new says it really is another.
-function clientNamed(name, isNew) {
+// The account's client names, read live when signed in: this computer keeps only its own clients
+// (lib/scope.mjs), so the others' names are never stored here. Offline, none.
+async function accountNames() {
+  if (!account().session) return [];
+  try { return ((await call("GET", "/v1/clients", null, await accountToken())).clients || []).map((c) => c?.name).filter(validClientName); }
+  catch (e) { if (e instanceof AccountError) return []; throw e; }
+}
+
+// A client by name, added if new. A name that is an existing client's (here or on the account)
+// but for case or spacing is that client; one close to an existing client's (lib/names.mjs) is
+// refused, naming it, unless --new says it really is another. A client only the account has
+// isn't copied here: the next sync brings it, once this computer's work is for it.
+async function clientNamed(name, isNew) {
   const all = clients();
+  const names = [...new Set([...Object.keys(all), ...(await accountNames())])];
   let client;
   try { client = clientName(name); } catch (e) { if (e instanceof Invalid) fail(e.message); throw e; }
-  client = sameName(client, Object.keys(all)) ?? client;
-  const near = all[client] || isNew ? [] : nearNames(client, Object.keys(all));
+  client = sameName(client, names) ?? client;
+  const near = names.includes(client) || isNew ? [] : nearNames(client, names);
   if (near.length) fail(`${client} isn't a client yet, but ${near.map((n) => `"${n}"`).join(" and ")} ${near.length === 1 ? "is" : "are"}. Assign to ${near.length === 1 ? "it" : "one of them"}, or add ${client} as a new client with --new.`);
-  if (!all[client]) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
+  if (!names.includes(client)) { all[client] = { opened: new Date().toISOString() }; saveClients(all); console.log(`Added client ${client}.`); }
   return client;
 }
 
@@ -111,7 +121,7 @@ function clientNamed(name, isNew) {
 // rule or this computer's answer (--clear). A choice for a session makes no rule for its folder.
 //   --computer: who this computer's work is for: a client, several (each session is asked), none.
 //   --folder: a rule for a folder (this one, --cwd's, or --of a session's), over the computer's answer.
-function assignCmd() {
+async function assignCmd() {
   const none = has("none"), clear = has("clear"), isNew = has("new"), computer = has("computer"), folder = has("folder");
   const cwd = flag("cwd"), of = flag("of");
   const name = args.slice(computer || folder ? 1 : 2).join(" ").trim();
@@ -119,7 +129,7 @@ function assignCmd() {
   if (computer) {
     const id = device().id;
     if (!name && !clear) return console.log(`This computer: ${computerText(thisComputer())}`);
-    const answer = clear ? {} : /^several$/i.test(name) ? { several: true } : /^none$/i.test(name) ? { client: null } : parseComputer(clientNamed(name, isNew));
+    const answer = clear ? {} : /^several$/i.test(name) ? { several: true } : /^none$/i.test(name) ? { client: null } : parseComputer(await clientNamed(name, isNew));
     saveComputers(setComputer(computers(), id, answer, at));
     return console.log(`This computer: ${computerText(answer)}`);
   }
@@ -129,7 +139,7 @@ function assignCmd() {
     if (of && !s) fail(`no session ${of}`);
     const place = placeOf(s ? s.cwd : cwd || process.env.WORKSTUB_CWD || process.cwd());
     if (!place) fail("that session has no folder");
-    const client = clear ? undefined : none ? null : clientNamed(name, isNew);
+    const client = clear ? undefined : none ? null : await clientNamed(name, isNew);
     saveAssignments(folderRule(assignments(), place, client, at));
     return console.log(`This folder: ${client === undefined ? "no rule" : client === null ? "not client work" : client}`);
   }
@@ -137,7 +147,7 @@ function assignCmd() {
   const ref = args[1];
   if (!ref || (!none && !clear && !name)) fail("usage: workstub assign <session|latest> <client> [--new] | --none | --clear");
   if (!s) fail(`no session ${ref}`);
-  const client = clear ? undefined : none ? null : clientNamed(name, isNew);
+  const client = clear ? undefined : none ? null : await clientNamed(name, isNew);
   saveAssignments(choose(assignments(), s.id, undefined, client, at));
   console.log(`${shortId(s)}: ${label(whoFor()(s))}`);
 }

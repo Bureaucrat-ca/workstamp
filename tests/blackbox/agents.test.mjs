@@ -182,6 +182,8 @@ test("Codex shows the Workstub status line in its footer", { skip: (!real && "se
     const api = accountApi(server, u);
     assert.equal((await api("PUT", "/v1/clients/acme", { rate: 100 })).status, 200);
     assert.equal((await api("POST", "/v1/entries", { client: "acme", date: server.now().toLocaleDateString("en-CA"), hours: 2, description: "Review" })).status, 200);
+    // This computer's work is for acme: it keeps acme's figures (each computer keeps only its own clients').
+    assert.equal(u.ws("assign", "--computer", "acme").code, 0);
     assert.equal(u.ws("sync").code, 0);
     const cwd = u.work("codex-footer");
     const codexHome = mkdtempSync(join(homedir(), ".cache", "workstub-codex-"));
