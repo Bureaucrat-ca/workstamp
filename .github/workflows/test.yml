@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, blackbox]
+        suite: [unit, blackbox 1/2, blackbox 2/2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -32,8 +32,10 @@ jobs:
         run: npm test
         env:
           WORKSTUB_REQUIRE_BUN: "1"
-      - if: matrix.suite == 'blackbox'
-        run: npm run blackbox
+      - if: startsWith(matrix.suite, 'blackbox')
+        run: WORKSTUB_DEV=1 sh scripts/with-tmp.sh node --test --test-concurrency=6 --test-timeout=90000 --test-shard=$SHARD tests/blackbox/*.test.mjs
+        env:
+          SHARD: ${{ matrix.suite == 'blackbox 1/2' && '1/2' || '2/2' }}
   # Only what runs on the user's Mac: the recorder (macOS's own sh and BSD awk), import and the
   # plugin's helper (with its status line script); then the helper behind a VPN the Mac trusts.
   macos:
