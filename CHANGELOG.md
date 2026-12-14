@@ -20,6 +20,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - After a plugin update, the status line no longer shows the old version's cached line: the next
   session start rewrites it (and its script), fetching the figures only when the cache is from
   another version.
+- In a session, the status line no longer shows every client's figures when its client has no
+  line of its own yet (a cache from before per-client lines): it shows nothing from Workstub, and
+  your own status line, if you had one, stays.
 
 ## [0.6.8] - 2026-12-14
 

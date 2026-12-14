@@ -285,3 +285,42 @@ test("after an update the cache is written again from the account; with this ver
   assert.equal(await refreshIfUpdated(async () => { throw new Error("offline"); }), false, "offline: tried again next time");
   assert.equal(readFileSync(join(dir, "home", "statusline.version"), "utf8").trim(), "0.0.1");
 });
+
+// With a session, only its client's row (or the unassigned one): never every client's figures.
+test("a session whose client has no row shows no Workstub figures, only your own status line; no session: the whole line", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-row-"));
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CLAUDE_CONFIG_DIR: join(dir, "claude"), WORKSTUB_API: "http://127.0.0.1:9" };
+  process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
+  const { scripts } = await import("../lib/statusline.mjs");
+  const home = env.WORKSTUB_HOME;
+  mkdirSync(home, { recursive: true });
+  // What an older version left: the global line, and no per-client rows yet.
+  writeFileSync(join(home, "statusline.day"), day + "\n");
+  writeFileSync(join(home, "statusline.txt"), "Today 9 h · US$1,540.00 unbilled\n");
+  writeFileSync(join(home, "places.tsv"), "claude-code-spot\tSpotnana\n");
+  mkdirSync(join(home, "records", "2026-12"), { recursive: true });
+  writeFileSync(join(home, "records", "2026-12", "claude-code-spot.jsonl"), JSON.stringify({ agent: "claude-code", session: "spot", t: "2026-12-08T15:00:00.000Z", ev: "task", task: "Fix the export", prev: "0", h: "0" }) + "\n");
+  const runners = [["sh", ["sh", [join(home, "statusline.sh")]]]];
+  const pwsh = process.env.WORKSTUB_PWSH || (WIN ? "powershell.exe" : null);
+  if (pwsh) runners.push(["PowerShell", [pwsh, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(home, "statusline.ps1")]]]);
+  const s = scripts();
+  writeFileSync(join(home, "statusline.sh"), s.sh);
+  writeFileSync(join(home, "statusline.ps1"), "﻿" + s.ps1);
+  for (const [name, [cmd, args]] of runners) {
+    if (WIN && name === "sh") continue;
+    const show = (input) => spawnSync(cmd, args, { input: JSON.stringify(input), encoding: "utf8", env }).stdout.trim();
+    rmSync(join(home, "statusline-original.cmd"), { force: true });
+    rmSync(join(home, "statusline-clients.tsv"), { force: true });
+    assert.equal(show({ session_id: "spot", cwd: "/w" }), "", `${name}: no rows file`);
+    writeFileSync(join(home, "statusline-clients.tsv"), "Radium\tRadium · Today 2 h\tRadium · Today 2 h\tRadium · Today 0 h\tRadium · Today 0 h\n");
+    assert.equal(show({ session_id: "spot", cwd: "/w" }), "", `${name}: no row for its client`);
+    assert.equal(show({ session_id: "other", cwd: "/w" }), "", `${name}: no unassigned row`);
+    // Your own status line runs with sh, or cmd on Windows (not here, off Windows).
+    if (name === "sh" || WIN) {
+      writeFileSync(join(home, "statusline-original.cmd"), "echo mine");
+      assert.equal(show({ session_id: "spot", cwd: "/w" }), "mine", `${name}: your own line, alone`);
+    }
+    rmSync(join(home, "statusline-original.cmd"), { force: true });
+    assert.equal(show({ cwd: "/w" }), "Today 9 h · US$1,540.00 unbilled", `${name}: no session: the whole line`);
+  }
+});

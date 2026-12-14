@@ -306,7 +306,9 @@ In Claude Code the line is the current session's client's: the script reads the 
 folder Claude Code passes on stdin, resolves them against `places.tsv` as clientFor does (the
 session's choice, its folder's rule, the `computer` line) and prints that client's row of
 `statusline-clients.tsv` (written with the other cache files; `-none` is today's hours only);
-unassigned or several, the whole line. Codex passes no session, so its line stays the whole one.
+unassigned or several, the `-unassigned` row. With a session and no such row (a cache from before
+the rows), nothing from Workstub: only your own status line, if any; never every client's figures.
+The whole line is only for a call with no session: Codex passes none, so its line stays the whole one.
 Each sync rewrites an installed script, so a new version's script reaches status lines installed
 before. The cache records the version that wrote it (`statusline.version`); at a session start the
 recorder's background `describe --check` has a helper of another version fetch the earnings and
