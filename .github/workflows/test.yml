@@ -54,7 +54,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Helper behind a VPN the Mac trusts
-        timeout-minutes: 1
+        timeout-minutes: 2
         run: node --test tests/mac-trust.test.mjs
         env:
           WORKSTUB_MAC_TRUST_TEST: "1"

@@ -4,7 +4,7 @@
 // Changes the System keychain, so it never runs elsewhere; the authority is removed after.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -13,6 +13,8 @@ import { ROOT } from "./recorders.mjs";
 
 const run = process.platform === "darwin" && process.env.WORKSTUB_MAC_TRUST_TEST === "1";
 const BUN = process.env.BUN || "bun";
+// Not spawnSync: the test server is in this process and must keep answering.
+const sh = (cmd, args, env) => new Promise((ok) => execFile(cmd, args, { encoding: "utf8", timeout: 40_000, env: { ...process.env, ...env } }, (e, stdout, stderr) => ok({ status: e ? e.code ?? 1 : 0, stdout, stderr })));
 
 test("behind a VPN whose authority the Mac trusts, the helper still connects", { skip: !run && "only on CI's Mac", timeout: 180_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "ws-mactrust-"));
@@ -28,18 +30,35 @@ test("behind a VPN whose authority the Mac trusts, the helper still connects", {
   sudo("security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", "/Library/Keychains/System.keychain", ca);
   after(() => { for (const a of [["remove-trusted-cert", "-d", ca], ["delete-certificate", "-c", "Workstub Test VPN CA", "/Library/Keychains/System.keychain"]]) spawnSync("sudo", ["-n", "security", ...a], { timeout: 60_000 }); rmSync(dir, { recursive: true, force: true }); });
 
-  const server = createServer({ key: readFileSync(join(dir, "s.key")), cert: readFileSync(join(dir, "s.pem")) }, (q, r) => r.end('{"ok":true}'));
+  const server = createServer({ key: readFileSync(join(dir, "s.key")), cert: readFileSync(join(dir, "s.pem")) }, (req, res) => {
+    res.writeHead(req.url === "/oauth/register" ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(req.url === "/oauth/register" ? '{"client_id":"c1"}' : "{}");
+  });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   after(() => server.close());
   const url = `https://localhost:${server.address().port}/api/config`;
+  // Bun alone, for the record: what lib/net.mjs makes up for when it fails.
   const script = join(dir, "probe.mjs");
-  writeFileSync(script, `import { netFetch } from ${JSON.stringify(join(ROOT, "lib", "net.mjs"))};
-let plain; try { await fetch(${JSON.stringify(url)}, { signal: AbortSignal.timeout(30_000) }); plain = "ok"; } catch (e) { plain = e.code || e.message; }
-const r = await netFetch(${JSON.stringify(url)}, { signal: AbortSignal.timeout(30_000) }); console.log(JSON.stringify({ plain, body: await r.json() }));`);
-  // Not spawnSync: the server is in this process and must keep answering.
-  const out = await new Promise((ok) => execFile(BUN, ["--use-system-ca", script], { encoding: "utf8", timeout: 90_000 }, (e, stdout, stderr) => ok({ status: e ? e.code ?? 1 : 0, stdout, stderr })));
-  assert.equal(out.status, 0, out.stdout + out.stderr);
-  const res = JSON.parse(out.stdout.trim().split("\n").at(-1));
-  console.log(`bun --use-system-ca alone: ${res.plain}`); // what lib/net.mjs makes up for
-  assert.deepEqual(res.body, { ok: true });
+  writeFileSync(script, `let plain; try { await fetch(${JSON.stringify(url)}, { signal: AbortSignal.timeout(20_000) }); plain = "ok"; } catch (e) { plain = e.code || e.message; } console.log(plain);`);
+  const probe = await sh(BUN, ["--use-system-ca", script], {});
+  console.log(`bun --use-system-ca alone: ${probe.stdout.trim()}`);
+
+  // The helper as users get it, built for this Mac: login reaches /oauth/register.
+  const dist = join(dir, "dist");
+  const target = `darwin-${process.arch}`;
+  const built = await sh("sh", [join(ROOT, "scripts", "build.sh"), target], { BUN, DIST: dist });
+  assert.equal(built.status, 0, built.stdout + built.stderr);
+  const user = join(dir, "home");
+  const env = { ...process.env, HOME: user, WORKSTUB_HOME: join(user, "ws"), WORKSTUB_API: `https://localhost:${server.address().port}` };
+  for (const k of ["WORKSTUB_DEV", "WORKSTUB_BIN", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "HTTPS_PROXY", "https_proxy"]) delete env[k];
+  const out = await new Promise((done) => {
+    const p = spawn(join(dist, `workstub-${target}`), ["login", "--no-browser"], { env, cwd: dir });
+    let text = "";
+    const end = (reached) => { clearTimeout(t); p.kill(); done({ reached, text }); };
+    const t = setTimeout(() => end(false), 30_000);
+    const take = (d) => { text += d; if (/Sign in to Workstub in your browser/.test(text)) end(true); };
+    p.stdout.on("data", take); p.stderr.on("data", take);
+    p.on("close", () => end(false));
+  });
+  assert.ok(out.reached, out.text);
 });
