@@ -43,9 +43,11 @@ const workShown = (p) => p.waitForFunction(() => location.hash === "#work" && !d
 test("work: change a description and billed hours on the entry's screen, they stay after reload; add work by hand", async () => {
   const p = await page();
   await p.goto(url + "#work");
-  const first = p.locator("#w-rows tr").first();
+  const first = p.locator("#w-rows tr").last(); // the older entry: newest come first
   await first.waitFor();
   assert.equal(await p.locator("#w-rows tr").count(), 2);
+  const dates = await p.locator("#w-rows td.c-date").evaluateAll((tds) => tds.map((td) => td.title));
+  assert.deepEqual(dates, [...dates].sort().reverse(), "newest first");
   assert.equal(await first.locator("td.c-rec").textContent(), "0h 50m");
 
   await first.getByRole("link", { name: /^Edit/ }).click();
@@ -58,7 +60,7 @@ test("work: change a description and billed hours on the entry's screen, they st
   await workShown(p);
 
   await p.reload();
-  const row = p.locator("#w-rows tr").first();
+  const row = p.locator("#w-rows tr").last();
   await row.waitFor();
   assert.equal(await row.locator(".desc").textContent(), "Fixed the cart total");
   assert.equal(await row.locator("td.c-billed").textContent(), "1.25 h");

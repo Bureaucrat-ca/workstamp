@@ -12,4 +12,4 @@ docker image inspect "$tag" >/dev/null 2>&1 ||
 files="${*:-tests/blackbox/*.test.mjs}"
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | docker run --rm -i --cpus=4 --memory=16g "$tag" sh -c "
   mkdir /w && cd /w && tar -xf - && ln -s /deps/node_modules node_modules &&
-  WORKSTUB_DEV=1 CI=true node --test --test-concurrency=6 $files"
+  WORKSTUB_DEV=1 CI=true node --test --test-concurrency=6 --test-timeout=90000 $files"

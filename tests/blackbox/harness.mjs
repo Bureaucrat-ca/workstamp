@@ -226,6 +226,8 @@ export async function page({ width = 1280, height = 900, locale, colorScheme, ti
   // WORKSTUB_SLOW_CPU=20: the page runs 20 times slower, to find waits that only hold on a fast
   // machine (the 390 px layout test measured rows the app was replacing; see idle()).
   if (process.env.WORKSTUB_SLOW_CPU) await (await p.context().newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.WORKSTUB_SLOW_CPU) });
+  // A wait that will never end fails in 20 s with what it waited for, not at CI's job timeout.
+  p.setDefaultTimeout(20_000 * Number(process.env.WORKSTUB_SLOW_CPU || 1));
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && p.errors.push(m.text()));

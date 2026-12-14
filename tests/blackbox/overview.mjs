@@ -4,22 +4,35 @@
 // phone isn't hidden behind the tab bar, primary actions are 44 px, nothing reads NaN, Infinity or
 // a percentage of recorded time, text keeps WCAG AA contrast in light and dark, and the browser's
 // language (fr-CA, de-DE, en-IN, ja-JP) never leaks a foreign number format into the English page.
-// Pixel comparisons are in tests/visual/ (this computer only: CI's fonts differ).
+// Pixel comparisons are in tests/visual/ (local only: rasterising differs between machines).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { closeBrowser, idle, page as newPage, startServer, testFontGaps } from "./harness.mjs";
 import { PER_SERVER, STATES, seedState } from "./states.mjs";
 
+//
+// The tests are split over three files that node runs side by side (overview-*.test.mjs, each
+// seeding only the accounts it uses), so CI's black-box job stays short: run(part) defines one.
 const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
+const NAMES = Object.keys(STATES);
+const PARTS = {
+  "fit-a": { fits: NAMES.slice(0, 6), states: NAMES.slice(0, 6) },
+  "fit-b": { fits: NAMES.slice(6), states: NAMES.slice(6) },
+  rest: { fits: [], states: ["multi-client", "manual-only", "mixed", "hidden", "multi-currency"] },
+};
 const servers = [], seeded = {};
+// A test that hangs fails within this, not at the job's timeout.
+const T = { timeout: 60_000 };
+
+export function run(part) {
+const { fits, states } = PARTS[part];
 before(async () => {
-  const names = Object.keys(STATES);
-  for (let i = 0; i < names.length; i += PER_SERVER) {
+  for (let i = 0; i < states.length; i += PER_SERVER) {
     const server = await startServer();
     servers.push(server);
-    for (const name of names.slice(i, i + PER_SERVER)) seeded[name] = { server, ...(await seedState(server, name)) };
+    for (const name of states.slice(i, i + PER_SERVER)) seeded[name] = { server, ...(await seedState(server, name)) };
   }
-});
+}, { timeout: 120_000 });
 after(async () => { for (const s of servers) s.stop(); await closeBrowser(); });
 
 async function signedIn(name, opts = {}) {
@@ -111,7 +124,7 @@ const contrast = (p) => p.evaluate(() => {
   return out;
 });
 
-for (const name of Object.keys(STATES)) test(`${name} (${STATES[name]}): Overview and Analytics fit every width from 320 to 1440 px`, async () => {
+for (const name of fits) test(`${name} (${STATES[name]}): Overview and Analytics fit every width from 320 to 1440 px`, T, async () => {
   const p = await signedIn(name);
   for (const route of name === "no-work" ? ["overview"] : ["overview", "overview/analytics"]) {
     await ready(p, route);
@@ -134,7 +147,8 @@ for (const name of Object.keys(STATES)) test(`${name} (${STATES[name]}): Overvie
   await p.close();
 });
 
-test("the Overview answers in order: unbilled, hours, ready to bill, activity, documents, analytics; no metric twice", async () => {
+if (part !== "rest") return;
+test("the Overview answers in order: unbilled, hours, ready to bill, activity, documents, analytics; no metric twice", T, async () => {
   const p = await signedIn("multi-client");
   await ready(p, "overview");
   const order = await p.$$eval("#o-body > *", (es) => es.map((e) => e.id || e.getAttribute("aria-labelledby") || e.className));
@@ -157,7 +171,7 @@ test("the Overview answers in order: unbilled, hours, ready to bill, activity, d
   await p.close();
 });
 
-test("the billing period: the last cycle's unbilled work, kept for this tab", async () => {
+test("the billing period: the last cycle's unbilled work, kept for this tab", T, async () => {
   const p = await signedIn("multi-client", { width: 390 });
   await ready(p, "overview");
   const now = await p.textContent("#o-amounts");
@@ -174,7 +188,7 @@ test("the billing period: the last cycle's unbilled work, kept for this tab", as
   await p.close();
 });
 
-test("work added by hand is never recorded time; no projection or ratio from it", async () => {
+test("work added by hand is never recorded time; no projection or ratio from it", T, async () => {
   const p = await signedIn("manual-only", { width: 390 });
   await ready(p, "overview");
   const facts = await p.$$eval("#o-facts > div", (ds) => Object.fromEntries(ds.map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
@@ -187,7 +201,7 @@ test("work added by hand is never recorded time; no projection or ratio from it"
   await p.close();
 });
 
-test("loading, then a failed request: a way to try again that works", async () => {
+test("loading, then a failed request: a way to try again that works", T, async () => {
   const p = await signedIn("mixed", { width: 360 });
   let fail = true, release;
   const held = new Promise((r) => (release = r));
@@ -214,7 +228,7 @@ test("loading, then a failed request: a way to try again that works", async () =
   await p.close();
 });
 
-for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on the Overview and Analytics has AA contrast`, async () => {
+for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on the Overview and Analytics has AA contrast`, T, async () => {
   for (const name of ["multi-client", "hidden"]) {
     const p = await signedIn(name, { colorScheme });
     for (const route of ["overview", "overview/analytics"]) {
@@ -225,7 +239,7 @@ for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on
   }
 });
 
-for (const locale of ["fr-CA", "de-DE", "en-IN", "ja-JP"]) test(`a ${locale} browser: one English format throughout, nothing breaks`, async () => {
+for (const locale of ["fr-CA", "de-DE", "en-IN", "ja-JP"]) test(`a ${locale} browser: one English format throughout, nothing breaks`, T, async () => {
   const p = await signedIn("multi-currency", { locale, width: 390 });
   for (const route of ["overview", "overview/analytics"]) {
     await ready(p, route);
@@ -237,3 +251,4 @@ for (const locale of ["fr-CA", "de-DE", "en-IN", "ja-JP"]) test(`a ${locale} bro
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+}

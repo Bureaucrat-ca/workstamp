@@ -12,7 +12,7 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "blackbox": "WORKSTUB_DEV=1 node --test --test-concurrency=6 tests/blackbox/*.test.mjs",
+    "blackbox": "WORKSTUB_DEV=1 node --test --test-concurrency=6 --test-timeout=90000 tests/blackbox/*.test.mjs",
     "prepare": "node -e \"try { require('child_process').execSync('git config core.hooksPath .githooks', { stdio: 'ignore' }) } catch {}\"",
     "visual": "WORKSTUB_DEV=1 node --test tests/visual/*.test.mjs",
     "blackbox:ci": "sh tests/ci/blackbox.sh"
