@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP and API · Workstub docs</title>
+<meta name="description" content="Your account from any agent or script, on every plan.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<!-- Written by scripts/docs-site.mjs: edit that file, then run node scripts/docs-site.mjs. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs" aria-current="page">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn signin" href="/account" data-signin>Sign in</a>
+  <a class="btn btn-primary cta" href="/#install">Install free</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/#install">Install free</a></div></details>
+</div></header>
+<div class="wrap docs-layout">
+<aside class="docs-side" aria-label="Documentation"><nav aria-label="Documentation"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api" aria-current="page">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></aside>
+<main id="main" class="doc">
+<details class="docs-menu"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Docs</span><b>MCP and API</b></summary><nav aria-label="Documentation, phone"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api" aria-current="page">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></details>
+<p class="docs-crumb"><a href="/docs">Docs</a> / Reference</p>
+<h1>MCP and API</h1>
+<p class="lead">Your account from any agent or script, on every plan.</p>
+<h2 id="mcp">MCP server</h2>
+<p>Your agent reads and changes your account through the MCP server, free or Professional. The Claude Code and Codex plugins already include it. In other clients that support remote MCP servers with sign-in, add the URL; you sign in in the browser, with no key to copy:</p>
+<pre><code>claude mcp add --transport http workstub https://workstub.dev/mcp</code></pre>
+<div class="scroll"><table class="stack">
+<tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>list_clients</code>, <code>update_client</code>, <code>delete_client</code></td><td>Clients: rate, currency, email, contact, payment terms, notes, language, billing cycle. Deleting a client keeps its work.</td></tr>
+<tr><td><code>get_settings</code>, <code>update_settings</code></td><td>Your business details, hidden amounts and chat backups.</td></tr>
+<tr><td><code>list_entries</code></td><td>Work in a date range, with your changes.</td></tr>
+<tr><td><code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code></td><td>Change an entry; add work by hand; delete work added by hand.</td></tr>
+<tr><td><code>set_computer</code></td><td>Who a computer's work is for.</td></tr>
+<tr><td><code>earnings</code></td><td>Today's and this cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
+<tr><td><code>analytics</code></td><td>Hours and earnings for a date range.</td></tr>
+<tr><td><code>preview_documents</code></td><td>The lines and totals documents would have; with <code>files: true</code>, PDFs marked PREVIEW.</td></tr>
+<tr><td><code>make_documents</code>, <code>list_documents</code></td><td>Professional: makes the documents with proof, and with <code>send: "me"</code> emails them to you.</td></tr>
+<tr><td><code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code></td><td>Your chat backups. Nothing is deleted without <code>confirm: true</code>.</td></tr>
+</table></div>
+<p>Full reference: <a href="https://github.com/bureaucrat-ca/workstub/blob/main/docs/mcp.md">docs/mcp.md</a>.</p>
+<h2 id="api">API</h2>
+<p>The same over HTTP, for your own scripts. Make a key on your <a href="/account">account page</a> and send it as a Bearer token to <code>https://workstub.dev/v1/…</code>.</p>
+<pre><code>KEY=wsk_…   # from workstub.dev/account
+curl -s https://workstub.dev/v1/earnings -H "Authorization: Bearer $KEY"</code></pre>
+<div class="scroll"><table class="stack">
+<tr><th>Endpoint</th><th>What it does</th></tr>
+<tr><td><code>GET</code>, <code>PATCH /v1/settings</code></td><td>Your business details.</td></tr>
+<tr><td><code>GET /v1/clients</code>, <code>GET</code>, <code>PUT</code>, <code>DELETE /v1/clients/&lt;name&gt;</code></td><td>Clients.</td></tr>
+<tr><td><code>GET /v1/entries?from=&amp;to=</code></td><td>Entries with your changes and the invoice each is on.</td></tr>
+<tr><td><code>POST /v1/entries</code>, <code>PATCH</code>, <code>DELETE /v1/entries/&lt;key&gt;</code></td><td>Add, change or delete work.</td></tr>
+<tr><td><code>GET /v1/computers</code>, <code>PUT /v1/computers/&lt;id&gt;</code></td><td>Who each computer's work is for.</td></tr>
+<tr><td><code>GET /v1/earnings</code></td><td>Today's and this cycle's work and money per client and currency.</td></tr>
+<tr><td><code>GET /v1/analytics?from=&amp;to=</code></td><td>The numbers behind the app's charts.</td></tr>
+<tr><td><code>POST /v1/documents</code>, <code>GET /v1/documents</code></td><td>Preview (free) or make documents (Professional); what was made and sent.</td></tr>
+<tr><td><code>GET /v1/chats</code>, <code>DELETE /v1/chats[/&lt;session&gt;]</code></td><td>Your chat backups.</td></tr>
+</table></div>
+<p>Errors are <code>{ "error": "…" }</code>; <code>402</code> when making documents needs Professional. Limit: 2,000 requests a day per account, shared with the MCP server and sync. Full reference: <a href="https://github.com/bureaucrat-ca/workstub/blob/main/docs/api.md">docs/api.md</a>.</p>
+<nav class="docs-pager" aria-label="Previous and next"><a class="prev" href="/docs/cli"><small>Previous</small>CLI</a><a class="next" href="/docs/sync"><small>Next</small>Sync</a></nav>
+</main>
+</div>
+<footer class="site-f"><div class="wrap">
+  <p>Workstub · Bureaucrat Inc.</p>
+  <nav aria-label="Site"><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
+<script src="/site.js" defer></script>
+<script src="/pages/docs.js"></script>
+<script src="/analytics.js" defer></script>
+</body>
+</html>

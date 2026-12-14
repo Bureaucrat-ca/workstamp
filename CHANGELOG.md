@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Docs: a page per topic at workstub.dev/docs/… (installation, Claude Code, Codex, first session,
+  recording, tasks, clients, status line, documents, CLI, MCP and API, sync, integrity, encrypted
+  records, account, troubleshooting, uninstall), with a sidebar, a phone menu and copyable code.
+  Old links to /docs#… open the new page.
+
 ### Changed
 
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer

@@ -7,7 +7,7 @@ let server;
 before(async () => { server = await startServer(); });
 after(async () => { server.stop(); await closeBrowser(); });
 
-const PAGES = ["/", "/app", "/docs", "/account", "/privacy", "/terms", "/contact"];
+const PAGES = ["/", "/app", "/docs", "/docs/install", "/docs/mcp-api", "/account", "/privacy", "/terms", "/contact"];
 
 for (const width of [1280, 390]) test(`every page loads clean at ${width}px, and every internal link resolves`, async () => {
   const p = await page({ width });
