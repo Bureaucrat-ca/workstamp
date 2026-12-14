@@ -56,9 +56,31 @@ and watermarked previews are made only on the server, so there is no local gate 
 `login` reuses the MCP server's OAuth (server/oauth.mjs): the helper registers as a client with
 a loopback redirect (`http://127.0.0.1:<port>/callback`), opens the browser on the sign-in page
 (emailed code or Google), receives the code, swaps it with PKCE for an access token, and trades
-that once for a 90-day session token (`POST /api/login/oauth`), the same token an emailed-code
-sign-in gives. A session token isn't single-use, so the background sync and the user's own
-commands can't sign each other out the way a rotating refresh token would.
+that once for a 90-day device session (`POST /api/login/oauth`). A session token isn't
+single-use, so the background sync and the user's own commands can't sign each other out the way
+a rotating refresh token would.
+
+Scopes (decided 2026-12-13, server side done): the authorize request carries `scope=device`.
+- `scope=device` is accepted only with a loopback redirect; the sign-in page then says "Sign this
+  computer in". Its access token (10 minutes, no refresh token) works only at
+  `POST /api/login/oauth`, which answers a session with `scope: "device"`.
+- A device session (or plan token) may: `/api/sync/*`, `/api/status`, `/api/plan`, `/v1/*`,
+  `/api/stamp` and `/api/deliver` (plan), `POST /api/logout`. It may not: API keys, export,
+  account deletion, checkout, portal, connections, sign out everywhere (all need a session
+  signed in on workstub.dev, `scope: "site"`).
+- Only a device session or plan token may add a computer not yet registered (`device` in
+  `/api/sync/config` and `/api/sync/session`); at most 25 per account.
+- `POST /api/sync/key` (workstub key --new) changes the key only if the person signed in within
+  10 minutes: the session's (or plan token's) `auth` time. Otherwise it answers 403 telling them
+  to run `workstub login` first. Asking for the key the account already has (a rerun after a
+  crash) needs nothing. After `login`, drop any cached plan token so the next one carries the new
+  `auth` (login already saves `plan: null`).
+- Compatibility, one release: an authorize request with no `scope` parameter and a loopback
+  redirect (today's helper) gets an MCP-scope token marked `compat`, still accepted at
+  `/api/login/oauth`. Remove `compat` from server/oauth.mjs and app.mjs once helpers send
+  `scope=device`.
+- `POST /api/logout` with the session revokes it (`workstub logout` should call it before
+  forgetting the token); 401 answers with `signIn: true` mean the token was revoked.
 
 ## Status line without the network
 

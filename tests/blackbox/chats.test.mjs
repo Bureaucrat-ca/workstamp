@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, siteSessionOf, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -60,7 +60,7 @@ test("chats are kept only once turned on, encrypted with the record key; off sto
   assert.match(u.ws("sync").out, /chat not kept: over 20 MB/);
 
   // Your data lists them like records.
-  const session = sessionOf(u);
+  const session = await siteSessionOf(server, u);
   const exported = (await server.api("GET", "/api/account/export", null, session)).body;
   assert.deepEqual(exported.chats.items.map((c) => c.session), ["claude-code-c2"]);
   assert.deepEqual(exported.records.items.map((r) => r.session).sort(), ["claude-code-c1", "claude-code-c2"]);
@@ -163,11 +163,11 @@ test("chats are listed and deleted one by one or all, through /v1, for any accou
   assert.deepEqual(await kept(), ["claude-code-d2", "claude-code-d3", "claude-code-d4"]);
 
   // After Professional ends, the chats are still listed and deleted, with a session or an API key.
-  const manage = (await server.api("POST", "/api/portal", null, sessionOf(u))).body.url;
+  const manage = (await server.api("POST", "/api/portal", null, await siteSessionOf(server, u))).body.url;
   assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   assert.equal((await server.api("GET", "/api/plan", null, sessionOf(u))).body.plan, null);
   assert.equal((await api("GET", "/v1/chats")).body.chats.length, 3);
-  const key = (await api("POST", "/api/apikeys", { name: "script" })).body.key;
+  const key = (await server.api("POST", "/api/apikeys", { name: "script" }, await siteSessionOf(server, u))).body.key;
   assert.equal((await server.api("DELETE", "/v1/chats/claude-code-d4", null, key)).status, 200);
   const all = await api("DELETE", "/v1/chats");
   assert.equal(all.status, 200, JSON.stringify(all.body));
@@ -200,7 +200,7 @@ async function keeping(email) {
   assert.equal((await kept()).length, 3);
   const p = await page();
   await p.goto(server.url + "/account");
-  await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), await siteSessionOf(server, u));
   return { u, p, kept };
 }
 // Answers the next confirm() dialog; returns its message.
@@ -257,7 +257,7 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
 
 test("the account page lists and deletes chat backups after Professional ends, when the app is closed to the account", async () => {
   const { u, p, kept } = await keeping("lapsed-chats@example.com");
-  const manage = (await server.api("POST", "/api/portal", null, sessionOf(u))).body.url;
+  const manage = (await server.api("POST", "/api/portal", null, await siteSessionOf(server, u))).body.url;
   assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   await p.goto(server.url + "/app");
   await p.locator("#gate").waitFor();

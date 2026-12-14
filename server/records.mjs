@@ -34,7 +34,8 @@ const APPROVE_DAYS = 120; // how long a client's link to approve documents works
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
 const FIRST_MONTH = "2025-01";
-const MAX_GONE = 5000; // deleted chats remembered so no computer sends them again
+const MAX_GONE = 5000;
+const MAX_DEVICES = 25; // computers' keys one account may register // deleted chats remembered so no computer sends them again
 
 // Periods are calendar periods in the user's time zone; Node reads TZ on every date operation.
 async function inZone(tz, fn) {
@@ -63,11 +64,16 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
     if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keyfp", expect }))) throw bad("Your account's record key just changed. Run: workstub sync");
   }
 
-  function checkDevice(a, device) {
+  // register: whether this token may add a computer not seen before (a computer's own token, not
+  // the site's: app.mjs syncer). An account has at most MAX_DEVICES.
+  function checkDevice(a, device, register = true) {
     if (!device?.id || !/^[\w-]{8,64}$/.test(device.id) || !/^[\w-]{43}$/.test(device.public || "")) throw bad("This computer's key is missing. Run: workstub sync");
     const known = a.devices[device.id];
     if (known && known.public !== device.public) throw bad("This computer's key doesn't match the one registered for it.");
-    a.devices[device.id] ??= { public: device.public, added: new Date(now()).toISOString() };
+    if (known) return;
+    if (!register) throw new HttpError(403, "Only a signed-in computer can add itself to the account. Sign it in: workstub login");
+    if (Object.keys(a.devices).length >= MAX_DEVICES) throw new HttpError(409, `This account has ${MAX_DEVICES} computers already. Write to support@workstub.dev.`);
+    a.devices[device.id] = { public: device.public, added: new Date(now()).toISOString() };
   }
 
   function checkKey(a, keyfp) {
@@ -84,10 +90,13 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
   // settings and documents stay. The old fingerprint is remembered so computers still using it
   // are told what happened, and the owner is emailed. Safe to repeat: keyReset.pending marks a
   // deletion and email not yet done, and asking again for the key it already has changes nothing.
-  async function resetKey(email, { keyfp }) {
+  // fresh: the person signed in just now (app.mjs); needed to change anything, else `stale` is
+  // the answer (403). Asking again for the key the account has already (after a crash) needs nothing.
+  async function resetKey(email, { keyfp }, { fresh = true, stale = "Sign in again first." } = {}) {
     if (!/^[0-9a-f]{16}$/.test(keyfp || "")) throw bad("The new record key's fingerprint is missing.");
     const a = await account(email);
     if (a.keyfp === keyfp && !a.keyReset?.pending) return { keyfp, deleted: 0 };
+    if (!fresh) throw new HttpError(403, stale, { signIn: true });
     if (a.keyfp && a.keyfp !== keyfp) a.oldKeys = [...(a.oldKeys || []).filter((k) => k !== a.keyfp), a.keyfp].slice(-20);
     a.oldKeys = a.oldKeys?.filter((k) => k !== keyfp);
     const at = a.keyReset?.pending ? a.keyReset.at : new Date(now()).toISOString(), was = a.keyfp;
@@ -105,9 +114,9 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   // The settings every computer shares. The newest copy wins; who each session is for is merged
   // per session, the newest choice winning.
-  async function saveConfig(email, { config, device, keyfp }) {
+  async function saveConfig(email, { config, device, keyfp }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device);
+    checkDevice(a, device, register);
     checkKey(a, keyfp);
     if (!config || typeof config !== "object" || JSON.stringify(config).length > 200_000) throw bad("Settings are missing or too large.");
     if (!a.config || !(Date.parse(a.config.updated) > Date.parse(config.updated))) {
@@ -133,9 +142,9 @@ export function records({ store, blobs, mail, now, sign, signBytes, stamp, bad, 
 
   // One session: its encrypted record and its readable entries, each signed by the computer.
   // The server stamps what it received: the record's hash and the time.
-  async function saveSession(email, { device, keyfp, session, blob, entries }) {
+  async function saveSession(email, { device, keyfp, session, blob, entries }, { register = true } = {}) {
     const a = await account(email);
-    checkDevice(a, device);
+    checkDevice(a, device, register);
     checkKey(a, keyfp);
     if (!SESSION.test(session?.id || "") || !/^[0-9a-f]{64}$/.test(session?.head || "")) throw bad("The session is missing its id or head.");
     if (typeof blob !== "string" || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 4_000_000) throw bad("The encrypted record is missing or too large.");

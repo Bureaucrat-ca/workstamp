@@ -48,7 +48,8 @@
     <button type="button" class="btn-primary btn-lg" data-plan="pro">Start Workstub Professional</button>
     <p class="small muted" style="margin-top:8px"><span data-price="19" data-currency="USD">US$19</span> a month, charged when you start. Cancel anytime; your records stay yours.</p>
   </div>
-  <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button></p>
+  <p class="row"><button type="button" id="manage" hidden>Manage or cancel</button><button type="button" id="out">Sign out</button><button type="button" id="out-all">Sign out everywhere</button></p>
+  <p class="small muted" id="out-all-note" hidden>Every browser, computer and app signed in to your account is signed out now, and must sign in again. API keys keep working: delete them below.</p>
   <div id="keys">
     <h2>API keys</h2>
     <ul id="key-list"></ul>
@@ -56,6 +57,9 @@
     <p id="key-made" hidden><code id="key-value"></code> Copy it now; it won't be shown again.</p>
   </div>
   <p class="muted">To sync a computer, ask your agent to sign it in to Workstub: it opens this sign-in in your browser.</p>
+  <h2>Connected apps</h2>
+  <p class="small muted">Apps you signed in to Workstub's MCP server. Each named itself; the address is where it sent you back.</p>
+  <ul id="conn-list"></ul>
   <h2>Your data</h2>
   <p class="row"><button type="button" id="export">Download your data</button><button type="button" id="del">Delete account</button></p>
   <form class="form" id="del-form" hidden>
@@ -92,6 +96,8 @@
   async function api(method, path, body) {
     const res = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(store.get("ws-session") ? { Authorization: "Bearer " + store.get("ws-session") } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const out = await res.json().catch(() => ({}));
+    // Signed out, or this needs a sign-in on this page (again, or just now): sign in, then retry.
+    if (out.signIn && store.get("ws-session")) { store.set("ws-session", null); show("s-email"); $("who").textContent = out.error; }
     if (!res.ok) throw new Error(out.error || "Something went wrong.");
     return out;
   }
@@ -105,6 +111,7 @@
       show("s-plan");
       $("buy").hidden = !!p.plan; $("manage").hidden = !p.plan;
       listKeys();
+      listConnections();
       import("/chats.js").then((m) => m.chatBackups($("chat-list"), api)).catch((x) => err(x.message));
       if (p.plan && /[?&]paid=1/.test(location.search)) { window.wsTrack?.("plan_active", { plan: p.plan }); history.replaceState(null, "", "/account"); }
       $("plan-title").textContent = p.plan ? "Workstub Professional" : "Start Workstub Professional";
@@ -161,6 +168,17 @@
       return li;
     }));
   }
+  async function listConnections() {
+    const { connections } = await api("GET", "/api/connections");
+    const day = (t) => new Date(t).toLocaleDateString("en-CA", { dateStyle: "medium" });
+    $("conn-list").replaceChildren(...(connections.length ? connections.map((c) => {
+      const li = document.createElement("li");
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
+      b.addEventListener("click", async () => { if (!confirm(`Remove "${c.name || "this app"}"? It stops working now.`)) return; err(); try { await api("DELETE", "/api/connections/" + c.id); listConnections(); } catch (x) { err(x.message); } });
+      li.append(`${c.name || "An app"}`, c.host ? ` (${c.host})` : "", `, since ${day(c.since)}, last used ${day(c.used)} `, b);
+      return li;
+    }) : [Object.assign(document.createElement("li"), { textContent: "None." })]));
+  }
   $("key-new").addEventListener("submit", async (e) => {
     e.preventDefault(); err();
     try { const k = await api("POST", "/api/apikeys", { name: $("key-name").value }); $("key-value").textContent = k.key; $("key-made").hidden = false; $("key-name").value = ""; listKeys(); } catch (x) { err(x.message); }
@@ -177,7 +195,12 @@
     e.preventDefault(); err();
     try { await api("POST", "/api/account/delete", { confirm: $("del-email").value }); store.set("ws-session", null); $("del-form").hidden = true; show("s-email"); $("who").textContent = "Your account and everything we held for it are deleted."; } catch (x) { err(x.message); }
   });
-  $("out").addEventListener("click", () => { store.set("ws-session", null); $("who").textContent = "Signed out."; show("s-email"); });
+  $("out").addEventListener("click", async () => { try { await api("POST", "/api/logout"); } catch {} store.set("ws-session", null); $("who").textContent = "Signed out."; show("s-email"); });
+  $("out-all").addEventListener("click", async () => {
+    if (!confirm("Sign out every browser, computer and app from your account? They must sign in again.")) return;
+    err();
+    try { await api("POST", "/api/logout", { everywhere: true }); store.set("ws-session", null); show("s-email"); $("who").textContent = "Signed out everywhere. Computers and apps sign in again to keep syncing."; } catch (x) { err(x.message); }
+  });
   refresh();
 }
 </script>

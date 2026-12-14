@@ -30,7 +30,7 @@ async function signInPage(clientId, challenge, email, state = "s1") {
   const page = await fetch(`${server.url}/oauth/authorize?${q}`, { redirect: "manual" });
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /Connect Test Agent/);
+  assert.match(html, /Connect “Test Agent”/);
   assert.match(html, /href="\/site\.css"/);
   const nonce = /name="nonce" value="([^"]+)"/.exec(html)[1];
   const cookie = page.headers.get("set-cookie").split(";")[0];

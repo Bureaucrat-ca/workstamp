@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page, planTokenOf, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page, planTokenOf, sessionOf, signIn, startPlan, siteSessionOf, startServer, user } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); });
@@ -17,7 +17,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const kept = async () => (await server.fake("/fake/store")).json();
 const blobs = async () => (await server.fake("/fake/blobs")).json();
 const schedule = async () => (await server.fake("/fake/schedule")).json();
-const session = sessionOf;
+const session = (u) => siteSessionOf(server, u); // signed in on the site
 
 // The day a time falls on here, as the session's entries are dated (the computer's zone).
 const dayOf = (ms) => new Date(ms).toLocaleDateString("en-CA");
@@ -38,7 +38,7 @@ async function payingUser(email) {
   assert.equal((await api("PUT", "/v1/clients/acme", { rate: 90, email: "billing@acme.test", schedule: { timesheet: "month" } })).status, 200);
   assert.equal((await api("PATCH", "/v1/settings", { name: "Dana Wu" })).status, 200);
   await startPlan(server, u);
-  const key = await server.api("POST", "/api/apikeys", { name: "MCP" }, session(u));
+  const key = await server.api("POST", "/api/apikeys", { name: "MCP" }, await session(u));
   assert.equal(key.status, 200, JSON.stringify(key.body));
   return { u, key: key.body.key, h: sha(email), day: dayOf(start) };
 }
@@ -48,7 +48,7 @@ async function heldFor(email, h) {
   const s = await kept();
   const keyIds = s[`keys#${h}`]?.ids || [];
   return {
-    items: Object.keys(s).filter((k) => k.includes(h) && !k.startsWith("rate#") && !k.startsWith("deleted#")),
+    items: Object.keys(s).filter((k) => k.includes(h) && !k.startsWith("rate#") && !k.startsWith("deleted#")).sort(),
     apikeys: Object.entries(s).filter(([k, v]) => k.startsWith("apikey#") && (v.email === email || keyIds.includes(k.slice(7)))).map(([k]) => k),
     records: (await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)).length,
     listed: (s.accounts?.set || []).includes(email),
@@ -62,7 +62,7 @@ test("the download has the readable data and no secrets", async () => {
   assert.equal((await server.api("GET", "/api/account/export")).status, 401);
   const plan = await planTokenOf(server, u);
   assert.equal((await server.api("GET", "/api/account/export", null, plan)).status, 401, "signed in on the site, not a plan token");
-  const r = await server.api("GET", "/api/account/export", null, session(u));
+  const r = await server.api("GET", "/api/account/export", null, await session(u));
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const d = r.body;
   assert.equal(d.email, email);
@@ -94,7 +94,7 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   const { u, h } = await payingUser(email);
   assert.notDeepEqual(await heldFor(email, h), nothing);
 
-  assert.equal((await server.api("POST", "/api/account/delete", { confirm: "someone@example.com" }, session(u))).status, 400);
+  assert.equal((await server.api("POST", "/api/account/delete", { confirm: "someone@example.com" }, await session(u))).status, 400);
   assert.equal((await server.api("POST", "/api/account/delete", { confirm: email })).status, 401);
 
   const p = await page({ width: 390 });
@@ -128,7 +128,7 @@ test("deleting the account on the site needs the exact email, ends the plan and 
   await p.close();
 
   assert.deepEqual(await heldFor(email, h), nothing);
-  assert.equal((await server.api("GET", "/api/plan", null, session(u))).body.plan, null, "the plan is cancelled now");
+  assert.equal((await server.api("GET", "/api/plan", null, await siteSessionOf(server, u, { fresh: true }))).body.plan, null, "the plan is cancelled now (signed in again: the old session ended with the account)");
   // The computer still holds its sign-in from before; it no longer works, and nothing comes back.
   const r = u.ws("sync");
   assert.equal(r.code, 1, r.out);
@@ -160,7 +160,7 @@ test("a plan that starts again before 90 days keeps everything", async () => {
   const email = "ines@example.com";
   const { u, h } = await payingUser(email);
   const cancel = async () => {
-    const manage = (await server.api("POST", "/api/portal", null, session(u))).body.url;
+    const manage = (await server.api("POST", "/api/portal", null, await session(u))).body.url;
     assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
   };
   await cancel();
@@ -185,9 +185,10 @@ test("90 days after a plan ends, what only Professional made goes; the records s
   assert.equal((await accountApi(server, u)("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"] })).status, 200);
   const before = await heldFor(email, h);
   assert.ok(before.listed && before.records === 1 && before.apikeys.length === 1, JSON.stringify(before));
-  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${day.slice(0, 7)}`, `keys#${h}`].sort());
+  // oauth-grants: the helper's browser sign-in, listed with the account's connections.
+  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${day.slice(0, 7)}`, `keys#${h}`, `oauth-grants#${h}`].sort());
   assert.equal((await kept())[`acct#${h}`].documents.length, 1);
-  await fetch((await server.api("POST", "/api/portal", null, session(u))).body.url, { redirect: "manual" });
+  await fetch((await server.api("POST", "/api/portal", null, await session(u))).body.url, { redirect: "manual" });
 
   await schedule();
   await server.advance(89 * DAY);

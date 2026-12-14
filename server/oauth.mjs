@@ -10,16 +10,30 @@
 //
 // The person signs in in the browser with the same email code or Google as the site; any Workstub
 // account may connect (free or Professional). Access tokens are Workstub-signed ("mcp", 1 hour); refresh
-// tokens are random and only their hash is kept (90 days, single use).
+// tokens are random and only their hash is kept (single use, and never past 90 days from sign-in).
 //
+// Scopes (the token's `scope`; server/app.mjs decides what each may do):
+//   mcp     the default: the MCP server at /mcp, nothing else. Each sign-in is a connection
+//           (a grant) the person sees and can remove on /account.
+//   device  the plugin's helper signing this computer in (bin/workstub.mjs login): only swapped
+//           once at POST /api/login/oauth for a device session. Only for a redirect back to this
+//           computer (http://127.0.0.1 / localhost); no refresh token.
+// Until the next release, a token asked for with no scope at all by a client with such a
+// redirect is also accepted at /api/login/oauth (compat: the helper from before scopes).
+//
+// The sign-in page's request travels signed (a token in the page and a cookie binding it to the
+// browser), so showing the page writes nothing.
 // Kept in the store, each expiring on its own:
 //   oauth-client#<id>     { redirect_uris, auth_method, secret_hash?, client_name? }  365 days
-//   oauth-form#<nonce>    one sign-in page's request, bound to the browser by a cookie  15 minutes
-//   oauth-code#<code>     { client_id, redirect_uri, code_challenge, email, ... }       5 minutes
-//   oauth-refresh#<hash>  { client_id, email, at }                                        90 days
+//   oauth-used#<nonce hash>  a sign-in page that signed someone in, so it can't again  15 minutes
+//   oauth-code#<code>     { client_id, redirect_uri, code_challenge, email, scope, ... } 5 minutes
+//   oauth-grant#<id>      { email, client_id, client_name, host, scope, first, last }  90 days from sign-in
+//   oauth-grants#<h>      the account's grants' ids (a set)
+//   oauth-refresh#<hash>  { client_id, email, at, grant }                              until its grant ends
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-const CLIENT_S = 365 * 86400, FORM_S = 15 * 60, CODE_S = 5 * 60, REFRESH_S = 90 * 86400, ACCESS_MS = 3600e3;
+const CLIENT_S = 365 * 86400, FORM_S = 15 * 60, CODE_S = 5 * 60, REFRESH_S = 90 * 86400, ACCESS_MS = 3600e3, DEVICE_MS = 10 * 60e3;
+const SCOPES = ["mcp", "device"];
 const MAX_REDIRECT_URIS = 10, MAX_URI = 2000;
 const IDENT = /^[A-Za-z0-9_-]{16,128}$/;
 const CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
@@ -62,7 +76,9 @@ async function fields(req) {
   return Object.fromEntries(new URLSearchParams(text));
 }
 
-export function oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, deletedSince, limit }) {
+const loopback = (uri) => { try { const u = new URL(uri); return u.protocol === "http:" && LOOPBACK.includes(u.hostname); } catch { return false; } };
+
+export function oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, revokedSince, limit }) {
   const mcpUrl = `${site}/mcp`;
   const resources = [mcpUrl, `${mcpUrl}/`, site, `${site}/`];
   const secs = () => Math.floor(now() / 1000);
@@ -70,7 +86,7 @@ export function oauth({ store, now, site, sign, read, login, verifyCode, googleL
   const get = async (kind, id) => (typeof id === "string" && (kind === "oauth-refresh" || IDENT.test(id)) && (await store.get(`${kind}#${id}`))) || null;
   const take = async (kind, id) => (typeof id === "string" && (kind === "oauth-refresh" || IDENT.test(id)) && (await store.take(`${kind}#${id}`))) || null;
 
-  const protectedResource = { resource: mcpUrl, authorization_servers: [site], bearer_methods_supported: ["header"], resource_name: "Workstub", resource_documentation: `${site}/docs` };
+  const protectedResource = { resource: mcpUrl, authorization_servers: [site], bearer_methods_supported: ["header"], scopes_supported: ["mcp"], resource_name: "Workstub", resource_documentation: `${site}/docs` };
   const authorizationServer = {
     issuer: site,
     authorization_endpoint: `${site}/oauth/authorize`,
@@ -80,6 +96,7 @@ export function oauth({ store, now, site, sign, read, login, verifyCode, googleL
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
+    scopes_supported: SCOPES,
     authorization_response_iss_parameter_supported: true,
     token_endpoint_auth_methods_supported: METHODS,
     service_documentation: `${site}/docs`,
@@ -113,8 +130,12 @@ ${body}
 
   // The sign-in page. Each way to sign in is one section posting to /oauth/authorize with the
   // nonce, and ends in finish(): Google's button (its token posted by a hidden form) and the email code.
+  // The client's name is whatever the app registered (anyone can register one), so it is shown as
+  // its claim, with where the browser goes after, which is what really identifies it.
   function signInPage(form, nonce, { email, sent, alert } = {}) {
-    const client = esc(form.client_name || "your assistant");
+    const device = form.scope === "device";
+    const named = form.client_name ? `“${esc(form.client_name)}”` : "an app";
+    const host = esc(new URL(form.redirect_uri).host);
     const hidden = `<input type="hidden" name="nonce" value="${esc(nonce)}">`;
     const emailCode = sent
       ? `<form class="form" method="post" action="/oauth/authorize">${hidden}<input type="hidden" name="email" value="${esc(email)}">
@@ -127,10 +148,15 @@ ${body}
   <input id="email" name="email" type="email" autocomplete="email" value="${esc(email || "")}" required autofocus>
   <button type="submit" class="btn-primary">Send code</button>
 </form>`;
-    const body = `<h1>Connect ${client}</h1>
-<p class="muted">Sign in to let ${client} use your Workstub account. You go back to ${esc(new URL(form.redirect_uri).host)} after.</p>
-${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
-    return page(`Connect ${form.client_name || "your assistant"}`, body, alert ? 400 : 200);
+    const body = device
+      ? `<h1>Sign this computer in</h1>
+<p class="muted">Workstub's plugin on this computer asks to sync your sessions to your account. You go back to <strong>${host}</strong> (this computer) after.</p>
+<p class="small muted">Only continue if you just asked your agent to sign Workstub in.</p>`
+      : `<h1>Connect ${named}</h1>
+<p>After you sign in, you go back to <strong class="host">${host}</strong>.</p>
+<p class="muted">The app named itself ${named}; Workstub doesn't check that name. Only continue if you just added Workstub to an app you trust, and ${host} is that app's address. It will be able to read and change your hours, clients and settings and make documents, until you remove it on your account page.</p>`;
+    return page(device ? "Sign this computer in" : "Connect an app", `${body}
+${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`, alert ? 400 : 200);
   }
 
   // Google's own button (Google Identity Services); its token goes to /oauth/authorize like a code.
@@ -147,7 +173,10 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
   // --- endpoints -----------------------------------------------------------------------------
 
   async function register(req, ip) {
-    try { await limit(`oauth-register#${ip}`, 200, 864e5); } catch (e) { return oauthError(429, "invalid_request", e.message); }
+    try {
+      await limit(`oauth-register#${ip}`, 50, 864e5);
+      await limit("oauth-register-all", 5000, 864e5);
+    } catch (e) { return oauthError(429, "invalid_request", e.message); }
     let meta;
     try { meta = JSON.parse((await req.text()) || "{}"); } catch { meta = null; }
     const bad = (d, error = "invalid_client_metadata") => oauthError(400, error, d);
@@ -188,20 +217,26 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     if (q.get("code_challenge_method") !== "S256" || !CHALLENGE.test(challenge)) return fail("invalid_request", "PKCE with code_challenge_method=S256 is required.");
     const resource = q.get("resource");
     if (resource && !resources.includes(resource)) return fail("invalid_target", `This server only issues tokens for ${mcpUrl}.`);
+    const asked = (q.get("scope") || "").split(/\s+/).filter((x) => SCOPES.includes(x));
+    if (asked.includes("device") && asked.includes("mcp")) return fail("invalid_scope", "Ask for mcp or device, not both.");
+    const scope = asked.includes("device") ? "device" : "mcp";
+    if (scope === "device" && !loopback(redirectUri)) return fail("invalid_scope", "The device scope is only for signing in this computer (a redirect to 127.0.0.1).");
+    const compat = scope === "mcp" && !q.has("scope") && loopback(redirectUri) ? 1 : undefined;
     const nonce = token(32);
-    const form = { client_id: q.get("client_id"), redirect_uri: redirectUri, redirect_uri_sent: sent, code_challenge: challenge, state, resource, client_name: client.client_name };
-    await put("oauth-form", nonce, form, FORM_S);
-    const res = signInPage(form, nonce);
+    const form = { client_id: q.get("client_id"), redirect_uri: redirectUri, redirect_uri_sent: sent, code_challenge: challenge, state, resource, client_name: client.client_name, scope, compat };
+    const signed = sign({ kind: "oauth-form", nonce: sha(nonce), form, exp: now() + FORM_S * 1000 });
+    const res = signInPage(form, signed);
     res.headers.set("Set-Cookie", `${COOKIE}=${nonce}; Path=/oauth; Max-Age=${FORM_S}; HttpOnly; Secure; SameSite=Lax`);
     return res;
   }
 
   // Signed in as `email` by any method: back to the client with a code.
-  async function finish(nonce, email) {
-    const form = await take("oauth-form", nonce);
-    if (!form) return errorPage(EXPIRED);
+  async function finish(form, email) {
+    // A page signs in once: written only now, once someone has signed in.
+    if (await get("oauth-used", form.used)) return errorPage(EXPIRED);
+    await put("oauth-used", form.used, { at: now() }, FORM_S);
     const code = token(32);
-    await put("oauth-code", code, { client_id: form.client_id, redirect_uri: form.redirect_uri, redirect_uri_sent: form.redirect_uri_sent, code_challenge: form.code_challenge, resource: form.resource, email }, CODE_S);
+    await put("oauth-code", code, { client_id: form.client_id, redirect_uri: form.redirect_uri, redirect_uri_sent: form.redirect_uri_sent, code_challenge: form.code_challenge, resource: form.resource, email, scope: form.scope, compat: form.compat, client_name: form.client_name, auth: now() }, CODE_S);
     return redirect(withQuery(form.redirect_uri, { code, state: form.state, iss: site }), { "Set-Cookie": `${COOKIE}=; Path=/oauth; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
   }
 
@@ -209,15 +244,16 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     const f = await fields(req);
     const nonce = f.nonce || "";
     const cookie = /(?:^|;\s*)ws_oauth=([^;]+)/.exec(req.headers.get("cookie") || "")?.[1];
-    const form = await get("oauth-form", nonce);
-    if (!form || !same(cookie, nonce)) return errorPage(EXPIRED);
+    const signed = read(nonce, "oauth-form");
+    if (!signed || typeof cookie !== "string" || !same(sha(cookie), signed.nonce) || (await get("oauth-used", signed.nonce))) return errorPage(EXPIRED);
+    const form = { ...signed.form, used: signed.nonce };
     if (f.credential) {
       let signedIn;
       try { signedIn = await googleLogin({ credential: f.credential }, ip); } catch (e) {
         if (!e.status || e.status >= 500) throw e;
         return signInPage(form, nonce, { alert: e.message });
       }
-      return finish(nonce, signedIn.email);
+      return finish(form, signedIn.email);
     }
     const email = (f.email || "").trim().toLowerCase();
     try {
@@ -230,7 +266,7 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
       if (!e.status || e.status >= 500) throw e;
       return signInPage(form, nonce, { email, sent: !!f.code && !/expired|Too many/.test(e.message), alert: e.message });
     }
-    return finish(nonce, email);
+    return finish(form, email);
   }
 
   async function client(req, f) {
@@ -246,10 +282,23 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return { id };
   }
 
-  async function issue(clientId, email) {
+  // A device sign-in: one short access token, swapped at /api/login/oauth; nothing to refresh.
+  // Else (mcp) the grant's access token and a new refresh token.
+  async function issue(clientId, email, { scope, compat, auth, grant }) {
+    const access = (exp) => sign({ kind: "mcp", scope, compat, email, client: clientId, grant, auth, iat: now(), exp });
+    if (scope === "device") return json({ access_token: access(now() + DEVICE_MS), token_type: "Bearer", expires_in: DEVICE_MS / 1000, scope });
+    const g = await store.get(`oauth-grant#${grant}`);
+    const left = Math.floor((g.first + REFRESH_S * 1000 - now()) / 1000);
     const refresh = token(32);
-    await put("oauth-refresh", sha(refresh), { client_id: clientId, email, at: now() }, REFRESH_S);
-    return json({ access_token: sign({ kind: "mcp", email, client: clientId, iat: now(), exp: now() + ACCESS_MS }), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh });
+    await put("oauth-refresh", sha(refresh), { client_id: clientId, email, at: now(), grant, scope, compat, auth }, left);
+    return json({ access_token: access(now() + ACCESS_MS), token_type: "Bearer", expires_in: ACCESS_MS / 1000, refresh_token: refresh, scope });
+  }
+  // A connection: what the person sees on /account and can remove; it ends 90 days after sign-in.
+  async function newGrant({ email, client_id, client_name, redirect_uri, scope, first = now() }) {
+    const id = token(18);
+    await store.put(`oauth-grant#${id}`, { email, client_id, client_name, host: redirect_uri ? new URL(redirect_uri).host : null, scope, first, last: now() }, Math.ceil(first / 1000) + REFRESH_S);
+    await store.addToSet(`oauth-grants#${sha(email)}`, id);
+    return id;
   }
 
   async function tokenEndpoint(req) {
@@ -261,15 +310,23 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     if (f.grant_type === "refresh_token") {
       const r = f.refresh_token && (await take("oauth-refresh", sha(f.refresh_token)));
       if (!r || r.client_id !== id) return oauthError(400, "invalid_grant", "The refresh token is unknown, expired, already used or not this client's.");
-      // The account was deleted after this token was given: it must not bring the account back.
-      if (await deletedSince(r.email, r.at ?? 0)) return oauthError(400, "invalid_grant", `This account was deleted. Sign in again at ${site}/account`);
-      return issue(id, r.email);
+      // Refresh tokens from before grants: their connection starts now, counted from this token.
+      const grant = r.grant || (await newGrant({ email: r.email, client_id: id, client_name: (await get("oauth-client", id))?.client_name, scope: "mcp", first: r.at ?? now() }));
+      const g = await store.get(`oauth-grant#${grant}`);
+      if (!g || g.email !== r.email || now() - g.first > REFRESH_S * 1000) return oauthError(400, "invalid_grant", `This connection ended or was removed. Connect again.`);
+      // The account was deleted, or signed out everywhere, after this connection was made.
+      if (await revokedSince(r.email, g.first)) return oauthError(400, "invalid_grant", `This account was signed out or deleted. Connect again.`);
+      const { expires, ...kept } = g;
+      await store.put(`oauth-grant#${grant}`, { ...kept, last: now() }, Math.ceil(g.first / 1000) + REFRESH_S);
+      return issue(id, r.email, { scope: r.scope || "mcp", compat: r.compat, auth: r.auth, grant });
     }
-    const grant = await take("oauth-code", f.code);
-    if (!grant || grant.client_id !== id) return oauthError(400, "invalid_grant", "The code is unknown, expired, already used or not this client's.");
-    if ((f.redirect_uri || grant.redirect_uri_sent) && f.redirect_uri !== grant.redirect_uri) return oauthError(400, "invalid_grant", "redirect_uri does not match the authorization.");
-    if (!VERIFIER.test(f.code_verifier || "") || !same(s256(f.code_verifier), grant.code_challenge)) return oauthError(400, "invalid_grant", "The code_verifier does not match.");
-    return issue(id, grant.email);
+    const code = await take("oauth-code", f.code);
+    if (!code || code.client_id !== id) return oauthError(400, "invalid_grant", "The code is unknown, expired, already used or not this client's.");
+    if ((f.redirect_uri || code.redirect_uri_sent) && f.redirect_uri !== code.redirect_uri) return oauthError(400, "invalid_grant", "redirect_uri does not match the authorization.");
+    if (!VERIFIER.test(f.code_verifier || "") || !same(s256(f.code_verifier), code.code_challenge)) return oauthError(400, "invalid_grant", "The code_verifier does not match.");
+    const scope = code.scope || "mcp";
+    const grant = scope === "device" ? undefined : await newGrant({ email: code.email, client_id: id, client_name: code.client_name, redirect_uri: code.redirect_uri, scope });
+    return issue(id, code.email, { scope, compat: code.compat, auth: code.auth, grant });
   }
 
   // The account behind a request to /mcp, or the 401 that sends the client to sign in.
@@ -279,8 +336,11 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") || "");
     if (!m) return deny(`Sign in to Workstub: connect ${mcpUrl} from an MCP client that supports OAuth.`);
     const t = read(m[1], "mcp");
-    return t ? { email: t.email, iat: t.iat } : deny("This token isn't valid or has expired. Sign in again.", "invalid_token");
+    if (!t) return deny("This token isn't valid or has expired. Sign in again.", "invalid_token");
+    if (t.scope && t.scope !== "mcp") return deny("This token isn't for the MCP server. Connect it again.", "invalid_token");
+    return { token: t };
   }
+  const denied = (message) => json({ jsonrpc: "2.0", id: null, error: { code: -32001, message } }, 401, { "WWW-Authenticate": `Bearer error="invalid_token", resource_metadata="${site}/.well-known/oauth-protected-resource"` });
 
   async function handle(req, ip) {
     const path = new URL(req.url).pathname;
@@ -294,5 +354,5 @@ ${alert ? `<p class="err" role="alert">${esc(alert)}</p>\n` : ""}${emailCode}`;
     return null;
   }
 
-  return { handle, user };
+  return { handle, user, denied };
 }

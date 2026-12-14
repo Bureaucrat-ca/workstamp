@@ -121,9 +121,23 @@ export const accountApi = (server, u) => async (method, path, body) => {
   return r;
 };
 
+// A site session for the account the user's computer is signed in to: signed in on
+// workstub.dev/account with an emailed code, as billing, API keys, export and deletion need
+// (a computer's session can't do those).
+export async function siteSessionOf(server, u, { fresh = false } = {}) {
+  const email = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "account.json"), "utf8")).email;
+  if (fresh || u.site?.email !== email) u.site = { email, session: await siteSession(server, email) };
+  return u.site.session;
+}
+export async function siteSession(server, email) {
+  await server.api("POST", "/api/login", { email });
+  const mail = await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json();
+  return (await server.api("POST", "/api/login/verify", { email, code: mail.code })).body.session;
+}
+
 // Starts Workstub Professional on the account (checkout, then the fake Stripe completes it).
 export async function startPlan(server, u) {
-  const r = await server.api("POST", "/api/checkout", { plan: "pro" }, sessionOf(u));
+  const r = await server.api("POST", "/api/checkout", { plan: "pro" }, await siteSessionOf(server, u));
   if (r.status !== 200) throw new Error(JSON.stringify(r.body));
   const done = await fetch(r.body.url, { redirect: "manual" });
   if (done.status !== 303) throw new Error("checkout failed " + done.status);

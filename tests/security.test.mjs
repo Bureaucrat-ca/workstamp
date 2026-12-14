@@ -107,3 +107,169 @@ describe("M1: emailed codes can't be raced", () => {
     assert.ok(refused >= 10, `refused ${refused}`);
   });
 });
+
+// Signs `email` in through the MCP server's browser sign-in, as an app registered with `name` and
+// `redirect` asking for `scope` (none: no scope parameter). Returns the token endpoint's answer.
+import { createHash, randomBytes } from "node:crypto";
+async function connect(t, { email, redirect = "https://attacker.example/cb", name = "Claude", scope } = {}) {
+  const { web, codeOf } = t;
+  const reg = await (await web("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [redirect], client_name: name }) })).json();
+  const verifier = randomBytes(32).toString("base64url"), challenge = createHash("sha256").update(verifier).digest("base64url");
+  const q = new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state: "s", ...(scope ? { scope } : {}) });
+  const g = await web("/oauth/authorize?" + q);
+  if (g.status === 302) return { refused: new URL(g.headers.get("location")).searchParams.get("error") };
+  const page = await g.text();
+  const cookie = g.headers.get("set-cookie").split(";")[0], nonce = /name="nonce" value="([^"]+)"/.exec(page)[1];
+  const post = (body) => web("/oauth/authorize", { method: "POST", headers: { cookie, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ nonce, ...body }) });
+  await post({ email });
+  const fin = await post({ email, code: codeOf(email) });
+  const code = new URL(fin.headers.get("location")).searchParams.get("code");
+  const tok = await (await web("/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", client_id: reg.client_id, code, code_verifier: verifier, redirect_uri: redirect }) })).json();
+  return { ...tok, page, client_id: reg.client_id };
+}
+const mcpCall = (t, token) => t.web("/mcp", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+const refreshWith = (t, client_id, refresh_token) => t.web("/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id, refresh_token }) }).then((r) => r.json());
+
+describe("H1: an MCP connection can only use the MCP server", () => {
+  test("an app's MCP token can't make API keys, become a session, export, bill or reset the record key", async () => {
+    const t = make();
+    const email = "victim@example.com";
+    const tok = await connect(t, { email });
+    assert.ok(tok.access_token);
+    assert.equal((await mcpCall(t, tok.access_token)).status, 200, "it works on /mcp");
+    for (const [m, p, b] of [["POST", "/api/apikeys", { name: "backdoor" }], ["GET", "/api/apikeys"], ["POST", "/api/login/oauth"], ["GET", "/api/account/export"], ["POST", "/api/portal"], ["POST", "/api/checkout", { plan: "pro" }], ["POST", "/api/sync/key", { keyfp: "0123456789abcdef" }], ["POST", "/api/account/delete", { confirm: email }], ["GET", "/v1/settings"], ["GET", "/api/plan"], ["GET", "/api/sync/config"]]) {
+      const r = await t.call(m, p, b, tok.access_token);
+      assert.ok(r.status === 401 || r.status === 403, `${m} ${p}: ${r.status}`);
+    }
+  });
+  test("the consent page names the app as its own claim and shows where it sends you", async () => {
+    const t = make();
+    const { page } = await connect(t, { email: "a@example.com" });
+    assert.match(page, /<strong class="host">attacker\.example<\/strong>/);
+    assert.match(page, /named itself “Claude”; Workstub doesn't check that name/);
+  });
+  test("the helper asks for scope device: only for a redirect to this computer, only swapped once for a device session", async () => {
+    const t = make();
+    assert.equal((await connect(t, { email: "a@example.com", scope: "device" })).refused, "invalid_scope", "not for a web app");
+    const tok = await connect(t, { email: "a@example.com", scope: "device", redirect: "http://127.0.0.1:5555/callback", name: "Workstub on this computer" });
+    assert.equal(tok.scope, "device");
+    assert.equal(tok.refresh_token, undefined);
+    assert.match(tok.page, /Sign this computer in/);
+    assert.equal((await mcpCall(t, tok.access_token)).status, 401, "not on /mcp");
+    const s = await t.call("POST", "/api/login/oauth", null, tok.access_token);
+    assert.equal(s.status, 200);
+    // The device session syncs and uses /v1, and can't touch keys, export, billing or deletion.
+    assert.equal((await t.call("GET", "/api/sync/config", null, s.body.session)).status, 200);
+    assert.equal((await t.call("GET", "/v1/settings", null, s.body.session)).status, 200);
+    assert.equal((await t.call("GET", "/api/plan", null, s.body.session)).status, 200);
+    for (const [m, p, b] of [["POST", "/api/apikeys", { name: "x" }], ["GET", "/api/account/export"], ["POST", "/api/checkout", { plan: "pro" }], ["POST", "/api/portal"], ["POST", "/api/account/delete", { confirm: "a@example.com" }]]) assert.equal((await t.call(m, p, b, s.body.session)).status, 403, `${m} ${p}`);
+  });
+  test("compat, one release: the helper's token asked without a scope, back to this computer, still swaps; a web app's doesn't", async () => {
+    const t = make();
+    const old = await connect(t, { email: "a@example.com", redirect: "http://127.0.0.1:5555/callback", name: "Workstub on this computer" });
+    assert.equal((await t.call("POST", "/api/login/oauth", null, old.access_token)).status, 200);
+    const web = await connect(t, { email: "a@example.com" });
+    assert.equal((await t.call("POST", "/api/login/oauth", null, web.access_token)).status, 403);
+  });
+  test("deleting the account and resetting the record key need a sign-in within 10 minutes", async () => {
+    const t = make();
+    const email = "a@example.com";
+    const s = await t.session(email);
+    t.advance(11 * 60e3);
+    const del = await t.call("POST", "/api/account/delete", { confirm: email }, s);
+    assert.equal(del.status, 403);
+    assert.equal(del.body.signIn, true, "the site asks to sign in again");
+    assert.equal((await t.call("GET", "/api/apikeys", null, s)).status, 200, "an older site session still manages keys");
+    const again = await t.session(email);
+    assert.equal((await t.call("POST", "/api/account/delete", { confirm: email }, again)).status, 200);
+  });
+});
+
+test("H1: starting over with a new record key needs this computer signed in within 10 minutes; repeating a finished one doesn't", async () => {
+  const t = make();
+  const tok = await connect(t, { email: "k@example.com", scope: "device", redirect: "http://127.0.0.1:5555/callback" });
+  const s = (await t.call("POST", "/api/login/oauth", null, tok.access_token)).body.session;
+  const device = { id: "dev-00000001", public: "A".repeat(43) };
+  assert.equal((await t.call("POST", "/api/sync/config", { device, keyfp: "0123456789abcdef", config: { updated: new Date(t.deps.now()).toISOString() } }, s)).status, 200);
+  t.advance(11 * 60e3);
+  const r = await t.call("POST", "/api/sync/key", { keyfp: "1111111111111111" }, s);
+  assert.equal(r.status, 403);
+  assert.match(r.body.error, /workstub login/);
+  assert.equal((await t.call("POST", "/api/sync/key", { keyfp: "0123456789abcdef" }, s)).status, 200, "the key it has already: nothing to confirm");
+  const again = await connect(t, { email: "k@example.com", scope: "device", redirect: "http://127.0.0.1:5555/callback" });
+  const fresh = (await t.call("POST", "/api/login/oauth", null, again.access_token)).body.session;
+  assert.equal((await t.call("POST", "/api/sync/key", { keyfp: "1111111111111111" }, fresh)).status, 200);
+});
+
+describe("M2: a deleted account stays deleted", () => {
+  test("old tokens can't mint keys, write, export, deliver, stamp or buy after deletion", async () => {
+    const t = make();
+    const { call, session, deps, mails } = t;
+    const email = "owner@example.com";
+    const s = await session(email);
+    const co = await call("POST", "/api/checkout", { plan: "pro" }, s);
+    deps.stripe.complete(new URL(co.body.url).searchParams.get("id"));
+    const plan = (await call("GET", "/api/plan", null, s)).body.token;
+    const key = (await call("POST", "/api/apikeys", { name: "before" }, s)).body.key;
+    assert.equal((await call("POST", "/api/account/delete", { confirm: email }, s)).status, 200);
+    assert.equal((await call("POST", "/api/apikeys", { name: "after" }, s)).status, 401);
+    assert.equal((await call("PUT", "/v1/clients/Recreated", {}, key)).status, 401);
+    assert.equal((await call("GET", "/api/account/export", null, s)).status, 401);
+    assert.equal((await call("POST", "/api/checkout", { plan: "pro" }, s)).status, 401);
+    const before = mails.length;
+    assert.equal((await call("POST", "/api/deliver", { subject: "hi", text: "x", attachments: [{ name: "x.pdf", data: "AAAA" }], to: "stranger@example.org" }, plan)).status, 401);
+    assert.equal(mails.length, before);
+    assert.equal((await call("POST", "/api/stamp", { root: "a".repeat(64) }, plan)).status, 401);
+    assert.equal(await t.store.get("acct#" + createHash("sha256").update(email).digest("hex")), null, "nothing brought the account back");
+  });
+  test("a plan token after the plan was cancelled can't deliver or stamp", async () => {
+    const { call, session, deps } = make();
+    const s = await session("p@example.com");
+    deps.stripe.complete(new URL((await call("POST", "/api/checkout", { plan: "pro" }, s)).body.url).searchParams.get("id"));
+    const plan = (await call("GET", "/api/plan", null, s)).body.token;
+    deps.stripe.cancel("p@example.com");
+    assert.equal((await call("POST", "/api/stamp", { root: "a".repeat(64) }, plan)).status, 402);
+    assert.equal((await call("POST", "/api/deliver", { subject: "hi", text: "x", attachments: [{ name: "x.pdf", data: "AAAA" }] }, plan)).status, 402);
+  });
+});
+
+describe("M7: signing out and removing connections", () => {
+  test("sign out revokes this session only; sign out everywhere revokes all tokens and MCP connections, not API keys", async () => {
+    const t = make();
+    const email = "a@example.com";
+    const one = await t.session(email), two = await t.session(email);
+    assert.equal((await t.call("POST", "/api/logout", null, one)).status, 200);
+    assert.equal((await t.call("GET", "/v1/settings", null, one)).status, 401);
+    assert.equal((await t.call("GET", "/v1/settings", null, two)).status, 200);
+    const key = (await t.call("POST", "/api/apikeys", { name: "k" }, two)).body.key;
+    const app = await connect(t, { email });
+    t.advance(1);
+    assert.equal((await t.call("POST", "/api/logout", { everywhere: true }, two)).status, 200);
+    assert.equal((await t.call("GET", "/v1/settings", null, two)).status, 401);
+    assert.equal((await mcpCall(t, app.access_token)).status, 401);
+    assert.ok((await refreshWith(t, app.client_id, app.refresh_token)).error);
+    assert.equal((await t.call("GET", "/v1/settings", null, key)).status, 200, "API keys stay");
+    t.advance(1);
+    assert.equal((await t.call("GET", "/v1/settings", null, await t.session(email))).status, 200, "signing in again works");
+  });
+  test("the account lists its MCP connections and removing one stops it at once", async () => {
+    const t = make();
+    const email = "a@example.com";
+    const app = await connect(t, { email, name: "Some app" });
+    const s = await t.session(email);
+    const list = (await t.call("GET", "/api/connections", null, s)).body.connections;
+    assert.equal(list.length, 1);
+    assert.equal(list[0].name, "Some app");
+    assert.equal(list[0].host, "attacker.example");
+    assert.equal((await t.call("DELETE", `/api/connections/${list[0].id}`, null, s)).status, 200);
+    assert.equal((await mcpCall(t, app.access_token)).status, 401);
+    assert.ok((await refreshWith(t, app.client_id, app.refresh_token)).error);
+  });
+  test("a connection's refresh tokens end 90 days after sign-in, however often they are used", async () => {
+    const t = make();
+    let tok = await connect(t, { email: "a@example.com" });
+    for (let d = 0; d < 80; d += 10) { t.advance(10 * 864e5); tok = { ...(await refreshWith(t, tok.client_id, tok.refresh_token)), client_id: tok.client_id }; assert.ok(tok.access_token, `day ${d + 10}`); }
+    t.advance(11 * 864e5);
+    assert.equal((await refreshWith(t, tok.client_id, tok.refresh_token)).error, "invalid_grant");
+  });
+});
