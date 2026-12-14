@@ -104,7 +104,9 @@ test("Claude Code describes an imported session with the describe skill", { skip
   assert.ok(line.length <= 100 && !line.includes("\n"), line);
   assert.match(line, /TLS|certificate|deploy/i, line);
   tc.diagnostic(`described as: ${line}`);
-  assert.match(u.ws("describe").out, /^Nothing to describe\.$/m);
+  // Left to describe: at most the describing session itself (a minute, billed exactly since
+  // 2026-12-14), never the imported one.
+  assert.ok(!JSON.parse(u.ws("describe", "--json").out).sessions.some((x) => x.id === "claude-code-past-deploy"));
 });
 
 // One sign-in: Claude Code gets the workstub MCP server's headers from the plugin's helper
