@@ -160,3 +160,28 @@ test("summary --stdin saves the text as written, read from stdin", async () => {
   assert.equal(summaryOf({ id: "claude-code-sum" }), text);
   assert.ok(!existsSync(join(dir, "pwned")));
 });
+
+// Signing out ends the sign-in on the account too (POST /api/logout), not only on this computer;
+// offline, this computer still signs out.
+test("logout revokes the session on the account, and signs out here even offline", async () => {
+  const { createServer } = await import("node:http");
+  const { spawn } = await import("node:child_process");
+  const seen = [];
+  const server = createServer((req, res) => { seen.push({ method: req.method, url: req.url, auth: req.headers.authorization }); res.writeHead(200, { "Content-Type": "application/json" }); res.end("{}"); });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const run = (env) => new Promise((done) => { const [cmd, pre] = process.platform === "win32" ? ["powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(process.cwd(), "bin", "workstub.ps1")]] : [join(process.cwd(), "bin", "workstub"), []]; const p = spawn(cmd, [...pre, "logout"], { cwd: dir, env: { ...process.env, WORKSTUB_DEV: "1", ...env } }); let out = ""; p.stdout.on("data", (d) => (out += d)); p.on("close", (code) => done({ code, out })); });
+  const home = process.env.WORKSTUB_HOME;
+  const signIn = () => { mkdirSync(home, { recursive: true }); writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", session: "the-session", plan: "the-plan" })); };
+  try {
+    signIn();
+    const r = await run({ WORKSTUB_API: `http://127.0.0.1:${server.address().port}` });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(seen, [{ method: "POST", url: "/api/logout", auth: "Bearer the-session" }]);
+    assert.deepEqual(JSON.parse(readFileSync(join(home, "account.json"), "utf8")), {});
+  } finally { server.close(); }
+  signIn();
+  const offline = await run({ WORKSTUB_API: "http://127.0.0.1:9" });
+  assert.equal(offline.code, 0, offline.out);
+  assert.match(offline.out, /Signed out/);
+  assert.deepEqual(JSON.parse(readFileSync(join(home, "account.json"), "utf8")), {});
+});

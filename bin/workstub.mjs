@@ -223,7 +223,14 @@ async function login() {
   if (hint) console.log(hint);
 }
 
-function logout() {
+// The sign-in ends on the account too (POST /api/logout revokes the session), when it can be
+// reached; this computer signs out either way.
+async function logout() {
+  const { session } = account();
+  if (session) {
+    const gaveUp = new Promise((ok) => setTimeout(ok, 10e3).unref());
+    try { await Promise.race([call("POST", "/api/logout", {}, session), gaveUp]); } catch (e) { if (!(e instanceof AccountError)) throw e; }
+  }
   saveAccount({});
   console.log("Signed out. This computer keeps recording; nothing is sent to your account until you sign in again.");
 }
