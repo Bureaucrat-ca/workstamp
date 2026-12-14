@@ -14,6 +14,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - Homepage: leads with Claude Code showing Workstub's status line for a client and its task, and
   the real sample invoice, large on phones.
 - Sign-in page: a card on wide screens, "Install the plugin instead"; Google's button fits a phone.
+- README: product first (status line, install, what you can do, samples, Free and Professional,
+  records and verification), with the status line in its current format, a client and its task.
 - Privacy: says when sync runs (a session's start and end, and at most once a minute while it runs).
 
 ### Changed
