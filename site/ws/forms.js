@@ -10,7 +10,9 @@ export function rows(box, shape, list = []) {
   box.replaceChildren();
   const add = (item = {}) => {
     const row = el("div", { className: "row" }, ...SHAPES[shape].map(([k, label, type]) => {
-      const i = el("input", { type, name: k, placeholder: label, value: item[k] ?? "" });
+      // No name: the form's own fields (a client's rate, your business name) keep theirs alone.
+      const i = el("input", { type, placeholder: label, value: item[k] ?? "" });
+      i.dataset.k = k;
       if (type === "number") Object.assign(i, { min: 0, max: 100, step: "any" });
       i.setAttribute("aria-label", label);
       return i;
@@ -27,7 +29,7 @@ export function rows(box, shape, list = []) {
   list.forEach(add);
 }
 export const readRows = (box, shape) => [...box.querySelectorAll(".row")].map((r) => Object.fromEntries(SHAPES[shape].map(([k, , type]) => {
-  const v = r.querySelector(`[name=${k}]`).value.trim();
+  const v = r.querySelector(`[data-k=${k}]`).value.trim();
   return [k, type === "number" ? Number(v) : v || undefined];
 }))).filter((x) => x.name);
 

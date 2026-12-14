@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Fixed
 
+- With taxes on a client or in your settings, saving that client's rate or your business name saved
+  it blank: a tax row's Name and Rate % took the place of those fields.
 - A computer's sync could wipe business details, clients' details, edits or work added by hand that
   were set in the app since its last sync (it happened after any `assign`). The account's now stay
   as they are; a computer only adds a client it named.

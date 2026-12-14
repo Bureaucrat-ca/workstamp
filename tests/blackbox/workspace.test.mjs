@@ -204,3 +204,29 @@ test("an entry: an edit not saved is asked about before leaving", async () => {
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+// A tax row has its own Name and Rate %: saving a client's hourly rate, or your business name, with
+// such a row on the form must still save that rate and that name (they once came out blank).
+test("with tax rows on the form, a client's rate and your business name are saved", async () => {
+  const api = accountApi(server, pro);
+  assert.equal((await api("PUT", "/v1/clients/Alderbrook", { taxes: [{ name: "HST/GST", rate: 0, number: "123" }] })).status, 200);
+  assert.equal((await api("PATCH", "/v1/settings", { taxes: [{ name: "HST", rate: 13 }] })).status, 200);
+  const p = await page(pro, { width: 390 });
+  await at(p, "/app#clients/Alderbrook");
+  await p.waitForSelector("#cl-rate");
+  await p.fill("#cl-rate", "175");
+  await p.getByRole("button", { name: "Save" }).click();
+  await p.waitForSelector("#cl-form .status:text('Saved.')");
+  assert.equal((await api("GET", "/v1/clients/Alderbrook")).body.rate, 175);
+  assert.deepEqual((await api("GET", "/v1/clients/Alderbrook")).body.taxes, [{ name: "HST/GST", rate: 0, number: "123" }]);
+  await at(p, "/app#settings/business");
+  await p.fill("#s-name", "Primeau Consulting");
+  await p.locator("[data-view=settings] form:has(#s-name)").getByRole("button", { name: "Save" }).click();
+  await p.waitForFunction(() => [...document.querySelectorAll("[data-view=settings] .status")].some((s) => s.textContent === "Saved."));
+  const s = (await api("GET", "/v1/settings")).body;
+  assert.equal(s.name, "Primeau Consulting");
+  assert.deepEqual(s.taxes, [{ name: "HST", rate: 13 }]);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+  assert.equal((await api("PUT", "/v1/clients/Alderbrook", { rate: 100, taxes: null })).status, 200);
+});
