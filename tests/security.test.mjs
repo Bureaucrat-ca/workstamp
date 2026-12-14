@@ -53,3 +53,16 @@ describe("H2: date ranges are bounded", () => {
     assert.equal((await call("POST", "/v1/documents", { client: "A", from: "2020-01-01", to: "2026-12-31", preview: "files" }, s)).status, 400);
   });
 });
+
+describe("L4: malformed input is the caller's error", () => {
+  test("a malformed % escape in a /v1 path, a RangeError and bad JSON answer 400, not 500", async () => {
+    const { call, session, h } = make();
+    const s = await session("a@example.com");
+    assert.equal((await call("GET", "/v1/clients/%E0%A4%A", null, s)).status, 400);
+    assert.equal((await call("GET", "/v1/entries/%ZZ", null, s)).status, 404);
+    const bad = await respond(h, { method: "POST", url: "/api/login", headers: {}, rawBody: "{not json", ip: "1" }, "x");
+    assert.equal(bad.status, 400);
+    const ranged = await respond(async () => { new Array(-1); }, { method: "GET", url: "/api/x", headers: {}, rawBody: "", ip: "1" }, "x");
+    assert.equal(ranged.status, 400);
+  });
+});

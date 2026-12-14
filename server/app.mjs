@@ -69,6 +69,9 @@ const KEEP_AFTER_PLAN = 90 * DAY; // the privacy page: Professional's documents,
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
+// What a request's own bytes can cause (malformed JSON or % escapes, a date or number out of
+// range, nesting too deep) is the caller's mistake: 400, not 500.
+const statusOf = (e) => (e instanceof HttpError ? e.status : e instanceof SyntaxError || e instanceof URIError || e instanceof RangeError ? 400 : 500);
 const bad = (m) => new HttpError(400, m);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
@@ -359,9 +362,9 @@ export function api(deps) {
         return onBook(email, method, path, query, body);
       });
     } catch (e) {
-      if (!(e instanceof HttpError)) console.error(e);
-      const status = e instanceof HttpError ? e.status : 500;
-      return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e.message }), { status, headers: { "Content-Type": "application/json" } });
+      const status = statusOf(e);
+      if (status === 500) console.error(e);
+      return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid." }), { status, headers: { "Content-Type": "application/json" } });
     }
   }
 
@@ -440,8 +443,8 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
     const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
-    const status = e instanceof HttpError ? e.status : e instanceof SyntaxError ? 400 : 500;
+    const status = statusOf(e);
     if (status === 500) console.error(e);
-    return { status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e.message }) };
+    return { status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid." }) };
   }
 }
