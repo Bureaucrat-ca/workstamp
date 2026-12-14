@@ -2,12 +2,13 @@
 //   Professional: #overview, #overview/analytics[/earnings|time|clients] (also the old #numbers),
 //     #work, #work/assign (at the sessions to assign), #entry/<key>, #documents, #make, #clients,
 //     #clients/<name>, #clients/<name>/rate (at the rate),
-//     #settings/<business|account|connections|data|preferences>.
+//     #settings/<business|account|connections|data|preferences> (#settings alone: the index of
+//     them on a phone, Business on a desktop).
 //   Free: #home and #settings/<account|connections|data>; the workspace's routes lead home.
 // It works over the API (lib/api.mjs) with the plan token got at sign-in (/v1, Professional) or
 // the site session (/api, and /v1 for free accounts). Signed out, it sends you to /account, which
 // brings you back to the same route. The old /account page's controls live in #settings.
-import { $, el, me, api, call, local, session, loadClients, icon, initials, signInAgain } from "/ws/core.js";
+import { $, el, me, api, call, local, session, loadClients, icon, initials, signInAgain, mayLeave } from "/ws/core.js";
 import * as overview from "/ws/overview.js";
 import * as analysis from "/ws/analysis.js";
 import * as work from "/ws/work.js";
@@ -21,7 +22,7 @@ const SETTINGS = ["business", "account", "connections", "data", "preferences"];
 const PRO_SETTINGS = new Set(["business"]);
 const NAV = { analytics: "overview", entry: "work", make: "documents", client: "clients" };
 const TITLE = { home: "Home", overview: "Overview", analytics: "Analytics", work: "Work log", entry: "Work log", documents: "Documents", make: "Create documents", clients: "Clients", client: "Clients", settings: "Settings" };
-const SET_TITLE = { business: "Business", account: "Account & plan", connections: "Connections", data: "Data & privacy", preferences: "Preferences" };
+const SET_TITLE = { index: "Settings", business: "Business", account: "Account & plan", connections: "Connections", data: "Data & privacy", preferences: "Preferences" };
 const SHOW = { home: home.show, overview: overview.show, analytics: analysis.show, work: work.show, entry: work.showEntry, documents: docs.showHistory, make: docs.showMake, clients: clientsView.showList, client: clientsView.showClient, settings: settings.show };
 
 // "#clients/Alderbrook%20Market/rate" -> { name: "client", arg: "Alderbrook Market", at: "rate" }
@@ -37,7 +38,8 @@ const VIEWS = ["earnings", "time", "clients"];
 
 // Which screen a route shows, for this account (an entitlement guard: free accounts get home
 // and the account's settings, never the Professional workspace).
-export function resolve(hash, pro) {
+// narrow: a phone's or tablet's layout, where #settings alone is the index of its sections.
+export function resolve(hash, pro, narrow = false) {
   let { name, arg, at } = parse(hash);
   if (name === "numbers" || (name === "overview" && /^analytics(\/|$)/.test(arg || ""))) { name = "analytics"; arg = arg?.split("/")[1]; arg = VIEWS.includes(arg) ? arg : "earnings"; }
   if (name === "") name = pro ? "overview" : "home";
@@ -45,7 +47,8 @@ export function resolve(hash, pro) {
   if (!SHOW[name]) name = pro ? "overview" : "home";
   if (!pro && PRO_ONLY.has(name)) name = "home";
   if (name === "settings") {
-    if (!SETTINGS.includes(arg)) arg = pro ? "business" : "account";
+    if (!arg && narrow) arg = "index";
+    else if (!SETTINGS.includes(arg)) arg = pro ? "business" : "account";
     if (!pro && PRO_SETTINGS.has(arg)) arg = "account";
   }
   return { name, arg, at };
@@ -53,12 +56,14 @@ export function resolve(hash, pro) {
 
 let shown = null;
 function route() {
-  const { name, arg, at } = resolve(location.hash, me.pro);
+  // Changes not saved on the screen being left: asked first; staying puts the address back.
+  if (shown !== null && shown !== location.hash && !mayLeave()) return history.replaceState(null, "", shown || location.pathname + location.search);
+  const { name, arg, at } = resolve(location.hash, me.pro, matchMedia("(max-width:860px)").matches);
   // The address says where you are: a workspace route on a free account is home, and Settings
   // names its section.
   if (name === "home" && location.hash && location.hash !== "#home") history.replaceState(null, "", "#home");
   else if (name === "analytics" && location.hash !== `#overview/analytics/${arg}` && !(arg === "earnings" && location.hash === "#overview/analytics")) history.replaceState(null, "", arg === "earnings" ? "#overview/analytics" : `#overview/analytics/${arg}`);
-  else if (name === "settings" && location.hash !== `#settings/${arg}`) history.replaceState(null, "", `#settings/${arg}`);
+  else if (name === "settings" && arg !== "index" && location.hash !== `#settings/${arg}`) history.replaceState(null, "", `#settings/${arg}`);
   for (const v of document.querySelectorAll("[data-view]")) v.hidden = v.dataset.view !== name;
   const nav = NAV[name] || name;
   for (const a of document.querySelectorAll("[data-route]")) a.dataset.route === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -76,7 +81,8 @@ function identity() {
   const name = me.name || me.email;
   for (const e of document.querySelectorAll("[data-name]")) e.textContent = name;
   for (const e of document.querySelectorAll("[data-email]")) e.textContent = me.email;
-  for (const e of document.querySelectorAll("[data-plan-name]")) e.textContent = me.pro ? "Professional" : "Free account";
+  // The plan's name for Professional; nothing for an account without one (no "Free" label).
+  for (const e of document.querySelectorAll("[data-plan-name]")) { e.textContent = me.pro ? "Professional" : ""; e.hidden = !me.pro; }
   for (const e of document.querySelectorAll("[data-initials]")) e.textContent = initials(me.name || me.email);
 }
 

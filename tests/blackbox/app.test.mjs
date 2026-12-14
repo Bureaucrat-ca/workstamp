@@ -264,9 +264,20 @@ test("analytics, from the Overview: Earnings, Time and Clients over one date ran
   await p.click("[data-nview=earnings]");
   await shown("earnings");
   assert.equal(await p.inputValue("#n-client"), "Alderbrook");
+  // Date presets, shared by the three views: the last twelve months first; one sets both dates.
+  assert.deepEqual(await p.$$eval("#n-preset option", (os) => os.map((o) => o.textContent)), ["This month", "Last month", "Last 3 months", "This year", "Last 12 months", "Custom"]);
+  assert.equal(await p.inputValue("#n-preset"), "12m");
+  await p.selectOption("#n-preset", "month");
+  const month = await p.evaluate(() => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return [`${d.getFullYear()}-${p(d.getMonth() + 1)}-01`, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())}`]; });
+  assert.deepEqual([await p.inputValue("#n-from"), await p.inputValue("#n-to")], month);
+  await shown("earnings");
+  await p.click("[data-nview=time]");
+  await shown("time");
+  assert.deepEqual([await p.inputValue("#n-preset"), await p.inputValue("#n-client")], ["month", "Alderbrook"], "kept between the views");
   await p.fill("#n-from", "2020-01-01");
   await p.locator("#n-from").dispatchEvent("change");
   await p.waitForSelector("#n-err:has-text('400')");
+  assert.equal(await p.inputValue("#n-preset"), "custom", "dates of your own: Custom");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "fits 390 px");
   await p.click(".back a");
   await p.waitForFunction(() => location.hash === "#overview" && !document.querySelector("[data-view=overview]").hidden);

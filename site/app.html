@@ -31,6 +31,14 @@ button.chip{min-height:0;border:0;cursor:pointer;text-decoration:underline;text-
 a.chip{text-decoration:underline;text-underline-offset:2px}
 #w-rows tr.hl td,#d-rows tr.hl td{background:var(--warn-bg)}
 @media (max-width:860px){#w-rows tr{padding:9px 14px;gap:2px 10px}#w-rows .desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#w-rows td.c-work small{display:inline;margin-right:8px}#w-rows .tags{display:inline-flex;margin:0;vertical-align:middle}#w-rows .tags .badge{font-size:12px;padding:1px 7px;min-height:24px;line-height:22px}#w-rows td.c-rec,#w-rows td.c-src{font-size:12px}#w-rows td.c-rec.same{display:none}#w-rows td.c-act{order:-1;margin-left:0}#w-rows .view{min-height:30px;padding:3px 12px}}
+#d-rows td.c-sent small{display:block;margin-top:3px;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+#w-rows tr.go,#c-rows tr.go{cursor:pointer}
+#c-rows tr.go:hover td{background:var(--soft)}
+#w-rows tr.go:hover td{background:var(--soft)}
+#w-rows td.c-day{display:none}
+@media (min-width:641px){#w-rows td,#w-ask-rows td{padding-top:9px;padding-bottom:9px}#w-rows td.c-work small{display:inline;margin-right:8px}#w-rows .tags{display:inline-flex;margin:0;vertical-align:middle}}
+/* Phones (cards from 640 px, site.css): grouped by day, the day and its billed hours over its first card */
+@media (max-width:640px){#w-rows td.c-date{display:none}#w-rows td.c-work{order:-2;flex:1 1 10em;min-width:0}#w-rows td.c-day{display:block;flex:1 1 100%;order:-3;margin:-9px -14px 4px;padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-weight:650;font-size:13.5px;font-variant-numeric:tabular-nums}#w-rows tr.go:hover td{background:none}#w-rows tr.go:hover td.c-day{background:var(--soft)}}
 .notime{margin:-8px 0 0;font-size:14px}
 .notime:has(button[hidden]){display:none}
 @media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}
@@ -45,6 +53,10 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 /* Make */
 .make{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
 .make .box+.box{margin-top:16px}
+.make-side{position:sticky;top:16px}
+.make-go{margin-top:16px}
+.make-go .status,.make-go .err{margin:10px 0 0}
+.make-go .status:empty,.make-go .err:empty{display:none}
 #m-rows td:first-child{width:1%}
 #m-rows input{vertical-align:middle}
 .make .filters>div{max-width:none}
@@ -102,6 +114,10 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .hero-amt .big.zero{color:var(--h-muted)}
 .hero-amt .code{font-size:15px;font-weight:650;color:var(--h-muted)}
 .hero-note{font-size:14px;color:var(--h-muted);margin:0}
+.hero-sub{margin:6px 0 0;font-size:15px;color:var(--h-muted)}
+.hero .totals{display:flex;flex-wrap:wrap;gap:10px 28px;margin:10px 0 0}
+.hero .totals>div{display:grid;gap:2px}
+.hero .totals dd{font-size:clamp(18px,9cqi,24px);font-weight:700}
 .breakdown{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
 .breakdown>div{display:flex;gap:6px;align-items:baseline}
 .breakdown dt{font-size:13.5px;color:var(--h-muted)}
@@ -118,7 +134,12 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .rb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px;border-top:1px solid var(--line)}
 .rb-who{flex:1 1 14em;min-width:0}
 .rb-num{flex:0 1 auto;margin-left:auto}
-.rbs>li:first-child{border-top:0}
+.rbs>li:first-child,.rbs>li:first-child>.rb{border-top:0}
+/* A row that is one link (invoiced): the whole row reviews the work */
+a.rb-link{color:var(--ink);text-decoration:none;min-height:44px}
+a.rb-link:hover{background:var(--soft)}
+a.rb-link .rb-num{margin-left:auto}
+.i.chev{width:18px;height:18px;flex:none;color:var(--muted)}
 .rb-who b{display:block;font-weight:650;overflow-wrap:anywhere}
 .rb-who small,.rb-num small{display:block;color:var(--muted);font-size:13px}
 .rb-who small+small{margin-top:1px}
@@ -129,12 +150,14 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .rb-empty{padding:16px 20px}
 #o-idle{margin:10px 0 0}
 .docrows{list-style:none;margin:0;padding:0}
-.docrows li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:12px 20px;border-top:1px solid var(--line)}
+.docrows li{border-top:1px solid var(--line)}
 .docrows li:first-child{border-top:0}
-.docrows li>div:first-child{min-width:0;flex:1 1 14em}
+.docrows li>a,.docrows li.none{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;min-height:44px;padding:12px 20px;color:var(--ink);text-decoration:none}
+.docrows li>a:hover{background:var(--soft)}
+.docrows li>a>div:first-child{min-width:0;flex:1 1 12em}
 .docrows b{display:block;font-weight:600;font-size:14px;overflow-wrap:anywhere}
-.docrows small{display:block;color:var(--muted);font-size:13px}
-.doc-end{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+.docrows small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.doc-end{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0;justify-content:flex-end;font-size:14px}
 .golink{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:14px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);text-decoration:none}
 .golink:hover{border-color:var(--green)}
 .golink b{display:block;color:var(--green)}
@@ -143,7 +166,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .back{margin:0 0 4px!important;font-size:14px}
 .back a::before{content:"← "}
 @media (max-width:1060px){.rb-acts{flex:1 1 100%;justify-content:flex-start}}
-@media (max-width:860px){.seg button{min-height:44px}}
+@media (max-width:860px){.seg button{min-height:44px}.shead a.arrow{min-height:44px;display:inline-flex;align-items:center}}
 @media (max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.hero-hours{padding-top:4px}}
 @media (max-width:640px){
   .phead .seg{flex:1 1 100%}.seg button{flex:1 1 0}
@@ -153,7 +176,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
   .rb-who{flex-basis:10em}.rb-acts{flex-basis:100%}
   #n-clients td.c-who{flex:1 1 10em;min-width:0}
   .rb-acts .btn{flex:1 1 auto}
-  .docrows li{padding:12px 16px}
+  .docrows li>a,.docrows li.none{padding:12px 16px}
   .golink{padding:12px 16px}
 }
 
@@ -208,6 +231,20 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .chart .name{font-size:13px;fill:var(--ink)}
 @media (forced-colors:active){.chart .bar{fill:CanvasText}.chart .bar2{fill:GrayText}.legend .key{forced-color-adjust:none;background:CanvasText}.legend .key.bar2{background:GrayText}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* Settings: on a phone, #settings alone is the index of the sections; a section stands alone,
+   with the way back to the index over it */
+#set-back-p{display:none}
+@media (max-width:860px){
+  [data-view=settings]:not([data-at=index]) .setnav{display:none}
+  [data-view=settings]:not([data-at=index]) #set-back-p{display:block}
+  [data-view=settings]:not([data-at=index]) h1{display:none}
+  [data-view=settings]:not([data-at=index]) .setpanel>h2{font-size:26px}
+  #set-back{display:inline-flex;align-items:center;min-height:44px}
+  [data-view=settings][data-at=index] .setnav{display:block;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
+  [data-view=settings][data-at=index] .setnav a{display:flex;justify-content:space-between;min-height:56px;padding:12px 18px;border-radius:0;border-top:1px solid var(--line);color:var(--ink);font-weight:600}
+  [data-view=settings][data-at=index] .setnav a:first-child,[data-view=settings][data-at=index] .setnav a[hidden]+a:not([hidden]){border-top:0}
+  [data-view=settings][data-at=index] .setnav a::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg);flex:none}
+}
 /* Account */
 #key-made{display:grid;gap:8px}
 #key-made .cmd{margin:0;background:var(--warn-bg)}
@@ -219,7 +256,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 #del-form{display:grid;gap:4px;max-width:440px;margin:12px 0 0}
 #del-form p{margin:0 0 8px}
 #del-form button{justify-self:start;margin-top:10px}
-@media (max-width:1060px){.make{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1060px){.make{grid-template-columns:minmax(0,1fr)}.make-side{position:static}.make-go #m-go{flex:1 1 auto}}
 @media (max-width:640px){
   .facts{grid-template-columns:minmax(0,1fr);gap:0}
   .facts dd{margin-bottom:6px}
@@ -314,10 +351,11 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
         <div class="hero-main">
           <h2 class="label" id="o-unbilled-h">Unbilled · before taxes</h2>
           <div id="o-amounts" class="hero-amounts"></div>
+          <p class="hero-sub num" id="o-unbilled-hours"></p>
         </div>
         <div class="hero-hours">
-          <h2 class="label" id="o-hours-h">Billable hours</h2>
-          <p class="hero-amt"><span class="big num" id="o-billable"></span></p>
+          <h2 class="label" id="o-hours-h">This cycle</h2>
+          <dl class="breakdown totals" id="o-totals"></dl>
         </div>
         <div class="hero-foot">
           <dl class="breakdown" id="o-facts"></dl>
@@ -336,7 +374,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
       </section>
       <div class="ov-pair">
         <section aria-labelledby="o-act-h" id="o-activity">
-          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2></div>
+          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2><a href="#overview/analytics" class="small arrow" id="o-analytics">Analytics</a></div>
           <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
         </section>
         <section aria-labelledby="o-docs-h">
@@ -344,7 +382,6 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
           <div class="box"><ul class="docrows" id="o-docs"></ul></div>
         </section>
       </div>
-      <a class="golink" href="#overview/analytics"><span><b>Analytics</b><small>Earnings, time and clients</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
     </div>
   </div>
 </section>
@@ -359,6 +396,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
   </nav>
   <section id="analysis" aria-label="Analytics" aria-busy="false">
     <form class="filters" id="n-filter">
+      <div><label for="n-preset">Dates</label><select id="n-preset"><option value="month">This month</option><option value="last">Last month</option><option value="3m">Last 3 months</option><option value="year">This year</option><option value="12m" selected>Last 12 months</option><option value="custom">Custom</option></select></div>
       <div><label for="n-from">From</label><input type="date" id="n-from" required></div>
       <div><label for="n-to">To</label><input type="date" id="n-to" required></div>
       <div><label for="n-client">Client</label><select id="n-client" data-clients="any"></select></div>
@@ -432,7 +470,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 
 <!-- Documents: what was made -->
 <section data-view="documents" hidden>
-  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only.</p></div><a class="btn btn-primary" href="#make">Create documents</a></div>
+  <div class="phead"><div><h1>Documents</h1><p>Emailed to you only.</p></div><div class="acts"><a class="btn" href="/verify" data-icon="verify">Verify</a><a class="btn btn-primary" href="#make">Create documents</a></div></div>
   <form class="filters" id="d-filter">
     <div><label for="d-client">Client</label><select id="d-client" data-clients="any"></select></div>
     <div><label for="d-sent">Email</label><select id="d-sent"><option value="">All</option><option value="sent">Emailed</option><option value="scheduled">Scheduled</option><option value="none">Not emailed</option></select></div>
@@ -471,21 +509,22 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
             <label><input type="checkbox" name="doc" value="invoice" checked> Invoice</label>
           </div>
         </div>
-        <div class="sec">
-          <div class="acts"><button class="btn-primary" id="m-go">Make</button><span id="m-send" hidden></span></div>
-          <p class="status" id="m-status" role="status" style="margin:10px 0 0"></p>
-          <p class="err" id="m-err" role="alert" style="margin:10px 0 0"></p>
-        </div>
       </form>
     </div>
-    <div>
-      <div class="shead"><h2>Preview</h2></div>
+    <!-- 3. The preview, then Make under it: on phones the steps read in order -->
+    <div class="make-side">
+      <div class="shead"><h2>3. Preview</h2></div>
       <div class="paper" id="m-paper">
         <div class="top"><h3>Invoice</h3><span>PREVIEW</span></div>
         <p id="m-who" style="margin:0 0 10px"></p>
         <table class="lines"><thead><tr><th>Work</th><th>Hours</th></tr></thead><tbody id="m-lines"></tbody></table>
         <table><tbody id="m-totals"></tbody></table>
         <div class="total" id="m-total" hidden></div>
+      </div>
+      <div class="make-go">
+        <div class="acts"><button class="btn-primary" id="m-go" form="m-make">Make</button><span id="m-send" hidden></span></div>
+        <p class="status" id="m-status" role="status"></p>
+        <p class="err" id="m-err" role="alert"></p>
       </div>
     </div>
   </div>
@@ -512,7 +551,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 
 <!-- Settings -->
 <section data-view="settings" hidden>
-  <div class="phead"><div><h1>Settings</h1></div></div>
+  <div class="phead"><div><p class="back" id="set-back-p"><a href="#settings" id="set-back">Settings</a></p><h1>Settings</h1></div></div>
   <p class="err" id="err" role="alert"></p>
   <div class="setlayout">
     <nav class="setnav" aria-label="Settings">

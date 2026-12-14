@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time } from "/ws/core.js";
+import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time, watch, saved as kept } from "/ws/core.js";
 import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
@@ -50,7 +50,11 @@ export async function loadWork() {
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
     $("w-ask-rows").replaceChildren(...[...bySession.values()].map(askRow));
     $("w-ask").hidden = !bySession.size;
-    $("w-rows").replaceChildren(...rest.map(workRow));
+    // Grouped by day: the first row of a day carries the day and its billed hours (shown on
+    // phones, where the rows are cards; a desktop's table has the date in its own column).
+    const dayTotal = new Map();
+    for (const e of rest) dayTotal.set(e.date, (dayTotal.get(e.date) || 0) + (e.billable ? e.hours : 0));
+    $("w-rows").replaceChildren(...rest.map((e, i) => workRow(e, i === 0 || rest[i - 1].date !== e.date ? dayTotal.get(e.date) : null)));
     $("w-list").hidden = !rest.length;
     $("w-notime").hidden = !none.length;
     $("w-notime").textContent = `${showNoTime ? "Hide" : "Show"} ${number(none.length)} with no time`;
@@ -160,11 +164,13 @@ const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href:
 // Recorded is the usual case: no word.
 const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : null);
 
-function workRow(e) {
+// dayHours: the day's billed hours on its first row, else null.
+function workRow(e, dayHours) {
   const client = e.client === false ? "Not client work" : e.client;
   const edit = el("a", { className: "btn btn-sm view", href: `#entry/${enc(e.key)}`, textContent: "View" });
   edit.setAttribute("aria-label", `View ${e.date}: ${e.description || "work"}`);
-  return el("tr", { dataset: { key: e.key } },
+  const tr = el("tr", { dataset: { key: e.key }, className: e.invoice ? "" : "go" },
+    dayHours == null ? null : el("td", { className: "c-day", textContent: `${day(e.date)} · ${hrs(dayHours)}` }),
     el("td", { className: "nw c-first c-date", textContent: day(e.date), title: e.date }),
     el("td", { className: "c-work c-wide" }, el("b", { className: "desc", textContent: e.description || "(no description)" }), el("small", { textContent: client }),
       el("div", { className: "tags" },
@@ -175,6 +181,9 @@ function workRow(e) {
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
     el("td", { className: "c-src" }, source(e) ? el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) }) : null),
     el("td", { className: "c-act c-push" }, e.invoice ? null : edit));
+  // The whole row opens the entry (View stays, for the keyboard); invoiced work is locked.
+  if (!e.invoice) tr.addEventListener("click", (ev) => { if (!ev.target.closest("a, button, select, input") && !getSelection()?.toString()) location.hash = edit.getAttribute("href"); });
+  return tr;
 }
 
 // --- Add work by hand ----------------------------------------------------------------------------
@@ -232,7 +241,7 @@ export async function showEntry(key) {
 // Back to what was recorded: saved now, like the old inline ↺.
 for (const [field, reset] of [["hours", "e-hours-reset"], ["description", "e-desc-reset"]]) $(reset).addEventListener("click", async () => {
   const x = await patch(current, { [field]: null }, $("e-err"));
-  if (x) { Object.assign(current, x); entries.set(current.key, current); showEntry(current.key); }
+  if (x) { Object.assign(current, x); entries.set(current.key, current); kept($("e-form")); showEntry(current.key); }
 });
 
 $("e-form").addEventListener("submit", async (ev) => {
@@ -244,13 +253,16 @@ $("e-form").addEventListener("submit", async (ev) => {
   if ($("e-billable").checked !== !!e.billable) body.billable = $("e-billable").checked;
   if (pickedClient !== undefined && pickedClient !== e.client) body.client = pickedClient;
   if (Object.keys(body).length && !(await patch(e, body, $("e-err")))) return;
+  kept($("e-form"));
   entries.delete(e.key);
   location.hash = "#work";
 });
 
+// Edited and not saved: leaving asks first (site/ws/core.js).
+watch($("e-form"));
 $("e-delete").addEventListener("click", async () => {
   if (!confirm(`Delete this work added by hand (${current.date})?`)) return;
-  try { await call("DELETE", `/v1/entries/${enc(current.key)}`); entries.delete(current.key); location.hash = "#work"; } catch (x) { showErr($("e-err"), x); }
+  try { await call("DELETE", `/v1/entries/${enc(current.key)}`); kept($("e-form")); entries.delete(current.key); location.hash = "#work"; } catch (x) { showErr($("e-err"), x); }
 });
 $("e-chat").addEventListener("click", async () => {
   try { if (await deleteChat(call, chatOf.get(current.session))) { chatOf.delete(current.session); $("e-chat").hidden = true; } } catch (x) { showErr($("e-err"), x); }

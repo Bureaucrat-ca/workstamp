@@ -119,7 +119,7 @@ const layoutProblems = (p) => p.evaluate(() => {
   }
   // Primary actions: 44 px to touch.
   // Primary actions on a touch screen (the phone and tablet layout): 44 px.
-  if (W <= 860) for (const e of view.querySelectorAll(".btn, button, .golink")) if (shown(e) && !e.closest("details") && e.getBoundingClientRect().height < 43.5) out.push(`too small to touch: ${name(e)}`);
+  if (W <= 860) for (const e of view.querySelectorAll(".btn, button, .golink, .rb-link, .docrows a, .shead a")) if (shown(e) && !e.closest("details") && e.getBoundingClientRect().height < 43.5) out.push(`too small to touch: ${name(e)}`);
   return out;
 });
 
@@ -178,26 +178,37 @@ for (const name of fits) test(`${name} (${STATES[name]}): the Overview and Analy
 });
 
 if (part === "rest-a") {
-test("the Overview answers in order: the summary, what to do, ready to bill, invoiced, activity and documents, analytics", T, async () => {
+test("the Overview answers in order: the summary, what to do, ready to bill, invoiced, activity and documents", T, async () => {
   const p = await signedIn("multi-client");
   await ready(p, "overview");
   const order = await p.$$eval("#o-body > *", (es) => es.map((e) => e.id || e.getAttribute("aria-labelledby") || e.className));
-  assert.deepEqual(order, ["o-unbilled-h", "o-todo", "o-ready-h", "o-invoiced", "ov-pair", "golink"]);
-  // Earnings and billable hours lead: larger than anything else; recorded and by hand under them.
+  assert.deepEqual(order, ["o-unbilled-h", "o-todo", "o-ready-h", "o-invoiced", "ov-pair"]);
+  // Unbilled leads, the largest thing on the page, with its own hours under it; the cycle's
+  // totals (billable hours, invoiced per currency) apart from it; recorded and by hand under them.
   const big = await p.$$eval("#o-body .big", (es) => es.map((e) => parseFloat(getComputedStyle(e).fontSize)));
   const rest = await p.$$eval("#o-body h2, #o-body dd, #o-body .rb-num b", (es) => Math.max(...es.map((e) => parseFloat(getComputedStyle(e).fontSize))));
-  assert.equal(big.length, 2);
-  assert.ok(Math.min(...big) > rest * 1.5, "unbilled and billable hours are the largest things on the page");
-  assert.equal(await p.textContent("#o-hours-h + .hero-amt"), "6.75 h");
+  assert.equal(big.length, 1);
+  assert.ok(big[0] > rest * 1.5, "unbilled is the largest thing on the page");
+  assert.equal(await p.textContent("#o-unbilled-hours"), "5.50 h unbilled");
+  const cycle = await p.$$eval("#o-totals > div", (ds) => ds.map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent]));
+  assert.deepEqual(cycle, [["Billable", "6.75 h"], ["Invoiced", "$137.50 CAD"]]);
+  assert.equal(await p.textContent("#o-billable"), "6.75 h");
   assert.deepEqual(await p.$$eval("#o-facts dt", (ds) => ds.map((d) => d.textContent)), ["Recorded", "Added by hand", "Today"]);
-  const hero = await p.textContent(".hero");
-  assert.doesNotMatch(hero, /CAD.*CAD/s, "the currency once");
+  assert.doesNotMatch(await p.textContent(".hero-main"), /CAD.*CAD/s, "the currency once");
+  // Analytics from the activity chart's heading; recent documents open the document.
+  assert.equal(await p.getAttribute("#o-analytics", "href"), "#overview/analytics");
+  const doc = p.locator("#o-docs li a").first();
+  assert.match(await doc.textContent(), /Invoice 2026-0001[\s\S]*Fernhill Dental[\s\S]*\$137\.50 CAD/);
+  await doc.click();
+  await p.waitForFunction(() => location.hash.startsWith("#documents/") && document.querySelector("#d-rows tr.hl"));
+  await go(p, "overview");
   // Ready to bill apart from invoiced.
   assert.deepEqual(await p.$$eval("#ready > li .rb-who b", (bs) => bs.map((b) => b.textContent)), ["Alderbrook Market", "Cedar Bookkeeping"]);
   assert.deepEqual(await p.$$eval("#invoiced > li .rb-who b", (bs) => bs.map((b) => b.textContent)), ["Fernhill Dental"]);
   const fern = p.locator("#invoiced li", { hasText: "Fernhill Dental" });
   assert.match(await fern.textContent(), /\$137\.50 CAD/);
   assert.equal(await fern.getByRole("link", { name: /Create/ }).count(), 0, "nothing more to create");
+  assert.equal(await fern.getByRole("link", { name: "Review Fernhill Dental's work" }).count(), 1, "the whole row reviews the work");
   assert.match(await p.textContent("#o-idle"), /Northwind Studio/, "clients with no work, in one line");
   // No rate: hours, never a made-up amount; Create documents, not an invoice; Set rate goes to the rate.
   const cedar = p.locator("#ready li", { hasText: "Cedar Bookkeeping" });

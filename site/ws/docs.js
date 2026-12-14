@@ -25,8 +25,9 @@ export async function showHistory(at) {
     el("td", { className: "nw", textContent: d.number || "—", dataset: { label: "Invoice" } }),
     el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
     el("td", { className: "nw", textContent: day(d.made), title: d.made.slice(0, 10), dataset: { label: "Made" } }),
-    el("td", {}, d.sent ? el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }) : el("span", { className: "badge", textContent: "Not emailed" })),
-    el("td", { className: "c-act c-push" }, resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e))))));
+    // Who it went to and when; Resend only once it was emailed.
+    el("td", { className: "c-sent" }, d.sent ? [el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }), el("small", { textContent: `Emailed to ${d.sent.to}` })] : el("span", { className: "badge", textContent: "Not emailed" })),
+    el("td", { className: "c-act c-push" }, d.sent ? resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e)) : null))));
   $("d-rows").closest(".box").hidden = !list.length;
   $("d-none").hidden = list.length > 0;
   $("d-rows").querySelector("tr.hl")?.scrollIntoView({ block: "center" });

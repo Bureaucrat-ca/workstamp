@@ -64,6 +64,9 @@ test("a free account is kept out of the workspace, not out of its settings, and 
   assert.equal((await at(p, "/app#settings/business")).hash, "#settings/account", "business is Professional's");
   assert.equal(await p.isVisible("[data-set=business]"), false);
   assert.equal(await p.isVisible("#buy [data-plan=pro]"), true, "Professional is offered");
+  await at(p, "/app#settings/account");
+  await p.waitForSelector("#plan-title:not(:empty)");
+  assert.doesNotMatch(await p.evaluate(() => document.querySelector("#shell").innerText), /\bfree\b/i, "no Free label");
   assert.equal(await p.isVisible("#manage"), false);
   assert.equal(await p.locator(".side a[data-route=work]").isVisible(), false);
   assert.deepEqual(p.errors, []);
@@ -138,6 +141,66 @@ test("work: Edit opens the entry; billed hours and description change and stay; 
   await p.waitForFunction(() => document.querySelector("#e-hours").value === "0.75");
   assert.equal(await p.getByRole("button", { name: "Delete", exact: true }).isVisible(), false, "recorded work can't be deleted");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("settings on a phone: one index of the sections, each a step from it and back", async () => {
+  for (const [u, sections] of [[pro, ["Business", "Account & plan", "Connections", "Data & privacy", "Preferences"]], [free, ["Account & plan", "Connections", "Data & privacy", "Preferences"]]]) {
+    const p = await page(u, { width: 390 });
+    const w = await at(p, "/app#settings");
+    assert.deepEqual([w.view, w.hash], ["settings", "#settings"], "the index, on a phone");
+    assert.deepEqual(await p.$$eval(".setnav a", (as) => as.filter((a) => a.getBoundingClientRect().height).map((a) => a.textContent)), sections);
+    assert.equal(await p.locator("[data-set-panel]:visible").count(), 0);
+    for (const a of await p.$$(".setnav a:visible")) assert.ok((await a.boundingBox()).height >= 43.5);
+    await p.click(".setnav a[data-set=connections]");
+    await p.waitForFunction(() => location.hash === "#settings/connections" && !document.querySelector("[data-set-panel=connections]").hidden);
+    assert.equal(await p.isVisible(".setnav"), false, "a section alone");
+    await p.click("#set-back");
+    await p.waitForFunction(() => location.hash === "#settings" && document.querySelector(".setnav").getBoundingClientRect().height > 0);
+    assert.equal(await p.textContent("#crumb"), "Settings");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
+test("clients: a whole row opens the client; changes not saved are asked about before leaving", async () => {
+  const p = await page(pro, { width: 1280 });
+  await at(p, "/app#clients");
+  await p.locator("#c-rows tr", { hasText: "Alderbrook" }).locator("b").click();
+  await p.waitForFunction(() => location.hash === "#clients/Alderbrook" && document.querySelector("#cl-rate"));
+  await p.fill("#cl-rate", "125");
+  const asked = [];
+  p.once("dialog", (d) => { asked.push(d.message()); d.dismiss(); });
+  await p.click("[data-view=client] a.btn[href='#clients']");
+  await p.waitForFunction(() => location.hash === "#clients/Alderbrook");
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /without saving/);
+  assert.equal(await p.isVisible("[data-view=client]"), true);
+  assert.equal(await p.inputValue("#cl-rate"), "125", "the change is still there");
+  await p.getByRole("button", { name: "Save" }).click();
+  await p.waitForSelector("#cl-form .status:text('Saved.')");
+  await p.click("[data-view=client] a.btn[href='#clients']"); // saved: nothing to ask (a dialog would fail the test)
+  await p.waitForFunction(() => location.hash === "#clients" && !document.querySelector("[data-view=clients]").hidden);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("an entry: an edit not saved is asked about before leaving", async () => {
+  const p = await page(pro, { width: 390 });
+  await at(p, "/app#work");
+  await p.locator("#w-rows tr .desc").first().click();
+  await p.waitForFunction(() => location.hash.startsWith("#entry/") && !document.querySelector("[data-view=entry]").hidden);
+  const entry = await p.evaluate(() => location.hash);
+  await p.fill("#e-desc", "Half done");
+  const asked = [];
+  p.once("dialog", (d) => { asked.push(d.message()); d.dismiss(); });
+  await p.click(".tabbar a[data-route=overview]");
+  await p.waitForFunction((h) => location.hash === h, entry);
+  assert.equal(asked.length, 1);
+  assert.equal(await p.inputValue("#e-desc"), "Half done");
+  await p.click("#e-save");
+  await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

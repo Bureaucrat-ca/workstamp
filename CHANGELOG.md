@@ -21,6 +21,24 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- App, Overview: unbilled leads with its own hours; the cycle's billable hours and invoiced
+  amounts (per currency) sit apart; invoiced clients and recent documents are compact rows that
+  open the work or the document; Analytics is linked from the activity chart.
+- App, Work log: on phones the cards are grouped by day under the day's billed hours; the
+  desktop table is more compact; a whole row opens its entry (invoiced work stays locked).
+- App, Documents: each emailed document says who it went to; Resend shows only once a document
+  was emailed; Verify is beside Create documents.
+- App, Create documents: three steps (work, documents, preview) with Make under the preview, so
+  a phone reads them in order; on a desktop the preview stays in view beside the work.
+- App, Settings: on a phone, Settings opens on a list of its sections; each section has a way
+  back to it.
+- App, Clients and Business settings: leaving with changes not saved asks first; Save can't be
+  pressed twice while saving; a whole client row opens the client. An entry edited and not
+  saved asks the same.
+- App, Analytics: date presets (this month, last month, last 3 months, this year, last 12 months)
+  beside the dates, kept with the client filter across Earnings, Time and Clients.
+- App: no "Free account" label beside your name or on Account & plan; an account without a plan
+  shows just the offer.
 - Each computer keeps only its own clients' data: the clients of its own sessions, its answer
   to "Who is this computer's work for?" and its folders' rules. Other clients' names, settings,
   work added by hand, edits, choices, documents and figures stay on your account only, and a

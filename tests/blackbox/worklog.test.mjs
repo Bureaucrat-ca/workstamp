@@ -116,10 +116,62 @@ test("work log on a phone: compact cards, each opened with View", async () => {
     const invoiced = await r.getByRole("link", { name: /^Invoiced/ }).count();
     assert.equal(await r.getByRole("link", { name: /^View/ }).count(), invoiced ? 0 : 1);
     assert.equal(await r.getByRole("link", { name: /^Edit/ }).count(), 0);
-    const h = (await r.boundingBox()).height;
+    // Less the day's heading over the first card of each day.
+    const h = (await r.boundingBox()).height - await r.evaluate((tr) => tr.querySelector("td.c-day")?.getBoundingClientRect().height || 0);
     assert.ok(h <= 110, `row ${i} is ${h}px tall`); // 130 px with Edit on its own line
   }
   assert.doesNotMatch(await p.textContent("#w-rows"), /\bRecorded\b(?! ·)/, "Recorded as a source says nothing");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("work log: days with their totals on a phone, a compact table on a desktop, the whole row opens the entry", async () => {
+  const api = accountApi(server, u);
+  assert.equal((await api("POST", "/v1/entries", { client: "Fernhill", date: day(3), hours: 2, description: "Planning call" })).status, 200);
+  const p = await newPage({ width: 390 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#work");
+  await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 3);
+  await idle(p);
+  // One heading per day, newest first, with the day's billed hours; the rows don't repeat the date.
+  const days = await p.$$eval("#w-rows td.c-day", (ds) => ds.filter((d) => d.getBoundingClientRect().height > 0).map((d) => d.textContent));
+  assert.equal(days.length, 2, days.join(", "));
+  assert.match(days[0], /^\w{3} \d{1,2} · 2\.00 h$/);
+  const second = await p.$$eval("#w-rows tr", (trs) => trs.slice(1).reduce((a, tr) => a + parseFloat(tr.querySelector("td.c-billed").textContent), 0).toFixed(2));
+  assert.match(days[1], new RegExp(` · ${second.replace(".", "\\.")} h$`));
+  assert.equal(await p.locator("#w-rows td.c-date").first().isVisible(), false);
+  // The whole row opens the entry; invoiced work stays put.
+  await p.locator("#w-rows tr", { hasText: "Alderbrook" }).locator(".desc").click();
+  assert.equal(await p.evaluate(() => location.hash), "#work");
+  await p.locator("#w-rows tr", { hasText: "Planning call" }).locator(".desc").click();
+  await p.waitForFunction(() => location.hash.startsWith("#entry/") && !document.querySelector("[data-view=entry]").hidden);
+  assert.equal(await p.inputValue("#e-desc"), "Planning call");
+  // A desktop: no day headings, the date in its column, rows no taller than 64 px.
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.goto(server.url + "/app#work");
+  await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 3);
+  await idle(p);
+  assert.equal(await p.locator("#w-rows td.c-day:visible").count(), 0);
+  assert.equal(await p.locator("#w-rows td.c-date").first().isVisible(), true);
+  const tallest = await p.$$eval("#w-rows tr", (trs) => Math.max(...trs.filter((tr) => !tr.querySelector(".tags .badge")).map((tr) => tr.getBoundingClientRect().height)));
+  assert.ok(tallest <= 64, `rows are ${tallest}px tall`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("create documents: work, then which documents, then the preview, then Make, in that order on a phone", async () => {
+  const p = await newPage({ width: 390 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#make");
+  await p.selectOption("#m-client", "Fernhill");
+  await p.waitForSelector("#m-totals tr");
+  await idle(p);
+  const tops = await p.evaluate(() => ["#m-rows", "#m-make", "#m-paper", "#m-go"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  assert.deepEqual([...tops].sort((a, b) => a - b), tops, "in reading order");
+  assert.deepEqual(await p.$$eval("[data-view=make] h2", (hs) => hs.map((h) => h.textContent)), ["1. Work", "2. Documents", "3. Preview"]);
+  assert.ok((await p.locator("#m-go").boundingBox()).height >= 43.5);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
