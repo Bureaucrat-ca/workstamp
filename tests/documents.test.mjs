@@ -61,27 +61,99 @@ test("the invoice: who from and to, number, dates and terms, the service period,
   assert.match(preview, /PREVIEW/);
 });
 
-test("the timesheet: a header block, one styled row per entry, hours and money formats, a frozen header, and totals as formulas", () => {
+// The cells of a sheet by reference: { s: style id, t: type, v: cached value, f: formula }.
+const cellsOf = (sheet) => Object.fromEntries([...sheet.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>(.*?)<\/c>)/g)].map(([, ref, attrs, body = ""]) => [ref, {
+  s: /s="(\d+)"/.exec(attrs)?.[1], t: /t="(\w+)"/.exec(attrs)?.[1], f: /<f>(.*?)<\/f>/.exec(body)?.[1], v: /<v>(.*?)<\/v>/.exec(body)?.[1] ?? /<t[^>]*>(.*?)<\/t>/.exec(body)?.[1],
+}]));
+// A style's number format code and alignment, from styles.xml.
+const styleOf = (styles, id) => {
+  const xf = [...styles.split("<cellXfs")[1].matchAll(/<xf [^>]*?(?:\/>|>.*?<\/xf>)/g)][+id][0];
+  const fmt = /numFmtId="(\d+)"/.exec(xf)[1], fill = /fillId="(\d+)"/.exec(xf)[1];
+  const code = new RegExp(`<numFmt numFmtId="${fmt}" formatCode="([^"]*)"`).exec(styles)?.[1] ?? fmt;
+  const fills = [...styles.split("<fills")[1].split("</fills>")[0].matchAll(/<fill>.*?<\/fill>/g)].map((m) => /fgColor rgb="(\w+)"/.exec(m[0])?.[1] ?? null);
+  return { code: code.replaceAll("&quot;", '"'), wrap: /wrapText="1"/.test(xf), top: /vertical="top"/.test(xf), fill: fills[+fill] };
+};
+
+test("the timesheet: a branded header, one row per entry with real dates, times, hours and money, wrapped descriptions, stripes, and totals as formulas with their values", () => {
   const xlsx = make("timesheet").files[0][1];
   const sheet = unzipText(xlsx, "xl/worksheets/sheet1.xml"), styles = unzipText(xlsx, "xl/styles.xml");
-  assert.match(sheet, /<pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"\/>/, "rows above the first entry stay in view");
+  const cells = cellsOf(sheet), st = (ref) => styleOf(styles, cells[ref].s);
+  // The header: a green band with the title and who it's from, then client, period and currency.
+  assert.equal(cells.A1.v, "Timesheet");
+  assert.equal(st("A1").fill, "FF20583D", "the title on Workstub's green");
+  assert.equal(st("I1").fill, "FF20583D", "the band runs the width of the table");
+  assert.equal(cells.I1.v, "Lena Ortiz Consulting");
   assert.match(sheet, /Northwind/);
   assert.match(sheet, /Dec 1, 2026 to Dec 31, 2026/);
   for (const h of ["Date", "Start", "End", "Session", "Description", "Recorded h", "Billable h", "Rate", "Amount"]) assert.match(sheet, new RegExp(`<t xml:space="preserve">${h}</t>`), h);
-  assert.match(styles, /<fgColor rgb="FF20583D"\/>/, "the header row in Workstub's green");
-  assert.match(styles, /formatCode="0\.00"/);
-  assert.match(styles, /formatCode="#,##0\.00"/);
-  assert.match(styles, /formatCode="yyyy-mm-dd"/);
-  assert.match(styles, /formatCode="hh:mm"/);
+  assert.equal(st("A6").fill, "FF20583D", "the header row in Workstub's green");
+  // Dates are dates (no time of day), times are times, hours 0.00, money with its currency.
+  assert.equal(cells.A7.v, "46364", "a real date (Dec 8, 2026), a whole number");
+  assert.equal(cells.A7.t, undefined, "a number, not text");
+  assert.equal(st("A7").code, "yyyy-mm-dd");
+  assert.equal(st("B7").code, "hh:mm");
+  assert.ok(+cells.B7.v > 0 && +cells.B7.v < 1, "a time of day: a fraction of a day");
+  assert.equal(st("F7").code, "0.00");
+  assert.equal(st("H7").code, '#,##0.00 [$CAD]');
+  assert.equal(st("I7").code, '#,##0.00 [$CAD]');
+  assert.ok(st("E7").wrap && st("E7").top, "descriptions wrap, rows align to the top");
+  assert.ok(!/<row r="7"[^>]*customHeight/.test(sheet), "entry rows keep their automatic height, so wrapped text shows");
+  // Subtle stripes: every other entry row on a light fill.
+  assert.equal(st("E7").fill, null);
+  assert.match(st("E8").fill, /^FF[EF][0-9A-F]{5}$/, "a light stripe");
+  assert.equal(st("A8").fill, st("I8").fill, "the whole row");
+  // Work added by hand: no times, no recorded hours, marked as such.
+  assert.equal(cells.D10.v, "added by hand");
+  assert.equal(cells.B10.v, undefined, "no start time");
+  assert.equal(cells.F10.v, undefined, "no recorded hours");
+  // The totals: formulas, with their values for viewers that don't compute.
   const rows = [...sheet.matchAll(/<row r="(\d+)"/g)].map((m) => +m[1]);
   assert.equal(rows.at(-1), 7 + list.length - 1, "a total row right after the billable entries");
-  const total = new RegExp(`<row r="${rows.at(-1)}".*?</row>`).exec(sheet)[0];
-  assert.match(total, /<f>SUM\(F7:F10\)<\/f><v>8\.45<\/v>/, "recorded hours");
-  assert.match(total, /<f>SUM\(G7:G10\)<\/f><v>9\.75<\/v>/, "billable hours, the invoice's");
-  assert.match(total, /<f>SUM\(I7:I10\)<\/f><v>1096\.88<\/v>/, "the invoice's subtotal");
-  assert.match(sheet, /<c r="A7" s="\d+"><v>46364<\/v><\/c>/, "a real date (Dec 8, 2026)");
+  assert.deepEqual([cells.F11.f, cells.F11.v], ["SUM(F7:F10)", "8.45"], "recorded hours");
+  assert.deepEqual([cells.G11.f, cells.G11.v], ["SUM(G7:G10)", "9.75"], "billable hours, the invoice's");
+  assert.deepEqual([cells.I11.f, cells.I11.v], ["SUM(I7:I10)", "1096.88"], "the invoice's subtotal");
+  assert.equal(st("I11").code, '#,##0.00 [$CAD]');
   assert.match(sheet, /<autoFilter ref="A6:I10"\/>/);
   assert.match(sheet, /<col min="5" max="5" width="5\d"/, "the description column is wide");
+});
+
+test("the timesheet keeps its header in view and prints on landscape pages one page wide, the header row repeated", () => {
+  const xlsx = make("timesheet").files[0][1];
+  const sheet = unzipText(xlsx, "xl/worksheets/sheet1.xml"), book = unzipText(xlsx, "xl/workbook.xml");
+  assert.match(sheet, /<pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"\/>/, "rows down to the header stay in view");
+  assert.match(sheet, /<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
+  assert.match(sheet, /<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"\/>/);
+  assert.match(sheet, /<oddFooter>.*&amp;P.*&amp;N<\/oddFooter>/, "page numbers");
+  assert.match(book, /<definedName name="_xlnm.Print_Titles" localSheetId="0">'Timesheet'!\$6:\$6<\/definedName>/);
+  assert.match(book, /<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Timesheet'!\$A\$6:\$I\$10<\/definedName>/);
+  assert.match(book, /<calcPr [^>]*fullCalcOnLoad="1"/, "apps that compute recompute the totals on opening");
+});
+
+test("the timesheet's verification sheet: where to check it, the record and each session's record head", () => {
+  const signed = make("timesheet", { proof: true }).files[0][1];
+  const book = unzipText(signed, "xl/workbook.xml");
+  assert.match(book, /<sheet name="Verification" sheetId="2"/);
+  const cells = cellsOf(unzipText(signed, "xl/worksheets/sheet2.xml"));
+  const all = Object.values(cells);
+  const link = all.find((c) => c.f?.startsWith("HYPERLINK"));
+  assert.equal(link.f, 'HYPERLINK(&quot;https://workstub.dev/verify&quot;,&quot;workstub.dev/verify&quot;)');
+  assert.equal(link.t, "str", "the link's text is cached as a string");
+  assert.equal(link.v, "workstub.dev/verify");
+  assert.ok(all.some((c) => /^[0-9a-f]{64}$/.test(c.v ?? "")), "the record");
+  for (const s of ["s_000001", "s_000002", "s_000003"]) assert.ok(all.some((c) => c.v === s), s);
+  assert.ok(all.some((c) => c.v === "a".repeat(64)), "each session's record head");
+  // Without a proof (no signature to check), no link to the verify page.
+  assert.ok(!unzipText(make("timesheet").files[0][1], "xl/worksheets/sheet2.xml").includes("HYPERLINK"));
+});
+
+test("the timesheet in French: its own words, the same numbers and formats", () => {
+  const fr = makeDoc({ name: "Northwind", c: { ...client, locale: "fr-CA" }, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period, list, now, proof: true }).files[0][1];
+  const sheet = unzipText(fr, "xl/worksheets/sheet1.xml");
+  assert.equal(cellsOf(sheet).A1.v, "Feuille de temps");
+  assert.match(sheet, />Description</);
+  assert.match(sheet, />ajouté à la main</);
+  assert.match(unzipText(fr, "xl/workbook.xml"), /<sheet name="Vérification" sheetId="2"/);
+  assert.equal(cellsOf(sheet).I11.v, "1096.88");
 });
 
 test("the work report: a page of numbers and vector charts in Workstub's green (no images), then the work day by day", () => {

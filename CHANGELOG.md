@@ -5,6 +5,14 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Timesheet: a green title band with your name, money in the client's currency, wrapped
+  descriptions on lightly striped rows, totals that apps recompute on opening (their values kept
+  for viewers that don't), landscape printing one page wide with the header row on every page, and
+  a Verification sheet (where to check it, the record and each session's record head) in place of
+  About.
+
 ### Fixed
 
 - Signed timesheets open in LibreOffice: Workstub's proof moved from the zip's comment, which
