@@ -71,7 +71,7 @@ invoice and the status line.
 
 ## Sample documents
 
-Made by Workstub from sample data. Samples carry no proof.
+Made by Workstub from sample data.
 
 | [Timesheet (.xlsx)](site/samples/timesheet.xlsx) | [Work report (PDF)](site/samples/work-report.pdf) | [Invoice (PDF)](site/samples/invoice.pdf) |
 | :---: | :---: | :---: |
