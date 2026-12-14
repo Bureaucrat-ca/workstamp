@@ -64,7 +64,10 @@ function unbilled(e) {
   if (ready) notes.push(`${ready} ${ready === 1 ? "client" : "clients"} ready to bill`);
   else notes.push(e.clients.some((c) => c.status === "invoiced") ? "Everything billable is invoiced" : "No billable work yet");
   if (totals.length && noRateHours > 0) notes.push(`plus ${hours(noRateHours)} without a rate`);
-  $("o-hero-note").replaceChildren(notes.join(" · "), ...(noRate.length ? [" · ", el("a", { href: noRate.length === 1 ? `#clients/${encodeURIComponent(noRate[0].client)}` : "#clients", textContent: "Set a rate" })] : []));
+  // Work nobody said the client of yet isn't counted anywhere above: say so, with where to do it.
+  const ask = e.unassigned?.sessions || 0;
+  $("o-hero-note").replaceChildren(notes.join(" · "), ...(noRate.length ? [" · ", el("a", { href: noRate.length === 1 ? `#clients/${encodeURIComponent(noRate[0].client)}` : "#clients", textContent: "Set a rate" })] : []),
+    ...(ask ? [" · ", el("a", { id: "o-assign", href: "#work", textContent: `${ask} ${ask === 1 ? "session" : "sessions"} to assign` })] : []));
 }
 
 // --- Billable hours and the cycles ------------------------------------------------------------------

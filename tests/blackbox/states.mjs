@@ -20,7 +20,7 @@ export const STATES = {
   "one-session": "One client, one recorded session today",
   "manual-only": "Work added by hand only, no recorded sessions (8 h over 6 minutes would have read 8,000%)",
   mixed: "Recorded sessions and work added by hand",
-  "multi-client": "Four clients: ready, invoiced, no work, no rate; a previous cycle",
+  "multi-client": "Four clients: ready, invoiced, no work, no rate; a previous cycle; a session to assign",
   "multi-currency": "CAD, USD, EUR and JPY clients",
   huge: "Very large amounts (a rate of 1,000,000/h) and a long client name",
   "long-names": "80-character client names, one without spaces",
@@ -40,7 +40,7 @@ export async function seedState(server, name, { now = server.now() } = {}) {
   const recorded = {
     "one-session": () => rec("s1", "Alderbrook Market", dayOf(today.getDate(), 9), 75),
     mixed: () => { rec("m1", "Alderbrook Market", dayOf(1), 95); rec("m2", "Alderbrook Market", dayOf(3), 140); rec("m3", "Alderbrook Market", dayOf(8), 60); },
-    "multi-client": () => { rec("a1", "Alderbrook Market", dayOf(2), 120); rec("a2", "Alderbrook Market", dayOf(5), 90); rec("f1", "Fernhill Dental", dayOf(4), 70); rec("p1", "Alderbrook Market", prevDay(20), 100); },
+    "multi-client": () => { rec("a1", "Alderbrook Market", dayOf(2), 120); rec("a2", "Alderbrook Market", dayOf(5), 90); rec("f1", "Fernhill Dental", dayOf(4), 70); rec("p1", "Alderbrook Market", prevDay(20), 100); rec("q1", null, dayOf(3), 30); },
     "multi-currency": () => { rec("c1", "Alderbrook Market", dayOf(2), 120); rec("u1", "Northwind Studio", dayOf(3), 90); rec("e1", "Berliner Werkstatt", dayOf(4), 60); rec("j1", "Tanaka Shoten", dayOf(5), 150); },
     huge: () => rec("h1", LONG, dayOf(1), 600),
     "long-names": () => { rec("l1", LONG, dayOf(2), 80); rec("l2", UNBROKEN, dayOf(3), 50); },
@@ -49,7 +49,7 @@ export async function seedState(server, name, { now = server.now() } = {}) {
     hidden: () => { rec("x1", "Alderbrook Market", dayOf(2), 90); rec("x2", "Northwind Studio", dayOf(3), 60); },
   }[name];
   recorded?.();
-  for (const [id, client] of sessions) { const r = u.ws("assign", `claude-code-${id}`, client); if (r.code) throw new Error(r.out); }
+  for (const [id, client] of sessions.filter(([, c]) => c)) { const r = u.ws("assign", `claude-code-${id}`, client); if (r.code) throw new Error(r.out); }
   const login = await signIn(server, u, email);
   if (login.code) throw new Error(login.out);
   const api = accountApi(server, u);

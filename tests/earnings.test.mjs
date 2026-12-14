@@ -62,7 +62,7 @@ test("per client and currency: today and the cycle, recorded vs billable vs unbi
     { currency: "CAD", today: { recorded: 4.1, billable: 4.5, amount: 250 }, cycle: { recorded: 9.6, billable: 10, manual: 1, unbilled: 250, invoiced: 550 } },
     { currency: "USD", today: { recorded: 1, billable: 1.25, amount: 100 }, cycle: { recorded: 3, billable: 3.25, manual: 0, unbilled: 260, invoiced: 0 } },
   ]);
-  assert.deepEqual(r.unassigned, { today: 0.75 });
+  assert.deepEqual(r.unassigned, { today: 0.75, sessions: 1 }, "sessions nobody assigned yet");
 });
 
 test("hidden: amounts become null and say so; hours stay", () => {
@@ -74,7 +74,7 @@ test("hidden: amounts become null and say so; hours stay", () => {
 });
 
 test("no clients, no work: empty lists", () => {
-  assert.deepEqual(earnings({ entries: [], clients: {}, settings: {}, documents: [], now }), { today: "2026-12-13", period: "current", hidden: false, clients: [], totals: [], days: [], unassigned: { today: 0 } });
+  assert.deepEqual(earnings({ entries: [], clients: {}, settings: {}, documents: [], now }), { today: "2026-12-13", period: "current", hidden: false, clients: [], totals: [], days: [], unassigned: { today: 0, sessions: 0 } });
 });
 
 // The Overview reads these: what was added by hand kept apart from what the recorder saw (manual

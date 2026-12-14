@@ -168,6 +168,10 @@ test("the Overview answers in order: unbilled, hours, ready to bill, activity, d
   assert.match(await fern.textContent(), /Invoiced/);
   assert.equal(await fern.getByRole("link", { name: /Create/ }).count(), 0);
   assert.match(await p.textContent("#o-idle"), /Northwind Studio/, "clients with no work, in one line");
+  // A session nobody assigned: said, with the way to the Work log where it's asked.
+  assert.equal(await p.textContent("#o-assign"), "1 session to assign");
+  await p.click("#o-assign");
+  await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("#w-ask").hidden);
   await p.close();
 });
 
