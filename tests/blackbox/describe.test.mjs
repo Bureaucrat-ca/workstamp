@@ -98,7 +98,8 @@ test("a session that did work and ended undescribed: the next session's agent is
   age(u.env.CLAUDE_CONFIG_DIR, Date.now() - 60 * MIN);
   assert.match(u.ws("import").out, /Imported 1 session/);
   assert.equal(u.ws("assign", "--computer", "Acme").code, 0); // this computer's work: nothing to ask
-  const hook = (id, ev) => u.hook("claude-code", { session_id: id, cwd, hook_event_name: ev, ...(ev === "SessionStart" ? { source: "startup" } : { reason: "exit" }) }).stdout;
+  // What the hook says besides the line asking for task lines, which every start ends with.
+  const hook = (id, ev) => { const out = u.hook("claude-code", { session_id: id, cwd, hook_event_name: ev, ...(ev === "SessionStart" ? { source: "startup" } : { reason: "exit" }) }).stdout; return out ? JSON.parse(out).hookSpecificOutput.additionalContext.replace(/\n?On each new task for the user, first run: .*$/, "") : ""; };
 
   // A session's start or end has the helper check, in the background, at most once a minute.
   assert.equal(hook("first", "SessionStart"), "", "nothing known yet");
@@ -108,7 +109,6 @@ test("a session that did work and ended undescribed: the next session's agent is
 
   // The next session's agent is asked, in its context, without a word to the user.
   const note = hook("next", "SessionStart");
-  assert.match(note, /"additionalContext"/);
   assert.match(note, /describe skill/);
   assert.match(note, /without a word about it to the user/);
   assert.ok(!existsSync(join(home, "describe-due")), "said once per check");
