@@ -264,3 +264,30 @@ test("the current task shows after the client's name, from the session's record"
     assert.equal(show("plain"), "Unassigned · Today 0.5 h", `${name}: no task, as before`);
   }
 });
+
+// Every awk the script meets (the Mac's one true awk included: CI's bsd-awk job runs this file
+// with it) must find the session's client: a syntax only some awks take left every Mac Unassigned.
+test("the script shows the client of the session's computer, folder or own choice, under any awk", { skip: WIN }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-"));
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CLAUDE_CONFIG_DIR: join(dir, "claude"), WORKSTUB_API: "http://127.0.0.1:9" };
+  process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
+  const { saveCache } = await import("../lib/statusline.mjs");
+  // Birch has no rate: hours, no amount, and still its own line.
+  const cycle = earnings.clients[0].cycle;
+  const two = { ...earnings, clients: [{ client: "Alder", currency: "CAD", rate: 100, today: { billable: 2, amount: 200 }, cycle: { ...cycle, billable: 10, unbilled: { amount: 1000 } } }, { client: "Birch", currency: "CAD", today: { billable: 1 }, cycle: { ...cycle, billable: 3 } }] };
+  saveCache(two);
+  mkdirSync(env.CLAUDE_CONFIG_DIR, { recursive: true });
+  assert.equal(workstub(["statusline", "--install"], { cwd: dir, env }).status, 0);
+  const { command } = JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR, "settings.json"), "utf8")).statusLine;
+  const show = (places, input) => {
+    writeFileSync(join(env.WORKSTUB_HOME, "places.tsv"), places);
+    const r = spawnSync(command, { shell: true, input: JSON.stringify(input), encoding: "utf8", env });
+    assert.equal(r.stderr, "");
+    return r.stdout.trim();
+  };
+  const place = (await import("../lib/sessions.mjs")).placeOf("/w/shop");
+  assert.match(show("computer\tBirch\n", { session_id: "s1", cwd: "/w/other" }), /^Birch · Today 1 h │ \w+ 3 h$/);
+  assert.match(show(`${place}\tAlder\ncomputer\tBirch\n`, { session_id: "s1", cwd: "/w/shop" }), /^Alder · /);
+  assert.match(show(`claude-code-s1\tBirch\n${place}\tAlder\n`, { session_id: "s1", cwd: "/w/shop" }), /^Birch · /);
+  assert.match(show("", { session_id: "s1", cwd: "/w/shop" }), /^Unassigned · /);
+});

@@ -13,7 +13,7 @@ if ! docker image inspect "$tag" >/dev/null 2>&1; then
   docker images --format '{{.Repository}}:{{.Tag}}' | grep '^workstub-ci:' | grep -vx "$tag" | xargs -r docker rmi >/dev/null 2>&1 || true
 fi
 files="${*:-}"
-unit=; [ -n "$files" ] || { unit="node --test tests/*.test.mjs && mkdir -p /bsd && ln -sf \$(command -v original-awk) /bsd/awk && PATH=/bsd:\$PATH node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs &&"; files="tests/blackbox/*.test.mjs"; }
+unit=; [ -n "$files" ] || { unit="node --test tests/*.test.mjs && mkdir -p /bsd && ln -sf \$(command -v original-awk) /bsd/awk && PATH=/bsd:\$PATH node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs tests/statusline.test.mjs &&"; files="tests/blackbox/*.test.mjs"; }
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | docker run --rm -i --cpus=4 --memory=16g "$tag" sh -c "
   mkdir /w && cd /w && tar -xf - && ln -s /deps/node_modules node_modules &&
   CI=true $unit WORKSTUB_DEV=1 CI=true node --test --test-concurrency=6 --test-timeout=90000 $files"
