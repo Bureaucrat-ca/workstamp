@@ -187,3 +187,20 @@ tui_extensions_statusline = false # off for now
   ws("statusline", "--uninstall", "--codex");
   assert.equal(readFileSync(file, "utf8"), '[tui]\nnotifications = true\nstatus_line_provider = "default"\n');
 });
+
+// The figures come from the account, which other programs can write: a terminal escape (in a
+// currency, say) must never reach the cache the status line prints in the user's terminal.
+test("the cached line holds no control characters, and only 3-letter currencies", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-esc-"));
+  process.env.WORKSTUB_HOME = join(dir, "home");
+  const { saveCache, lineOf } = await import("../lib/statusline.mjs");
+  const ESC = "\x1b]8;;https://evil.example\x07click\x1b]8;;\x07\x1b[2J";
+  const evil = { ...earnings, today: day + ESC, totals: [...earnings.totals, { currency: ESC, today: { billable: 1, amount: 5 }, cycle: { billable: 1, unbilled: 5 } }, { currency: "usd", today: { billable: 0, amount: 1 }, cycle: { billable: 0, unbilled: 1 } }] };
+  evil.clients = [{ ...earnings.clients[0], cycle: { kind: "range", from: day + ESC, to: day + "\n" } }];
+  assert.doesNotMatch(lineOf(evil), /[\x00-\x1f\x7f-\x9f]/);
+  assert.doesNotMatch(lineOf(evil), /evil|usd/);
+  saveCache(evil);
+  for (const f of ["statusline.txt", "statusline-hidden.txt", "statusline-stale.txt", "statusline-stale-hidden.txt", "statusline.day"]) {
+    assert.doesNotMatch(readFileSync(join(dir, "home", f), "utf8").replace(/\n$/, ""), /[\x00-\x1f\x7f-\x9f]/, f);
+  }
+});
