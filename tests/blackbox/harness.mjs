@@ -102,6 +102,7 @@ export async function signIn(server, u, email) {
     const t = setInterval(() => { const m = /https?:\/\/\S+\/oauth\/authorize\S+/.exec(out); if (m) { clearInterval(t); ok(m[0]); } }, 20);
     exited.then(() => { clearInterval(t); fail(new Error(out)); });
   });
+  if (new URL(url).searchParams.get("scope") !== "device") { proc.kill(); throw new Error(`the helper must ask for scope device: ${url}`); }
   const page = await fetch(url, { redirect: "manual" });
   const html = await page.text();
   const nonce = /name="nonce" value="([^"]+)"/.exec(html)?.[1];

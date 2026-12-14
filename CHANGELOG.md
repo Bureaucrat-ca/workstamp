@@ -10,8 +10,7 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - Setup in the first session: until Workstub is set up, the agent offers it at session start
   (sign-in, who the folder's work is for, past sessions, status line); `/workstub:setup` any time.
 - One browser sign-in: in Claude Code, the plugin's MCP server takes its token from the helper's
-  sign-in (`headersHelper`), and falls back to Claude Code's own sign-in until the account gives
-  one.
+  sign-in (`headersHelper`). Signing the computer out ends it.
 - A new client's name close to an existing one ("acme inc" for Acme) is checked before it's added.
 - Codex status line: today's and this cycle's hours and earnings in Codex's footer.
 - Chat backups: list and delete one or all, through your agent, the account page, the dashboard

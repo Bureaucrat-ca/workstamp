@@ -215,7 +215,7 @@ async function login() {
     catch (e) { throw netError(e, base); }
     const reg = await res.json().catch(() => null);
     if (!reg?.client_id) throw new AccountError(`${base} didn't take the sign-in (it answered ${res.status}${reg?.error_description || reg?.error ? `: ${reg.error_description || reg.error}` : ""}). Try again later.`);
-    const url = `${base}/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state, resource: `${base}/mcp` })}`;
+    const url = `${base}/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state, scope: "device", resource: `${base}/mcp` })}`;
     console.log(`Sign in to Workstub in your browser:\n${url}`);
     if (!noBrowser) openBrowser(url);
     const timer = setTimeout(() => done(null), 10 * 60e3);

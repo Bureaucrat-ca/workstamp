@@ -185,8 +185,8 @@ test("90 days after a plan ends, what only Professional made goes; the records s
   assert.equal((await accountApi(server, u)("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"] })).status, 200);
   const before = await heldFor(email, h);
   assert.ok(before.listed && before.records === 1 && before.apikeys.length === 1, JSON.stringify(before));
-  // oauth-grants: the helper's browser sign-in, listed with the account's connections.
-  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${day.slice(0, 7)}`, `keys#${h}`, `oauth-grants#${h}`].sort());
+  // No oauth-grants: the helper signs in with scope device, which makes no MCP connection.
+  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${day.slice(0, 7)}`, `keys#${h}`].sort());
   assert.equal((await kept())[`acct#${h}`].documents.length, 1);
   await fetch((await server.api("POST", "/api/portal", null, await session(u))).body.url, { redirect: "manual" });
 

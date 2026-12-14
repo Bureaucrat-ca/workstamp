@@ -287,10 +287,9 @@ test("the plugin's MCP server gets its headers from the helper; the plugin needs
   assert.deepEqual(claude.mcpServers.workstub, { type: "http", url: "https://workstub.dev/mcp", headersHelper: 'sh "${CLAUDE_PLUGIN_ROOT}/bin/workstub" token' });
 });
 
-// Against the real account server: whatever it answers, `token` prints headers Claude Code can
-// use. Until the account gives MCP tokens for a sign-in (POST /api/token/mcp), {}: Claude Code
-// then signs in to the MCP server itself. Once it does, the token works on the MCP server.
-test("token after a real sign-in: {} or a token the MCP server takes", async () => {
+// Against the real account server: after `workstub login`, `token` prints a token the MCP server
+// takes (POST /api/token/mcp), and signing the computer out ends it.
+test("token after a real sign-in: a token the MCP server takes, until the computer signs out", async () => {
   const server = await startServer();
   try {
     const u = accountUser(server);
@@ -303,11 +302,13 @@ test("token after a real sign-in: {} or a token the MCP server takes", async () 
       p.on("close", () => done(o));
     });
     const headers = JSON.parse(out);
-    if (!headers.Authorization) return assert.deepEqual(headers, {});
-    assert.match(headers.Authorization, /^Bearer \S+$/);
+    assert.match(headers.Authorization || "", /^Bearer \S+$/, out);
     const mcp = new Client({ name: "test", version: "1.0.0" });
     await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers } }));
     assert.ok((await mcp.listTools()).tools.some((t) => t.name === "list_clients"));
     await mcp.close();
+    assert.equal((await wsAsync(u, "logout")).code, 0);
+    const after = await fetch(server.url + "/mcp", { method: "POST", headers: { ...headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+    assert.equal(after.status, 401, "signing the computer out ends its MCP token");
   } finally { server.stop(); }
 });
