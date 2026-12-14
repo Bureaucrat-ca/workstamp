@@ -264,3 +264,24 @@ test("the current task shows after the client's name, from the session's record"
     assert.equal(show("plain"), "Unassigned · Today 0.5 h", `${name}: no task, as before`);
   }
 });
+
+test("after an update the cache is written again from the account; with this version's cache, nothing is fetched", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-line-"));
+  process.env.WORKSTUB_HOME = join(dir, "home");
+  const { VERSION, printLine, refreshIfUpdated, saveCache } = await import("../lib/statusline.mjs");
+  let asked = 0;
+  const fetch = async () => { asked++; return earnings; };
+  assert.equal(await refreshIfUpdated(fetch), false, "no cache yet (not signed in): nothing");
+  saveCache(earnings);
+  assert.equal(readFileSync(join(dir, "home", "statusline.version"), "utf8").trim(), VERSION);
+  assert.equal(await refreshIfUpdated(fetch), false);
+  assert.equal(asked, 0, "the same version: no network");
+  writeFileSync(join(dir, "home", "statusline.txt"), "old line\n");
+  writeFileSync(join(dir, "home", "statusline.version"), "0.0.1\n");
+  assert.equal(await refreshIfUpdated(fetch), true);
+  assert.equal(asked, 1);
+  assert.match(printLine(), /^Today 2 h/);
+  writeFileSync(join(dir, "home", "statusline.version"), "0.0.1\n");
+  assert.equal(await refreshIfUpdated(async () => { throw new Error("offline"); }), false, "offline: tried again next time");
+  assert.equal(readFileSync(join(dir, "home", "statusline.version"), "utf8").trim(), "0.0.1");
+});

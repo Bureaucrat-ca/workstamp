@@ -308,7 +308,9 @@ session's choice, its folder's rule, the `computer` line) and prints that client
 `statusline-clients.tsv` (written with the other cache files; `-none` is today's hours only);
 unassigned or several, the whole line. Codex passes no session, so its line stays the whole one.
 Each sync rewrites an installed script, so a new version's script reaches status lines installed
-before.
+before. The cache records the version that wrote it (`statusline.version`); at a session start the
+recorder's background `describe --check` has a helper of another version fetch the earnings and
+write the cache and script again (no network call when the versions match).
 `--install` copies nothing: it points `statusLine` at the helper, wrapping an existing command
 (original run with the same stdin, Workstub's segment appended), after backing up settings;
 `--uninstall` restores the original exactly.
