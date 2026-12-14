@@ -38,8 +38,6 @@ test("a partial copy of a session sent after the full one changes nothing on the
   assert.equal(head.count, 8);
 
   await signIn(server, laptop, email);
-  const code = /([0-9A-Z]{4}(?:-[0-9A-Z]{4}){12})/.exec(readFileSync(desk.codeFile, "utf8"))[1];
-  laptop.ws("key", "--use", code);
   const late = laptop.ws("sync");
   assert.equal(late.code, 0, late.out);
   assert.match(late.out, /up to date/, late.out);

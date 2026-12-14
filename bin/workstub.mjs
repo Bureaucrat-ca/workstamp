@@ -39,7 +39,7 @@ documents: it uses your account through the MCP server. This helper does what ha
                                  status line (from the last sync; never the network)
   workstub statusline --install|--uninstall --codex   the same in Codex's footer (in
                                  ~/.codex/config.toml; Codex runs: workstub statusline --mcp)
-  workstub key [--use <code>] [--save [file]] [--new [--yes]]   your record key's recovery code
+  workstub key [--use <code>] [--save [file]] [--new [--yes]]   this computer's record key's recovery code
   workstub assign <session|latest> <client>|--none|--clear    who a session is for
   workstub summary <session|latest> [text | --stdin]   what a session was about, in your words
   workstub sessions [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--client NAME|none] [--agent claude-code|codex]
@@ -176,7 +176,7 @@ function lines() {
 }
 
 const codeFile = recoveryCodePath;
-const KEEP = "Keep it somewhere safe. Your other computers need it, and without it nobody, including Workstub, can read your synced records.";
+const KEEP = "Keep it somewhere safe: installing Workstub again on this computer needs it.";
 // The recovery code is shown only in a terminal. Run by an agent, the output goes into its
 // context and transcript: the code is saved to a file only the user can read, and the path shown.
 const terminal = () => !!process.stdout.isTTY;
@@ -198,8 +198,10 @@ async function key() {
   }
   if (has("new")) return newKey(yes);
   if (code) {
-    try { useCode(code); } catch (e) { fail(e.message); }
-    return console.log("Record key saved. Run: workstub sync");
+    let r;
+    try { r = await useCode(code, { log: console.log }); } catch (e) { fail(e.message); }
+    if (!r) return console.log("Record key saved. Run: workstub sync");
+    return console.log(`Record key saved. ${sentLine(r.sent, r.chats)}`);
   }
   const k = recordKey();
   if (!k) return console.log("No record key yet. It is made the first time this computer syncs (workstub sync), or entered with: workstub key --use <code>");
@@ -207,18 +209,10 @@ async function key() {
   console.log(`Recovery code for your record key:\n\n  ${k.code}\n\n${KEEP}\nSave it to a file: workstub key --save [file]`);
 }
 
-// workstub key --new (Professional): starting over after losing the recovery code.
+// workstub key --new: this computer starts over with a new record key, after losing its code.
 async function newKey(yes) {
   await accountToken();
-  console.log(pendingReset() ? "Starting over with a new record key began on this computer and didn't finish. Running it again finishes it, with the same new key." : `Starting over with a new record key, for when the recovery code is lost:
-  - Workstub deletes the encrypted records and chats your account holds now. They were
-    made with the old key, and nobody can read them without its code.
-  - This computer makes a new key and recovery code, and sends every session it has again
-    (and its chats, if you keep them).
-  - Your other computers stop syncing until you enter the new code on them
-    (workstub key --use <code>); then they send what they have.
-  - The records on this computer stay, and so do your account's hours, clients and settings.
-If one of your computers still syncs, run workstub key there to see the code instead.`);
+  console.log(pendingReset() ? "Changing this computer's record key didn't finish. Running it again finishes it, with the same new key." : "This deletes the encrypted records and chats this computer sent to your account, then sends them again with a new key. The records on this computer stay.");
   const ask = yes ? null : lines();
   if (ask && (await ask("Type yes to start over: "))?.toLowerCase() !== "yes") { ask.close(); fail("Nothing changed."); }
   const { code, sent, chats } = await newRecordKey({ log: console.log });
@@ -264,7 +258,7 @@ async function login() {
     saveAccount({ email, session, plan: null });
     console.log(`Signed in as ${email}. This computer's sessions sync to your account.`);
   } finally { server.close(); }
-  // Signed in even if this first sync can't finish (another computer's record key, say): it says why.
+  // Signed in even if this first sync can't finish: it says why.
   try { await sync(); } catch (e) { if (!(e instanceof AccountError)) throw e; console.log(e.message); }
   const hint = importHint();
   if (hint) console.log(hint);

@@ -18,7 +18,7 @@
 //   /fake/google-token?email=[&aud=&iss=&expired=1&unverified=1&kid=&key=other]
 //                           a Google ID token for that email, signed by the fake Google key
 //                           (or, with key=other, by a key Google never published)
-import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { recipients } from "./outside.mjs";
 
 // Google, faked: the OAuth client ID, the published keys (JWKS) and ID tokens signed with them.
@@ -167,6 +167,16 @@ export function installFakes() {
       const i = Math.floor(d.length / 2);
       r.value.data = d.slice(0, i) + (d[i] === "A" ? "B" : "A") + d.slice(i + 1);
       return json({ tampered: true });
+    }
+    // An account as kept before record keys were per computer: one key (the first computer's), none per computer.
+    if (u.pathname === "/fake/legacy-keys") {
+      const r = store.m.get("acct#" + createHash("sha256").update(u.searchParams.get("email")).digest("hex"));
+      if (!r) return json({ error: "no such account" }, 404);
+      const devices = Object.values(r.value.devices);
+      r.value.keyfp = devices.sort((a, b) => a.added.localeCompare(b.added))[0].keyfp;
+      for (const d of devices) delete d.keyfp;
+      delete r.value.keys;
+      return json({ keyfp: r.value.keyfp });
     }
     if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].filter(([k]) => u.searchParams.has("heads") === k.includes("/heads/")).map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
