@@ -5,7 +5,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
-## [0.6.1] - 2026-12-13
+## [0.6.2] - 2026-12-13
+
+0.6.1 was tagged but its release was published without the helper's binaries; 0.6.2 is the
+same release.
 
 ### Added
 
@@ -151,8 +154,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - CLI as standalone binaries, downloaded on first use.
 - Weekly timesheets, work reports and invoices by email.
 
-[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...v0.6.1
+[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...v0.6.2
 [0.6.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.3.0...v0.4.0
