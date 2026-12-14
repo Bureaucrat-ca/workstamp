@@ -41,7 +41,8 @@ async function load() {
   }
 }
 
-const stat = (label, value, note) => el("div", {}, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
+// A long figure (hundreds of millions) takes the whole row rather than breaking inside the number.
+const stat = (label, value, note) => el("div", { className: String(value).length > 11 ? "long" : "" }, el("dt", { textContent: label }), el("dd", { className: "num", textContent: value }), note ? el("small", { textContent: note }) : null);
 const figure = (name, ...kids) => el("figure", { className: "fig" }, el("figcaption", { textContent: name }), ...kids);
 const box = (id) => $(id);
 const widthOf = (node) => node.clientWidth || 600;
