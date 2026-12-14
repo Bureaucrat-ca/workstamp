@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "delete_entry", "earnings", "get_settings", "list_clients", "list_entries", "make_documents", "preview_documents", "update_client", "update_entry", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "delete_all_chats", "delete_chat", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_entries", "make_documents", "preview_documents", "update_client", "update_entry", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -223,4 +223,51 @@ test("deleting the account stops an MCP token at once", async () => {
   const refreshed = await token({ grant_type: "refresh_token", client_id: client.client_id, refresh_token });
   assert.equal(refreshed.status, 400, "a refresh token from before the deletion doesn't bring it back");
   assert.equal(refreshed.body.error, "invalid_grant");
+});
+
+test("chat backups through MCP: listed, and deleted one or all only once the user confirms; no plan needed", async () => {
+  const email = "chats-mcp@example.com";
+  const session = await professional(email);
+  const plan = (await server.api("GET", "/api/plan", null, session)).body.token;
+  const device = { id: "mcp-test-device", public: "A".repeat(43) };
+  for (const id of ["claude-code-m1", "claude-code-m2", "claude-code-m3"]) {
+    const r = await server.api("POST", "/api/sync/chat", { device, keyfp: "0123456789abcdef", session: id, blob: "AAAA" }, plan);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  }
+  // Professional ends: deleting your own chats still works.
+  const manage = (await server.api("POST", "/api/portal", null, session)).body.url;
+  assert.equal((await fetch(manage, { redirect: "manual" })).status, 303);
+
+  const client = await (await register()).json();
+  const { code: c, verifier } = await authorize(client.client_id, email);
+  const issued = await token({ grant_type: "authorization_code", client_id: client.client_id, code: c, redirect_uri: REDIRECT, code_verifier: verifier });
+  const mcp = new Client({ name: "test", version: "1.0.0" });
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + issued.body.access_token } } }));
+  const tools = Object.fromEntries((await mcp.listTools()).tools.map((t) => [t.name, t]));
+  assert.equal(tools.list_chats.annotations.readOnlyHint, true);
+  assert.equal(tools.delete_chat.annotations.destructiveHint, true);
+  assert.equal(tools.delete_all_chats.annotations.destructiveHint, true);
+  const body = async (name, args = {}) => { const r = await mcp.callTool({ name, arguments: args }); assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`); return JSON.parse(r.content[0].text); };
+  const sessions = async () => (await body("list_chats")).chats.map((x) => x.session).sort();
+  assert.deepEqual(await sessions(), ["claude-code-m1", "claude-code-m2", "claude-code-m3"]);
+
+  // Without confirm: what would be deleted, and nothing is.
+  const asked = await body("delete_chat", { session: "claude-code-m1" });
+  assert.equal(asked.deleted, undefined);
+  assert.match(asked.confirm, /ask the user/i);
+  assert.equal(asked.chat.session, "claude-code-m1");
+  assert.equal((await body("delete_chat", { session: "claude-code-m1", confirm: true })).deleted, "claude-code-m1");
+  assert.deepEqual(await sessions(), ["claude-code-m2", "claude-code-m3"]);
+  const missing = await mcp.callTool({ name: "delete_chat", arguments: { session: "claude-code-m1", confirm: true } });
+  assert.ok(missing.isError);
+  assert.match(missing.content[0].text, /No such chat/);
+
+  const all = await body("delete_all_chats");
+  assert.equal(all.deleted, undefined);
+  assert.equal(all.count, 2);
+  assert.match(all.confirm, /ask the user/i);
+  assert.deepEqual(await sessions(), ["claude-code-m2", "claude-code-m3"]);
+  assert.equal((await body("delete_all_chats", { confirm: true })).deleted, 2);
+  assert.deepEqual(await sessions(), []);
+  await mcp.close();
 });

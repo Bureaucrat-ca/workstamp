@@ -51,6 +51,25 @@ function tools(server, run) {
     { key: z.string() }, ({ key }) => run("DELETE", `/v1/entries/${encodeURIComponent(key)}`));
   tool("earnings", "Today's and this billing cycle's work per client: recorded hours, billable hours, unbilled (billable work on no invoice yet: hours and amount at the client's rate) and invoiced amounts. Amounts are per currency, never added across currencies; null when the client has no rate or the user hides amounts.", READ,
     { client: z.string().optional().describe("Only this client") }, (a) => run("GET", "/v1/earnings", a));
+  // Chat backups (keepChats): any account may list and delete its own, with or without a plan.
+  // Deleting can't be undone, so it happens only with confirm: true, after the user said yes.
+  const DELETE = { ...WRITE, destructiveHint: true, idempotentHint: true };
+  const confirm = z.boolean().optional().describe("true only after the user confirmed this deletion; without it nothing is deleted and the answer says what would be");
+  tool("list_chats", "The user's chat backups: each session's chat kept on the account, encrypted (the keepChats setting), with its client (or null), first day and size in bytes, newest first.", READ, null, () => run("GET", "/v1/chats"));
+  tool("delete_chat", "Delete one chat backup from the account, now and for good; no computer sends it again. Call it first without confirm to see the chat, ask the user, then again with confirm: true.", DELETE,
+    { session: z.string().describe("The chat's session, from list_chats"), confirm }, async ({ session, confirm: yes }) => {
+      if (yes) return run("DELETE", `/v1/chats/${encodeURIComponent(session)}`);
+      const chat = (await run("GET", "/v1/chats")).chats.find((c) => c.session === session);
+      if (!chat) throw new Error("No such chat.");
+      return { confirm: "Nothing was deleted. Ask the user to confirm deleting this chat backup (it can't be undone), then call delete_chat again with confirm: true.", chat };
+    });
+  tool("delete_all_chats", "Delete every chat backup from the account, now and for good; no computer sends them again, and with keepChats on only new sessions' chats are kept. Call it first without confirm to see how many, ask the user, then again with confirm: true.", DELETE,
+    { confirm }, async ({ confirm: yes }) => {
+      if (yes) return run("DELETE", "/v1/chats");
+      const { chats } = await run("GET", "/v1/chats");
+      return { confirm: `Nothing was deleted. Ask the user to confirm deleting all ${chats.length} chat backups (it can't be undone), then call delete_all_chats again with confirm: true.`, count: chats.length };
+    });
+
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document as a PDF marked PREVIEW, with no proof: to look at, not to send. Free on every account.",
     annotations: READ,
