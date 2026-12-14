@@ -103,6 +103,7 @@ test("signed out, the app sends you to sign in and back to the same place, the d
   await p.goto(server.url + "/account?next=" + encodeURIComponent("https://evil.example/app"));
   await p.fill("#email", "maya@example.com");
   await p.getByRole("button", { name: "Send code" }).click();
+  await p.waitForSelector("#code:visible"); // the new code is sent: the mail below is it, not the first
   await p.fill("#code", (await (await server.fake("/fake/mail?to=maya@example.com")).json()).code);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.waitForURL((u) => u.origin === server.url && u.pathname === "/app");

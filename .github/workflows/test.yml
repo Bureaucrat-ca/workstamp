@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, blackbox 1/2, blackbox 2/2]
+        suite: [unit, bsd-awk, blackbox 1/3, blackbox 2/3, blackbox 3/3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -30,20 +30,20 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - if: matrix.suite == 'unit'
         run: npm test
+        env:
+          WORKSTUB_REQUIRE_BUN: "1"
       # The Mac's awk (BSD awk, the one true awk) runs record.sh on every Mac: the recorder under it.
       # (macOS runners queued for 15 minutes too often to keep a macOS job.)
-      - if: matrix.suite == 'unit'
+      - if: matrix.suite == 'bsd-awk'
         name: Recorder under BSD awk, as on macOS
         run: |
           sudo apt-get update -qq >/dev/null && sudo apt-get install -y -qq original-awk >/dev/null
           mkdir -p "$RUNNER_TEMP/bsd" && ln -sf "$(command -v original-awk)" "$RUNNER_TEMP/bsd/awk"
           PATH="$RUNNER_TEMP/bsd:$PATH" node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs
-        env:
-          WORKSTUB_REQUIRE_BUN: "1"
       - if: startsWith(matrix.suite, 'blackbox')
         run: WORKSTUB_DEV=1 sh scripts/with-tmp.sh node --test --test-concurrency=6 --test-timeout=90000 --test-shard=$SHARD tests/blackbox/*.test.mjs
         env:
-          SHARD: ${{ matrix.suite == 'blackbox 1/2' && '1/2' || '2/2' }}
+          SHARD: ${{ matrix.suite == 'blackbox 1/3' && '1/3' || matrix.suite == 'blackbox 2/3' && '2/3' || '3/3' }}
   # Native Windows, no WSL: the recorder (hooks/record.ps1) must write the same bytes as
   # record.sh under Windows PowerShell 5.1 (on every Windows), PowerShell 7 and Git Bash, and the
   # CLI tests run with the recorder and launcher (bin/workstub.ps1) Windows users get. One job per
