@@ -34,8 +34,10 @@ $("s-add").addEventListener("submit", async (ev) => {
   try { await call("PUT", `/v1/clients/${enc(name)}`, {}); $("c-new").value = ""; await loadClients(); location.hash = `#clients/${enc(name)}`; } catch (e) { showErr($("c-err"), e); }
 });
 
-// Your settings' currency and language: what a client without its own uses.
+// Your settings' currency and language: what a client without its own uses. Taken from your
+// settings each time they're read or saved (the app's start, Settings), never only in Settings.
 export const defaults = { currency: "CAD", locale: "" };
+export const yourDefaults = (s) => Object.assign(defaults, { currency: s.currency || "CAD", locale: s.locale || "" });
 
 const CYCLES = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["off", "Off: no email"]];
 // #clients/<name>/rate: at the rate, focused.

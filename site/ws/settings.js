@@ -5,7 +5,7 @@
 // key's recovery code, deleting the account). Account actions use the site session (/api).
 import { $, el, api, call, me, local, session, showErr, say, blankNull, dayLong, day, watch, saved } from "/ws/core.js";
 import { rows, readRows, localeOptions } from "/ws/forms.js";
-import { defaults } from "/ws/clients.js";
+import { yourDefaults } from "/ws/clients.js";
 import { chatBackups } from "/chats.js";
 
 const loaded = new Set();
@@ -23,7 +23,7 @@ async function loadBusiness() {
   const f = $("s-biz");
   try {
     const s = await call("GET", "/v1/settings");
-    defaults.currency = s.currency || "CAD"; defaults.locale = s.locale || "";
+    yourDefaults(s);
     for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
@@ -39,7 +39,7 @@ function saving(form, body) {
     showErr(out); say(status);
     const go = form.querySelector("button:not([type=button])");
     go.disabled = true;
-    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; dispatchEvent(new Event("ws-identity")); saved(form); say(status, "Saved."); } catch (e) { showErr(out, e); }
+    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; yourDefaults(s); dispatchEvent(new Event("ws-identity")); saved(form); say(status, "Saved."); } catch (e) { showErr(out, e); }
     go.disabled = false;
   });
   watch(form);

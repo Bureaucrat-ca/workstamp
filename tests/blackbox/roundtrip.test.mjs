@@ -169,6 +169,44 @@ for (const w of WIDTHS) {
     await p.close();
   });
 
+  // Your currency and language are what a client without its own shows: its rate in your
+  // currency on the list, your currency and language offered on its form. Right after saving
+  // them, and after a reload that never opened Settings.
+  test(`${w} px: your currency and language, saved, are what a client without its own shows, at once and after a reload`, async () => {
+    const name = `Cedar ${w}`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 80, currency: null, locale: null });
+    await api("PATCH", "/v1/settings", { currency: null, locale: null });
+    const yours = w === 390 ? ["EUR", "fr-CA", "Canadian French"] : ["GBP", "es-MX", "Mexican Spanish"];
+    const shows = async ([currency, , language]) => {
+      await p.locator("#c-rows tr", { hasText: name }).waitFor();
+      assert.match(await p.locator("#c-rows tr", { hasText: name }).textContent(), new RegExp(`80\\.00 ${currency}/h`), "the list");
+      await p.locator("#c-rows tr", { hasText: name }).getByRole("link", { name: `Open ${name}` }).click();
+      await p.waitForSelector("#cl-currency");
+      await idle(p);
+      assert.equal(await p.getAttribute("#cl-currency", "placeholder"), currency, "the form's currency");
+      assert.equal(await p.locator("#cl-locale option").first().textContent(), language ? `Yours (${language})` : "Yours", "the form's language");
+    };
+    const p = await page(w);
+    await at(p, "#settings/business");
+    await p.fill("#s-currency", yours[0]);
+    await p.selectOption("#s-locale", yours[1]);
+    await save(p, "#s-biz");
+    await p.evaluate(() => { location.hash = "#clients"; });
+    await shows(yours);
+    await at(p, "#clients");
+    await reload(p);
+    await shows(yours);
+    // Cleared: Canadian dollars, and your language unnamed.
+    await at(p, "#settings/business");
+    await p.fill("#s-currency", "");
+    await p.selectOption("#s-locale", "");
+    await save(p, "#s-biz");
+    await p.evaluate(() => { location.hash = "#clients"; });
+    await shows(["CAD", "", ""]);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
   // A client's form: every field, its own taxes on, then off, then every optional field cleared.
   const clientOf = (w) => ({
     email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`, address: `${w} Bank Street\nOttawa ON K2P 1X9`,

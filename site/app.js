@@ -119,7 +119,7 @@ async function start() {
   for (const e of document.querySelectorAll("[data-pro]")) e.hidden = !me.pro;
   for (const e of document.querySelectorAll("[data-free]")) e.hidden = me.pro;
   for (const a of document.querySelectorAll("[data-icon]")) a.prepend(icon(a.dataset.icon));
-  try { const s = await call("GET", "/v1/settings"); me.name = s.name || null; me.hide = !!s.hideAmounts; } catch {}
+  try { const s = await call("GET", "/v1/settings"); me.name = s.name || null; me.hide = !!s.hideAmounts; clientsView.yourDefaults(s); } catch {}
   identity();
   // Back from Stripe's checkout (/account?paid=1 sends here): counted once, then forgotten.
   if (/[?&]paid=1/.test(location.search)) { if (me.plan) window.wsTrack?.("plan_active", { plan: me.plan }); history.replaceState(null, "", "/app#settings/account"); }
