@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troubleshooting · Workstub docs</title>
+<meta name="description" content="Start by asking your agent for Workstub's status.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<!-- Written by scripts/docs-site.mjs: edit that file, then run node scripts/docs-site.mjs. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs" aria-current="page">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn signin" href="/account" data-signin>Sign in</a>
+  <a class="btn btn-primary cta" href="/#install">Install free</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/#install">Install free</a></div></details>
+</div></header>
+<div class="wrap docs-layout">
+<aside class="docs-side" aria-label="Documentation"><nav aria-label="Documentation"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting" aria-current="page">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></aside>
+<main id="main" class="doc">
+<details class="docs-menu"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Docs</span><b>Troubleshooting</b></summary><nav aria-label="Documentation, phone"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting" aria-current="page">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></details>
+<p class="docs-crumb"><a href="/docs">Docs</a> / Help</p>
+<h1>Troubleshooting</h1>
+<p class="lead">Start by asking your agent for Workstub's status.</p>
+<pre><code>Show my Workstub status.</code></pre>
+<p>It reports recording, sign-in, sync, record integrity and unassigned sessions.</p>
+<h2 id="nothing-recorded">Nothing is recorded</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Check</th><th>Fix</th></tr>
+<tr><td>Started a new session since installing?</td><td>Recording starts with the next session.</td></tr>
+<tr><td>Codex: hooks trusted?</td><td>Open Codex, type <code>/hooks</code>, trust Workstub's hooks.</td></tr>
+<tr><td>Plugin enabled?</td><td>Claude Code: <code>/plugin</code>. Codex: <code>codex plugin list</code>.</td></tr>
+<tr><td>Files in the Workstub folder's <code>records</code>?</td><td>If not, the hooks aren't running; reinstall the plugin.</td></tr>
+</table></div>
+<h2 id="helper">The helper won't download</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Message</th><th>Fix</th></tr>
+<tr><td><code>couldn't download …</code></td><td>Allow <code>github.com</code> and <code>objects.githubusercontent.com</code>, then retry.</td></tr>
+<tr><td><code>checksum mismatch …; not running it</code></td><td>The download was altered or incomplete; nothing ran. Retry.</td></tr>
+<tr><td><code>its TLS certificate isn't trusted on this computer</code></td><td>A VPN, proxy or antivirus inspects connections: trust its certificate authority on the system, or set <code>NODE_EXTRA_CA_CERTS</code>. A proxy is used from <code>HTTPS_PROXY</code>.</td></tr>
+<tr><td><code>this system isn't supported</code></td><td>Supported: macOS and Linux on x64 or arm64, Windows 64-bit.</td></tr>
+</table></div>
+<h2 id="signed-out">Not signed in</h2>
+<pre><code>Sign Workstub in on this computer.</code></pre>
+<p>In Claude Code, if your agent still can't use your account, run <code>/mcp</code>, choose <code>workstub</code> and reconnect. No browser on this machine? The helper prints the sign-in link; open it anywhere.</p>
+<h2 id="sync">Sessions don't sync</h2>
+<ul>
+<li>Ask "Sync Workstub now." Errors are in <code>sync.log</code> in the Workstub folder.</li>
+<li>"This computer's record key changed": give your agent this computer's <a href="/docs/encryption">recovery code</a>.</li>
+</ul>
+<h2 id="status-line">Status line doesn't show</h2>
+<p>Restart Claude Code or Codex. It shows the figures from the last sync, so sign in and sync first. In Codex, update Codex if the custom status line is missing.</p>
+<h2 id="windows">Windows</h2>
+<p>No Git Bash or WSL needed. The helper runs with <code>-ExecutionPolicy Bypass</code> for that one process; your policy is unchanged. Antivirus may hold the first download of the helper: allow it, then retry.</p>
+<h2 id="help">Still stuck</h2>
+<p>Open a <a href="https://github.com/bureaucrat-ca/workstub/issues/new?template=bug.yml">bug report</a> with the output of <code>status --json</code>, or write to <a href="mailto:support@workstub.dev">support@workstub.dev</a>.</p>
+<nav class="docs-pager" aria-label="Previous and next"><a class="prev" href="/docs/account"><small>Previous</small>Account and recovery</a><a class="next" href="/docs/uninstall"><small>Next</small>Uninstall</a></nav>
+</main>
+</div>
+<footer class="site-f"><div class="wrap">
+  <p>Workstub · Bureaucrat Inc.</p>
+  <nav aria-label="Site"><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
+<script src="/site.js" defer></script>
+<script src="/pages/docs.js"></script>
+<script src="/analytics.js" defer></script>
+</body>
+</html>

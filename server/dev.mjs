@@ -35,7 +35,8 @@ function serveFile(path, res) {
   let p = normalize(join(root, decodeURIComponent(path)));
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
   if (p.endsWith("/")) p += "index.html";
-  if (!existsSync(p) && existsSync(p + ".html")) p += ".html";
+  // Clean URLs, as Vercel serves them: /docs is docs.html, even beside a docs/ folder.
+  if ((!existsSync(p) || statSync(p).isDirectory()) && existsSync(p + ".html")) p += ".html";
   if (!existsSync(p) || !statSync(p).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
   let body = readFileSync(p);
   // The pages trust the production key; a local server signs with its own.

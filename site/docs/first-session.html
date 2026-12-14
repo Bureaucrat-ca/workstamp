@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your first session · Workstub docs</title>
+<meta name="description" content="Set Workstub up once per computer, then ask your agent in your own words.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<!-- Written by scripts/docs-site.mjs: edit that file, then run node scripts/docs-site.mjs. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-h"><div class="wrap">
+  <a class="brand" href="/" aria-label="Workstub, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</a>
+  <nav aria-label="Main"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs" aria-current="page">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a></nav>
+  <a class="btn signin" href="/account" data-signin>Sign in</a>
+  <a class="btn btn-primary cta" href="/#install">Install free</a>
+  <details class="more"><summary aria-label="More links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="more-menu"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="/#install">Install free</a></div></details>
+</div></header>
+<div class="wrap docs-layout">
+<aside class="docs-side" aria-label="Documentation"><nav aria-label="Documentation"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session" aria-current="page">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></aside>
+<main id="main" class="doc">
+<details class="docs-menu"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Docs</span><b>Your first session</b></summary><nav aria-label="Documentation, phone"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session" aria-current="page">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></details>
+<p class="docs-crumb"><a href="/docs">Docs</a> / Get started</p>
+<h1>Your first session</h1>
+<p class="lead">Set Workstub up once per computer, then ask your agent in your own words.</p>
+<h2 id="setup">Setup</h2>
+<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. Every step can be skipped; until setup is finished, it's offered again when a session starts, never mid-session.</p>
+<ol>
+<li><strong>Sign in.</strong> Your browser opens once: Google, or a code we email you. No password, no card.</li>
+<li><strong>Who this computer's work is for.</strong> One client, a new client, several, or not client work. <a href="/docs/clients">Clients</a></li>
+<li><strong>Past sessions</strong>, optionally: imported from the transcripts your agent keeps. <a href="/docs/recording#import">Import</a></li>
+<li><strong>Status line</strong>, optionally. <a href="/docs/status-line">Status line</a></li>
+</ol>
+<p>Save this computer's recovery code when your agent shows where it is. <a href="/docs/encryption">Encrypted records</a></p>
+<h2 id="rate">Add a rate</h2>
+<pre><code>Northwind is 120 CAD an hour, billing@northwind.example.</code></pre>
+<h2 id="ask">What to ask</h2>
+<div class="scroll"><table class="stack">
+<tr><th>Ask</th><th>Result</th></tr>
+<tr><td>"How much have I earned this month?"</td><td>Today's and this cycle's hours and amounts per client and currency</td></tr>
+<tr><td>"Show my work for last week."</td><td>Entries with recorded and billed hours</td></tr>
+<tr><td>"Who are this week's unassigned sessions for?"</td><td>Your agent asks you, then assigns them</td></tr>
+<tr><td>"This folder is for Acme."</td><td>A rule for that folder</td></tr>
+<tr><td>"Mark Tuesday's session as not billable."</td><td>Off the bill; recorded time kept</td></tr>
+<tr><td>"Bill 1.5 hours for this morning's session."</td><td>Billed hours changed</td></tr>
+<tr><td>"Add a 2-hour call with Northwind yesterday."</td><td>Work added by hand</td></tr>
+<tr><td>"Import my sessions from before I installed Workstub."</td><td>Past sessions added, marked imported</td></tr>
+<tr><td>"Preview Northwind's November invoice."</td><td>Lines, totals, PDFs marked PREVIEW</td></tr>
+<tr><td>"Make Northwind's November documents and email them to me."</td><td>Timesheet, work report and invoice (Professional)</td></tr>
+<tr><td>"Show my recovery code."</td><td>This computer's recovery code</td></tr>
+</table></div>
+<nav class="docs-pager" aria-label="Previous and next"><a class="prev" href="/docs/codex"><small>Previous</small>Codex</a><a class="next" href="/docs/recording"><small>Next</small>Recording</a></nav>
+</main>
+</div>
+<footer class="site-f"><div class="wrap">
+  <p>Workstub · Bureaucrat Inc.</p>
+  <nav aria-label="Site"><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="https://github.com/bureaucrat-ca/workstub">GitHub</a><a href="https://github.com/bureaucrat-ca/workstub/releases">Releases</a><a href="https://github.com/bureaucrat-ca/workstub/issues">Report a bug</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></nav>
+</div></footer>
+<script src="/site.js" defer></script>
+<script src="/pages/docs.js"></script>
+<script src="/analytics.js" defer></script>
+</body>
+</html>
