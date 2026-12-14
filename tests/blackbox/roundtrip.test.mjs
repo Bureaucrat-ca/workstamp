@@ -207,6 +207,45 @@ for (const w of WIDTHS) {
     await p.close();
   });
 
+  // A tax row partly typed in is saved as typed, or refused with why: never dropped or filled in
+  // while the form says Saved.
+  test(`${w} px: a tax row without a name, or without a rate, isn't dropped or saved as 0 %: the save says why`, async () => {
+    const name = `Birch ${w}`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, taxes: [{ name: "HST", rate: 13 }] });
+    await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", taxes: [{ name: "HST", rate: 13 }], taxIds: [] });
+    const p = await page(w);
+    const refused = async (form, why) => {
+      await p.locator(form).locator("button:not([type=button])").last().click();
+      // Whichever comes: an error, or "Saved." (which would be the bug).
+      await p.waitForFunction((f) => [...document.querySelectorAll(`${f} .err, ${f} .status`)].some((e) => e.textContent), form);
+      await idle(p);
+      assert.equal(await p.locator(`${form} .status`).textContent(), "", "not Saved.");
+      assert.match(await p.locator(`${form} .err`).first().textContent(), why);
+    };
+    for (const [route, form, box, read] of [
+      ["#settings/business", "#s-biz", "#s-biz [data-rows=taxes]", async () => (await api("GET", "/v1/settings")).taxes],
+      [`#clients/${encodeURIComponent(name)}`, "#cl-form", "#cl-form .rowsel", async () => (await api("GET", `/v1/clients/${encodeURIComponent(name)}`)).taxes],
+    ]) {
+      await at(p, route);
+      await p.locator(`${box} .row`).first().waitFor();
+      await fillRows(p, box, [{ name: "HST", rate: 13 }, { rate: 5, number: "RT1" }]);
+      await refused(form, /tax needs a name/);
+      await fillRows(p, box, [{ name: "HST", rate: 13 }, { name: "GST" }]);
+      await refused(form, /tax rate must be a number/);
+      assert.deepEqual(await read(), [{ name: "HST", rate: 13 }], "the account is unchanged");
+      // An empty row (added, nothing typed) is just left out.
+      await fillRows(p, box, [{ name: "HST", rate: 13 }, {}]);
+      await save(p, form);
+      assert.deepEqual(await read(), [{ name: "HST", rate: 13 }]);
+      await p.evaluate(() => { location.hash = "#work"; });
+      await idle(p);
+    }
+    // The browser logs each refused save (400): those, and nothing else.
+    assert.deepEqual(p.errors.filter((e) => !/status of 400/.test(e)), []);
+    assert.equal(p.errors.length, 4);
+    await p.close();
+  });
+
   // A client's form: every field, its own taxes on, then off, then every optional field cleared.
   const clientOf = (w) => ({
     email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`, address: `${w} Bank Street\nOttawa ON K2P 1X9`,

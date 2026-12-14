@@ -28,10 +28,12 @@ export function rows(box, shape, list = []) {
   box.append(plus);
   list.forEach(add);
 }
+// A row as typed: a blank field is left out (never 0), and only a row left wholly blank is
+// dropped, so a rate without a name is refused with why (lib/book.mjs), not lost on Save.
 export const readRows = (box, shape) => [...box.querySelectorAll(".row")].map((r) => Object.fromEntries(SHAPES[shape].map(([k, , type]) => {
   const v = r.querySelector(`[data-k=${k}]`).value.trim();
-  return [k, type === "number" ? Number(v) : v || undefined];
-}))).filter((x) => x.name);
+  return [k, v === "" ? undefined : type === "number" ? Number(v) : v];
+}))).filter((x) => Object.values(x).some((v) => v !== undefined));
 
 // Locales for documents: the language (English, French or Spanish) and how dates, numbers and
 // money are written. "" is the default: yours for a client, en-CA for your settings.

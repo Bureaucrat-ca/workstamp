@@ -15,6 +15,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - App: after you saved your currency or document language, Clients still showed a client without
   its own in Canadian dollars and offered your old language, until Settings was opened again.
   They now follow your settings from the start and as soon as you save.
+- App: a tax row with a rate but no name was dropped on Save, and one with a name but no rate was
+  saved as 0 %, while the form said "Saved.". Now such a row isn't saved and the form says why; a
+  row left blank is still left out.
 ### Added
 
 - API: `POST /v1/documents` with `preview: true` also returns `invoice`, the invoice's words and
