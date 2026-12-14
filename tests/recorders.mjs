@@ -15,6 +15,9 @@ const PS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"];
 const works = (cmd, args) => { try { return spawnSync(cmd, args, { stdio: "ignore", timeout: 30_000 }).status === 0; } catch { return false; } };
 const pwsh = process.env.WORKSTUB_PWSH || (works("pwsh", ["-NoProfile", "-Command", "exit 0"]) ? "pwsh" : null);
 const gitBash = WIN && works("sh", ["-c", "command -v awk"]);
+// CI has PowerShell 7 everywhere, and so does the CI-parity run (tests/ci): without it there the
+// record.ps1 tests would be skipped and a broken record.ps1 would pass.
+if (process.env.CI && !pwsh) throw new Error("PowerShell 7 (pwsh) is missing: record.ps1 can't be tested");
 
 // The command a hooks file gives for an agent, as the agent would run it.
 function manifest(file, agent, shell) {

@@ -707,9 +707,14 @@ try {
       try {
         if (-not [IO.File]::Exists($stamp)) { [IO.File]::WriteAllBytes($stamp, [byte[]]@()) }
         [IO.File]::SetLastWriteTimeUtc($stamp, [DateTime]::UtcNow)
+        # Its output goes nowhere: a hook's own stdout and stderr belong to the agent.
+        $self = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        $lit = { param($s) "'" + ([string]$s).Replace("'", "''") + "'" }
+        $launcher = JoinP (JoinP ([IO.Path]::GetDirectoryName($here)) 'bin') 'workstub.ps1'
+        $cmdText = '& ' + (& $lit $self) + ' -NoProfile -ExecutionPolicy Bypass -File ' + (& $lit $launcher) + ' describe --check *> $null'
         $psi = [Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-        $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (JoinP (JoinP ([IO.Path]::GetDirectoryName($here)) 'bin') 'workstub.ps1') + '" describe --check'
+        $psi.FileName = $self
+        $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdText))
         $psi.UseShellExecute = $true
         $psi.WorkingDirectory = $home_
         $psi.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden

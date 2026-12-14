@@ -261,7 +261,8 @@ test("plans end: cancel in the portal; nothing is delivered and documents need P
   // The hook started a sync in the background already; this one sends it or waits its turn.
   const synced = u.ws("sync");
   assert.equal(synced.code, 0, synced.out);
-  assert.match(synced.out, /Sent 1 session|up to date/);
+  // t1 too when no earlier sync sent it yet (timing); what matters is that t2 reached the account.
+  assert.match(synced.out, /Sent [12] sessions?|up to date/);
   assert.ok((await (await server.fake("/fake/blobs")).json()).some((b) => b.key.endsWith("/claude-code-t2")), "syncing stays free");
   assert.match(u.ws("status").out, /Account: sam@example.com, free/);
   const again = await api("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"], send: "me" });
