@@ -16,6 +16,7 @@ import { Invalid, assign as choose, clientFor, clientName, learned } from "../li
 import { newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
+import { netFetch } from "../lib/net.mjs";
 import { AGENTS, NoHooks, importHint, importSessions } from "../lib/import.mjs";
 import { install as installLine, printLine, repoint, uninstall as uninstallLine } from "../lib/statusline.mjs";
 import { installCodex, repointCodex, serve as serveCodexLine, uninstallCodex } from "../lib/codex-statusline.mjs";
@@ -246,7 +247,7 @@ async function login() {
   const redirect = `http://127.0.0.1:${server.address().port}/callback`;
   try {
     let res;
-    try { res = await fetch(`${base}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ redirect_uris: [redirect], client_name: "Workstub on this computer", token_endpoint_auth_method: "none" }) }); }
+    try { res = await netFetch(`${base}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ redirect_uris: [redirect], client_name: "Workstub on this computer", token_endpoint_auth_method: "none" }) }); }
     catch (e) { throw netError(e, base); }
     const reg = await res.json().catch(() => null);
     if (!reg?.client_id) throw new AccountError(`${base} didn't take the sign-in (it answered ${res.status}${reg?.error_description || reg?.error ? `: ${reg.error_description || reg.error}` : ""}). Try again later.`);
@@ -257,7 +258,7 @@ async function login() {
     const code = await got;
     clearTimeout(timer);
     if (!code) throw new AccountError("No sign-in after 10 minutes. Run it again when you're ready.");
-    const tok = await fetch(`${base}/oauth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", client_id: reg.client_id, code, redirect_uri: redirect, code_verifier: verifier }) }).then((r) => r.json().catch(() => ({})), (e) => { throw netError(e, base); });
+    const tok = await netFetch(`${base}/oauth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", client_id: reg.client_id, code, redirect_uri: redirect, code_verifier: verifier }) }).then((r) => r.json().catch(() => ({})), (e) => { throw netError(e, base); });
     if (!tok.access_token) throw new AccountError(tok.error_description || "Sign-in didn't work. Try again.");
     const { email, session } = await call("POST", "/api/login/oauth", null, tok.access_token);
     saveAccount({ email, session, plan: null });

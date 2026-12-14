@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS behind a VPN or proxy that inspects secure connections (Cloudflare WARP, company VPNs):
+  the helper couldn't reach workstub.dev, so sign-in and sync failed while it was on. It now also
+  uses the certificate authorities the Mac's keychains trust.
+
 ### Changed
 
 - The app's Overview answers three questions in order: what is unbilled (one large figure per

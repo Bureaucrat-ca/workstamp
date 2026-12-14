@@ -43,6 +43,15 @@ jobs:
       # the plugin's helper (with its status line script).
       - name: Recorder, import and helper (macOS sh and awk)
         run: node --test tests/recorder-golden.test.mjs tests/recorder.test.mjs tests/import.test.mjs tests/helper.test.mjs tests/statusline.test.mjs tests/update.test.mjs tests/lock.test.mjs
+      # A VPN's certificate authority trusted in the System keychain: the helper (bun) must still
+      # connect (lib/net.mjs). Adds a test authority to this runner's keychain, then removes it.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Helper behind a VPN the Mac trusts
+        run: node --test tests/mac-trust.test.mjs
+        env:
+          WORKSTUB_MAC_TRUST_TEST: "1"
   windows:
     runs-on: windows-latest
     timeout-minutes: 10
