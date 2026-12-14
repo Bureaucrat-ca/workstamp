@@ -91,7 +91,8 @@ stay yours) does the paperwork:
 - client copies after you've had 48 hours to check them, with a Review and approve link and the
   approval stamped;
 - the app at [workstub.dev/app](https://workstub.dev/app);
-- optionally, your agent chats kept encrypted with your key.
+- optionally, your agent chats kept encrypted with your key (delete any of them yourself, any time,
+  with or without a plan).
 
 Save your record key's recovery code (ask your agent for it); other computers need it. Lost it on
 every computer? Starting over deletes the old encrypted backups and each computer sends its

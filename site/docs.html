@@ -93,9 +93,9 @@ codex plugin add workstub@workstub</code></pre>
 <li>Delivery on each client's schedule, even when your computers are off, and by email whenever you ask.</li>
 <li>Client copies 48 hours after yours, with a link where the client approves or asks a question. Approvals are signed and independently timestamped; links work for 120 days.</li>
 <li>The app at <a href="/app">workstub.dev/app</a>: your work, documents and settings from any browser.</li>
-<li>Keeping chats (off by default): each session's transcript, encrypted on your computer with your record key so we can't read it. Up to 20 MB per chat.</li>
+<li>Keeping chats (off by default): each session's transcript, encrypted on your computer with your record key so we can't read it. Up to 20 MB per chat. Delete any of them, or all, from the app, your <a href="/account">account page</a> or your agent, with or without a plan; a deleted chat is never sent again.</li>
 </ul>
-<p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, approvals and the delivery record. Documents you already downloaded are untouched.</p>
+<p>Without Professional, asking for documents answers with what your work comes to and a link to start it. If you cancel, recording, sync, the MCP server, the API, downloading and deleting your data (chat backups included) keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, approvals and the delivery record. Documents you already downloaded are untouched.</p>
 
 <h2 id="mcp">MCP server</h2>
 <p>Your agent reads and changes your account through the MCP server at <code>https://workstub.dev/mcp</code>, on any account, free or Professional. You sign in in the browser; there's no key to copy. The Claude Code and Codex plugins already include it. In other clients that support remote MCP servers with sign-in, add the URL, for example:</p>
@@ -109,6 +109,7 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>earnings</code></td><td>Today's and this billing cycle's work per client: recorded, billable, unbilled and invoiced, per currency.</td></tr>
 <tr><td><code>preview_documents</code></td><td>The lines and totals documents would have. With <code>files: true</code>, the documents as PDFs marked PREVIEW. Free.</td></tr>
 <tr><td><code>make_documents</code></td><td>Professional: makes the documents with proof, and with <code>send</code> emails them to you or the client.</td></tr>
+<tr><td><code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code></td><td>Your chat backups: list them, and delete one or all. Your agent asks you first; nothing is deleted without <code>confirm: true</code>. No plan needed.</td></tr>
 </table></div>
 
 <h2 id="api">API</h2>
@@ -122,6 +123,7 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>GET /v1/earnings[?client=][&amp;hide=1]</code></td><td>Today's and this cycle's work and money per client and currency.</td></tr>
 <tr><td><code>POST /v1/documents</code></td><td><code>{client, from, to, make?, exclude?, preview?, send?}</code>. <code>preview: true</code>: lines and totals; <code>preview: "files"</code>: also PDFs marked PREVIEW (both free). Otherwise, with Professional, makes them; <code>send: "me"</code> or <code>"client"</code> emails them.</td></tr>
 <tr><td><code>GET /v1/documents</code></td><td>What was made, to whom it was sent, and approvals.</td></tr>
+<tr><td><code>GET /v1/chats</code>, <code>DELETE /v1/chats/&lt;session&gt;</code>, <code>DELETE /v1/chats</code></td><td>Your chat backups (session, client, date, size); delete one, or all. Deleting is immediate and a deleted chat is never sent again. No plan needed.</td></tr>
 </table></div>
 <p style="margin-top:12px">Fields and answers are described at the top of <a href="https://github.com/bureaucrat-ca/workstub/blob/main/lib/api.mjs">lib/api.mjs</a>.</p>
 
