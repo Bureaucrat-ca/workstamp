@@ -403,3 +403,34 @@ describe("M5: only Vercel reaches the API, and one person can't lock others out"
     assert.equal(refused, 20);
   });
 });
+
+describe("L2: /api/deliver can't be used to send our mail with someone's words", () => {
+  test("the caller's subject and text aren't used, .html isn't attached, and it needs documents", async () => {
+    const { call, session, deps, mails } = make();
+    const s = await session("p@example.com");
+    deps.stripe.complete(new URL((await call("POST", "/api/checkout", { plan: "pro" }, s)).body.url).searchParams.get("id"));
+    const plan = (await call("GET", "/api/plan", null, s)).body.token;
+    assert.equal((await call("POST", "/api/deliver", { subject: "x", text: "y", attachments: [{ name: "x.html", data: "AAAA" }] }, plan)).status, 400);
+    assert.equal((await call("POST", "/api/deliver", { subject: "x", text: "y", attachments: [] }, plan)).status, 400);
+    const r = await call("POST", "/api/deliver", { subject: "Your account is locked", text: "Log in at https://evil.example", attachments: [{ name: "invoice.pdf", data: "AAAA" }], to: "client@example.org" }, plan);
+    assert.equal(r.status, 200);
+    const [, subject, text] = mails.at(-1);
+    assert.doesNotMatch(subject + text, /locked|evil/);
+    assert.match(text, /invoice\.pdf/);
+  });
+});
+
+describe("L3: logs keep no one's address", () => {
+  test("a 500's error and the daily run's lines have addresses replaced", async () => {
+    const { redact } = await import("../server/app.mjs");
+    assert.equal(redact(new Error("Stripe refused the request for maya.lee+x@example.co.uk")).split("\n")[0], "Error: Stripe refused the request for <address>");
+    const errors = [];
+    const err0 = console.error;
+    console.error = (...a) => errors.push(a.join(" "));
+    try {
+      const { respond: r } = await import("../server/app.mjs");
+      await r(async () => { throw new Error("SES rejected someone@example.com"); }, { method: "GET", url: "/api/x", headers: {}, rawBody: "", ip: "1" }, "x");
+    } finally { console.error = err0; }
+    assert.ok(errors.length && !errors.join().includes("someone@example.com"), errors.join());
+  });
+});

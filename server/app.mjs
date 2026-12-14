@@ -20,7 +20,7 @@
 //   POST /api/checkout        Bearer session, {plan: "pro"} -> {url}   (charged from day one; no trial)
 //   POST /api/portal          Bearer session     -> {url}
 //   POST /api/stamp           Bearer plan, {root, doc, count} -> {receipt}
-//   POST /api/deliver         Bearer plan, {subject, text, attachments:[{name, data}], to?}
+//   POST /api/deliver         Bearer plan (live), {attachments:[{name, data}], to?}   Workstub's own words
 //                             emails a delivery (timesheet, report, invoice) to the account's own address,
 //                             or to the client's address with the account copied and as the reply-to
 //   GET  /api/keys                                -> {ed25519}
@@ -78,6 +78,9 @@ export class HttpError extends Error {
 // range, nesting too deep) is the caller's mistake: 400, not 500.
 const statusOf = (e) => (e instanceof HttpError ? e.status : e instanceof SyntaxError || e instanceof URIError || e instanceof RangeError ? 400 : 500);
 const bad = (m) => new HttpError(400, m);
+// Logs keep no one's address: errors (Stripe's, SES's, ours) can carry them.
+export const redact = (x) => String(x instanceof Error ? x.stack || x.message : x).replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+/g, "<address>");
+const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
@@ -247,34 +250,34 @@ export function api(deps) {
 
   // A delivery goes to the paying account's own address, or to one client address with the account
   // copied and set as the reply-to, so the contractor sees everything sent in their name. It needs
-  // attachments and is limited per day, so it is no use for mailing strangers. Nothing is kept.
-  async function deliverMail(headers, { subject, text, attachments = [], to }) {
+  // a live plan and documents (.pdf, .xlsx, .csv, .md: nothing a mail client renders as a page),
+  // and is limited per day. The words are Workstub's own, not the caller's: no use for phishing.
+  // subject and text are accepted and ignored (older helpers send them). Nothing is kept.
+  async function deliverMail(headers, { attachments = [], to }) {
     const p = await bearer(headers, "plan");
     if (!(await subscriptionOf(p.email))) throw new HttpError(402, "This needs Workstub Professional.");
-    if (typeof subject !== "string" || !subject.trim() || subject.length > 200) throw bad("subject is required.");
-    if (typeof text !== "string" || text.length > 20_000) throw bad("text is required.");
-    if (!Array.isArray(attachments) || attachments.length > 6) throw bad("At most 6 attachments.");
+    if (!Array.isArray(attachments) || !attachments.length || attachments.length > 6) throw bad("Attach 1 to 6 documents.");
     let size = 0;
     for (const a of attachments) {
-      if (!/^[\w.-]{1,100}\.(pdf|xlsx|html|csv|md)$/.test(a?.name || "")) throw bad("Attachments must be .pdf, .xlsx, .html, .csv or .md files.");
+      if (!/^[\w.-]{1,100}\.(pdf|xlsx|csv|md)$/.test(a?.name || "")) throw bad("Attachments must be .pdf, .xlsx, .csv or .md files.");
       if (typeof a.data !== "string" || !/^[A-Za-z0-9+/=]+$/.test(a.data)) throw bad("Attachment data must be base64.");
       size += a.data.length;
     }
     if (size > 4_000_000) throw new HttpError(413, "This delivery is too large to email.");
-    const clean = subject.replace(/[\r\n]+/g, " ").trim();
+    const names = attachments.map((a) => a.name).join(", ");
+    const letter = (who) => `${who} sent these documents with Workstub:\n\n${attachments.map((a) => `- ${a.name}`).join("\n")}\n\nThey are attached. Questions about them go to ${p.email}.\n\nWorkstub · workstub.dev`;
     if (to !== undefined) {
       to = String(to).trim().toLowerCase();
       if (!EMAIL.test(to)) throw bad("The client's email address isn't valid.");
-      if (!attachments.length) throw bad("A delivery to a client needs its documents attached.");
       if (to !== p.email) {
         await limit(`deliver#${sha(p.email)}`, 30, DAY);
         await limit(`deliver-to#${sha(p.email)}#${sha(to)}`, 6, DAY);
-        await mail(to, clean, text, attachments, { cc: p.email, replyTo: p.email });
+        await mail(to, `Documents from ${p.email}`, letter(p.email), attachments, { cc: p.email, replyTo: p.email });
         return { sent: true, to, cc: p.email };
       }
     }
     await limit(`deliver#${sha(p.email)}`, 30, DAY);
-    await mail(p.email, clean, text, attachments);
+    await mail(p.email, `Workstub: ${names}`.slice(0, 200), letter("You"), attachments);
     return { sent: true, to: p.email };
   }
 
@@ -480,7 +483,7 @@ export function api(deps) {
       });
     } catch (e) {
       const status = statusOf(e);
-      if (status === 500) console.error(e);
+      if (status === 500) logError(e);
       return new Response(JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid." }), { status, headers: { "Content-Type": "application/json" } });
     }
   }
@@ -522,7 +525,8 @@ export function api(deps) {
   // Every account with settings and a live plan gets what's due; one whose plan ended 90 days
   // ago loses what only Professional made (its records stay while the account exists). One failing account doesn't stop the others; it is tried again on the next
   // run, and the owner (alertTo) is emailed what failed, with no customer's address or data.
-  handle.schedule = async (log = console.log) => {
+  handle.schedule = async (print = console.log) => {
+    const log = (m) => print(redact(m));
     let done = 0, failed = 0, deleted = 0;
     const failures = [];
     for (const email of await rec.accounts()) {
@@ -539,7 +543,7 @@ export function api(deps) {
       } catch (e) {
         failed++;
         failures.push(`${h}: ${String(e?.message || e).replace(/[^\s@<>"']+@[^\s@<>"']+/g, "<address>").slice(0, 300)}`);
-        console.error(`daily run failed for ${h}:`, e);
+        logError(`daily run failed for ${h}:`, e);
       }
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
@@ -565,7 +569,7 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
     const status = statusOf(e);
-    if (status === 500) console.error(e);
+    if (status === 500) logError(e);
     return { status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: status === 500 ? "Something went wrong on our side." : e instanceof HttpError ? e.message : "That request isn't valid.", ...(e instanceof HttpError ? e.extra : {}) }) };
   }
 }
