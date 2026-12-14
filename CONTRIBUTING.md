@@ -56,8 +56,12 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 ## Releases
 
 Maintainers bump the version in `package.json`, `.claude-plugin/plugin.json` and
-`.codex-plugin/plugin.json`, then push a `v*` tag. `.github/workflows/release.yml` builds the helper
-binaries (`scripts/build.sh`, Bun) and attaches them with `SHA256SUMS`.
+`.codex-plugin/plugin.json`, run `scripts/build.sh` (with the Bun version in `.bun-version`), copy
+`dist/SHA256SUMS` to `bin/SHA256SUMS` and commit it with the bump, then push a `v*` tag.
+`.github/workflows/release.yml` rebuilds the helper binaries from the tag, uploads nothing unless
+they match `bin/SHA256SUMS` byte for byte (the build is reproducible), and attaches them to the
+release. The launchers trust only the committed sums. See
+[docs/helper-design.md](docs/helper-design.md#releases-and-checksums).
 
 ## Brand assets
 

@@ -41,7 +41,7 @@ Options considered:
    import, statusline) compiled with `bun build --compile` for linux-x64/arm64, darwin-x64/arm64
    and windows-x64, attached to the GitHub release matching the plugin's version. The plugin's
    launchers (`bin/workstub` for sh, `bin/workstub.ps1` on Windows, merged from main) download the
-   binary on first use, check it against the release's `SHA256SUMS` and keep it in
+   binary on first use, check it against the plugin's own `bin/SHA256SUMS` and keep it in
    `~/.workstub/bin`. This is what the CLI already did, and what the Windows branch reuses, so
    the encryption design stays as it is (no change needed to what leaves the computer).
 
@@ -59,6 +59,35 @@ run it. Users talk to their agent; the skill runs the helper when it must.
 
 The helper's entry (`bin/workstub.mjs`) imports no document code (paperwork, pdf, xlsx): documents
 and watermarked previews are made only on the server, so there is no local gate to patch.
+
+## Releases and checksums
+
+Decided 2026-12-13. The launchers trust only checksums that ship inside the plugin
+(`bin/SHA256SUMS`), never the release's own `SHA256SUMS`: a release's files can be replaced by
+anyone who can write to the repository's releases, and a sums file next to the binary it vouches
+for proves nothing. The sums have to be in the commit the version's tag points to, but CI builds
+from the tag, so it can't add them afterwards. Options:
+
+1. **CI builds, then opens a commit or PR adding the sums.** The tag would point to a commit
+   without them; the plugin version users install would need a second release, and the sums
+   commit would need a write token in CI.
+2. **Reproducible builds (chosen).** `bun build --compile` gives the same bytes for the same
+   source and Bun version, on any machine (checked: the v0.6.0 release's five binaries are exactly
+   what Bun 1.4.5 builds locally from the tag). So the maintainer builds before tagging and
+   commits the sums; CI rebuilds from the tag and uploads only if its binaries match them.
+
+The release, step by step:
+
+1. Bump the version (`package.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`).
+2. `scripts/build.sh` with the Bun in `.bun-version` (the script refuses another), then
+   `cp dist/SHA256SUMS bin/SHA256SUMS`; commit both with the bump.
+3. Tag `v<version>` and push. `.github/workflows/release.yml` (actions pinned by commit) builds in
+   a read-only job, fails if `dist/SHA256SUMS` differs from `bin/SHA256SUMS`, runs
+   `tests/binary.test.mjs` on the real binary, then a separate job with `contents: write` uploads
+   them. It never replaces a file already on the release (no `--clobber`).
+
+Changing Bun means changing `.bun-version` (and the sums, at the next release). If a build ever
+stops being reproducible, the release fails before uploading anything.
 
 ## Sign-in
 

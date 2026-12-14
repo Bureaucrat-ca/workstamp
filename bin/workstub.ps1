@@ -1,6 +1,7 @@
 # Runs workstub on Windows without Node or sh: bin/workstub for PowerShell. On first use,
 # downloads the standalone binary from the GitHub release matching .claude-plugin/plugin.json,
-# checks its sha256, keeps it in $env:WORKSTUB_HOME or %USERPROFILE%\.workstub\bin and runs it.
+# checks its sha256 against the plugin's own bin\SHA256SUMS (never the release's: its files can
+# be replaced), keeps it in $env:WORKSTUB_HOME or %USERPROFILE%\.workstub\bin and runs it.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File workstub.ps1 <command> [options]
 #   WORKSTUB_BIN=C:\path\to\binary   run that binary instead (tests, dev)
 #   WORKSTUB_DEV=1                   run bin/workstub.mjs with node, if node is installed
@@ -74,19 +75,22 @@ $bin = Join-Path $dir "workstub-$version.exe"
 if (-not (Test-Path -LiteralPath $bin)) {
   $name = 'workstub-windows-x64.exe'
   $base = "https://github.com/bureaucrat-ca/workstub/releases/download/v$version"
+  # The sums ship with the plugin, for exactly the binaries of its version (docs/helper-design.md).
+  $sumsFile = Join-Path $here 'SHA256SUMS'
+  $want = $null
+  if (Test-Path -LiteralPath $sumsFile) {
+    foreach ($line in [IO.File]::ReadAllText($sumsFile) -split "`n") {
+      $f = $line.Trim() -split '\s+'
+      if ($f.Count -ge 2 -and ($f[1] -ceq $name -or $f[1] -ceq "*$name")) { $want = $f[0].ToLowerInvariant(); break }
+    }
+  }
+  if (-not $want) { Die "no checksum for $name in $sumsFile" }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   [void](New-Item -ItemType Directory -Force -Path $dir)
   $tmp = Join-Path $dir ".$name.$PID"
   try {
     $web = New-Object System.Net.WebClient
     try { $web.DownloadFile("$base/$name", $tmp) } catch { Die "couldn't download $base/$name" }
-    try { $sums = $web.DownloadString("$base/SHA256SUMS") } catch { Die "couldn't download $base/SHA256SUMS" }
-    $want = $null
-    foreach ($line in $sums -split "`n") {
-      $f = $line.Trim() -split '\s+'
-      if ($f.Count -ge 2 -and ($f[1] -ceq $name -or $f[1] -ceq "*$name")) { $want = $f[0].ToLowerInvariant(); break }
-    }
-    if (-not $want) { Die "no checksum for $name in $base/SHA256SUMS" }
     $sha = [Security.Cryptography.SHA256]::Create()
     $s = [IO.File]::OpenRead($tmp)
     try { $got = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '').ToLowerInvariant() } finally { $s.Close() }

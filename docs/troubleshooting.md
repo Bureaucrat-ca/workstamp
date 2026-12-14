@@ -22,7 +22,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bin\workstub.ps1 status   # 
 ## The helper won't download
 
 On first use the plugin downloads its helper from this repository's releases into
-`~/.workstub/bin` and checks it against the release's `SHA256SUMS`.
+`~/.workstub/bin` and checks it against the plugin's own `bin/SHA256SUMS`.
 
 | Message | Meaning and fix |
 | --- | --- |

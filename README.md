@@ -152,7 +152,7 @@ CI) install the plugin in each and check a real session is recorded.
   Windows. It is the only code that decides what is kept. Writes plain JSONL to `~/.workstub`.
 - **Helper**: a small binary inside the plugin for sign-in, sync, import, the status line and your
   record key. Downloaded from this repository's [releases](https://github.com/bureaucrat-ca/workstub/releases)
-  on first use and checked against `SHA256SUMS`. Not on your PATH.
+  on first use and checked against the checksums that ship with the plugin. Not on your PATH.
 - **Account**: workstub.dev, on AWS in Canada (ca-central-1). Your agent reaches it through the
   plugin's hosted connection.
 

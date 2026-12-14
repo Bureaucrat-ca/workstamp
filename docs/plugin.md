@@ -119,7 +119,8 @@ that all work was recorded.
 
 What must run on your computer is done by a small helper inside the plugin. Your agent and the
 recorder run it; it isn't on your PATH. On first use it is downloaded from this repository's
-releases for your system and checked against `SHA256SUMS`.
+releases for your system and checked against the checksums that ship with the plugin
+(`bin/SHA256SUMS`).
 
 | Command | Does |
 | --- | --- |

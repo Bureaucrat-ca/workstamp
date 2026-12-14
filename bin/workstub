@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs workstub without Node: on first use, downloads the standalone binary for this
-# machine from the GitHub release matching .claude-plugin/plugin.json, checks its sha256,
-# keeps it in ${WORKSTUB_HOME:-$HOME/.workstub}/bin and runs it.
+# machine from the GitHub release matching .claude-plugin/plugin.json, checks its sha256 against
+# the plugin's own bin/SHA256SUMS (never the release's: its files can be replaced), keeps it in
+# ${WORKSTUB_HOME:-$HOME/.workstub}/bin and runs it.
 #   WORKSTUB_BIN=/path/to/binary   run that binary instead (tests, dev)
 #   WORKSTUB_DEV=1                 run bin/workstub.mjs with node, if node is installed
 set -eu
@@ -61,9 +62,10 @@ if [ ! -x "$bin" ]; then
   name=workstub-$os-$arch$ext
   base=https://github.com/bureaucrat-ca/workstub/releases/download/v$version
 
+  # Over https only, redirects included (GitHub sends release files from another host).
   fetch() {
-    if command -v curl >/dev/null 2>&1; then curl -fsL --retry 2 -o "$2" "$1"
-    elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+    if command -v curl >/dev/null 2>&1; then curl -fsL --proto =https --proto-redir =https --retry 2 -o "$2" "$1"
+    elif command -v wget >/dev/null 2>&1; then wget -q --https-only -O "$2" "$1"
     else die "needs curl or wget to download $1"
     fi
   }
@@ -75,18 +77,18 @@ if [ ! -x "$bin" ]; then
     fi
   }
 
+  # The sums ship with the plugin, for exactly the binaries of its version (docs/helper-design.md).
+  sums=$here/SHA256SUMS
+  want=$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$sums" 2>/dev/null) || want=
+  [ -n "$want" ] || die "no checksum for $name in $sums"
   mkdir -p "$dir" || die "can't create $dir"
   tmp=$dir/.$name.$$
-  trap 'rm -f "$tmp" "$tmp.sums"' EXIT
+  trap 'rm -f "$tmp"' EXIT
   trap 'exit 1' INT TERM HUP
   fetch "$base/$name" "$tmp" || die "couldn't download $base/$name"
-  fetch "$base/SHA256SUMS" "$tmp.sums" || die "couldn't download $base/SHA256SUMS"
-  want=$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$tmp.sums")
-  [ -n "$want" ] || die "no checksum for $name in $base/SHA256SUMS"
   [ "$(sha256 "$tmp")" = "$want" ] || die "checksum mismatch for $base/$name; not running it"
   chmod +x "$tmp"
   mv -f "$tmp" "$bin"
-  rm -f "$tmp.sums"
   trap - EXIT INT TERM HUP
 fi
 

@@ -1,0 +1,65 @@
+// The sh launcher (bin/workstub) downloading the helper's binary: it runs only a binary whose
+// sha256 is in the plugin's own bin/SHA256SUMS, never one vouched for by the release it came from
+// (a release's files can be replaced). The network is a fake curl on PATH that serves files from
+// a folder and logs how it was called.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { ROOT, WIN } from "./recorders.mjs";
+
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+const target = () => `${process.platform === "darwin" ? "darwin" : "linux"}-${process.arch === "arm64" ? "arm64" : "x64"}`;
+
+// A copy of the plugin (launcher, manifest, sums) and a fake release.
+function setup({ sums }) {
+  const dir = mkdtempSync(join(tmpdir(), "ws-launch-"));
+  const plugin = join(dir, "plugin");
+  mkdirSync(join(plugin, "bin"), { recursive: true });
+  mkdirSync(join(plugin, ".claude-plugin"));
+  cpSync(join(ROOT, "bin", "workstub"), join(plugin, "bin", "workstub"));
+  writeFileSync(join(plugin, ".claude-plugin", "plugin.json"), '{\n  "version": "9.9.9"\n}\n');
+  const release = join(dir, "release");
+  mkdirSync(release);
+  const binary = `#!/bin/sh\necho "the downloaded helper ran: $*"\n`;
+  writeFileSync(join(release, `workstub-${target()}`), binary);
+  // The release vouches for its own binary, as an attacker who replaced both would.
+  writeFileSync(join(release, "SHA256SUMS"), `${sha(binary)}  workstub-${target()}\n`);
+  if (sums != null) writeFileSync(join(plugin, "bin", "SHA256SUMS"), sums(sha(binary), `workstub-${target()}`));
+  const fake = join(dir, "fakebin");
+  mkdirSync(fake);
+  // curl ... -o <file> <url>: copies release/<last part of url> to <file>; logs its arguments.
+  writeFileSync(join(fake, "curl"), `#!/bin/sh\necho "$*" >> '${join(dir, "curl.log")}'\nout=; url=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done\ncp '${release}'/"\${url##*/}" "$out"\n`);
+  chmodSync(join(fake, "curl"), 0o755);
+  const run = (...args) => spawnSync("sh", [join(plugin, "bin", "workstub"), ...args], { env: { ...process.env, PATH: `${fake}:${process.env.PATH}`, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_BIN: "", WORKSTUB_DEV: "" }, encoding: "utf8" });
+  return { dir, run, log: () => readFileSync(join(dir, "curl.log"), "utf8") };
+}
+
+test("the launcher runs a downloaded binary whose sha256 is in the plugin's SHA256SUMS", { skip: WIN }, () => {
+  const { run, log } = setup({ sums: (h, n) => `${h}  ${n}\n` });
+  const r = run("status");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /the downloaded helper ran: status/);
+  assert.ok(!/SHA256SUMS/.test(log()), "the release's own SHA256SUMS isn't needed");
+  assert.match(log(), /--proto =https/);
+  assert.match(log(), /--proto-redir =https/);
+});
+
+test("the launcher refuses a binary the plugin's SHA256SUMS doesn't vouch for, whatever the release says", { skip: WIN }, () => {
+  for (const sums of [(h, n) => `${"0".repeat(64)}  ${n}\n`, (h) => `${h}  workstub-other\n`, null]) {
+    const { dir, run } = setup({ sums });
+    const r = run("status");
+    assert.notEqual(r.status, 0);
+    assert.doesNotMatch(r.stdout, /helper ran/);
+    assert.match(r.stderr, /checksum|SHA256SUMS/);
+    assert.ok(!existsSync(join(dir, "home", "bin", "workstub-9.9.9")), "nothing kept");
+  }
+});
+
+test("the plugin's SHA256SUMS lists every release binary", () => {
+  const names = readFileSync(join(ROOT, "bin", "SHA256SUMS"), "utf8").trim().split("\n").map((l) => { const m = /^([0-9a-f]{64}) [ *](\S+)$/.exec(l); assert.ok(m, l); return m[2]; });
+  assert.deepEqual(names.sort(), ["workstub-darwin-arm64", "workstub-darwin-x64", "workstub-linux-arm64", "workstub-linux-x64", "workstub-windows-x64.exe"]);
+});
