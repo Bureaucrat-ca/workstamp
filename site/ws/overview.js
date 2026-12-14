@@ -1,8 +1,9 @@
 // Overview (Professional), the first screen. In order: the billing period (this cycle or the last
-// one); the summary (unbilled earnings per currency, never added across currencies, and billable
-// hours, with recorded time, work added by hand and today under them); what needs doing (sessions
+// one); the summary (unbilled earnings per currency, never added across currencies, with their
+// hours; the cycle's billable hours and invoiced amounts apart; recorded time, work added by hand
+// and today under them); what needs doing (sessions
 // to assign); clients ready to bill, then those already invoiced; billable hours per day; the
-// latest documents; a link to Analytics (#overview/analytics, site/ws/analysis.js).
+// latest documents. Analytics (#overview/analytics, site/ws/analysis.js) from the chart's heading.
 // Data: GET /v1/earnings?period= (lib/earnings.mjs) and GET /v1/documents. Amounts are before
 // taxes; •••• when hidden. Work added by hand is billable but never shown as recorded.
 import { $, el, call, enc, session, showErr } from "/ws/core.js";
@@ -62,7 +63,15 @@ function summary(e) {
   else box.replaceChildren(amountLine(...moneyParts(0, e.totals[0]?.currency || "CAD")));
   box.querySelectorAll(".big").forEach((b) => b.classList.toggle("zero", !e.hidden && !totals.length));
 
-  $("o-billable").textContent = hours(sum(e, (c) => c.cycle.billable));
+  const open = sum(e, (c) => c.cycle.unbilled.hours);
+  $("o-unbilled-hours").textContent = `${hours(open)} unbilled`;
+  // The cycle's totals, apart from what is still unbilled: billable hours, and what was invoiced
+  // per currency (only the currencies that have some).
+  $("o-hours-h").textContent = period === "previous" ? "Last cycle" : "This cycle";
+  const invoiced = e.hidden ? [] : e.totals.filter((t) => t.cycle.invoiced > 0);
+  $("o-totals").replaceChildren(
+    el("div", {}, el("dt", { textContent: "Billable" }), el("dd", { className: "num", id: "o-billable", textContent: hours(sum(e, (c) => c.cycle.billable)) })),
+    ...invoiced.map((t) => el("div", {}, el("dt", { textContent: "Invoiced" }), el("dd", { className: "num", textContent: money(t.cycle.invoiced, t.currency) }))));
   const items = [["Recorded", hours(sum(e, (c) => c.cycle.recorded))], ["Added by hand", hours(sum(e, (c) => c.cycle.manual))]];
   if (period === "current") items.push(["Today", hours(sum(e, (c) => c.today.billable))]);
   $("o-facts").replaceChildren(...items.map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { className: "num", textContent: v }))));
@@ -108,8 +117,12 @@ function readyRow(e, c) {
 function invoicedRow(e, c) {
   const amt = e.hidden ? HIDDEN : c.cycle.invoiced.amount != null ? money(c.cycle.invoiced.amount, c.currency) : "";
   const line = `${hours(c.cycle.billable)} · ${number(c.cycle.invoiced.count)} ${c.cycle.invoiced.count === 1 ? "invoice" : "invoices"}`;
-  return el("li", { className: "rb" }, who(c, line), el("div", { className: "rb-num" }, el("b", { className: "num", textContent: amt })), el("div", { className: "acts rb-acts" }, review(c)));
+  // The whole row reviews the work: nothing more to make for it.
+  const a = el("a", { className: "rb rb-link", href: "#work", ariaLabel: `Review ${c.client}'s work` }, who(c, line), el("div", { className: "rb-num" }, el("b", { className: "num", textContent: amt })), chevron());
+  a.addEventListener("click", () => setWork({ client: c.client, from: c.cycle.from, to: c.cycle.to }));
+  return el("li", {}, a);
 }
+const chevron = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "i chev"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="m9 6 6 6-6 6"/>'; return s; };
 
 function clientRows(e) {
   // By currency, then the largest amount first.
@@ -153,11 +166,13 @@ function docs(e, documents) {
     if (first) a.addEventListener("click", () => setMake({ client: first.client, from: first.cycle.from, to: first.cycle.to }));
     return a;
   };
-  $("o-docs").replaceChildren(...(latest.length ? latest.map((d) => el("li", {},
-    el("div", {}, el("b", { textContent: d.client }), el("small", { textContent: `${span(d.from, d.to)}${d.number ? ` · Invoice ${d.number}` : ""}` })),
+  // Compact: the invoice's number (else the client), the client and dates, the total; each opens
+  // the document in the history. Emailed says so; nothing more to say for the rest.
+  $("o-docs").replaceChildren(...(latest.length ? latest.map((d) => el("li", {}, el("a", { href: `#documents/${enc(d.id)}` },
+    el("div", {}, el("b", { textContent: d.number ? `Invoice ${d.number}` : d.client }), el("small", { textContent: `${d.number ? `${d.client} · ` : ""}${span(d.from, d.to)}` })),
     el("div", { className: "doc-end" },
       d.total != null ? el("span", { className: "num", textContent: e.hidden ? HIDDEN : money(d.total, d.currency) }) : null,
-      d.sent ? el("span", { className: "badge good", textContent: d.scheduled ? "Emailed on schedule" : "Emailed" }) : el("span", { className: "badge", textContent: "Made" })))) : [el("li", {}, el("span", { className: "muted", textContent: "No documents yet." }), first ? start() : null)]));
+      d.sent ? el("span", { className: "badge good", textContent: "Emailed" }) : null, chevron())))) : [el("li", { className: "none" }, el("span", { className: "muted", textContent: "No documents yet." }), first ? start() : null)]));
   $("o-docs-all").hidden = documents.length <= latest.length;
   $("o-docs-all").textContent = `All ${number(documents.length)} documents`;
 }

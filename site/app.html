@@ -102,6 +102,10 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .hero-amt .big.zero{color:var(--h-muted)}
 .hero-amt .code{font-size:15px;font-weight:650;color:var(--h-muted)}
 .hero-note{font-size:14px;color:var(--h-muted);margin:0}
+.hero-sub{margin:6px 0 0;font-size:15px;color:var(--h-muted)}
+.hero .totals{display:flex;flex-wrap:wrap;gap:10px 28px;margin:10px 0 0}
+.hero .totals>div{display:grid;gap:2px}
+.hero .totals dd{font-size:clamp(18px,9cqi,24px);font-weight:700}
 .breakdown{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
 .breakdown>div{display:flex;gap:6px;align-items:baseline}
 .breakdown dt{font-size:13.5px;color:var(--h-muted)}
@@ -118,7 +122,12 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .rb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px;border-top:1px solid var(--line)}
 .rb-who{flex:1 1 14em;min-width:0}
 .rb-num{flex:0 1 auto;margin-left:auto}
-.rbs>li:first-child{border-top:0}
+.rbs>li:first-child,.rbs>li:first-child>.rb{border-top:0}
+/* A row that is one link (invoiced): the whole row reviews the work */
+a.rb-link{color:var(--ink);text-decoration:none;min-height:44px}
+a.rb-link:hover{background:var(--soft)}
+a.rb-link .rb-num{margin-left:auto}
+.i.chev{width:18px;height:18px;flex:none;color:var(--muted)}
 .rb-who b{display:block;font-weight:650;overflow-wrap:anywhere}
 .rb-who small,.rb-num small{display:block;color:var(--muted);font-size:13px}
 .rb-who small+small{margin-top:1px}
@@ -129,12 +138,14 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .rb-empty{padding:16px 20px}
 #o-idle{margin:10px 0 0}
 .docrows{list-style:none;margin:0;padding:0}
-.docrows li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:12px 20px;border-top:1px solid var(--line)}
+.docrows li{border-top:1px solid var(--line)}
 .docrows li:first-child{border-top:0}
-.docrows li>div:first-child{min-width:0;flex:1 1 14em}
+.docrows li>a,.docrows li.none{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;min-height:44px;padding:12px 20px;color:var(--ink);text-decoration:none}
+.docrows li>a:hover{background:var(--soft)}
+.docrows li>a>div:first-child{min-width:0;flex:1 1 12em}
 .docrows b{display:block;font-weight:600;font-size:14px;overflow-wrap:anywhere}
-.docrows small{display:block;color:var(--muted);font-size:13px}
-.doc-end{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+.docrows small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.doc-end{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0;justify-content:flex-end;font-size:14px}
 .golink{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:14px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);text-decoration:none}
 .golink:hover{border-color:var(--green)}
 .golink b{display:block;color:var(--green)}
@@ -143,7 +154,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .back{margin:0 0 4px!important;font-size:14px}
 .back a::before{content:"← "}
 @media (max-width:1060px){.rb-acts{flex:1 1 100%;justify-content:flex-start}}
-@media (max-width:860px){.seg button{min-height:44px}}
+@media (max-width:860px){.seg button{min-height:44px}.shead a.arrow{min-height:44px;display:inline-flex;align-items:center}}
 @media (max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.hero-hours{padding-top:4px}}
 @media (max-width:640px){
   .phead .seg{flex:1 1 100%}.seg button{flex:1 1 0}
@@ -153,7 +164,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
   .rb-who{flex-basis:10em}.rb-acts{flex-basis:100%}
   #n-clients td.c-who{flex:1 1 10em;min-width:0}
   .rb-acts .btn{flex:1 1 auto}
-  .docrows li{padding:12px 16px}
+  .docrows li>a,.docrows li.none{padding:12px 16px}
   .golink{padding:12px 16px}
 }
 
@@ -314,10 +325,11 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
         <div class="hero-main">
           <h2 class="label" id="o-unbilled-h">Unbilled · before taxes</h2>
           <div id="o-amounts" class="hero-amounts"></div>
+          <p class="hero-sub num" id="o-unbilled-hours"></p>
         </div>
         <div class="hero-hours">
-          <h2 class="label" id="o-hours-h">Billable hours</h2>
-          <p class="hero-amt"><span class="big num" id="o-billable"></span></p>
+          <h2 class="label" id="o-hours-h">This cycle</h2>
+          <dl class="breakdown totals" id="o-totals"></dl>
         </div>
         <div class="hero-foot">
           <dl class="breakdown" id="o-facts"></dl>
@@ -336,7 +348,7 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
       </section>
       <div class="ov-pair">
         <section aria-labelledby="o-act-h" id="o-activity">
-          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2></div>
+          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2><a href="#overview/analytics" class="small arrow" id="o-analytics">Analytics</a></div>
           <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
         </section>
         <section aria-labelledby="o-docs-h">
@@ -344,7 +356,6 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
           <div class="box"><ul class="docrows" id="o-docs"></ul></div>
         </section>
       </div>
-      <a class="golink" href="#overview/analytics"><span><b>Analytics</b><small>Earnings, time and clients</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
     </div>
   </div>
 </section>
