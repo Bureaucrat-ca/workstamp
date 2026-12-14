@@ -27,8 +27,9 @@ function show(name, r) {
     : verdict("bad", "Changed after Workstub made it", `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:`));
   const t = r.timestamp;
   if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.${r.bound ? "" : " This document is from before Workstub's signature covered its timestamp: the timestamp shows the contents existed then, on its own."}` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
-  const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
-  result.append(el("div", { className: "scroll" }, el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
+  const labelled = (label, td) => { td.dataset.label = label; return td; };
+  const rows = p.lines.map((l) => el("tr", {}, el("td", { className: "nw", textContent: l.date }), el("td", { className: "nw", textContent: l.session }), labelled("Billed", el("td", { className: "n", textContent: l.hours.toFixed(2) })), labelled("Recorded", el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` })), labelled("Received", el("td", { className: "nw full", textContent: l.received ? when(l.received) : "" }))));
+  result.append(el("div", { className: "scroll" }, el("table", { id: "lines", className: "cardrows" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
 }
 
 async function open(f) {

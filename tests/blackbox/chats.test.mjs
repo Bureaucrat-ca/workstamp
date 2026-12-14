@@ -232,7 +232,7 @@ test("the app: a session with a chat backup has Delete chat, confirmed; Settings
   const list = p.locator("#s-chats");
   await list.locator("tbody tr").first().waitFor();
   assert.equal(await list.locator("tbody tr").count(), 2);
-  const first = list.locator("tbody tr", { hasText: "claude-code-w2" });
+  const first = list.locator("tbody tr", { has: p.locator("[title=claude-code-w2]") });
   assert.match(await first.textContent(), /\d{4}-\d\d-\d\d/);
   assert.match(await first.textContent(), /\d+ (B|KB)/);
   asked = answer(p, true);
@@ -266,9 +266,9 @@ test("the account page lists and deletes chat backups after Professional ends, w
   const list = p.locator("#chat-list");
   await list.locator("tbody tr").first().waitFor();
   assert.equal(await list.locator("tbody tr").count(), 3);
-  assert.match(await list.locator("tbody tr", { hasText: "claude-code-w1" }).textContent(), /Acme/);
+  assert.match(await list.locator("tbody tr", { has: p.locator("[title=claude-code-w1]") }).textContent(), /Acme/);
   let asked = answer(p, true);
-  await list.locator("tbody tr", { hasText: "claude-code-w1" }).getByRole("button", { name: /^Delete/ }).click();
+  await list.locator("tbody tr", { has: p.locator("[title=claude-code-w1]") }).getByRole("button", { name: /^Delete/ }).click();
   await asked;
   await p.waitForFunction(() => document.querySelectorAll("#chat-list tbody tr").length === 2);
   assert.deepEqual(await kept(), ["claude-code-w2", "claude-code-w3"]);

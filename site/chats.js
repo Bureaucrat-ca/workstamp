@@ -3,6 +3,9 @@
 // signed-in account reaches with or without a plan. call(method, path) is the page's API call.
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 export const size = (n) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
+// A session as people tell them apart: the first 8 characters of the agent's own id (the full
+// name, claude-code-… or codex-…, in the title).
+export const shortSession = (s) => s.replace(/^(claude-code|codex)-/, "").slice(0, 8);
 const plural = (n) => `${n} chat backup${n === 1 ? "" : "s"}`;
 
 export const listChats = async (call) => (await call("GET", "/v1/chats")).chats;
@@ -34,8 +37,8 @@ export function chatBackups(box, call, { onChange = () => {} } = {}) {
         try { if (await deleteChat(call, c)) { await load(); onChange(); } } catch (e) { fail(e); }
       });
       return el("tr", {},
-        el("td", { textContent: c.session }), el("td", { textContent: c.client ?? "Unassigned" }),
-        el("td", { className: "nw", textContent: c.date ?? "" }), el("td", { className: "n", textContent: size(c.bytes) }), el("td", {}, del));
+        el("td", { className: "nw", textContent: shortSession(c.session), title: c.session }), el("td", { className: "full last", textContent: c.client ?? "Unassigned" }),
+        el("td", { className: "nw", textContent: c.date ?? "" }), el("td", { className: "n", textContent: size(c.bytes) }), el("td", { className: "end" }, del));
     });
     const all = el("button", { type: "button", textContent: "Delete all chats" });
     all.addEventListener("click", async () => {
@@ -44,7 +47,7 @@ export function chatBackups(box, call, { onChange = () => {} } = {}) {
       try { await call("DELETE", "/v1/chats"); await load(); onChange(); } catch (e) { fail(e); }
     });
     box.replaceChildren(
-      el("div", { className: "scroll" }, el("table", {},
+      el("div", { className: "scroll" }, el("table", { className: "cardrows" },
         el("thead", {}, el("tr", {}, ...["Session", "Client", "Date"].map((t) => el("th", { textContent: t })), el("th", { className: "n", textContent: "Size" }), el("th", {}, el("span", { className: "trap", textContent: "Actions" })))),
         el("tbody", {}, ...rows))),
       el("p", { className: "actions" }, all), err);

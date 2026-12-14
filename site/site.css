@@ -112,6 +112,7 @@ th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--bor
 th{font-size:14px;font-weight:600;color:var(--muted)}
 .scroll{overflow-x:auto}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
 
 /* Footer: pushed to the bottom of short pages */
 .site-f{margin-top:96px;border-top:1px solid var(--border);background:var(--subtle);padding:40px 0 48px;font-size:14px;color:var(--muted)}
@@ -149,9 +150,6 @@ th{font-size:14px;font-weight:600;color:var(--muted)}
 .panel .form{max-width:none}
 .panel .or{max-width:none}
 
-@media (max-width:900px){
-  .site-f .wrap{grid-template-columns:minmax(0,1fr)}
-}
 @media (max-width:720px){
   :root{--pad:20px}
   h1{font-size:30px}
@@ -173,6 +171,22 @@ th{font-size:14px;font-weight:600;color:var(--muted)}
   table.stack td{display:block;border:0;padding:2px 0}
   table.stack td:first-child code{white-space:normal;word-break:break-word}
   table.stack td+td code{white-space:nowrap}
+}
+@media (max-width:900px){
+  .site-f .wrap{grid-template-columns:minmax(0,1fr)}
+  /* Tables of records become one card per row on phones and small tablets: the header is read
+     out but not shown, cells wrap side by side, .full cells take the whole line, and data-label
+     names a cell's value. */
+  table.cardrows thead{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  table.cardrows,table.cardrows tbody{display:block}
+  table.cardrows tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--border)}
+  table.cardrows td{display:block;border:0;padding:0;text-align:left}
+  table.cardrows td.full{flex:1 1 100%}
+  table.cardrows td.end{margin-left:auto}
+  table.cardrows td.last{order:1}
+  table.cardrows td[data-label]{display:flex;align-items:center;gap:6px}
+  table.cardrows td[data-label]::before{content:attr(data-label) " ";color:var(--muted);font-size:13px;white-space:nowrap}
+  table.cardrows td:empty{display:none}
 }
 @media (max-width:400px){
   :root{--pad:16px}

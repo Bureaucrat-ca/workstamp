@@ -4,7 +4,7 @@
 import { chatBackups, deleteChat, listChats } from "/chats.js";
 import { cycleCards, overall } from "/numbers.js";
 const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset); e.append(...kids.filter((k) => k != null)); return e; };
 const store = (s) => ({ get: (k) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v) => { try { s.setItem(k, v); } catch {} } });
 
 let token = null;
@@ -169,11 +169,11 @@ const importedTag = (e) => (e.imported ? el("span", { className: "tag", textCont
 function askRow(list) {
   const e = list[0];
   return el("tr", {},
-    el("td", { textContent: list.map((x) => x.date).join(", "), className: "nw" }),
-    el("td", { className: "desc" }, e.description, importedTag(e)),
-    el("td", { className: "n", textContent: hm(list.reduce((a, x) => a + x.recorded, 0)) }),
-    el("td", {}, clientPicker(e, `Who is this for, ${e.date}`, (client) => choose(e, client))),
-    el("td", {}, chatButton(e)),
+    el("td", { textContent: list.map((x) => x.date).join(", "), className: "first" }),
+    el("td", { className: "desc full" }, e.description, importedTag(e)),
+    el("td", { className: "n rec", textContent: hm(list.reduce((a, x) => a + x.recorded, 0)), dataset: { label: "Recorded" } }),
+    el("td", { className: "full" }, clientPicker(e, `Who is this for, ${e.date}`, (client) => choose(e, client))),
+    el("td", { className: "end" }, chatButton(e)),
   );
 }
 
@@ -210,14 +210,14 @@ function workRow(e) {
     });
   }
   tr.append(
-    el("td", { textContent: e.date, className: "nw" }),
-    el("td", {}, clientPicker(e, `Client, ${e.date}`, (client) => choose(e, client))),
-    el("td", { className: "desc" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null, importedTag(e),
+    el("td", { textContent: e.date, className: "nw first" }),
+    el("td", { className: "full" }, clientPicker(e, `Client, ${e.date}`, (client) => choose(e, client))),
+    el("td", { className: "desc full" }, desc, manual ? el("span", { className: "tag", textContent: "added by hand" }) : null, importedTag(e),
       e.overlaps?.length ? el("span", { className: "tag", textContent: `at the same time as ${e.overlaps.join(", ")}` }) : null),
-    el("td", { className: "n", textContent: hm(e.recorded) }),
-    el("td", { className: "n hours" }, hours),
-    el("td", {}, billable),
-    el("td", {}, del, manual ? null : chatButton(e)),
+    el("td", { className: "n rec", textContent: hm(e.recorded), dataset: { label: "Recorded" } }),
+    el("td", { className: "n hours", dataset: { label: "Billed" } }, hours),
+    el("td", { dataset: { label: "Billable" } }, billable),
+    el("td", { className: "end" }, del, manual ? null : chatButton(e)),
   );
   return tr;
 }
@@ -264,9 +264,9 @@ async function loadDocuments() {
     const { documents } = await call("GET", "/v1/documents");
     const day = (iso) => iso.slice(0, 10);
     $("d-rows").replaceChildren(...documents.map((d) => el("tr", {},
-      el("td", { className: "nw", textContent: day(d.made) }), el("td", { textContent: d.client }), el("td", { className: "nw", textContent: `${d.from} to ${d.to}` }),
-      el("td", { textContent: d.files.filter((n) => !n.endsWith(".json")).join(", ") }), el("td", { textContent: d.sent ? `${day(d.sent.at)}${d.scheduled ? " (scheduled)" : ""}` : "" }),
-      el("td", {}, resendButton(d.client, d.from, d.to, (m) => { $("m-status").textContent = m; loadDocuments(); }, (e) => showErr($("m-err"), e))))));
+      el("td", { className: "nw", textContent: day(d.made), dataset: { label: "Made" } }), el("td", { className: "who full", textContent: d.client }), el("td", { className: "nw first", textContent: `${d.from} to ${d.to}` }),
+      el("td", { className: "files full", textContent: d.files.filter((n) => !n.endsWith(".json")).join(", ") }), el("td", { className: "nw", textContent: d.sent ? `${day(d.sent.at)}${d.scheduled ? " (scheduled)" : ""}` : "", dataset: { label: "Emailed" } }),
+      el("td", { className: "end" }, resendButton(d.client, d.from, d.to, (m) => { $("m-status").textContent = m; loadDocuments(); }, (e) => showErr($("m-err"), e))))));
   } catch (e) { showErr($("m-err"), e); }
 }
 

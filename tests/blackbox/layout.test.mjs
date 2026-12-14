@@ -80,3 +80,58 @@ test("the header offers Professional to free accounts, not to those who have it"
     for (const x of [f, p, phone]) { assert.deepEqual(x.errors, []); await x.close(); }
   }
 });
+
+// Inside main: cells and buttons that stick out of the screen or out of a box that clips them,
+// tables wider than their box, and dates (2026-12-01) broken over two lines.
+const problems = (p) => p.evaluate(() => {
+  const out = [];
+  const name = (e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""} "${(e.textContent || e.value || e.getAttribute("aria-label") || "").trim().slice(0, 40)}"`;
+  for (const e of document.querySelectorAll("main td, main th, main button, main input, main select")) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || getComputedStyle(e).visibility === "hidden" || e.closest(".trap, .vh")) continue;
+    if (e.closest("thead") && e.closest("thead").getBoundingClientRect().width <= 1) continue; // read out, not shown
+    if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push(`off the screen: ${name(e)}`);
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).overflowX === "visible") continue;
+      const b = a.getBoundingClientRect();
+      if (r.left < b.left - 0.5 || r.right > b.right + 0.5) { out.push(`clipped: ${name(e)}`); break; }
+    }
+  }
+  for (const s of document.querySelectorAll("main .scroll")) if (s.scrollWidth > s.clientWidth + 1) out.push(`scrolls sideways: ${name(s.querySelector("table") || s)}`);
+  const walk = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\d{4}-\d{2}-\d{2}/g)) {
+    if (!n.parentElement.getClientRects().length) continue;
+    const range = document.createRange(); range.setStart(n, m.index); range.setEnd(n, m.index + 10);
+    const tops = new Set([...range.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top)));
+    if (tops.size > 1) out.push(`date broken: ${m[0]} in ${name(n.parentElement)}`);
+  }
+  return out;
+});
+const inView = (p, sel) => p.$$eval(sel, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -0.5 && r.right <= innerWidth + 0.5; }));
+
+for (const width of [390, 1280]) test(`at ${width}px the app's tables, the account and a checked document fit, dates on one line`, async () => {
+  const p = await page(pro, { width });
+  await p.goto(server.url + "/app#work");
+  await p.locator("#w-rows tr").first().waitFor(); await settle(p);
+  assert.deepEqual(await problems(p), [], "work");
+  if (width === 390) {
+    const hours = await inView(p, "#w-rows td.rec:not(:empty), #w-rows .hours input");
+    assert.ok(hours.length >= 4 && hours.every(Boolean), "recorded and billed hours show on a phone");
+  }
+  await p.goto(server.url + "/app#make");
+  await p.locator("#d-rows tr").first().waitFor(); await settle(p);
+  assert.deepEqual(await problems(p), [], "make");
+  if (width === 390) assert.ok((await inView(p, "#d-rows button")).every(Boolean), "Resend shows on a phone");
+  await p.goto(server.url + "/app#settings");
+  await p.locator("#s-chats tr").first().waitFor(); await settle(p);
+  assert.deepEqual(await problems(p), [], "settings");
+  await p.goto(server.url + "/account");
+  await p.locator("#chat-list tr").first().waitFor(); await settle(p);
+  assert.deepEqual(await problems(p), [], "account");
+  await p.goto(server.url + "/verify");
+  await p.setInputFiles("#file", { name: "invoice.pdf", mimeType: "application/pdf", buffer: invoice });
+  await p.waitForSelector("#lines tr");
+  assert.deepEqual(await problems(p), [], "verify");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
