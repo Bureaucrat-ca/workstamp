@@ -27,12 +27,17 @@ const EMAIL = "maya@example.com";
 const NOW = () => new Date("2027-04-01T15:00:00Z");
 
 // A session with events at exactly these times (ISO), as the hook records them (tests/sample.mjs).
+// times: event times (tool runs); { ms, hook } for another event (Stop, UserPromptSubmit).
 function recordAt(id, cwd, times) {
-  recordPayloads("claude-code", times.map((t, i) => ({ ms: t,
-    p: i === 0 ? { session_id: id, cwd, hook_event_name: "SessionStart" } : { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } },
-    zone: offsetAt(t),
-  })));
+  recordPayloads("claude-code", times.map((x, i) => {
+    const t = typeof x === "number" ? x : x.ms;
+    const hook = i === 0 ? "SessionStart" : x.hook ?? "PostToolUse";
+    const p = { session_id: id, cwd, hook_event_name: hook, ...(hook === "PostToolUse" ? { tool_name: "Bash", tool_input: { command: "npm test" } } : {}) };
+    return { ms: t, p, zone: offsetAt(t) };
+  }));
 }
+// A stretch of the agent's work: the person's prompt, tool runs every 4 minutes, the reply's end.
+const turn = (start, minutes) => { const ts = every(start, minutes); return [{ ms: ts[0], hook: "UserPromptSubmit" }, ...ts.slice(1, -1), { ms: ts.at(-1), hook: "Stop" }]; };
 const every = (start, minutes, step = 4) => Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => Date.parse(start) + i * step * 60e3);
 
 const xlsxSheet = (b64) => unzipText(Buffer.from(b64, "base64"), "xl/worksheets/sheet1.xml");
@@ -92,10 +97,10 @@ for (const [where, open] of Object.entries(books)) {
       assert.ok(alder.lines.find((e) => e.session.endsWith("alpha")).overlaps.length === 2, "the preview's lines carry it too");
     });
 
-    test("2. idle time: a gap of more than ten minutes is left out entirely, however long the session stays open", async () => {
+    test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.
-      recordAt("idle", "/work/a", [...every("2026-12-09T09:00:00-05:00", 30), ...every("2026-12-09T13:00:00-05:00", 20), ...every("2026-12-09T13:31:00-05:00", 8)]);
+      recordAt("idle", "/work/a", [...turn("2026-12-09T09:00:00-05:00", 30), ...turn("2026-12-09T13:00:00-05:00", 20), ...turn("2026-12-09T13:31:00-05:00", 8)]);
       const call = await open();
       await forClient(call, "Alder", ["idle"]);
       const [e] = await entries(call, "2026-12-09", "2026-12-09", "Alder");

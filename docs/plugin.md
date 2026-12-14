@@ -57,7 +57,7 @@ covers everything else.
 
 ## Hours
 
-- Active time: the time between recorded events, leaving out gaps over ten minutes.
+- Active time: the time between recorded events. Your own pauses over ten minutes are left out; time the agent spends working counts, up to two hours at a stretch.
 - Rounded to the quarter hour per session and day.
 - Sessions past midnight are split at midnight. Days follow your computer's time zone; work keeps
   the day it had where it was recorded.
