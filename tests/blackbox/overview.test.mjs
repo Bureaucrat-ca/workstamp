@@ -7,7 +7,7 @@
 // Pixel comparisons are in tests/visual/ (this computer only: CI's fonts differ).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { closeBrowser, page as newPage, startServer } from "./harness.mjs";
+import { closeBrowser, idle, page as newPage, startServer, testFontGaps } from "./harness.mjs";
 import { PER_SERVER, STATES, seedState } from "./states.mjs";
 
 const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
@@ -33,13 +33,15 @@ async function signedIn(name, opts = {}) {
 const ready = async (p, route) => {
   await p.goto(`${p.url0}/app#${route}`);
   await p.waitForFunction((r) => !document.querySelector(`[data-view=${r}]`)?.hidden && document.querySelector("#overview-main")?.getAttribute("aria-busy") !== "true" && document.querySelector("#analysis")?.getAttribute("aria-busy") !== "true", route === "overview" ? "overview" : "analytics");
-  await p.waitForLoadState("networkidle");
   if (route !== "overview") await p.waitForFunction(() => !document.querySelector("#n-body").hidden);
+  await idle(p);
 };
-const frame = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// After a resize: the ResizeObserver redraws the charts, some in the frame after.
+const frame = idle;
 
 // What's wrong with the shown screen, as text (empty when nothing is).
-const problems = (p) => p.evaluate(() => {
+const problems = async (p) => [...await layoutProblems(p), ...await testFontGaps(p)];
+const layoutProblems = (p) => p.evaluate(() => {
   const out = [], W = innerWidth;
   const view = document.querySelector("[data-view]:not([hidden])");
   const name = (e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}.${[...e.classList].join(".")} "${(e.textContent || "").trim().slice(0, 30)}"`;
@@ -63,6 +65,13 @@ const problems = (p) => p.evaluate(() => {
     if (!shown(e)) continue;
     const r = e.getBoundingClientRect(), box = e.closest(".hero-main, .hero-side, .rb, .ccard, .stats, .docrows li").getBoundingClientRect();
     if (r.right > box.right + 0.5 || r.left < box.left - 0.5) out.push(`money out of its box: ${name(e)}`);
+  }
+  // A figure on one line: no amount or number broken in the middle ("$298,000,000.0" / "0").
+  for (const e of view.querySelectorAll(".big, .rb-num b, .facts-row dd, .stats dd, .doc-end .num, td.n")) {
+    if (!shown(e)) continue;
+    const range = document.createRange(); range.selectNodeContents(e);
+    const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+    if (lines.size > 1 && !/\s/.test(e.textContent.trim())) out.push(`figure broken over lines: ${name(e)}`);
   }
   // Charts inside their box, every label too.
   for (const svg of view.querySelectorAll("svg.chart")) {
@@ -108,7 +117,7 @@ for (const name of Object.keys(STATES)) test(`${name} (${STATES[name]}): Overvie
     await ready(p, route);
     for (const width of WIDTHS) {
       await p.setViewportSize({ width, height: 800 });
-      await frame(p); await p.waitForTimeout(60);
+      await frame(p);
       assert.deepEqual(await problems(p), [], `${route} at ${width}px`);
     }
     // Each chart's table, opened: the page never scrolls sideways at 320 px (a table may scroll in

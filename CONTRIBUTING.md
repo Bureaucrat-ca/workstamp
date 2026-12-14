@@ -27,10 +27,21 @@ WORKSTUB_DEV=1 sh bin/workstub status   # the helper with node, instead of the r
 | --- | --- | --- |
 | `npm test` | Unit tests. Runs before every push (`.githooks/pre-push`; skip once with `--no-verify`) | ~6 s |
 | `npm run blackbox` | The real helper, hooks, MCP server, API and site against a local server with fakes (`server/dev.mjs --fake`) | minutes |
+| `npm run blackbox:ci` | The black-box tests in CI's Linux: Docker, Ubuntu 24.04, Chromium installed as CI does, 4 CPUs (`tests/ci/`). Add file names to run some. Run it before pushing a site change | minutes |
+| `npm run visual` | Overview and Analytics screenshots against `tests/visual/baselines` (this computer only; `WORKSTUB_VISUAL_UPDATE=1` rewrites them, look first) | ~1 min |
 | `WORKSTUB_REAL_AGENTS=1 node --test tests/blackbox/agents.test.mjs` | Real Claude Code (your sign-in) and Codex (`OPENROUTER_API_KEY`) sessions with the plugin. Spends tokens | minutes |
 
 CI runs the unit and black-box tests on Linux, and the recorder, import, helper and status line
 tests on macOS and Windows (`.github/workflows/test.yml`).
+
+Browser tests measure layout, so they must measure the same thing everywhere:
+
+- Pages get the harness's own fonts (Inter and JetBrains Mono from `@fontsource-variable`, symbols
+  from `tests/fixtures/fonts`), never the computer's. `testFontGaps(page)` names any character
+  they lack; add it to the symbols font.
+- Wait with `idle(page)` (no request in flight, drawing done, fonts in) before measuring, not
+  `networkidle` (nothing to wait for after a hash change) or a fixed timeout.
+  `WORKSTUB_SLOW_CPU=20` runs pages 20 times slower to find waits that only hold on a fast machine.
 
 ## Code
 
@@ -50,7 +61,7 @@ Read [AGENTS.md](AGENTS.md) for the layout and the rules. In short:
 
 - Small commits. The message says why, what changed, and how it was proven (tests, real runs).
 - Add a test for each fix and feature. `npm test` must pass; run `npm run blackbox` when you touch
-  the helper, hooks, server or site.
+  the helper, hooks, server or site, and `npm run blackbox:ci` too when you touch the site.
 - Note user-visible changes in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
 ## Releases

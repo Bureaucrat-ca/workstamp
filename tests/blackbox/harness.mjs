@@ -151,10 +151,81 @@ export const planTokenOf = async (server, u) => (await server.api("GET", "/api/p
 
 let browser;
 // locale and colorScheme: the browser's (en-US and light unless given); timezoneId too.
+// One font on every machine. The site's --sans starts with Inter and falls back to the system's
+// fonts, so a layout measured here (Inter installed or not, other fallbacks) isn't the one CI
+// measures. Every test page gets Inter and JetBrains Mono (OFL, from @fontsource-variable, latin
+// and latin-ext), served from the page's own origin by the browser (the site's CSP allows only
+// 'self'), and --sans/--mono point at them first.
+// A character outside those ranges would fall back to a system font: testFontGaps() finds any.
+const FONTS = [["inter", "Workstub Test Sans"], ["jetbrains-mono", "Workstub Test Mono"]];
+const FONT_RANGES = [];
+const FONT_FILES = new Map();
+const FONT_CSS = FONTS.map(([pkg, family]) => {
+  const dir = join(ROOT, "node_modules/@fontsource-variable", pkg);
+  return readFileSync(join(dir, "wght.css"), "utf8").split("@font-face").slice(1)
+    .filter((face) => /files\/[\w-]*-latin(-ext)?-wght-normal\.woff2/.test(face))
+    .map((face) => {
+      const file = /url\(\.\/(files\/[^)]+)\)/.exec(face)[1];
+      const range = /unicode-range:\s*([^;]+);/.exec(face)[1];
+      for (const r of range.split(",")) { const [a, b = a] = r.trim().slice(2).split("-"); FONT_RANGES.push([parseInt(a, 16), parseInt(b, 16)]); }
+      const name = file.slice("files/".length);
+      FONT_FILES.set(name, readFileSync(join(dir, file)));
+      return `@font-face{font-family:"${family}";font-style:normal;font-display:block;font-weight:100 900;src:url(/__test-fonts/${name}) format("woff2");unicode-range:${range}}`;
+    }).join("");
+}).join("") + symbols() + `*{--sans:"Workstub Test Sans","Workstub Test Symbols",sans-serif !important;--mono:"Workstub Test Mono","Workstub Test Symbols",monospace !important}` +
+  `#ws-consent,#ws-consent button{font-family:"Workstub Test Sans","Workstub Test Symbols",sans-serif !important}.stamp text{font-family:"Workstub Test Mono",monospace !important}`;
+// The arrows, ticks and box lines the site uses that those subsets lack: a subset of DejaVu Sans
+// (tests/fixtures/fonts, its licence beside it). Add a character there if testFontGaps names one.
+function symbols() {
+  const chars = "←→↑↓↺│❯✓✗•";
+  for (const ch of chars) FONT_RANGES.push([ch.codePointAt(0), ch.codePointAt(0)]);
+  FONT_FILES.set("symbols.woff2", readFileSync(join(ROOT, "tests/fixtures/fonts/symbols.woff2")));
+  return `@font-face{font-family:"Workstub Test Symbols";font-display:block;src:url(/__test-fonts/symbols.woff2) format("woff2")}`;
+}
+// Characters on the page (text, and ::before/::after content) that the test fonts don't have.
+export const testFontGaps = (p) => p.evaluate((ranges) => {
+  let text = document.body?.innerText ?? "";
+  for (const e of document.querySelectorAll("body *")) for (const pseudo of ["::before", "::after"]) { const c = getComputedStyle(e, pseudo).content; if (c && c !== "none" && c !== "normal") text += c; }
+  const gaps = new Set([...text].filter((ch) => { const c = ch.codePointAt(0); return c > 0x7e && !/\s/.test(ch) && !ranges.some(([a, b]) => c >= a && c <= b); }));
+  return [...gaps].map((ch) => `not in the test fonts: ${ch} U+${ch.codePointAt(0).toString(16).toUpperCase()}`);
+}, FONT_RANGES);
+
 export async function page({ width = 1280, height = 900, locale, colorScheme, timezoneId } = {}) {
   const { chromium } = await import("playwright");
   browser ||= await chromium.launch();
   const p = await browser.newPage({ viewport: { width, height }, ...(locale ? { locale } : {}), ...(colorScheme ? { colorScheme } : {}), ...(timezoneId ? { timezoneId } : {}) });
+  await p.route("**/__test-fonts/*", (r) => r.fulfill({ contentType: "font/woff2", body: FONT_FILES.get(r.request().url().split("/").pop()) }));
+  // Requests in flight, for idle(): the page's own fetches (networkidle only covers a page load,
+  // not what the app fetches after a hash change).
+  await p.addInitScript(() => {
+    let busy = 0;
+    const fetch0 = window.fetch;
+    window.fetch = function (...args) { busy++; return fetch0.apply(this, args).finally(() => setTimeout(() => busy--, 0)); };
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // Quiet: no request for 150 ms, the frames after that (drawing waits for a frame, and a
+    // ResizeObserver's redraw for the one after), and the fonts.
+    window.__wsIdle = () => new Promise((resolve) => {
+      let quiet = 0;
+      const tick = () => { quiet = busy ? 0 : quiet + 1; if (quiet < 3) return setTimeout(tick, 50); frames().then(() => document.fonts.ready).then(() => busy ? window.__wsIdle().then(resolve) : resolve()); };
+      tick();
+    });
+  });
+  await p.addInitScript((css) => {
+    const add = () => { const s = document.createElement("style"); s.textContent = css; document.documentElement.prepend(s); };
+    if (document.documentElement) add();
+    else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); add(); } }).observe(document, { childList: true });
+  }, FONT_CSS);
+  // Every face loaded before a test measures anything (fonts.ready alone resolves before text that
+  // the app renders later has asked for them).
+  const goto = p.goto.bind(p);
+  p.goto = async (...args) => {
+    const r = await goto(...args);
+    await p.evaluate(() => Promise.all([...document.fonts].filter((f) => f.family.startsWith('"Workstub Test') || f.family.startsWith("Workstub Test")).map((f) => f.load())).then(() => document.fonts.ready)).catch(() => {});
+    return r;
+  };
+  // WORKSTUB_SLOW_CPU=20: the page runs 20 times slower, to find waits that only hold on a fast
+  // machine (the 390 px layout test measured rows the app was replacing; see idle()).
+  if (process.env.WORKSTUB_SLOW_CPU) await (await p.context().newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.WORKSTUB_SLOW_CPU) });
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !/fonts\.g/.test(m.text()) && p.errors.push(m.text()));
@@ -162,4 +233,7 @@ export async function page({ width = 1280, height = 900, locale, colorScheme, ti
   await p.route("https://accounts.google.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_GSI }));
   return p;
 }
+// Wait until the page has finished: no request in flight, drawing and redrawing done, fonts in.
+// Measure after this, not after networkidle or a fixed wait.
+export const idle = (p) => p.waitForFunction(() => window.__wsIdle ? window.__wsIdle().then(() => true) : true, null, { polling: "raf" }).then(() => {});
 export const closeBrowser = async () => { await browser?.close(); browser = null; };

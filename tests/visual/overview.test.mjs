@@ -1,7 +1,7 @@
 // Screenshots of the Overview and Analytics compared with committed ones (tests/visual/baselines),
-// pixel by pixel with a small tolerance. On this computer only: fonts differ between machines (a
-// layout test failed in CI for that reason before), so CI skips this unless WORKSTUB_VISUAL=1.
-// What runs everywhere is tests/blackbox/overview.test.mjs (nothing overflows, at every width).
+// pixel by pixel with a small tolerance. Pages use the harness's pinned test fonts, but glyph
+// rasterising still differs between machines, so CI skips this unless WORKSTUB_VISUAL=1 (and
+// `npm run blackbox:ci` doesn't run it). What runs everywhere is tests/blackbox/overview.test.mjs.
 //
 //   npm run visual                              compare
 //   WORKSTUB_VISUAL_UPDATE=1 npm run visual     write new baselines (look at them first)
@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeBrowser, page as newPage, startServer } from "../blackbox/harness.mjs";
+import { closeBrowser, idle, page as newPage, startServer } from "../blackbox/harness.mjs";
 import { seedState } from "../blackbox/states.mjs";
 
 const AT = new Date("2026-12-14T15:00:00-05:00");
@@ -56,11 +56,11 @@ for (const [name, themes] of Object.entries(SHOTS)) for (const colorScheme of th
   const bad = [];
   for (const route of colorScheme === "dark" ? ["overview"] : ["overview", "overview/analytics"]) {
     await p.goto(`${server.url}/app#${route}`);
-    await p.waitForLoadState("networkidle");
     await p.waitForSelector(route === "overview" ? "#o-body:not([hidden])" : "#n-body:not([hidden]) svg.chart");
+    await idle(p);
     for (const width of [390, 1440]) {
       await p.setViewportSize({ width, height: 900 });
-      await p.waitForTimeout(250);
+      await idle(p);
       const file = `${name}-${route.replace("/", "-")}-${width}-${colorScheme}.png`;
       const shot = await p.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
       if (UPDATE || !existsSync(join(DIR, file))) { writeFileSync(join(DIR, file), shot); continue; }

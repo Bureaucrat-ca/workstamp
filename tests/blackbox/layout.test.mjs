@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page as newPage, sessionOf, signIn, siteSessionOf, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, idle, page as newPage, sessionOf, signIn, siteSessionOf, startPlan, startServer, testFontGaps, user } from "./harness.mjs";
 
 let server, pro, free, invoice;
 const day = (d) => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), d, 10); };
@@ -44,7 +44,8 @@ async function page(u, opts) {
   if (u) await p.evaluate((s) => localStorage.setItem("ws-session", s), await siteSessionOf(server, u));
   return p;
 }
-const settle = (p) => p.waitForLoadState("networkidle");
+// After a hash change networkidle doesn't wait for anything: wait for the app itself.
+const settle = idle;
 
 // Every element with the hidden attribute is out of the layout (a display rule can't undo it).
 const hiddenShown = (p) => p.evaluate(() => [...document.querySelectorAll("[hidden]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.outerHTML.slice(0, 80)));
@@ -74,7 +75,8 @@ test("cards side by side are as tall as each other", async () => {
 
 // Inside main: cells and buttons that stick out of the screen or out of a box that clips them,
 // tables wider than their box, and dates (2026-12-01) broken over two lines.
-const problems = (p) => p.evaluate(() => {
+const problems = async (p) => [...await layoutProblems(p), ...await testFontGaps(p)];
+const layoutProblems = (p) => p.evaluate(() => {
   const out = [];
   const name = (e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""} "${(e.textContent || e.value || e.getAttribute("aria-label") || "").trim().slice(0, 40)}"`;
   for (const e of document.querySelectorAll("main td, main th, main button, main input, main select")) {
@@ -121,12 +123,12 @@ for (const width of [390, 768, 1280, 1440]) test(`at ${width}px every screen of 
     const hours = await inView(p, "#w-rows td.c-rec:not(:empty), #w-rows td.c-billed");
     assert.ok(hours.length >= 4 && hours.every(Boolean), "recorded and billed hours show on a phone");
     await p.goto(server.url + "/app#documents");
-    await p.locator("#d-rows tr").first().waitFor();
+    await p.locator("#d-rows tr").first().waitFor(); await settle(p);
     assert.ok((await inView(p, "#d-rows button")).every(Boolean), "Resend shows on a phone");
   }
   await p.goto(server.url + "/verify");
   await p.setInputFiles("#file", { name: "invoice.pdf", mimeType: "application/pdf", buffer: invoice });
-  await p.waitForSelector("#lines tr");
+  await p.waitForSelector("#lines tr"); await settle(p);
   assert.deepEqual(await problems(p), [], "verify");
   assert.deepEqual(p.errors, []);
   await p.close();
