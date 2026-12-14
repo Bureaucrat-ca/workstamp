@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-14
+
 ### Added
 
 - Tasks: as your agent starts each task you give it, it names it in one line for the client
