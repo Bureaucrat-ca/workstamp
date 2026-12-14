@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-14
+
 ### Fixed
 
 - macOS behind a VPN or proxy that inspects secure connections (Cloudflare WARP, company VPNs):
