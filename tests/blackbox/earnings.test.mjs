@@ -119,6 +119,33 @@ test("statusline --install adds it to Claude Code after your own status line, wi
   assert.deepEqual(JSON.parse(readFileSync(settingsFile, "utf8")), { model: "opus" });
 });
 
+test("the status line shows the current session's client: its hours and unbilled; not client work, hours only; unassigned, everything", async () => {
+  const { u } = await freelancer("earn5@example.com");
+  const config = join(u.dir, "claude");
+  mkdirSync(config, { recursive: true });
+  assert.equal(u.run({ env: { CLAUDE_CONFIG_DIR: config } }, "statusline", "--install").code, 0);
+  const cmd = JSON.parse(readFileSync(join(config, "settings.json"), "utf8")).statusLine.command;
+  const show = (input, env = {}) => spawnSync("sh", ["-c", cmd], { input: JSON.stringify(input), encoding: "utf8", env: { PATH: process.env.PATH, HOME: u.env.HOME, ...(process.env.TZ ? { TZ: process.env.TZ } : {}), ...env } }).stdout.trim();
+  const all = "Today 3 h · $200.00 + US$80.00 │ Cycle 3 h · $200.00 + US$80.00 unbilled";
+  // Claude Code gives the session's id and folder on stdin.
+  assert.equal(show({ session_id: "a1", cwd: u.work("alder") }), "Alderbrook · Today 2 h · $200.00 │ Dec 2 h · $200.00 unbilled".replace("Dec", new Date().toLocaleString("en", { month: "short" })));
+  assert.match(show({ session_id: "b1", cwd: u.work("birch") }), /^Birch · Today 1 h · US\$80\.00 │ Wk .+ 1 h · US\$80\.00 unbilled$/);
+  assert.match(show({ session_id: "b1" }, { WORKSTUB_HIDE_AMOUNTS: "1" }), /^Birch · Today 1 h · •••• │ Wk .+ 1 h · •••• unbilled$/);
+  assert.equal(show({ session_id: "u1", cwd: u.work("other") }), all, "unassigned: everything");
+  assert.equal(show({}), all);
+  // A folder rule, then the computer's answer, decide a session with no choice of its own.
+  assert.equal(u.ws("assign", "--folder", "Birch", "--cwd", u.work("other")).code, 0);
+  assert.match(show({ session_id: "new", cwd: u.work("other") }), /^Birch · /);
+  assert.equal(u.ws("assign", "--computer", "none").code, 0);
+  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), "Today 3 h", "not client work: hours only");
+  assert.equal(u.ws("assign", "--computer", "several").code, 0);
+  assert.equal(show({ session_id: "new2", cwd: u.work("elsewhere") }), all);
+  // A long name is kept short.
+  assert.equal(u.ws("assign", "claude-code-u1", "Northwind Studio International", "--new").code, 0);
+  assert.equal(u.ws("sync").code, 0);
+  assert.match(show({ session_id: "u1" }), /^Northwind Studi… · Today 0\.8 h │/);
+});
+
 test("invoices made with Professional count as invoiced, on the account and in the status line after sync", async () => {
   const { u, api } = await freelancer("earn4@example.com");
   await startPlan(server, u);

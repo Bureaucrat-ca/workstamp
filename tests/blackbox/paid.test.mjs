@@ -53,8 +53,10 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   u.record({ id: "s2", cwd: app, start: t - 2.5 * HOUR, minutes: 45 }); // runs `npm test`
   const personal = u.work("dotfiles");
   u.record({ id: "s3", cwd: personal, start: t - 1 * HOUR, minutes: 20, files: ["zshrc"] }); // never assigned
-  // The recorder asked who s1 is for; the agent answered with the helper. s2, in the same folder, follows.
+  // The recorder asked who s1 is for; the agent answered with the helper, and made a rule for the
+  // folder when asked. s2, in the same folder, follows.
   assert.match(u.ws("assign", "claude-code-s1", "northwind").out, /Added client northwind[\s\S]*: northwind$/m);
+  assert.match(u.ws("assign", "--folder", "northwind", "--cwd", app).out, /This folder: northwind$/m);
   const id = /: (s_[0-9a-f]{6})/.exec(u.ws("assign", "claude-code-s1", "northwind").out)?.[1] ?? null;
   u.ws("summary", "claude-code-s1", "Fixed duplicate charges on retry");
 
@@ -232,7 +234,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   // The first computer takes the newer settings: both computers' choices are kept.
   assert.match(u.ws("sync").out, /Settings updated from your account/);
   const chosen = JSON.parse(readFileSync(join(u.env.WORKSTUB_HOME, "assignments.json"), "utf8"));
-  assert.deepEqual(Object.keys(chosen).sort(), ["claude-code-l1", "claude-code-s1"]);
+  assert.deepEqual(Object.keys(chosen).filter((k) => !k.startsWith("folder-")).sort(), ["claude-code-l1", "claude-code-s1"]);
 });
 
 test("plans end: cancel in the portal; nothing is delivered and documents need Professional again, while sync stays free; starting again charges from day one", async () => {

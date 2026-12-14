@@ -97,7 +97,7 @@ test("a session that did work and ended undescribed: the next session's agent is
   past(u, "earlier", cwd, Date.now() - 3 * 60 * MIN, "Add French invoices", "Invoices can be in French now.");
   age(u.env.CLAUDE_CONFIG_DIR, Date.now() - 60 * MIN);
   assert.match(u.ws("import").out, /Imported 1 session/);
-  assert.equal(u.ws("assign", "claude-code-earlier", "Acme").code, 0);
+  assert.equal(u.ws("assign", "--computer", "Acme").code, 0); // this computer's work: nothing to ask
   const hook = (id, ev) => u.hook("claude-code", { session_id: id, cwd, hook_event_name: ev, ...(ev === "SessionStart" ? { source: "startup" } : { reason: "exit" }) }).stdout;
 
   // A session's start or end has the helper check, in the background, at most once a minute.

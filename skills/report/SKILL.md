@@ -12,6 +12,8 @@ Workstub has two parts:
   - `sync`: sends new sessions now (it runs by itself after each session).
   - `import [--since YYYY-MM-DD] [--agent claude-code|codex] [--dry-run]`: sessions from before Workstub, rebuilt from the transcripts Claude Code and Codex keep (Claude Code keeps about 30 days), marked imported. Safe to run again; sessions still running, this one included, are left for later.
   - `assign <session|latest> <client>` (`--none`: not client work; `--clear`: forget): who a session is for, when the session-start note asks. A name close to an existing client's is refused, naming it: ask the user, and add `--new` only if it really is another client.
+  - `assign --computer <client>|several|none`: who this computer's work is for; its sessions without a choice of their own follow it. With no answer, it shows the current one.
+  - `assign --folder <client>|--none|--clear [--cwd DIR]`: a rule for a folder, over the computer's answer. Only when the user asks for one ("this folder is for Acme").
   - `statusline --install` / `--uninstall`: today's hours and this cycle's unbilled amount in Claude Code's status line, after the user's own status line if they have one. It reads what the last sync kept and never uses the network.
   - `statusline --install --codex` / `--uninstall --codex`: the same line in Codex's footer. Ask first: it edits `~/.codex/config.toml` (marked lines, put back exactly on uninstall) and, while on, replaces Codex's built-in footer items. The user restarts Codex to see it.
   - `sessions`, `session <id>`, `chat <id>`: find a past session and read back its timeline or what was said: see the review skill.
@@ -22,7 +24,7 @@ Examples:
 - "Mark that as not billable": `list_entries` for the day, then `update_entry` with `billable: false`.
 - "Add a 2h call with Acme yesterday": `add_entry`.
 - "Who are these sessions for?": `list_entries` with `client: "none"`, ask the user, then `update_entry` with `client`.
-- "Import my past sessions": helper `import --dry-run`, show what would come in, then `import` (sessions already recorded or imported are skipped). Then `import --by-folder` lists the imported sessions without a client by folder: ask who each folder's work is for and `assign` as the line shows. Last, without asking, describe them with the describe skill.
+- "Import my past sessions": helper `import --dry-run`, show what would come in, then `import` (sessions already recorded or imported are skipped). If it says some aren't assigned, ask who they are for (if this computer has no answer yet, ask who this computer's work is for: `assign --computer`).
 - "Set up Workstub": the setup skill (/workstub:setup).
 - "Delete my chat backups": `list_chats`, show them, ask the user, then `delete_chat` (one) or `delete_all_chats` with `confirm: true`. Deleting needs no plan.
 - "Make the November invoice and email it to the client": Workstub emails documents only to the user. Say so, then `make_documents` with `send: "me"` so they can forward them.

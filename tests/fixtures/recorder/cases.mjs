@@ -142,7 +142,7 @@ export const cases = [
     ],
   },
   {
-    name: "a new session's client: asked when unknown, not when the folder or session is known",
+    name: "this computer not answered yet: asked who its work is for, not when the folder or session is known",
     agent: "claude-code",
     files: { "clients.txt": "Acme\nNörd & Co \"Ltd\"\n\n", "places.tsv": `${place("/known/folder")}\tAcme\nclaude-code-chosen\t-none\n` },
     steps: [
@@ -243,8 +243,8 @@ export const cases = [
   },
   {
     // Earlier sessions to describe (describe-due, kept by workstub describe --check): the next
-    // session start whose client is known asks the agent to describe them, once; asking who a
-    // session is for comes first.
+    // session start whose client is known (its own choice, a folder rule or the computer's
+    // answer) asks the agent to describe them, once; asking who it is for comes first.
     name: "earlier sessions to describe: the next start asks, once",
     agent: "claude-code",
     files: { "describe-due": "2\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
@@ -253,5 +253,39 @@ export const cases = [
       step({ session_id: "d2", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
       step({ session_id: "d3", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
     ],
+  },
+  {
+    // This computer is for several clients: each new session is asked; folder rules still decide.
+    name: "several clients on this computer: a new session is asked who it is for",
+    agent: "claude-code",
+    files: { "places.tsv": `${place("/known/folder")}\tAcme\nclaude-code-chosen\t-none\ncomputer\t-several\n` },
+    steps: [
+      step({ session_id: "new", cwd: "/unknown/folder", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "known", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "chosen", cwd: "/unknown/folder", hook_event_name: "SessionStart", source: "resume" }),
+    ],
+  },
+  {
+    // One client (or not client work) for this computer: nothing to ask.
+    name: "one client on this computer: nothing asked",
+    agent: "codex",
+    files: { "places.tsv": "computer\tAcme\n" },
+    steps: [
+      step({ session_id: "new", cwd: "/unknown/folder", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "late", cwd: "/unknown/folder", hook_event_name: "UserPromptSubmit", prompt: "hi" }),
+    ],
+  },
+  {
+    name: "not client work on this computer: nothing asked",
+    agent: "claude-code",
+    files: { "places.tsv": "computer\t-none\n" },
+    steps: [step({ session_id: "new", cwd: "/unknown/folder", hook_event_name: "SessionStart", source: "startup" })],
+  },
+  {
+    // One client for this computer: the session's client is known, so the description note comes.
+    name: "earlier sessions to describe, one client on this computer: the next start asks",
+    agent: "claude-code",
+    files: { "describe-due": "1\n", "places.tsv": "computer\tAcme\n" },
+    steps: [step({ session_id: "d4", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" })],
   },
 ];

@@ -67,7 +67,7 @@ tr.miss{display:none}
 codex plugin add workstub@workstub</code></pre>
 <p>Recording starts with your next session.</p>
 <h3>Sign in</h3>
-<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. It signs this computer in (your browser opens once: Google, or a code we email you; no password, no card), asks who the folder's work is for, and offers to import your past sessions, to add your hours to the status line and, in Claude Code, to keep Workstub updated automatically (in Codex, your agent tells you when a new version is out). Every step can be skipped; until setup is finished, it's offered again when a session starts. Do it on each computer you work on. The plugin includes the connection to your account, and that one sign-in is your agent's too: there's no MCP server to add or connect.</p>
+<p>In your first session after installing, your agent offers to set Workstub up, without holding up what you asked; or run <code>/workstub:setup</code> any time. It signs this computer in (your browser opens once: Google, or a code we email you; no password, no card), asks who this computer's work is for, and offers to import your past sessions, to add your hours to the status line and, in Claude Code, to keep Workstub updated automatically (in Codex, your agent tells you when a new version is out). Every step can be skipped; until setup is finished, it's offered again when a session starts. Do it on each computer you work on. The plugin includes the connection to your account, and that one sign-in is your agent's too: there's no MCP server to add or connect.</p>
 
 <h2 id="ask">What to ask</h2>
 <p>Ask in your own words. For example:</p>
@@ -84,7 +84,7 @@ codex plugin add workstub@workstub</code></pre>
 <p><code>/workstub:setup</code> sets Workstub up on this computer; <code>/workstub:summary</code> writes a client-facing summary of the current session; <code>/workstub:report</code> handles the rest.</p>
 
 <h2 id="clients">Clients and sessions</h2>
-<p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. When a session starts in a folder where it can't tell who the work is for, your agent asks you: a client, a new client, or not client work. Later sessions in a folder where you always chose the same client get that client automatically (shown as <em>auto</em>). You can change any session's client through your agent or in the app.</p>
+<p>A client is a name you add, with a rate and, if you like, an email. Workstub doesn't guess clients from folders. At setup, you say who this computer's work is for: one client, several, or not client work. With one, every session on it is that client's. With several, each session asks. You can change any session's client through your agent or in the app, and ask for a rule for one folder (shown as <em>auto</em>).</p>
 
 <h2 id="free">Free and Professional</h2>
 <p><strong>Free.</strong> Recording, and a free account: every computer you sign in on syncs to it, your agent uses it through the MCP server, and your scripts through the API. See and change your hours, clients and earnings, and preview your documents: previews are PDFs marked PREVIEW, with no proof, not numbered, and not valid as an invoice or document. A free account stores your records on our servers (see <a href="#sync">Sync</a> and <a href="/privacy">Privacy</a>), up to 1 GB.</p>
@@ -139,7 +139,8 @@ codex plugin add workstub@workstub</code></pre>
 <tr><td><code>sync</code></td><td>Sends new sessions to your account. Runs by itself after each session.</td></tr>
 <tr><td><code>import [--since date] [--agent claude-code|codex] [--dry-run]</code></td><td>Adds your sessions from before Workstub was installed, rebuilt from the transcripts Claude Code and Codex keep on your computer (Claude Code keeps about 30 days), with only what recording keeps and marked as imported. Sessions already recorded or still running are skipped, so it's safe to run again.</td></tr>
 <tr><td><code>assign &lt;session|latest&gt; &lt;client&gt;</code></td><td>Who a session is for, when the session-start question is answered. <code>--none</code>: not client work. <code>--clear</code>: forget the choice. A name close to one of your clients' (<em>acme inc</em> for <em>Acme</em>) is checked with you first; <code>--new</code> adds it anyway.</td></tr>
-<tr><td><code>import --by-folder</code></td><td>Imported sessions without a client, grouped by folder, to say who each folder's work is for.</td></tr>
+<tr><td><code>assign --computer &lt;client|several|none&gt;</code></td><td>Who this computer's work is for. Sessions without their own choice follow it.</td></tr>
+<tr><td><code>assign --folder &lt;client&gt;</code></td><td>A rule for this folder, over the computer's answer. <code>--clear</code> removes it.</td></tr>
 <tr><td><code>setup [--done|--reset]</code></td><td>Whether setup is finished. The setup skill marks it done; until then, a session start offers it.</td></tr>
 <tr><td><code>token</code></td><td>Your agent's sign-in to your account, from this computer's: a short-lived token for the MCP server.</td></tr>
 <tr><td><code>autoupdate [--on|--off]</code></td><td>Claude Code updates Workstub by itself: turns on auto-update for the workstub marketplace in <code>~/.claude/settings.json</code>, keeping the rest of the file (backed up first).</td></tr>

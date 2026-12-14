@@ -41,37 +41,63 @@ const start = (id, cwd, source = "startup") => {
   return out ? JSON.parse(out).hookSpecificOutput : null;
 };
 
-test("a new session is asked who it is for only when Workstub can't tell; answers are learned per place", () => {
+test("until this computer is answered, a new session asks who the computer's work is for", () => {
   const ask = start("a", "/work/acme");
   assert.equal(ask.hookEventName, "SessionStart");
-  assert.match(ask.additionalContext, /which client/);
-  assert.match(ask.additionalContext, /bin[\\/]workstub(\.ps1)?" assign claude-code-a "<client name>"/);
-  assert.match(ask.additionalContext, /assign claude-code-a --none/);
-  assert.match(ws("assign", "claude-code-a", "Acme").stdout, /Added client Acme\.[\s\S]*: Acme$/m);
+  assert.match(ask.additionalContext, /"Who is this computer's work for\?"/);
+  assert.match(ask.additionalContext, /bin[\\/]workstub(\.ps1)?" assign --computer "<client name>"/);
+  assert.match(ask.additionalContext, /assign --computer several/);
+  assert.match(ask.additionalContext, /assign --computer none/);
+  assert.match(ask.additionalContext, /list_clients/);
+  assert.ok(!/folder/i.test(ask.additionalContext), "no folders");
+  assert.match(ws("assign", "--computer").stdout, /^This computer: not answered$/m);
+});
 
-  // The same folder again: Acme, automatically, and nothing to ask.
-  assert.equal(start("b", "/work/acme"), null);
-  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme \(auto\)$/m);
-
-  // Another folder: asked, with the clients to choose from. Not client work is remembered there too.
-  const askC = start("c", "/work/home").additionalContext;
-  assert.match(askC, /list_clients/);
-  assert.ok(!askC.includes("Acme"), "client names stay out of the agent's context");
-  assert.match(ws("assign", "claude-code-c", "--none").stdout, /: not client$/m);
-  assert.equal(start("d", "/work/home"), null);
-  assert.equal(status().recording.unassigned, 0);
-  assert.match(ws("assign", "claude-code-d", "--clear").stdout, /: not client \(auto\)$/m);
-
-  // Two clients chosen in one folder: new sessions there are asked again; a session already
-  // chosen for, or one only compacted, isn't.
-  assert.match(ws("assign", "claude-code-b", "Beta").stdout, /: Beta$/m);
-  assert.ok(start("e", "/work/acme"));
-  assert.equal(start("b", "/work/acme", "resume"), null);
-  assert.equal(start("e", "/work/acme", "compact"), null);
+test("one client for the computer: every session is that client's, with no question; a session can still move", () => {
+  session("before", "/work/x", ["a.ts"]);
   assert.equal(status().recording.unassigned, 1);
-  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme \(auto\)$/m);
-  assert.equal(start("f", "/work/acme"), null);
+  assert.match(ws("assign", "--computer", "Acme", "Inc").stdout, /Added client Acme Inc\.[\s\S]*This computer: Acme Inc$/m);
+  assert.equal(status().recording.unassigned, 0, "sessions from before follow");
+  assert.equal(start("a", "/work/one"), null);
+  assert.equal(start("b", "/work/two"), null, "no folder plays a part");
+  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: Acme Inc$/m);
+  assert.match(ws("assign", "claude-code-b", "Beta").stdout, /: Beta$/m);
+  assert.equal(start("c", "/work/two"), null, "a session's choice makes no folder rule");
+  assert.match(ws("assign", "claude-code-c", "--clear").stdout, /: Acme Inc$/m);
+  // Changed later: only the sessions without their own choice move.
+  assert.match(ws("assign", "--computer", "none").stdout, /This computer: not client work$/m);
+  assert.match(ws("assign", "claude-code-c", "--clear").stdout, /: not client$/m);
+  assert.match(ws("assign", "claude-code-b", "--clear").stdout, /: not client$/m, "cleared, b follows too");
+  assert.equal(ws("assign", "--computer", "acme  inc").status, 0, "a name close to an existing client's is that client");
+  assert.match(ws("assign", "--computer").stdout, /This computer: Acme Inc$/m);
+  assert.equal(ws("assign", "--computer", "Acme Incc").status, 1, "a near-duplicate is refused");
   assert.ok(!readFileSync(join(process.env.WORKSTUB_HOME, "places.tsv"), "utf8").includes("/work"), "the cache keeps hashes, not folders");
+});
+
+test("several clients: each new session asks for itself, and folders don't decide", () => {
+  assert.match(ws("assign", "--computer", "several").stdout, /This computer: several clients$/m);
+  const ask = start("a", "/work/acme").additionalContext;
+  assert.match(ask, /which client this session is for/);
+  assert.match(ask, /assign claude-code-a "<client name>"/);
+  assert.match(ask, /assign claude-code-a --none/);
+  assert.ok(!/folder|computer/i.test(ask), "only this session");
+  assert.match(ws("assign", "claude-code-a", "Acme").stdout, /: Acme$/m);
+  assert.ok(start("b", "/work/acme"), "the same folder asks again");
+  assert.equal(start("a", "/work/acme", "resume"), null, "a session already chosen for isn't asked");
+  assert.equal(start("b", "/work/acme", "compact"), null);
+  assert.equal(status().recording.unassigned, 1);
+});
+
+test("a folder rule, made on purpose, decides its folder over the computer's answer", () => {
+  ws("assign", "--computer", "Radium");
+  session("in", "/work/acme/app", ["a.ts"]);
+  session("out", "/work/other", ["b.ts"]);
+  assert.match(ws("assign", "--folder", "Acme", "--cwd", "/work/acme/app").stdout, /This folder: Acme$/m);
+  assert.match(ws("assign", "claude-code-in", "--clear").stdout, /: Acme \(folder\)$/m);
+  assert.match(ws("assign", "claude-code-out", "--clear").stdout, /: Radium$/m, "only in that folder");
+  assert.equal(start("next", "/work/acme/app"), null);
+  assert.match(ws("assign", "--folder", "--clear", "--cwd", "/work/acme/app").stdout, /This folder: no rule$/m);
+  assert.match(ws("assign", "claude-code-in", "--clear").stdout, /: Radium$/m);
 });
 
 test("clients set up with folders by older versions keep their history", () => {

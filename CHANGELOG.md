@@ -16,6 +16,18 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   line per session on stdin) and the describe skill (`/workstub:describe`).
 - The app installs as an app on phones and computers (Add to Home Screen, Install app).
 
+### Changed
+
+- Who the work is for is answered once per computer, at setup: one client, several, or not client
+  work. With one, every session on that computer, imported ones too, is that client's, with no
+  question. With several, each session asks. Folders no longer decide.
+- `assign --computer <client|several|none>` changes it; only sessions without their own choice move.
+  Also on the API (`PUT /v1/computers/<id>`) and the MCP server (`set_computer`).
+- Claude Code's status line shows the current session's client: "Radium · Today 0.5 h │ Dec 8.8 h ·
+  US$1,540.00 unbilled". Not client work: today's hours only. Unassigned: every client's, as before.
+- A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
+  on `update_entry`. Rules from before keep working.
+
 ## [0.6.7] - 2026-12-14
 
 ### Changed

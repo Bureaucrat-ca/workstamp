@@ -210,7 +210,17 @@ Work entries in a date range, with your changes applied.
 
 Returns `{ "entries": [...] }`. Each entry has a `key` for `update_entry` and `delete_entry`, and
 `client`: a name, `false` (not client work) or `null` (unassigned), with `clientHow`: `"you"`,
-`"auto"` or `null`. Entry fields are in [api.md](api.md#entries).
+`"auto"` (its folder's rule), `"computer"` (its computer's answer) or `null`. Entry fields are in [api.md](api.md#entries).
+
+### set_computer
+
+Who a computer's work is for. Its sessions without a choice of their own, or a folder rule,
+follow it.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `id` | string | yes | an entry's `device` |
+| `client` | string, `false` or `null` | yes | a client's name, `"several"`, `false` for not client work, `null` for no answer |
 
 ### update_entry
 
@@ -223,6 +233,7 @@ Changes an entry's billed hours, description, billable flag or client.
 | `description` | string | no, nullable | up to 2000 |
 | `billable` | boolean | no, nullable | |
 | `client` | string or `false` | no, nullable | see below |
+| `folder` | `true` | no | with `client`: also a rule for the session's folder |
 
 Recorded work: `null` on `hours`, `description` or `billable` goes back to what was recorded.
 `client` applies to the whole session, every day of it: a client's name, `false` for not client

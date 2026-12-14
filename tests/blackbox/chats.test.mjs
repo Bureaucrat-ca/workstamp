@@ -118,6 +118,7 @@ test("chats are listed and deleted one by one or all, through /v1, for any accou
   for (const id of ["d1", "d2"]) chatSession(u, id, cwd, t(id), `chat ${id}`);
   chatSession(u, "d3", u.work("elsewhere"), t("d3"), "chat d3");
   assert.equal(u.ws("assign", "claude-code-d1", "Acme").code, 0);
+  assert.equal(u.ws("assign", "--folder", "Acme", "--cwd", cwd).code, 0); // d2, in the same folder, follows
   await signIn(server, u, email);
   await startPlan(server, u);
   const api = accountApi(server, u);

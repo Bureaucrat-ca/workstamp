@@ -68,7 +68,9 @@ rm -f "$lock"
 # When a session starts: on a computer where Workstub isn't set up yet (no setup-done, which the
 # setup skill leaves once it has run through, and signing out removes), the agent is asked to
 # offer setting it up. Otherwise, for a new session whose client isn't known yet (neither it nor
-# its folder is in places.tsv, which the helper keeps), to find out from the user. The folder is
+# a rule for its folder is in places.tsv, which the helper keeps), it depends on this computer's
+# answer (places.tsv's "computer" line): one client or not client work, nothing to ask; several,
+# to ask who the session is for; none yet, to ask who this computer's work is for. The folder is
 # looked up by the same short hash the entries carry (lib/sessions.mjs: placeOf).
 #
 # Codex can't update plugins by itself: when a newer release is out (latest-release.txt, which
@@ -96,8 +98,10 @@ if [ -n "$cwd" ]; then
   fi
   if [ ! -f "$home/setup-done" ]; then
     WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=setup -f "$dir/record.awk" </dev/null 2>/dev/null
-  elif ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
-    WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=ask -f "$dir/record.awk" </dev/null 2>/dev/null
+  elif ! awk -F '\t' -v a="$place" -v b="$id" '$1 == a || $1 == b || ($1 == "computer" && $2 != "-several") { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null; then
+    ask=computer
+    awk -F '\t' '$1 == "computer" { f = 1; exit } END { exit !f }' "$home/places.tsv" 2>/dev/null && ask=ask
+    WS_ID=$id WS_LATEST=$latest WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=$ask -f "$dir/record.awk" </dev/null 2>/dev/null
   elif [ -n "$latest" ]; then
     WS_LATEST=$latest LC_ALL=C awk -v mode=note -f "$dir/record.awk" </dev/null 2>/dev/null
   elif [ -s "$home/describe-due" ]; then
