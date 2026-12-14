@@ -13,7 +13,6 @@ import { test } from "node:test";
 import { verifyChain } from "../lib/sessions.mjs";
 import { cases } from "./fixtures/recorder/cases.mjs";
 import { WIN, fakeBinary, powershells, recorders, systemOffset } from "./recorders.mjs";
-import { realpathSync } from "node:fs";
 import { hookCommand, viaHook } from "../lib/import.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -181,8 +180,10 @@ for (const recorder of list) {
     assert.equal(r.status, 0, r.stderr);
     for (let i = 0; i < 120 && !existsSync(bin.out); i++) await new Promise((ok) => setTimeout(ok, 250));
     const ran = readFileSync(bin.out, "utf8").trim();
-    assert.ok(ran.toLowerCase().startsWith(realpathSync(home).toLowerCase() + " "), `ran in ${ran}`);
-    assert.match(ran, /sync --quiet$/);
+    // Where it ran: the marker it leaves in its folder (Windows' cmd can't spell this folder's name).
+    assert.ok(existsSync(join(home, "workstub-ran-here")), `ran in ${ran}`);
+    assert.ok(!existsSync(join(repo, "workstub-ran-here")), "not in the agent's folder");
+    assert.match(readFileSync(join(home, "workstub-ran-here"), "utf8").trim(), /^sync --quiet$/);
   });
 
   test(`${recorder.name}: the time and offset come from the computer when not given`, () => {

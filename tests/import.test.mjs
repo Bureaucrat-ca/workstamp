@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { beforeEach, test } from "node:test";
 import { NoHooks, hooksDir, importSessions, unrecorded } from "../lib/import.mjs";
 import { sessions } from "../lib/sessions.mjs";
@@ -121,5 +122,6 @@ test("sessions written to in the last half hour are left for later; unrecorded c
 test("the hooks are found next to the launcher, never in a compiled binary's virtual folder", () => {
   assert.equal(hooksDir({ WORKSTUB_LAUNCHER: join("/p", "bin", "workstub") }), join("/p", "hooks"));
   for (const here of ["file:///$bunfs/root/workstub", "file:///B:/~BUN/root/workstub.exe"]) assert.throws(() => hooksDir({}, here), NoHooks);
-  assert.match(hooksDir({}, "file:///repo/lib/import.mjs"), /[\\/]repo[\\/]hooks[\\/]?$/);
+  // An absolute file URL on this system (Windows' need a drive letter).
+  assert.match(hooksDir({}, pathToFileURL(resolve("/repo/lib/import.mjs")).href), /[\\/]repo[\\/]hooks[\\/]?$/);
 });

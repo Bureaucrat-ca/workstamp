@@ -85,15 +85,17 @@ export function systemOffset() {
 
 // A stand-in for the helper's binary (WORKSTUB_BIN) that writes the folder it was started in,
 // and its arguments, to <dir>/ran.txt: where the launcher and the recorder run the helper from.
+// It also leaves its arguments in `workstub-ran-here` in that folder, for paths cmd's %CD% can't
+// spell (non-ASCII names in the console's code page, 8.3 short names).
 export function fakeBinary(dir) {
   const out = join(dir, "ran.txt");
   if (WIN) {
     const p = join(dir, "fake-workstub.cmd");
-    writeFileSync(p, `@echo off\r\n>>"${out}" echo %CD% %*\r\n`);
+    writeFileSync(p, `@echo off\r\n>>"${out}" echo %CD% %*\r\n>>workstub-ran-here echo %*\r\n`);
     return { path: p, out };
   }
   const p = join(dir, "fake-workstub");
-  writeFileSync(p, `#!/bin/sh\necho "$(pwd -P) $*" >> '${out}'\n`);
+  writeFileSync(p, `#!/bin/sh\necho "$(pwd -P) $*" >> '${out}'\necho "$*" >> workstub-ran-here\n`);
   chmodSync(p, 0o755);
   return { path: p, out };
 }
