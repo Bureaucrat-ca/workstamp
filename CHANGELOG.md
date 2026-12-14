@@ -5,6 +5,31 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-13
+
+### Added
+
+- Setup offers to keep Workstub updated automatically in Claude Code (`workstub autoupdate --on`
+  turns on auto-update for the workstub marketplace in `~/.claude/settings.json`, keeping the
+  rest of the file and backing it up first).
+- Codex, which can't update plugins by itself: when a newer release is out, the agent says so at
+  the start of a session, with the update commands. The helper looks it up on GitHub at most once
+  a day, in the background; the recorder never uses the network.
+
+### Changed
+
+- workstub.dev asks before loading Google Analytics only in the EU/EEA, the UK, Switzerland and
+  Québec (and wherever the country is unknown); elsewhere it loads unless turned off with the
+  "Analytics: on/off" link at the bottom of every page.
+- Helpers before 0.6.2 can no longer sign a computer in; they are told to update the plugin.
+  Computers they signed in before keep working.
+
+### Fixed
+
+- Sync: a late upload of an older copy of a session (another computer with part of it, or two
+  syncs at once) no longer replaces the newer copy on the account. Only one sync runs at a time
+  on a computer; a sync that crashed doesn't block the next.
+
 ## [0.6.3] - 2026-12-13
 
 ### Added
@@ -179,7 +204,8 @@ same release.
 - CLI as standalone binaries, downloaded on first use.
 - Weekly timesheets, work reports and invoices by email.
 
-[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/bureaucrat-ca/workstub/compare/v0.6.0...v0.6.2
 [0.6.0]: https://github.com/bureaucrat-ca/workstub/compare/v0.5.0...v0.6.0
