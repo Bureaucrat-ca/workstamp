@@ -189,7 +189,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   const apiKey = await ok(server.api("POST", "/api/apikeys", { name: "MCP" }, site));
   assert.match(apiKey.key, /^wsk_[0-9a-f]{12}_/);
   assert.deepEqual((await server.api("GET", "/api/apikeys", null, site)).body.keys.map((k) => k.name), ["MCP"]);
-  assert.ok(!JSON.stringify((await server.api("GET", "/api/apikeys", null, site)).body).includes(apiKey.key.split("_")[2]), "the secret isn't shown again");
+  assert.ok(!JSON.stringify((await server.api("GET", "/api/apikeys", null, site)).body).includes(apiKey.key.split("_").slice(2).join("_")), "the secret isn't shown again");
   assert.equal((await server.api("GET", "/v1/clients", null, apiKey.key)).body.clients[0].name, "northwind");
   assert.equal((await server.api("GET", "/v1/clients", null, apiKey.key.slice(0, -2) + "xx")).status, 401);
   assert.equal((await server.api("POST", "/api/apikeys", { name: "x" }, apiKey.key)).status, 401, "a key can't make keys");

@@ -19,10 +19,18 @@ const blobs = async () => (await server.fake("/fake/blobs")).json();
 const schedule = async () => (await server.fake("/fake/schedule")).json();
 const session = sessionOf;
 
+// The day a time falls on here, as the session's entries are dated (the computer's zone).
+const dayOf = (ms) => new Date(ms).toLocaleDateString("en-CA");
+
 // A paying user with a client, a synced session and an API key. Returns what's kept for them.
+// The session: 50 minutes ending 70 minutes ago, or an hour before midnight when that would cross
+// it, so it is one entry on one day; before 01:10 that day is yesterday.
 async function payingUser(email) {
   const u = user(server);
-  u.record({ id: "d1", cwd: u.work("acme"), start: server.now().getTime() - 2 * HOUR, minutes: 50, files: ["a.ts"] });
+  let start = server.now().getTime() - 2 * HOUR;
+  const midnight = new Date(start + 50 * 60e3).setHours(0, 0, 0, 0);
+  if (start < midnight) start = midnight - HOUR;
+  u.record({ id: "d1", cwd: u.work("acme"), start, minutes: 50, files: ["a.ts"] });
   u.ws("assign", "latest", "acme");
   const synced = await signIn(server, u, email);
   assert.match(synced.out, /Sent 1 session/, synced.out);
@@ -32,7 +40,7 @@ async function payingUser(email) {
   await startPlan(server, u);
   const key = await server.api("POST", "/api/apikeys", { name: "MCP" }, session(u));
   assert.equal(key.status, 200, JSON.stringify(key.body));
-  return { u, key: key.body.key, h: sha(email) };
+  return { u, key: key.body.key, h: sha(email), day: dayOf(start) };
 }
 
 // Everything kept for one account: its store items, encrypted records, API keys and its place in the daily run.
@@ -75,7 +83,7 @@ test("the download has the readable data and no secrets", async () => {
   for (const k of ["edits", "manual", "documents", "ledger"]) assert.ok(k in d, k);
 
   const text = JSON.stringify(d);
-  const secret = key.split("_")[2];
+  const secret = key.split("_").slice(2).join("_"); // base64url: the secret itself can hold "_"
   const s = await kept();
   for (const [what, v] of [["the key's secret", secret], ["the key's hash", sha(secret)], ["the key's id hash", s[`apikey#${key.split("_")[1]}`].hash], ["the record key's fingerprint", s[`acct#${h}`].keyfp]]) assert.ok(!text.includes(v), what);
   assert.ok(!/"hash"|"keyfp"|"data"/.test(text), "no hashes, fingerprints or blobs");
@@ -173,12 +181,11 @@ test("a plan that starts again before 90 days keeps everything", async () => {
 
 test("90 days after a plan ends, what only Professional made goes; the records stay and sync goes on free", async () => {
   const email = "theo@example.com";
-  const { u, h } = await payingUser(email);
-  const day = server.now().toLocaleDateString("en-CA");
+  const { u, h, day } = await payingUser(email);
   assert.equal((await accountApi(server, u)("POST", "/v1/documents", { client: "acme", from: day, to: day, make: ["timesheet"] })).status, 200);
   const before = await heldFor(email, h);
   assert.ok(before.listed && before.records === 1 && before.apikeys.length === 1, JSON.stringify(before));
-  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${server.now().toISOString().slice(0, 7)}`, `keys#${h}`].sort());
+  assert.deepEqual(before.items.sort(), [`acct#${h}`, `entries#${h}#${day.slice(0, 7)}`, `keys#${h}`].sort());
   assert.equal((await kept())[`acct#${h}`].documents.length, 1);
   await fetch((await server.api("POST", "/api/portal", null, session(u))).body.url, { redirect: "manual" });
 

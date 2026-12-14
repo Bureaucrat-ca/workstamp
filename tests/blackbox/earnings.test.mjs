@@ -99,7 +99,8 @@ test("statusline --install adds it to Claude Code after your own status line, wi
   assert.match(u.run({ env }, "statusline", "--install").out, /already/);
 
   // What Claude Code runs: your line first, from the same JSON input, then Workstub's. No network.
-  const run = (cmd, input) => spawnSync("sh", ["-c", cmd], { input, encoding: "utf8", env: { PATH: process.env.PATH, HOME: u.env.HOME } });
+  // In the same zone as the rest of the test, so "Today" is the same day.
+  const run = (cmd, input) => spawnSync("sh", ["-c", cmd], { input, encoding: "utf8", env: { PATH: process.env.PATH, HOME: u.env.HOME, ...(process.env.TZ ? { TZ: process.env.TZ } : {}) } });
   const t = Date.now();
   const shown = run(s.statusLine.command, JSON.stringify({ model: { display_name: "Opus" } }));
   assert.ok(Date.now() - t < 1000, "fast");
