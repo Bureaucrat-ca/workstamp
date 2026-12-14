@@ -70,7 +70,8 @@
 import { checkSeal } from "/seal.js";
 // Workstub's public key (as in seal.js), here in the page so a local server (server/dev.mjs) can
 // put in its own and its documents check out too.
-const KEY = "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0";
+// By key id (seal.js PROOF_KEYS): add new keys, keep old ones.
+const KEY = { p1: "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0" };
 // States: idle, reading, valid, changed, no proof, not a PDF or XLSX, and this browser can't check.
 const result = document.getElementById("result"), drop = document.getElementById("drop");
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -93,7 +94,7 @@ function show(name, r) {
     ? verdict("valid", `Made by Workstub on ${day(p.made)}, unchanged since`, what)
     : verdict("bad", "Changed after Workstub made it", `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:`));
   const t = r.timestamp;
-  if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
+  if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.${r.bound ? "" : " This document is from before Workstub's signature covered its timestamp: the timestamp shows the contents existed then, on its own."}` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
   const rows = p.lines.map((l) => el("tr", {}, el("td", { textContent: l.date }), el("td", { textContent: l.session }), el("td", { className: "n", textContent: l.hours.toFixed(2) }), el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` }), el("td", { textContent: l.received ? when(l.received) : "" })));
   result.append(el("div", { className: "scroll" }, el("table", { id: "lines" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
 }
