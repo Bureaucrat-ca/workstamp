@@ -22,12 +22,24 @@
 .verdict.bad{border-color:var(--danger);background:#fff5f4;color:var(--danger)}
 .verdict.none{background:var(--subtle)}
 .verdict.busy{color:var(--muted);font-weight:500}
-.stamp{margin:0 0 12px}
+#result ul.checks{list-style:none;margin:0 0 16px;padding:0;border:1px solid var(--border);border-radius:var(--r-lg)}
+#result .checks li{margin:0;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:10px 14px;border-top:1px solid var(--border);font-size:15px}
+#result .checks li:first-child{border-top:0}
+.checks .i{width:20px;height:20px;grid-row:span 2;margin-top:1px}
+.checks b{font-weight:600;color:var(--ink)}
+.checks small{grid-column:2/4;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.checks .state{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.checks .pass .i,.checks .pass .state{color:var(--accent)}
+.checks .fail .i,.checks .fail .state{color:var(--danger)}
+.checks .incomplete .i,.checks .incomplete .state{color:var(--warn)}
 #lines{width:100%;border-collapse:collapse;font-size:14px}
+.cap{font-weight:600;margin:20px 0 4px;color:var(--ink)}
+.cap.unverified{color:var(--danger)}
 #lines th,#lines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
 @media (max-width:900px){#lines td{padding:0;border:0}}
 #lines td.n{text-align:right;font-variant-numeric:tabular-nums}
 .again{margin:12px 0 0}
+.limits{margin-top:28px}
 </style>
 </head>
 <body>
@@ -41,7 +53,7 @@
 </div></header>
 <main id="main" class="wrap doc">
 <h1>Verify a document</h1>
-<p class="lead">Check that a timesheet, work report or invoice from Workstub Professional is unchanged since Workstub made it.</p>
+<p class="lead">Check that a timesheet, work report or invoice from Workstub is authentic and unchanged.</p>
 <label class="drop" id="drop" for="file">
   <svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
   <b>Drop the file here</b>
@@ -52,13 +64,7 @@
 </label>
 <p class="small muted local"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Checked in your browser. The file is never uploaded.</p>
 <div id="result" aria-live="polite"></div>
-<h2 id="what">What a check shows</h2>
-<ul>
-  <li>That Workstub made the file, and that not one byte changed since.</li>
-  <li>When it was made, timestamped by an independent authority.</li>
-  <li>The work it lists, and when Workstub received each record.</li>
-</ul>
-<p>It doesn't show that the work was correct, that the hours billed were reasonable, or that all work was recorded. Previews and the site's samples carry no proof. <a href="/docs#verify">How verification works</a></p>
+<p class="small muted limits" id="limits">Integrity only: not the work's quality or the billing's accuracy. <a href="/docs#verify">How verification works</a></p>
 </main>
 <footer class="site-f"><div class="wrap">
   <p>Workstub · Bureaucrat Inc.</p>

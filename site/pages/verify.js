@@ -5,6 +5,7 @@ import { checkSeal } from "/seal.js";
 // By key id (seal.js PROOF_KEYS): add new keys, keep old ones.
 const KEY = { p1: "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0" };
 // States: idle, reading, valid, changed, no proof, not a PDF or XLSX, and this browser can't check.
+// Each result lists its checks, passed, failed or incomplete (checksOf).
 const result = document.getElementById("result"), drop = document.getElementById("drop");
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const day = (d) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -17,19 +18,44 @@ function verdict(kind, title, detail) {
 }
 const again = () => el("p", { className: "again" }, el("button", { type: "button", className: "btn-link", textContent: "Check another file", onclick: () => { result.replaceChildren(); document.getElementById("file").value = ""; document.getElementById("file").click(); } }));
 
+// The checks, each passed, failed or incomplete: [{ state, name, detail }].
+const MARKS = { pass: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>', fail: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', incomplete: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>' };
+const STATES = { pass: "Passed", fail: "Failed", incomplete: "Incomplete" };
+function checks(items) {
+  return el("ul", { className: "checks", id: "checks" }, ...items.map(({ state, name, detail }) => {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "i"); icon.setAttribute("viewBox", "0 0 24 24"); icon.setAttribute("aria-hidden", "true"); icon.innerHTML = MARKS[state];
+    return el("li", { className: state }, icon, el("b", { textContent: name }), el("span", { className: "state", textContent: STATES[state] }), ...(detail ? [el("small", { textContent: detail })] : []));
+  }));
+}
+// What a result's checks are: Workstub's signature (made by Workstub, unchanged), the
+// independent timestamp, and whether Workstub's signature covers that timestamp.
+export function checksOf(r) {
+  if (r.status === "none") return [{ state: "incomplete", name: "Workstub signature", detail: "No proof in this file" }];
+  const out = [r.status === "valid"
+    ? { state: "pass", name: "Workstub signature", detail: `Unchanged since ${day(r.proof.made)}` }
+    : { state: "fail", name: "Workstub signature", detail: "The file was changed after Workstub made it" }];
+  const t = r.timestamp;
+  out.push(!t ? { state: "incomplete", name: "Independent timestamp", detail: "None in this file" }
+    : t.ok ? { state: r.status === "valid" ? "pass" : "incomplete", name: "Independent timestamp", detail: `${t.authority}, ${when(t.time)}` }
+      : { state: "fail", name: "Independent timestamp", detail: t.problem ? t.problem[0].toUpperCase() + t.problem.slice(1) : "" });
+  if (t?.ok && r.status === "valid") out.push(r.bound ? { state: "pass", name: "Timestamp sealed by Workstub" } : { state: "incomplete", name: "Timestamp sealed by Workstub", detail: "Older document" });
+  return out;
+}
+
 function show(name, r) {
   result.replaceChildren();
   const p = r.proof;
-  if (r.status === "none") return result.append(verdict("none", `${name}: no Workstub proof`, "It's a preview or a sample, or it was saved again by a program that removed the proof. Ask for the file as it was emailed."), again());
-  const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} for ${p.client}, ${day(p.period.first)} to ${day(p.period.last)}`;
+  if (r.status === "none") return result.append(verdict("none", `${name}: no Workstub proof`, "A preview, a sample, or a copy saved again by another program. Ask for the file as it was emailed."), checks(checksOf(r)), again());
+  const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} · ${p.client} · ${day(p.period.first)} to ${day(p.period.last)}`;
   result.append(r.status === "valid"
     ? verdict("valid", `Made by Workstub on ${day(p.made)}, unchanged since`, what)
-    : verdict("bad", "Changed after Workstub made it", `This file no longer matches what Workstub made. What Workstub made (${what}), which may also have been altered:`));
-  const t = r.timestamp;
-  if (r.status === "valid") result.append(el("p", { className: "stamp", textContent: t?.ok ? `Independently timestamped by ${t.authority}, ${when(t.time)}.${r.bound ? "" : " This document is from before Workstub's signature covered its timestamp: the timestamp shows the contents existed then, on its own."}` : `No independent timestamp${t ? `: ${t.problem}` : ""}.` }));
+    : verdict("bad", "Changed after Workstub made it", what), checks(checksOf(r)));
   const labelled = (label, td) => { td.dataset.label = label; return td; };
-  const rows = p.lines.map((l) => el("tr", {}, el("td", { className: "nw", textContent: l.date }), el("td", { className: "nw", textContent: l.session }), labelled("Billed", el("td", { className: "n", textContent: l.hours.toFixed(2) })), labelled("Recorded", el("td", { className: "n", textContent: `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` })), labelled("Received", el("td", { className: "nw full", textContent: l.received ? when(l.received) : "" }))));
-  result.append(el("div", { className: "scroll" }, el("table", { id: "lines", className: "cardrows" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
+  const rows = p.lines.map((l) => el("tr", {}, el("td", { className: "nw", textContent: l.date }), el("td", { className: "nw", textContent: l.session }), labelled("Billed", el("td", { className: "n", textContent: l.hours.toFixed(2) })), labelled("Recorded", el("td", { className: "n", textContent: l.manual ? "" : `${Math.floor(l.minutes / 60)}h ${String(l.minutes % 60).padStart(2, "0")}m` })), labelled("Received", el("td", { className: "nw full", textContent: l.received ? when(l.received) : "" }))));
+  const caption = r.status === "valid" ? el("p", { className: "cap", id: "lines-title", textContent: "Work in the document" }) : el("p", { className: "cap unverified", id: "lines-title", textContent: "As Workstub made it: unverified" });
+  result.append(caption, el("div", { className: "scroll" }, el("table", { id: "lines", className: "cardrows" }, el("thead", {}, el("tr", {}, ...["Date", "Session", "Billed hours", "Recorded", "Record received by Workstub"].map((t) => el("th", { textContent: t })))), el("tbody", {}, ...rows))), again());
+  document.getElementById("lines").setAttribute("aria-labelledby", "lines-title");
 }
 
 async function open(f) {
