@@ -1,0 +1,382 @@
+// What you type and save is what stays. Every form of the app (site/app.html, site/ws/*.js) on
+// its fullest state (tax rows and registrations on the form: the state where a business name and
+// a client's rate once came out blank): every field is filled with a value that isn't its
+// default, saved, and found in the account (GET) and on the form after a reload. Then the optional
+// fields are cleared, saved, and found cleared, with nothing else lost. At a phone's width and a
+// desktop's. Waits are the app's own signals: its "Saved." status, the screen it goes to, idle().
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { accountApi, closeBrowser, idle, page as newPage, signIn, siteSessionOf, startPlan, startServer, user } from "./harness.mjs";
+
+let server, u, api;
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const day = (k) => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), k, 10); };
+const WIDTHS = [390, 1280];
+// One recorded session per width, so each width edits its own.
+const SESSION = { 390: "alpha", 1280: "beta" };
+
+before(async () => {
+  server = await startServer();
+  u = user(server);
+  u.record({ id: "alpha", cwd: u.work("alder"), start: day(2), minutes: 50, files: ["src/cart.ts"] });
+  u.record({ id: "beta", cwd: u.work("alder"), start: day(3), minutes: 95, files: ["src/api.ts"] });
+  for (const id of ["alpha", "beta"]) assert.equal(u.ws("assign", `claude-code-${id}`, "Alderbrook").code, 0);
+  await signIn(server, u, "maya@example.com");
+  api = async (method, path, body) => { const r = await accountApi(server, u)(method, path, body); assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(r.body)}`); return r.body; };
+  await api("PUT", "/v1/clients/Alderbrook", { rate: 100 });
+  await startPlan(server, u);
+  assert.equal(u.ws("sync").code, 0);
+});
+after(async () => { server.stop(); await closeBrowser(); });
+
+async function page(width) {
+  const p = await newPage({ width });
+  await p.goto(server.url + "/contact");
+  await p.evaluate(async (s) => { localStorage.setItem("ws-consent", "no"); localStorage.setItem("ws-session", s); }, await siteSessionOf(server, u));
+  // A dialog no step expects (a "Leave without saving?" means a save didn't count) fails the test.
+  p.on("dialog", (d) => { if (!p.expectDialog) { p.errors.push(`unexpected dialog: ${d.message()}`); d.dismiss(); } else { p.expectDialog = false; d.accept(); } });
+  return p;
+}
+// The app at a route, its screen shown and every request done.
+async function at(p, hash) {
+  await p.goto(`${server.url}/app${hash}`);
+  await p.waitForFunction(() => document.querySelector("[data-view]:not([hidden])"));
+  await idle(p);
+}
+async function reload(p) {
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector("[data-view]:not([hidden])"));
+  await idle(p);
+}
+// Saves a form and waits for its "Saved.".
+async function save(p, form) {
+  await p.locator(form).locator("button:not([type=button])").last().click();
+  await p.waitForSelector(`${form} .status:text-is("Saved.")`);
+  await idle(p);
+  assert.equal(await p.locator(`${form} .err`).first().textContent(), "", "no error");
+}
+
+// Rows of small records (taxes, tax registrations): replaced by `list`, and read back.
+async function fillRows(p, box, list) {
+  const b = p.locator(box);
+  while (await b.locator(".row").count()) await b.locator(".row .del").first().click();
+  for (const item of list) {
+    await b.getByRole("button", { name: /^Add a/ }).click();
+    const row = b.locator(".row").last();
+    for (const [k, v] of Object.entries(item)) await row.locator(`[data-k=${k}]`).fill(String(v));
+  }
+}
+const readRows = (p, box) => p.locator(box).evaluate((b) => [...b.querySelectorAll(".row")].map((r) => Object.fromEntries([...r.querySelectorAll("[data-k]")].map((i) => [i.dataset.k, i.value]))));
+const values = (p, ids) => p.evaluate((ids) => Object.fromEntries(ids.map((id) => { const e = document.getElementById(id); return [id, e.type === "checkbox" ? e.checked : e.value]; })), ids);
+// A form's values as the API holds them: blank rows' fields left out, rates as numbers.
+const asApi = (rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== "").map(([k, v]) => [k, k === "rate" ? Number(v) : v])));
+const asForm = (rows, keys) => rows.map((r) => Object.fromEntries(keys.map((k) => [k, r[k] == null ? "" : String(r[k])])));
+
+const SETTINGS_FIELDS = { name: "s-name", email: "s-email", phone: "s-phone", currency: "s-currency", address: "s-address", paymentTermsDays: "s-terms", locale: "s-locale", notes: "s-notes" };
+const settingsOf = (w) => ({
+  name: `Primeau Consulting ${w}`, email: `billing${w}@primeau.example`, phone: `+1 613 555 0${w}`, currency: w === 390 ? "USD" : "EUR",
+  address: `${w} Rue Principale\nGatineau QC J8X 1A1`, paymentTermsDays: w === 390 ? 45 : 21, locale: w === 390 ? "fr-CA" : "es-MX", notes: `Merci, ${w}.`,
+  taxIds: [{ name: "GST/HST", number: `123456789RT0${w}` }, { name: "QST", number: `1234567890TQ${w}` }],
+  taxes: [{ name: "GST", rate: 5, number: `RT${w}` }, { name: "QST", rate: 9.975 }],
+});
+
+for (const w of WIDTHS) {
+  test(`${w} px: Settings, Business: every field and row saved, in the account and after a reload; cleared, nothing else lost`, async () => {
+    // Rows already there, as an owner with taxes has them.
+    await api("PATCH", "/v1/settings", { taxes: [{ name: "HST", rate: 13 }], taxIds: [{ name: "BN", number: "1" }], hideAmounts: false });
+    const p = await page(w);
+    await at(p, "#settings/business");
+    const want = settingsOf(w);
+    for (const [k, id] of Object.entries(SETTINGS_FIELDS)) {
+      if (k === "locale") await p.selectOption(`#${id}`, want[k]);
+      else await p.fill(`#${id}`, String(want[k]));
+    }
+    await fillRows(p, "#s-biz [data-rows=taxIds]", want.taxIds);
+    await fillRows(p, "#s-biz [data-rows=taxes]", want.taxes);
+    await save(p, "#s-biz");
+
+    const s = await api("GET", "/v1/settings");
+    for (const k of Object.keys(want)) assert.deepEqual(s[k], want[k], `the account's ${k}`);
+    assert.equal(s.hideAmounts, false, "Preferences untouched");
+    // A computer's sync after it keeps every field.
+    assert.equal(u.ws("sync").code, 0);
+    const synced = await api("GET", "/v1/settings");
+    for (const k of Object.keys(want)) assert.deepEqual(synced[k], want[k], `${k} after a computer's sync`);
+
+    await reload(p);
+    const shown = await values(p, Object.values(SETTINGS_FIELDS));
+    for (const [k, id] of Object.entries(SETTINGS_FIELDS)) assert.equal(shown[id], String(want[k]), `${k} after a reload`);
+    assert.deepEqual(await readRows(p, "#s-biz [data-rows=taxIds]"), asForm(want.taxIds, ["name", "number"]));
+    assert.deepEqual(await readRows(p, "#s-biz [data-rows=taxes]"), asForm(want.taxes, ["name", "rate", "number"]));
+
+    // Cleared: every optional field blank, every row removed.
+    for (const [k, id] of Object.entries(SETTINGS_FIELDS)) {
+      if (k === "name") continue;
+      if (k === "locale") await p.selectOption(`#${id}`, "");
+      else await p.fill(`#${id}`, "");
+    }
+    await fillRows(p, "#s-biz [data-rows=taxIds]", []);
+    await fillRows(p, "#s-biz [data-rows=taxes]", []);
+    await save(p, "#s-biz");
+    const c = await api("GET", "/v1/settings");
+    assert.equal(c.name, want.name, "the name stays");
+    for (const k of ["email", "phone", "currency", "address", "paymentTermsDays", "locale", "notes"]) assert.equal(c[k], undefined, `${k} cleared`);
+    assert.deepEqual([c.taxIds ?? [], c.taxes ?? []], [[], []], "rows cleared");
+    await reload(p);
+    const blank = await values(p, Object.values(SETTINGS_FIELDS));
+    for (const [k, id] of Object.entries(SETTINGS_FIELDS)) assert.equal(blank[id], k === "name" ? want.name : "", `${k} after a reload`);
+    assert.deepEqual([await readRows(p, "#s-biz [data-rows=taxIds]"), await readRows(p, "#s-biz [data-rows=taxes]")], [[], []]);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: Settings, Preferences and Data: theme, hide amounts and keep chats are saved and stay after a reload; off again`, async () => {
+    await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", taxes: [{ name: "HST", rate: 13 }], taxIds: [{ name: "BN", number: "1" }], hideAmounts: false, keepChats: false });
+    const p = await page(w);
+    await at(p, "#settings/preferences");
+    await p.getByRole("radio", { name: "Dark" }).check();
+    await p.getByRole("checkbox", { name: "Hide amounts" }).check();
+    await save(p, "#s-prefs");
+    assert.equal((await api("GET", "/v1/settings")).hideAmounts, true);
+    await at(p, "#settings/data");
+    await p.getByRole("checkbox", { name: "Keep each session's chat" }).check();
+    await save(p, "#s-keep");
+    const s = await api("GET", "/v1/settings");
+    assert.deepEqual([s.hideAmounts, s.keepChats, s.name, s.taxes], [true, true, "Maya Lindqvist", [{ name: "HST", rate: 13 }]], "each saved, nothing else lost");
+
+    await reload(p);
+    assert.equal(await p.isChecked("#s-keepchats"), true, "keep chats after a reload");
+    await at(p, "#settings/preferences");
+    assert.equal(await p.isChecked("#s-hide"), true, "hide amounts after a reload");
+    assert.equal(await p.getByRole("radio", { name: "Dark" }).isChecked(), true, "the theme after a reload");
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains("dark")), true, "and applied");
+
+    await p.getByRole("radio", { name: "Auto" }).check();
+    await p.getByRole("checkbox", { name: "Hide amounts" }).uncheck();
+    await save(p, "#s-prefs");
+    await at(p, "#settings/data");
+    await p.getByRole("checkbox", { name: "Keep each session's chat" }).uncheck();
+    await save(p, "#s-keep");
+    const off = await api("GET", "/v1/settings");
+    assert.deepEqual([off.hideAmounts, off.keepChats, off.name], [false, false, "Maya Lindqvist"]);
+    await reload(p);
+    assert.equal(await p.isChecked("#s-keepchats"), false);
+    await at(p, "#settings/preferences");
+    assert.equal(await p.isChecked("#s-hide"), false);
+    assert.equal(await p.getByRole("radio", { name: "Auto" }).isChecked(), true);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  // A client's form: every field, its own taxes on, then off, then every optional field cleared.
+  const clientOf = (w) => ({
+    email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`, address: `${w} Bank Street\nOttawa ON K2P 1X9`,
+    rate: w === 390 ? 137.5 : 142, currency: w === 390 ? "USD" : "GBP", paymentTermsDays: w === 390 ? 20 : 60, locale: w === 390 ? "fr-FR" : "en-GB",
+    notes: `PO ${w}`, cycle: w === 390 ? "week" : "2weeks", sendDaysBefore: w === 390 ? 3 : 7,
+    taxes: [{ name: "VAT", rate: 20, number: `GB${w}` }, { name: "Levy", rate: 0.5 }],
+  });
+  const CLIENT_FIELDS = ["email", "contact", "taxId", "address", "rate", "currency", "paymentTermsDays", "locale", "notes", "cycle", "sendDaysBefore"];
+  async function fillClient(p, want) {
+    for (const k of CLIENT_FIELDS) {
+      if (k === "locale" || k === "cycle") await p.selectOption(`#cl-${k}`, want[k]);
+      else await p.fill(`#cl-${k}`, String(want[k]));
+    }
+    await p.getByLabel("Different taxes for this client").check();
+    await fillRows(p, "#cl-form .rowsel", want.taxes);
+  }
+  async function checkClient(p, name, want) {
+    const c = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    for (const k of Object.keys(want)) assert.deepEqual(c[k], want[k], `the account's ${k}`);
+    assert.equal(u.ws("sync").code, 0);
+    const synced = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    for (const k of Object.keys(want)) assert.deepEqual(synced[k], want[k], `${k} after a computer's sync`);
+    await reload(p);
+    await p.waitForSelector("#cl-rate");
+    const shown = await values(p, CLIENT_FIELDS.map((k) => `cl-${k}`));
+    for (const k of CLIENT_FIELDS) assert.equal(shown[`cl-${k}`], String(want[k]), `${k} after a reload`);
+    assert.equal(await p.getByLabel("Different taxes for this client").isChecked(), true);
+    assert.deepEqual(await readRows(p, "#cl-form .rowsel"), asForm(want.taxes, ["name", "rate", "number"]));
+  }
+  async function clearClient(p, name, want) {
+    // Own taxes off: your default taxes apply; nothing else changes.
+    await p.getByLabel("Different taxes for this client").uncheck();
+    await save(p, "#cl-form");
+    const off = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    assert.equal(off.taxes, undefined, "own taxes off");
+    for (const k of CLIENT_FIELDS) assert.deepEqual(off[k], want[k], `${k} kept with taxes off`);
+    await reload(p);
+    await p.waitForSelector("#cl-rate");
+    assert.equal(await p.getByLabel("Different taxes for this client").isChecked(), false);
+    assert.equal(await p.inputValue("#cl-rate"), String(want.rate));
+    // Every optional field cleared.
+    for (const k of CLIENT_FIELDS) {
+      if (k === "cycle") continue;
+      if (k === "locale") await p.selectOption("#cl-locale", "");
+      else await p.fill(`#cl-${k}`, "");
+    }
+    await save(p, "#cl-form");
+    const c = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    for (const k of CLIENT_FIELDS) if (!["cycle", "sendDaysBefore"].includes(k)) assert.equal(c[k], undefined, `${k} cleared`);
+    assert.deepEqual([c.cycle, c.sendDaysBefore ?? 0], [want.cycle, 0], "the cycle stays; days early back to none");
+    await reload(p);
+    await p.waitForSelector("#cl-rate");
+    const shown = await values(p, CLIENT_FIELDS.map((k) => `cl-${k}`));
+    for (const k of CLIENT_FIELDS) assert.equal(shown[`cl-${k}`], k === "cycle" ? want.cycle : k === "sendDaysBefore" ? "0" : "", `${k} after a reload`);
+  }
+
+  test(`${w} px: a client: every field and its own taxes saved, in the account and after a reload; taxes off, then cleared, nothing else lost`, async () => {
+    const name = `Northwind ${w}`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, taxes: [{ name: "HST/GST", rate: 0, number: "123" }] });
+    const p = await page(w);
+    await at(p, `#clients/${encodeURIComponent(name)}`);
+    await p.waitForSelector("#cl-rate");
+    const want = clientOf(w);
+    await fillClient(p, want);
+    await save(p, "#cl-form");
+    await checkClient(p, name, want);
+    await clearClient(p, name, want);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: a new client: added, then every field saved, in the account and after a reload`, async () => {
+    const name = `Fernhill Dental ${w}`;
+    const p = await page(w);
+    await at(p, "#clients");
+    await p.fill("#c-new", name);
+    await p.getByRole("button", { name: "Add client" }).click();
+    await p.waitForFunction((n) => decodeURIComponent(location.hash) === `#clients/${n}` && document.querySelector("#cl-rate"), name);
+    await idle(p);
+    assert.equal((await api("GET", "/v1/clients")).clients.some((c) => c.name === name), true);
+    const want = clientOf(w);
+    await fillClient(p, want);
+    await save(p, "#cl-form");
+    await checkClient(p, name, want);
+    // The list after a reload: its rate in its currency, its cycle and days early.
+    await at(p, "#clients");
+    const row = p.locator("#c-rows tr", { hasText: name });
+    assert.match(await row.textContent(), new RegExp(`${want.rate.toFixed(2).replace(".", "\\.")} ${want.currency}/h`));
+    assert.match(await row.textContent(), new RegExp(`${w === 390 ? "Every week" : "Every 2 weeks"}, ${want.sendDaysBefore} d early`));
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: a recorded entry: billed hours, description, billable and client saved, in the account and after a reload; back to recorded`, async () => {
+    await api("PUT", "/v1/clients/Cedar%20Bookkeeping", { rate: 80 });
+    const { entries } = await api("GET", `/v1/entries?from=${iso(day(1))}&to=${iso(day(28))}`);
+    const before = entries.find((e) => e.session?.endsWith(SESSION[w]));
+    const p = await page(w);
+    await at(p, `#entry/${encodeURIComponent(before.key)}`);
+    await p.waitForFunction(() => !document.querySelector("#e-form").hidden && document.querySelector("#e-hours").value);
+    await p.selectOption("#e-client", "Cedar Bookkeeping");
+    await p.fill("#e-hours", "2.75");
+    await p.fill("#e-desc", `Fixed the cart total ${w}`);
+    await p.getByRole("checkbox", { name: "Billable", exact: true }).uncheck();
+    await p.click("#e-save");
+    await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
+    await idle(p);
+    const read = async () => (await api("GET", `/v1/entries?from=${iso(day(1))}&to=${iso(day(28))}`)).entries.find((e) => e.key === before.key);
+    const want = { client: "Cedar Bookkeeping", hours: 2.75, description: `Fixed the cart total ${w}`, billable: false };
+    for (const [k, v] of Object.entries(want)) assert.deepEqual((await read())[k], v, `the account's ${k}`);
+
+    await at(p, `#entry/${encodeURIComponent(before.key)}`);
+    await reload(p);
+    await p.waitForFunction(() => !document.querySelector("#e-form").hidden);
+    assert.deepEqual(await values(p, ["e-client", "e-hours", "e-desc", "e-billable"]), { "e-client": want.client, "e-hours": "2.75", "e-desc": want.description, "e-billable": false });
+
+    // Back: the recorded hours and description, billable, the first client.
+    await p.getByRole("button", { name: "Back to recorded hours" }).click();
+    await p.waitForFunction(() => document.querySelector("#e-hours-reset").hidden);
+    await idle(p);
+    await p.getByRole("button", { name: "Back to recorded description" }).click();
+    await p.waitForFunction(() => document.querySelector("#e-desc-reset").hidden);
+    await idle(p);
+    await p.selectOption("#e-client", "Alderbrook");
+    await p.getByRole("checkbox", { name: "Billable", exact: true }).check();
+    await p.click("#e-save");
+    await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
+    await idle(p);
+    const back = await read();
+    for (const k of ["client", "hours", "description", "billable", "edited"]) assert.deepEqual(back[k], before[k], `${k} as recorded`);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: work added by hand: added, edited and deleted; each in the account and after a reload`, async () => {
+    await api("PUT", "/v1/clients/Cedar%20Bookkeeping", { rate: 80 });
+    const desc = `Planning call ${w}`, date = iso(day(4));
+    const p = await page(w);
+    await at(p, "#work");
+    await p.click("#w-add-open");
+    await p.selectOption("#a-client", "Alderbrook");
+    await p.fill("#a-date", date);
+    await p.fill("#a-hours", "1.75");
+    await p.fill("#a-desc", desc);
+    await p.locator("#w-add").getByRole("button", { name: "Add" }).click();
+    await p.locator("#w-rows tr", { hasText: desc }).waitFor();
+    await idle(p);
+    const find = async () => (await api("GET", `/v1/entries?from=${iso(day(1))}&to=${iso(day(28))}`)).entries.find((e) => e.kind === "manual" && e.description.startsWith(desc));
+    const m = await find();
+    assert.deepEqual([m.client, m.date, m.hours, m.description, m.billable], ["Alderbrook", date, 1.75, desc, true]);
+    await reload(p);
+    assert.match(await p.locator("#w-rows tr", { hasText: desc }).textContent(), /1\.75 h/);
+
+    await at(p, `#entry/${m.key}`);
+    await p.waitForFunction(() => !document.querySelector("#e-form").hidden && document.querySelector("#e-hours").value);
+    await p.selectOption("#e-client", "Cedar Bookkeeping");
+    await p.fill("#e-hours", "3.5");
+    await p.fill("#e-desc", `${desc}, longer`);
+    await p.getByRole("checkbox", { name: "Billable", exact: true }).uncheck();
+    await p.click("#e-save");
+    await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
+    await idle(p);
+    const edited = await find();
+    assert.deepEqual([edited.key, edited.client, edited.date, edited.hours, edited.description, edited.billable], [m.key, "Cedar Bookkeeping", date, 3.5, `${desc}, longer`, false]);
+    await at(p, `#entry/${m.key}`);
+    await reload(p);
+    await p.waitForFunction(() => !document.querySelector("#e-form").hidden);
+    assert.deepEqual(await values(p, ["e-client", "e-hours", "e-desc", "e-billable"]), { "e-client": "Cedar Bookkeeping", "e-hours": "3.5", "e-desc": `${desc}, longer`, "e-billable": false });
+
+    p.expectDialog = true;
+    await p.click("#e-delete");
+    await p.waitForFunction(() => location.hash === "#work" && !document.querySelector("[data-view=work]").hidden);
+    await idle(p);
+    assert.equal(await find(), undefined, "deleted from the account");
+    await reload(p);
+    assert.equal(await p.locator("#w-rows tr", { hasText: desc }).count(), 0, "and from the log");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test(`${w} px: the work log's filters and an API key's name stay after a reload`, async () => {
+    const p = await page(w);
+    await at(p, "#work");
+    await p.fill("#w-from", iso(day(2)));
+    await p.fill("#w-to", iso(day(20)));
+    await p.selectOption("#w-client", "Alderbrook");
+    await p.selectOption("#w-status", "billable");
+    await idle(p);
+    await reload(p);
+    assert.deepEqual(await values(p, ["w-from", "w-to", "w-client", "w-status"]), { "w-from": iso(day(2)), "w-to": iso(day(20)), "w-client": "Alderbrook", "w-status": "billable" });
+    await p.evaluate(() => sessionStorage.removeItem("ws-work"));
+
+    await at(p, "#settings/connections");
+    const name = `Script ${w}`;
+    await p.fill("#key-name", name);
+    await p.getByRole("button", { name: "Make a key" }).click();
+    await p.waitForSelector("#key-made:not([hidden])");
+    await idle(p);
+    await p.click("#key-done");
+    await reload(p);
+    assert.equal(await p.locator("#key-list li", { hasText: name }).count(), 1, "the key, by its name");
+    p.expectDialog = true;
+    await p.getByRole("button", { name: `Delete the key ${name}` }).click();
+    await p.waitForFunction((n) => ![...document.querySelectorAll("#key-list li")].some((li) => li.textContent.includes(n)), name);
+    await idle(p);
+    await reload(p);
+    assert.equal(await p.locator("#key-list li", { hasText: name }).count(), 0);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+}
