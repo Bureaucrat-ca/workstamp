@@ -241,4 +241,17 @@ export const cases = [
     files: { "latest-release.txt": "99.0.0\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
     steps: [step({ session_id: "u6", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" })],
   },
+  {
+    // Earlier sessions to describe (describe-due, kept by workstub describe --check): the next
+    // session start whose client is known asks the agent to describe them, once; asking who a
+    // session is for comes first.
+    name: "earlier sessions to describe: the next start asks, once",
+    agent: "claude-code",
+    files: { "describe-due": "2\n", "places.tsv": `${place("/known/folder")}\tAcme\n` },
+    steps: [
+      step({ session_id: "d1", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "d2", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "d3", cwd: "/known/folder", hook_event_name: "SessionStart", source: "startup" }),
+    ],
+  },
 ];

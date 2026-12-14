@@ -1,9 +1,10 @@
 // Describing sessions nobody described (workstub describe, skills/describe): after an import, the
 // agent lists the imported sessions with their chats in short, writes one line for each and saves
 // them; the Work log and the account show those lines. A session already described is never
-// overwritten.
+// overwritten. Then the recorder asks the next session's agent to describe what is left.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { accountApi, closeBrowser, page, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 import { age, claudeSession } from "./transcripts.mjs";
@@ -87,4 +88,38 @@ test("bad lines are refused with why, and can be written again", () => {
   assert.match(bad.out, new RegExp(`${short}: not saved, it has a file path: write it again`));
   assert.match(u.run({ input: `${short} Made the build faster with cached dependencies\n` }, "describe", "--save").out, /saved/);
   assert.match(u.ws("describe").out, /^Nothing to describe\.$/m);
+});
+
+test("a session that did work and ended undescribed: the next session's agent is asked to describe it, until it is", async () => {
+  const u = user();
+  const cwd = u.work("acme");
+  const home = u.env.WORKSTUB_HOME, stamp = join(home, "describe-checked");
+  past(u, "earlier", cwd, Date.now() - 3 * 60 * MIN, "Add French invoices", "Invoices can be in French now.");
+  age(u.env.CLAUDE_CONFIG_DIR, Date.now() - 60 * MIN);
+  assert.match(u.ws("import").out, /Imported 1 session/);
+  assert.equal(u.ws("assign", "claude-code-earlier", "Acme").code, 0);
+  const hook = (id, ev) => u.hook("claude-code", { session_id: id, cwd, hook_event_name: ev, ...(ev === "SessionStart" ? { source: "startup" } : { reason: "exit" }) }).stdout;
+
+  // A session's start or end has the helper check, in the background, at most once a minute.
+  assert.equal(hook("first", "SessionStart"), "", "nothing known yet");
+  for (let i = 0; i < 100 && !existsSync(join(home, "describe-due")); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(existsSync(join(home, "describe-due")), "the check ran");
+  assert.ok(existsSync(stamp));
+
+  // The next session's agent is asked, in its context, without a word to the user.
+  const note = hook("next", "SessionStart");
+  assert.match(note, /"additionalContext"/);
+  assert.match(note, /describe skill/);
+  assert.match(note, /without a word about it to the user/);
+  assert.ok(!existsSync(join(home, "describe-due")), "said once per check");
+
+  // Described, nothing more is asked.
+  const short = JSON.parse(u.ws("describe", "--json").out).sessions[0].short;
+  assert.match(u.run({ input: `${short} Added French invoices\n` }, "describe", "--save").out, /saved/);
+  writeFileSync(join(home, "describe-due"), "1\n"); // a check from before the save, finishing late
+  utimesSync(stamp, new Date(Date.now() - 2 * MIN), new Date(Date.now() - 2 * MIN));
+  hook("next", "SessionEnd");
+  for (let i = 0; i < 100 && existsSync(join(home, "describe-due")); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(!existsSync(join(home, "describe-due")), "the check found nothing left");
+  assert.equal(hook("third", "SessionStart"), "");
 });
