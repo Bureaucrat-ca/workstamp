@@ -38,7 +38,7 @@ test("an empty install explains what to do", () => {
 // What the agent is told when a session starts (Claude Code and Codex both read this JSON).
 // Every start asks for task lines in its last line (tests/recorder-golden.test.mjs): left out here,
 // so null means nothing else is said.
-const TASK_LINE = /\n?When you start a new task for the user, first run: .* task "<what, in words for the client>" \(or task --update "<line>" when its scope changes\)\.$/;
+const TASK_LINE = /\n?On each new task for the user, first run: .* task "<what, for the client>" \(scope changed: task --update "<line>"\)\.$/;
 const start = (id, cwd, source = "startup") => {
   const out = hook({ session_id: id, cwd, hook_event_name: "SessionStart", source }).stdout.toString();
   const said = JSON.parse(out).hookSpecificOutput;

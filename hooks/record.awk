@@ -453,7 +453,7 @@ function update() {
 
 # When a session starts (record.sh sets WS_TASK to the helper): one line asking for task lines.
 function task() {
-  return "When you start a new task for the user, first run: sh " Q ENVIRON["WS_TASK"] Q " task " Q "<what, in words for the client>" Q " (or task --update " Q "<line>" Q " when its scope changes)."
+  return "On each new task for the user, first run: sh " Q ENVIRON["WS_TASK"] Q " task " Q "<what, for the client>" Q " (scope changed: task --update " Q "<line>" Q ")."
 }
 
 function context(t) {
