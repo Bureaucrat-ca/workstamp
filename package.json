@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "sh scripts/with-tmp.sh node --test tests/*.test.mjs",
+    "test": "sh scripts/with-tmp.sh sh -c 'CLAUDE_CONFIG_DIR=$TMPDIR/claude CODEX_HOME=$TMPDIR/codex node --test tests/*.test.mjs'",
     "blackbox": "WORKSTUB_DEV=1 sh scripts/with-tmp.sh node --test --test-concurrency=6 --test-timeout=90000 tests/blackbox/*.test.mjs",
     "prepare": "node -e \"try { require('child_process').execSync('git config core.hooksPath .githooks', { stdio: 'ignore' }) } catch {}\"",
     "visual": "WORKSTUB_DEV=1 sh scripts/with-tmp.sh node --test tests/visual/*.test.mjs",
