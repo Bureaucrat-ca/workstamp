@@ -8,6 +8,10 @@ import { beforeEach, test } from "node:test";
 import { briefChat, parseChat } from "../lib/chat.mjs";
 import { BUDGET, checkDue, descriptionProblem, dueFile, parseDescriptions, saveDescriptions, toDescribe, undescribed } from "../lib/describe.mjs";
 import { hashEvent } from "../lib/store.mjs";
+import { entriesIn } from "../lib/book.mjs";
+import { localBook } from "../lib/book-local.mjs";
+import { saveSummary } from "../lib/clients.mjs";
+import { sessions } from "../lib/sessions.mjs";
 import { offsetAt, recordPayloads } from "./sample.mjs";
 
 const MIN = 60e3, NOW = Date.parse("2026-12-10T18:00:00Z");
@@ -161,6 +165,57 @@ test("with task lines, only the stretch no task names is described, from what wa
   write("adjustments.json", { [`${mixed}|2026-12-10`]: { description: "Explained the failing deploy" } });
   assert.deepEqual(ids(await undescribed({ now: NOW + 31 * MIN })), []);
   void named;
+});
+
+// A session over several days, one hour of work each day at 15:00 UTC (days: offsets from Dec 10),
+// with each day's prompt in its transcript; ends unless open. last: minutes of the last day.
+function overDays(id, days, { open = false, last = 60 } = {}) {
+  const cwd = "/w/acme", path = join(dir, `${id}.jsonl`);
+  writeFileSync(path, claudeLines(days.flatMap((d) => [you(d * 1440, `Day ${d} request`), agent(d * 1440 + 1, [{ type: "text", text: `Day ${d} done.` }])])));
+  const items = [], add = (p, m) => { const ms = Date.parse(T(0)) + m * MIN; items.push({ ms, zone: offsetAt(ms), p: { session_id: id, cwd, transcript_path: path, ...p } }); };
+  add({ hook_event_name: "SessionStart", source: "startup" }, days[0] * 1440);
+  days.forEach((d, i) => {
+    const len = i === days.length - 1 ? last : 60;
+    add({ hook_event_name: "UserPromptSubmit", prompt: "go" }, d * 1440);
+    for (let m = 4; m <= len; m += 4) add({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }, d * 1440 + m);
+  });
+  if (!open) add({ hook_event_name: "SessionEnd", reason: "exit" }, days.at(-1) * 1440 + last);
+  recordPayloads("claude-code", items);
+  return `claude-code-${id}`;
+}
+const summaries = async (id) => Object.fromEntries((await entriesIn(localBook(), { from: "2026-12-01", to: "2026-12-31" })).filter((e) => e.session === id).map((e) => [e.date, e.description]));
+
+test("each day of a session is described on its own, with that day's chat", async () => {
+  const id = overDays("long", [-1, 0]);
+  const all = await undescribed({ now: NOW });
+  assert.deepEqual(all.map((x) => [x.id, x.date, x.hours]), [[id, "2026-12-10", 1], [id, "2026-12-09", 1]]);
+  assert.match(all[0].ref, /^s_[0-9a-f]{6}@2026-12-10$/);
+  const { sessions: batch } = await toDescribe({ now: NOW });
+  const day = (d) => batch.find((x) => x.date === d).chat;
+  assert.match(day("2026-12-09"), /Day -1 request/);
+  assert.doesNotMatch(day("2026-12-09"), /Day 0/);
+  assert.match(day("2026-12-10"), /Day 0 request/);
+  const r = saveDescriptions(parseDescriptions(`${all[1].ref} Fixed the deploy script\n${all[0].ref} Added French invoices\n`));
+  assert.deepEqual(r.map((x) => x.status), ["saved", "saved"]);
+  assert.deepEqual(await summaries(id), { "2026-12-09": "Fixed the deploy script", "2026-12-10": "Added French invoices" });
+  assert.deepEqual(await undescribed({ now: NOW + 31 * MIN }), []);
+  assert.equal(saveDescriptions(parseDescriptions(`${all[0].ref} Something else`))[0].status, "kept");
+});
+
+test("a session's summary describes the days it had when written, not the days after", async () => {
+  overDays("old", [-1], { open: true });
+  const s = sessions().find((x) => x.id === "claude-code-old");
+  saveSummary(s, "Fixed the deploy script");
+  const id = overDays("old", [0], { open: true }); // the same session, the next day
+  assert.deepEqual(await summaries(id), { "2026-12-09": "Fixed the deploy script", "2026-12-10": "" });
+  assert.deepEqual((await undescribed({ now: NOW })).map((x) => x.date), ["2026-12-10"]);
+});
+
+test("a running session's day is described once its last work that day is half an hour old, or the day is over", async () => {
+  // Yesterday's work, and today's still going (its last event 2 minutes ago).
+  overDays("live", [-1, 0], { open: true, last: Math.round((NOW - Date.parse(T(0))) / MIN) - 2 });
+  assert.deepEqual((await undescribed({ now: NOW })).map((x) => x.date), ["2026-12-09"]);
+  assert.deepEqual((await undescribed({ now: NOW + 31 * MIN })).map((x) => x.date), ["2026-12-10", "2026-12-09"]);
 });
 
 test("a description is one short client-facing line", () => {

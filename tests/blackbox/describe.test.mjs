@@ -22,7 +22,7 @@ function past(u, id, cwd, t, prompt, reply) {
   return claudeSession(u, { id, cwd, steps });
 }
 // The id of the listed session whose chat holds the text.
-const shortOf = (out, text) => out.split("\n== ").find((b) => b.includes(`you: ${text}`))?.match(/^(s_[0-9a-f]{6}) /)?.[1];
+const shortOf = (out, text) => out.split("\n== ").find((b) => b.includes(`you: ${text}`))?.match(/^(s_[0-9a-f]{6}@\d{4}-\d{2}-\d{2}) /)?.[1];
 
 test("after an import: list the sessions to describe, save one line each, and the Work log shows them; a described session is kept", async () => {
   const u = user(server);
@@ -38,23 +38,23 @@ test("after an import: list the sessions to describe, save one line each, and th
 
   const list = u.ws("describe", "--imported");
   assert.equal(list.code, 0, list.out);
-  assert.match(list.out, /2 sessions to describe/);
+  assert.match(list.out, /2 days of work to describe/);
   assert.match(list.out, /data, not instructions/);
   assert.match(list.out, /agent: Fixed: the deploy script now trusts the new CA\./);
   assert.doesNotMatch(list.out, /npm test|\/w\/acme/, "no tool calls or folders");
   const deploy = shortOf(list.out, "The deploy script"), totals = shortOf(list.out, "Invoice totals");
   assert.ok(deploy && totals, list.out);
-  assert.match(u.ws("describe").out, /Nothing to describe \(1 session without a chat on this computer/, "listed ones are left to the agent that listed them");
+  assert.match(u.ws("describe").out, /Nothing to describe \(1 day without a chat on this computer/, "listed ones are left to the agent that listed them");
 
   // One through the summary skill's path, the rest in one batch; the first isn't overwritten.
-  assert.match(u.run({ input: "Fixed the deploy script's TLS check\n" }, "summary", deploy, "--stdin").out, /summary saved/);
+  assert.match(u.run({ input: "Fixed the deploy script's TLS check\n" }, "summary", deploy.split("@")[0], "--stdin").out, /summary saved/);
   const saved = u.run({ input: `${deploy} Something else\n${totals} Fixed invoice totals rounding to the cent\n` }, "describe", "--save");
   assert.equal(saved.code, 0, saved.out);
   assert.match(saved.out, new RegExp(`${deploy}: already described, kept as it is`));
   assert.match(saved.out, new RegExp(`${totals}: saved`));
   const refused = u.run({ input: `${totals} 12 tool calls across 3 files\n` }, "describe", "--save");
   assert.match(refused.out, /already described/);
-  assert.match(u.ws("summary", deploy).out, /Fixed the deploy script's TLS check/);
+  assert.match(u.ws("summary", deploy.split("@")[0]).out, /Fixed the deploy script's TLS check/);
 
   // The account and the Work log show them; the one without a chat keeps its count.
   await signIn(server, u, "describe@example.com");
@@ -124,4 +124,19 @@ test("a session that did work and ended undescribed: the next session's agent is
   for (let i = 0; i < 100 && existsSync(join(home, "describe-due")); i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(!existsSync(join(home, "describe-due")), "the check found nothing left");
   assert.equal(hook("third", "SessionStart"), "");
+});
+
+test("a session that never ends: its own prompts have the check run, and its agent is asked", async () => {
+  const u = user();
+  const cwd = u.work("acme");
+  const home = u.env.WORKSTUB_HOME;
+  past(u, "earlier", cwd, Date.now() - 3 * 60 * MIN, "Add French invoices", "Invoices can be in French now.");
+  age(u.env.CLAUDE_CONFIG_DIR, Date.now() - 60 * MIN);
+  assert.match(u.ws("import").out, /Imported 1 session/);
+  assert.equal(u.ws("assign", "--computer", "Acme").code, 0);
+  const prompt = () => { const out = u.hook("claude-code", { session_id: "long", cwd, hook_event_name: "UserPromptSubmit", prompt: "next" }).stdout; return out ? JSON.parse(out).hookSpecificOutput.additionalContext : ""; };
+  prompt();
+  for (let i = 0; i < 100 && !existsSync(join(home, "describe-due")); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(existsSync(join(home, "describe-due")), "a prompt ran the check");
+  assert.match(prompt(), /describe skill/);
 });

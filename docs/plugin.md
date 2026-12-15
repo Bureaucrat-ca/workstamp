@@ -74,7 +74,8 @@ deploy script's TLS check"): on the timesheet and in the Work log (the invoice s
 - Work before a session's first task is described as below.
 - The describe skill writes it for the session you're in, when you ask.
 - After an import, your agent describes the imported sessions, from their chats on this computer.
-- A session that ends without one is described by your next session's agent, quietly.
+- Each day of work without one is described by your agent half an hour later, or by your next
+  session's agent, quietly, whether or not the session has ended.
 - Your agent writes them on your computer; only the line is synced, like any summary. A
   description you or your agent already wrote is never replaced. Sessions whose chat is no longer
   on the computer keep the count of tool calls and files.
@@ -171,8 +172,8 @@ releases for your system and checked against the checksums that ship with the pl
 | `assign --folder <client>` (`--none`, `--clear`, `--cwd DIR`) | A rule for a folder |
 | `summary <session\|latest> [text \| --stdin]` | Save or show a session's summary (`--stdin`: the text on stdin) |
 | `task "<line>" [--update]` | Name the task this session starts now, for the client (`--update`: a better line for the current one) |
-| `describe [--imported] [--limit N] [--json]` | The next sessions without a description, each with its chat in short |
-| `describe --save` | Save descriptions from stdin, one line per session (`<id> <description>`); never over one already written |
+| `describe [--imported] [--limit N] [--json]` | The next days of work without a description, each with that day's chat in short |
+| `describe --save` | Save descriptions from stdin, one line per day (`<id>@<date> <description>`); never over one already written |
 | `statusline [--install\|--uninstall] [--codex]` | The status line |
 | `key [--use <code>] [--save [file]] [--new]` | Show, restore, save or replace this computer's record key |
 | `sessions [--from --to --client --agent --grep TEXT [--chats] --json]` | Past sessions (30 days by default) with their short ids |
