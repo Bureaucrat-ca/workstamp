@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "add_payment_method", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "list_payment_methods", "make_documents", "preview_documents", "reissue_invoice", "remove_payment_method", "report_problem", "set_computer", "update_client", "update_entry", "update_payment_method", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "add_payment_method", "add_unpaid_time", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "list_payment_methods", "list_unpaid_time", "make_documents", "preview_documents", "reissue_invoice", "remove_payment_method", "remove_unpaid_time", "report_problem", "set_computer", "update_client", "update_entry", "update_payment_method", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
