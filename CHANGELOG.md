@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.15] - 2026-12-15
+
 ### Added
 
 - Payment details on invoices: your payment methods (Interac e-Transfer and direct deposit in
