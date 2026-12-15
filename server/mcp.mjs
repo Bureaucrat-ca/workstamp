@@ -88,7 +88,7 @@ function tools(server, run) {
   tool("list_documents", "Documents made, newest first, with their invoice number, total and when they were emailed (scheduled: by the billing cycle).", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {
-    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document as a PDF marked PREVIEW, with no proof: to look at, not to send. Free on every account.",
+    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. Free on every account.",
     annotations: READ,
     inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"), files: z.boolean().optional() },
   }, async ({ files: withFiles, ...a }) => {

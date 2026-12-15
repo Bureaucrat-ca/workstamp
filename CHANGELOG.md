@@ -15,6 +15,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   "CAD · Due …" line, the date repeated on a day's later lines, a fee line's dates when they are
   the service period, a tax number already among your registrations, and the records note.
   English, French and Spanish.
+- With Professional, a preview is the document exactly as Make produces it: its invoice number
+  (its own when made before, else the next one), dates, wording and footer; only the proof is
+  added when it's made. Free previews stay marked PREVIEW and now show the number the invoice
+  would get. Previewing never advances the counter. `POST /v1/documents` with `preview: true` no
+  longer returns `invoice` (the invoice's words): the app shows the PDF itself.
 - Addresses typed on one line print as a postal address: the street, then "City, Province Postal
   code", then any country. Addresses typed on several lines print as typed.
 

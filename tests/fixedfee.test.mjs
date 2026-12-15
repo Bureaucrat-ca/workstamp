@@ -243,9 +243,10 @@ test("API: a month's fee is invoiced with no work; days already on an invoice ar
   const dec = { client: "Radium", from: "2026-12-01", to: "2026-12-31" };
   const preview = await call("POST", "/v1/documents", { ...dec, preview: true });
   assert.equal(preview.status, 200, JSON.stringify(preview.body));
-  assert.deepEqual([preview.body.subtotal, preview.body.total, preview.body.invoice.total[1]], [33333.33, 37666.66, "$37,666.66"]);
+  assert.deepEqual([preview.body.subtotal, preview.body.total], [33333.33, 37666.66]);
   const files = await call("POST", "/v1/documents", { ...dec, preview: "files" });
   assert.deepEqual([files.status, files.body.files.map((f) => f.name.split("-")[0])], [200, ["invoice"]], "only the invoice: no work for a timesheet or report");
+  assert.ok(pdfText(Buffer.from(files.body.files[0].data, "base64")).includes("Total due (CAD) $37,666.66"));
   const made = await call("POST", "/v1/documents", dec);
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.deepEqual([made.body.document.subtotal, made.body.document.total, made.body.document.entries], [33333.33, 37666.66, []]);
@@ -254,7 +255,9 @@ test("API: a month's fee is invoiced with no work; days already on an invoice ar
   const again = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-15", to: "2026-12-31" });
   assert.equal(again.status, 409, JSON.stringify(again.body));
   const overlap = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-16", to: "2027-01-31", preview: true });
-  assert.deepEqual([overlap.body.subtotal, overlap.body.invoice.fee.lines.map((l) => l.share)], [33333.33, ["31/31"]], "only January");
+  assert.equal(overlap.body.subtotal, 33333.33, "only January");
+  const jan = pdfText(Buffer.from((await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-16", to: "2027-01-31", make: ["invoice"], preview: "files" })).body.files[0].data, "base64"));
+  assert.ok(jan.includes("31/31") && !jan.includes("16/31"), `only January's fee line\n${jan}`);
   // The same invoice made again keeps its number and its own days' fee.
   const remade = await call("POST", "/v1/documents", dec);
   assert.deepEqual([remade.body.document.number, remade.body.document.subtotal], [made.body.document.number, 33333.33]);

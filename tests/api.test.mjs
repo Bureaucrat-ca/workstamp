@@ -14,6 +14,8 @@ import { memoryBlobs, memoryStore } from "../server/fakes.mjs";
 import { createHash } from "node:crypto";
 import { device } from "../lib/keys.mjs";
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { checkSeal, seal } from "../site/seal.js";
 
 const flat = (s) => s.replace(/[\s\u00a0\u202f]+/g, " ");
 const pdfText = (buf) => flat(execFileSync("pdftotext", ["-layout", "-", "-"], { input: buf }).toString());
@@ -52,7 +54,7 @@ const books = {
     recordWork();
     return chooseAlderbrook(api(localBook(), { now: () => new Date("2026-12-14T15:00:00Z") }));
   },
-  async account() {
+  async account(opts = {}) {
     // The server keeps the entries each computer synced; take them from a recorded computer.
     recordWork();
     const store = memoryStore();
@@ -63,7 +65,7 @@ const books = {
     assert.ok(raw.every((e) => /^[0-9a-f]{16}$/.test(e.place) && !JSON.stringify(e).includes("/work")), "entries carry a hash of the folder, never the folder");
     const h = createHash("sha256").update(email).digest("hex");
     for (const m of ["2026-12", "2027-01"]) await store.put(`entries#${h}#${m}`, Object.fromEntries(raw.filter((e) => e.date.startsWith(m)).map((e) => [e.key, e])));
-    return chooseAlderbrook(api(rec.book(email), { now: () => new Date("2026-12-14T15:00:00Z") }));
+    return chooseAlderbrook(api(rec.book(email), { now: () => new Date("2026-12-14T15:00:00Z"), ...opts }));
   },
 };
 
@@ -164,19 +166,10 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal(all.body.subtotal, 275);
       assert.deepEqual(all.body.taxes.map((t) => t.amount), [13.75, 27.43]);
       assert.equal(all.body.total, 316.18);
-      // The invoice as its PDF writes it, in the client's language: every word and figure on the
-      // preview is on the PDF, and the preview has no number.
-      const shown = all.body.invoice;
-      assert.equal(shown.from.name, "Maya Lindqvist");
-      assert.deepEqual(shown.to.lines, ["1 Main St", "Toronto ON", "Numéro de taxe : 987654321"]);
-      assert.ok(shown.from.lines.includes("GST/HST : 123456789 RT0001"));
-      assert.ok(!shown.facts.some(([k]) => /n°/.test(k)), "no invoice number");
-      assert.equal(shown.lines.length, 3);
-      for (const l of shown.lines) assert.ok(l.date && l.hours && l.rate && l.amount && l.text, JSON.stringify(l));
-      assert.deepEqual(shown.totals.map(([k]) => flat(k)), ["Heures", "Sous-total", "GST (5 %)", "QST (9,975 %)"]);
+      // The invoice's file, in the client's language (the app shows it: tests/blackbox/paid.test.mjs).
       const pdf = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["invoice"], preview: "files" });
       const text = pdfText(Buffer.from(pdf.body.files[0].data, "base64"));
-      for (const s of [shown.from.name, ...shown.to.lines, ...shown.facts.map(([, x]) => x), shown.total[1], ...shown.totals.flat(), ...shown.lines.flatMap((l) => [l.date, l.text, l.hours, l.rate, l.amount]).filter(Boolean)]) assert.ok(text.includes(flat(s)), `${s} is on the PDF`);
+      for (const s of ["Maya Lindqvist", "1 Main St", "Toronto ON", "Numéro de taxe : 987654321", "GST/HST : 123456789 RT0001", "Heures 2,75", "Sous-total 275,00 $", "GST (5 %) 13,75 $", "QST (9,975 %) 27,43 $", "316,18 $"]) assert.ok(text.includes(flat(s)), `${s} is on the PDF\n${text}`);
 
       const fewer = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", exclude: [b.key], preview: true });
       assert.equal(fewer.body.hours, 1.25);
@@ -437,4 +430,69 @@ test("chats are kept only on the account: this computer's API says so", async ()
     assert.equal(r.status, 404);
     assert.match(r.body.error, /only on the account/);
   }
+});
+
+// A Professional account as the server runs it (server/app.mjs): documents proven and sealed with
+// Workstub's key; pro says whether the account has the plan (previews only; making is gated).
+const keys = generateKeyPairSync("ed25519");
+const PUB = keys.publicKey.export({ format: "jwk" }).x;
+const sealer = (data) => seal(data, (m) => sign(null, m, keys.privateKey).toString("base64url"));
+const proAccount = (pro = true) => books.account({ proof: true, seal: sealer, pro: async () => pro });
+const DEC = { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" };
+const fileOf = (body, re) => Buffer.from(body.files.find((f) => re.test(f.name)).data, "base64");
+const lines = (buf) => execFileSync("pdftotext", ["-layout", "-", "-"], { input: buf }).toString().split("\n").map((l) => l.trimEnd());
+
+describe("the preview is the PDF", () => {
+  test("Professional: the invoice preview is the invoice Make produces, line for line: its number, dates, footer; no PREVIEW mark, no proof", async () => {
+    const call = await proAccount();
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist", email: "maya@example.com", address: "3 Example Dr, Ottawa, ON K1A 0A1" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    const preview = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"], preview: "files" });
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    const shown = fileOf(preview.body, /\.pdf$/);
+    assert.equal((await checkSeal(shown, PUB)).status, "none", "no proof in a preview");
+    const made = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"] });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const real = fileOf(made.body, /\.pdf$/);
+    assert.equal((await checkSeal(real, PUB)).status, "valid");
+    assert.deepEqual(lines(shown), lines(real), "the same text, line for line");
+    assert.ok(lines(shown).some((l) => l.includes(`INVOICE NO.`) && l.includes(made.body.document.number)), "the number it gets");
+    assert.ok(!lines(shown).join("\n").includes("PREVIEW"));
+    assert.ok(lines(shown).join("\n").includes("Verify at workstub.dev/verify"));
+  });
+
+  test("the number: the next one, read only; previewing twice doesn't advance the counter; a remake's preview shows its own", async () => {
+    const call = await proAccount();
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    const numberIn = async (body) => /INVOICE NO\.\s+(\S+)/.exec(lines(fileOf((await call("POST", "/v1/documents", {}, { ...body, make: ["invoice"], preview: "files" })).body, /\.pdf$/)).join("\n"))?.[1];
+    const first = await numberIn(DEC);
+    assert.equal(await numberIn(DEC), first, "the same number twice");
+    const made = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"] });
+    assert.equal(made.body.document.number, first, "preview, then Make: the same number");
+    assert.equal(await numberIn(DEC), first, "made again: its own number");
+    assert.match(first, /^\d{4}-0001$/);
+    assert.equal(await numberIn({ client: "Alderbrook", from: "2027-01-01", to: "2027-01-31" }), first.replace(/0001$/, "0002"), "other dates: the next number");
+  });
+
+  test("a free account's preview: marked PREVIEW, with the number it would get, no proof and no footer line", async () => {
+    const call = await proAccount(false);
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    const r = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"], preview: "files" });
+    const text = lines(fileOf(r.body, /\.pdf$/)).join("\n");
+    assert.match(text, /Preview — not a valid invoice/);
+    assert.match(text, /INVOICE NO\.\s+\d{4}-\d{4}/);
+    assert.ok(!text.includes("workstub.dev/verify"));
+    assert.equal((await checkSeal(fileOf(r.body, /\.pdf$/), PUB)).status, "none");
+  });
+
+  test("preview: true answers the lines and totals, and no longer the invoice's words (the app shows the PDF)", async () => {
+    const call = await proAccount();
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    const r = await call("POST", "/v1/documents", {}, { ...DEC, preview: true });
+    assert.equal(r.status, 200);
+    assert.ok(r.body.lines.length && r.body.total != null);
+    assert.equal("invoice" in r.body, false);
+  });
 });

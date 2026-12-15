@@ -149,6 +149,6 @@ test("the rule: no value appears twice, apart from the pairs allowed (listed in 
 
 test("free previews: marked PREVIEW, with no footer line", () => {
   const text = pdfText(pdfOf(makeDoc({ name: "Client Co", c: hourly, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: NOW, preview: true })));
-  assert.match(text, /PREVIEW/);
+  assert.match(text, /Preview — not a valid invoice/);
   assert.ok(!text.includes("workstub.dev/verify") && !text.includes("Backed by"), text);
 });

@@ -59,7 +59,7 @@ test("the invoice: who from and to, number, dates and terms, the service period,
   assert.equal(out.invoice.total, 1261.13);
   // Free previews stay watermarked.
   const preview = pdfText(make("invoice", { preview: true, number: undefined }).files[0][1]);
-  assert.match(preview, /PREVIEW/);
+  assert.match(preview, /Preview — not a valid invoice/);
 });
 
 // The cells of a sheet by reference: { s: style id, t: type, v: cached value, f: formula }.

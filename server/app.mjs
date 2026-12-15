@@ -474,7 +474,9 @@ export function api(deps) {
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
     // Without Professional: what this work comes to, and the link to upgrade (server/offer.mjs).
     const gate = async (summary) => { if (!(await subscriptionOf(email))) throw new ApiError(402, offer(summary, await checkoutUrl(email))); };
-    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send, gate });
+    // With Professional, a preview is the document as Make produces it, less the proof.
+    const pro = async () => !!(await subscriptionOf(email));
+    const call = bookApi(book, { now: () => new Date(now()), proof: true, seal: (data) => seal(data, (m) => edSign(null, m, key).toString("base64url"), timestampOf), send, gate, pro });
     const out = await rec.inZone(tz, () => call(method, path, query, body));
     if (out.status !== 200) throw new HttpError(out.status, out.body.error);
     return out.body;
