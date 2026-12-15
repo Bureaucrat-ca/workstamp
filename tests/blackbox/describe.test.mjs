@@ -140,3 +140,28 @@ test("a session that never ends: its own prompts have the check run, and its age
   assert.ok(existsSync(join(home, "describe-due")), "a prompt ran the check");
   assert.match(prompt(), /describe skill/);
 });
+
+test("billing checks descriptions: Create documents says which days have none, and the invoice waits for them", async () => {
+  const u = user(server);
+  const cwd = u.work("acme");
+  const d = new Date(server.now()); d.setDate(d.getDate() - 2); d.setHours(10, 0, 0, 0);
+  u.record({ id: "plain", cwd, start: d.getTime(), minutes: 60, described: false });
+  assert.equal(u.ws("assign", "claude-code-plain", "Acme").code, 0);
+  await signIn(server, u, "checks@example.com");
+  await startPlan(server, u);
+  const api = accountApi(server, u);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Lena Builds" })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Acme", { rate: 100 })).status, 200);
+  assert.equal(u.ws("sync").code, 0);
+  const p = await page();
+  try {
+    await p.goto(server.url + "/account");
+    await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
+    await p.goto(server.url + "/app#make");
+    await p.locator("#m-nodesc").getByText(/1 line has no description yet/).waitFor();
+    await p.getByRole("checkbox", { name: "Timesheet" }).uncheck();
+    await p.getByRole("button", { name: "Make", exact: true }).click();
+    await p.locator("#m-err").getByText(/no description/).waitFor();
+    assert.deepEqual(p.errors.filter((e) => !/status of 409/.test(e)), [], "only the refusal");
+  } finally { await p.close(); }
+});

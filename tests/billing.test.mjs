@@ -165,6 +165,26 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await call("DELETE", `/v1/documents/${made.body.document.id}`)).status, 409);
     });
 
+    test("1e. a line with no description is a check before billing: previews list it, an invoice waits for it", async () => {
+      fresh();
+      recordSession({ id: "said", cwd: "/work/a", start: "2026-12-09T10:00:00-05:00", minutes: 60, summary: false });
+      recordSession({ id: "unsaid", cwd: "/work/a", start: "2026-12-09T13:00:00-05:00", minutes: 60, summary: false });
+      const call = await open();
+      await forClient(call, "Alder", ["said", "unsaid"]);
+      const by = Object.fromEntries((await entries(call, "2026-12-09", "2026-12-09")).map((e) => [e.session.split("-").pop(), e]));
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Consulting" });
+      await call("PATCH", `/v1/entries/${key(by.said)}`, {}, { description: "Fixed the deploy script" });
+      const range = { client: "Alder", from: "2026-12-09", to: "2026-12-09" };
+      assert.deepEqual((await preview(call, "Alder", "2026-12-09", "2026-12-09")).undescribed, [by.unsaid.key]);
+      const refused = await call("POST", "/v1/documents", {}, { ...range, make: ["invoice"] });
+      assert.equal(refused.status, 409, JSON.stringify(refused.body));
+      assert.match(refused.body.error, /no description/);
+      assert.equal((await call("POST", "/v1/documents", {}, { ...range, make: ["timesheet"] })).status, 200, "a timesheet isn't billing");
+      await call("PATCH", `/v1/entries/${key(by.unsaid)}`, {}, { description: "Added French invoices" });
+      assert.deepEqual((await preview(call, "Alder", "2026-12-09", "2026-12-09")).undescribed, []);
+      assert.equal((await call("POST", "/v1/documents", {}, { ...range, make: ["invoice"] })).status, 200);
+    });
+
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.

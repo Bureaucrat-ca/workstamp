@@ -30,7 +30,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.mjs";
-import { leaveOutInvoiced } from "../lib/invoiced.mjs";
+import { leaveOutInvoiced, undescribedLines } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
 import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
 import { PARTS, mergeHeld } from "../lib/scope.mjs";
@@ -44,6 +44,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
 const SESSION = /^[\w.-]{1,200}$/;
 const DATE = /^\d{4}-\d\d-\d\d$/;
+export const WAIT_DESCRIBED = 3 * 864e5; // how long a cycle's invoice waits for descriptions
 export const STORAGE_CAP = 1024 ** 3; // an account's encrypted records, together (abuse protection)
 // Accounts that synced before `months` was kept have no list of their entry months: for those,
 // every month from before the first sync to next month is looked at.
@@ -443,8 +444,8 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
 
   // Documents by email, to you only (the account's address): Workstub never writes to your
   // clients; forwarding is yours. One short email (lib/paperwork.mjs: summaryMail) with the files.
-  async function mailDocuments(a, name, c, { period, list, invoice, files }) {
-    const m = summaryMail({ name, c, me: a.config.profile, period, list, invoice, site });
+  async function mailDocuments(a, name, c, { period, list, invoice, files, undescribed = [] }) {
+    const m = summaryMail({ name, c, me: a.config.profile, period, list, invoice, site, undescribed });
     await mail(a.email, m.subject, m.text, attach(files), { html: m.html });
     return { to: a.email };
   }
@@ -454,14 +455,20 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return mailDocuments(a, client, a.config.clients[client], { period, list, invoice, files });
   }
 
-  async function build(a, name, period, number) {
-    const c = a.config.clients[name];
-    // Invoice numbers are counted on the account (a.numbers), as the API counts them.
+  // A period's work for its documents: work on a different invoice is left out; this period's own
+  // invoice, made again, keeps its own.
+  async function periodList(a, name, period, number) {
     const me = { ...a.config.profile, ...(a.numbers || {}) };
     const { first, last } = daysOf(period);
     const all = await entriesFor(a.email, first, last);
-    // Work on a different invoice is left out; this period's own invoice, made again, keeps its own.
-    const { list } = leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period));
+    return leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period)).list;
+  }
+
+  async function build(a, name, period, number, list) {
+    const c = a.config.clients[name];
+    // Invoice numbers are counted on the account (a.numbers), as the API counts them.
+    const me = { ...a.config.profile, ...(a.numbers || {}) };
+    list ??= await periodList(a, name, period, number);
     const files = [];
     let invoice = null;
     // How to pay, as this client's invoice prints it: opened only now, to make it.
@@ -489,17 +496,21 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       a.ledger ||= {};
       for (const { name, period } of due(a.config.clients, a.ledger, at)) {
         const t = a.ledger[name].invoice;
-        t.periods.push({ ...period });
+        t.periods.push({ ...period, dueAt: at.toISOString() });
         t.next = period.until;
         t.nextDay = localDate(period.until);
       }
       await saveAccount(a);
       for (const [name, c] of Object.entries(a.config.clients)) {
         for (const period of (a.ledger[name]?.invoice?.periods || []).filter((p) => !p.emailed)) {
+          // A check before billing: work with no description waits for one (the computer's agent
+          // writes it), at most WAIT_DESCRIBED; then it goes, the email naming its days.
+          const undescribed = undescribedLines(await periodList(a, name, period, period.number));
+          if (undescribed.length && period.dueAt && at - Date.parse(period.dueAt) < WAIT_DESCRIBED) continue;
           const { list, invoice, files } = await build(a, name, period, period.number);
           if (!files.length) { period.emailed = "nothing"; await saveAccount(a); continue; }
           period.number ??= invoice?.number;
-          const sent = await mailDocuments(a, name, c, { period, list, invoice, files });
+          const sent = await mailDocuments(a, name, c, { period, list, invoice, files, undescribed });
           period.emailed = at.toISOString();
           const s = stats(list.map(rowOf));
           a.documents = [...(a.documents || []), {

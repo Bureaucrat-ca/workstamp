@@ -158,7 +158,7 @@ function tools(server, run) {
   }, ({ id }) => run("DELETE", `/v1/documents/${encodeURIComponent(id)}`));
 
   server.registerTool("preview_documents", {
-    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. endsAfterToday: true when the range ends after today (not over yet): tell the user. Free on every account.",
+    description: "The lines and totals documents would have, and undescribed: the billed lines with no description yet (an invoice isn't made until each has one: update_entry). Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. endsAfterToday: true when the range ends after today (not over yet): tell the user. Free on every account.",
     annotations: READ,
     inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "invoice"])).min(1).optional().describe("Default: both"), files: z.boolean().optional() },
   }, async ({ files: withFiles, ...a }) => {

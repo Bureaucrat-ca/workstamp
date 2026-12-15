@@ -249,6 +249,7 @@ ${pre("I took Friday afternoon off unpaid from Northwind.")}
 ${pre("Preview Northwind's November invoice.")}
 <h2 id="make">Professional</h2>
 <p>With Workstub Professional, the documents are made on your account with Workstub's proof. <a href="/docs/integrity">Integrity and verification</a></p>
+<p>An invoice is made once every line has a description. The billing cycle's waits up to 3 days for them, then goes out and names the days without one.</p>
 ${pre("Make Northwind's November documents and email them to me.")}
 <h2 id="reissue">Reissue an invoice</h2>
 <p>Some information on an invoice was wrong? Fix it in your settings or the client's details, then reissue it: Reissue in the app's Documents, or ask your agent. It's made again with the same number and the same work, with a new proof, and the documents list shows it was reissued. It isn't emailed to anyone.</p>

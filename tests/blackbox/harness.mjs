@@ -72,8 +72,9 @@ export function user(server) {
     return { code: r.status, out: r.stdout + r.stderr };
   };
   // A session with real duration (billable time), its events at the given times.
-  const record = ({ id, cwd, start, minutes, files = [] }) => {
-    const r = spawnSync("node", [join(ROOT, "tests/sample.mjs"), id, cwd, new Date(start).toISOString(), String(minutes), ...files], { env: { ...env, WORKSTUB_SAMPLE_VIA_HOOK: "1" }, encoding: "utf8" });
+  // described: false leaves it with no description (tests/sample.mjs describes it otherwise).
+  const record = ({ id, cwd, start, minutes, files = [], described = true }) => {
+    const r = spawnSync("node", [join(ROOT, "tests/sample.mjs"), id, cwd, new Date(start).toISOString(), String(minutes), ...files], { env: { ...env, WORKSTUB_SAMPLE_VIA_HOOK: "1", ...(described ? {} : { WORKSTUB_SAMPLE_UNDESCRIBED: "1" }) }, encoding: "utf8" });
     if (r.status !== 0) throw new Error(r.stderr);
   };
   const hook = (agent, payload) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env, encoding: "utf8" });

@@ -174,6 +174,10 @@ function leftOut(p) {
   const n = p?.alreadyInvoiced || 0;
   $("m-left").textContent = n ? `${n} ${n === 1 ? "session" : "sessions"} already invoiced, left out` : "";
   $("m-left").hidden = !n;
+  // A check before billing (lib/invoiced.mjs: undescribedLines): days whose work says nothing yet.
+  const none = p?.undescribed || [], days = [...new Set(none.map((k) => k.split("|")[1]))].sort();
+  $("m-nodesc").textContent = none.length ? `${none.length} ${none.length === 1 ? "line has" : "lines have"} no description yet (${days.map((d) => day(d)).join(", ")})` : "";
+  $("m-nodesc").hidden = !none.length;
   if (p) { const kept = new Set(p.entries); for (const [key, box] of boxes) if (!excluded.has(key) && !kept.has(key)) { box.checked = false; box.disabled = true; } }
 }
 

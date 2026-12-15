@@ -9,7 +9,7 @@
 import { home as workstubHome } from "../lib/home.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hookCommand } from "../lib/import.mjs";
 
@@ -56,20 +56,32 @@ export function samplePayloads({ id, cwd, start, minutes, files = [], every = 4,
   return out;
 }
 
-export function recordSession({ agent = "claude-code", ...session }) {
+// A recorded session is described, as the agent would have (an invoice waits for descriptions:
+// lib/invoiced.mjs undescribedLines), unless summary is false: for every day it has.
+export function describeSample(agent, id, summary = `Worked on ${id}`) {
+  if (summary === false) return;
+  const dir = join(workstubHome(), "summaries");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${agent}-${id}.md`), `${summary}\n`);
+  writeFileSync(join(dir, `${agent}-${id}.through`), "9999-12-31\n");
+}
+
+export function recordSession({ agent = "claude-code", summary, ...session }) {
+  describeSample(agent, session.id, summary);
   recordPayloads(agent, samplePayloads(session));
 }
 
 // Through the real hook, one hooks/record.sh per event, with everything it does besides writing
 // (the background sync when signed in): what the black-box tests need from a recorded session.
-export async function recordSessionViaHook({ agent = "claude-code", ...session }) {
+export async function recordSessionViaHook({ agent = "claude-code", summary, ...session }) {
+  describeSample(agent, session.id, summary);
   const { hook } = await import("./recorders.mjs");
   for (const { ms, p, zone } of samplePayloads(session)) hook(agent, p, { ...process.env, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: zone });
 }
 
 if (process.argv[1]?.endsWith("sample.mjs")) {
   const [id, cwd, start, minutes, ...files] = process.argv.slice(2);
-  const session = { id, cwd, start, minutes: Number(minutes), files };
+  const session = { id, cwd, start, minutes: Number(minutes), files, ...(process.env.WORKSTUB_SAMPLE_UNDESCRIBED === "1" ? { summary: false } : {}) };
   if (process.env.WORKSTUB_SAMPLE_VIA_HOOK === "1") await recordSessionViaHook(session);
   else recordSession(session);
 }

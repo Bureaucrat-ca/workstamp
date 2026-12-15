@@ -35,6 +35,38 @@ async function account(client, { now, profile = {} } = {}) {
   return { store, rec, mails, run, acct: () => store.get(`acct#${sha(EMAIL)}`) };
 }
 
+test("a cycle's invoice waits for its descriptions, up to 3 days, then goes out naming the days with none", async () => {
+  fresh();
+  recordSession({ id: "a", cwd: "/w/acme", start: "2026-12-01T09:00:00-05:00", minutes: 120 });
+  recordSession({ id: "b", cwd: "/w/acme", start: "2026-12-09T09:00:00-05:00", minutes: 60, summary: false });
+  const { mails, run, acct, store } = await account({ rate: 100, cycle: "month" });
+  await run("2027-01-01T13:00:00Z");
+  assert.equal(mails.length, 0, "a line has no description: not yet");
+  assert.equal((await acct()).documents, undefined, "nothing made");
+  await run("2027-01-03T13:00:00Z");
+  assert.equal(mails.length, 0, "still waiting");
+  // Described on the account: made and emailed at the next run.
+  const a = await acct();
+  a.config.adjustments = { "claude-code-b|2026-12-09": { description: "Added French invoices" } };
+  await store.put(`acct#${sha(EMAIL)}`, a);
+  await run("2027-01-03T14:00:00Z");
+  assert.equal(mails.length, 1);
+  assert.doesNotMatch(mails[0].text, /no description/);
+});
+
+test("after 3 days the invoice goes out anyway; the email says which days have no description", async () => {
+  fresh();
+  recordSession({ id: "b", cwd: "/w/acme", start: "2026-12-09T09:00:00-05:00", minutes: 60, summary: false });
+  const { mails, run } = await account({ rate: 100, cycle: "month" });
+  await run("2027-01-01T13:00:00Z");
+  await run("2027-01-03T13:00:00Z");
+  assert.equal(mails.length, 0);
+  await run("2027-01-04T14:00:00Z");
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].text, /^1 line has no description yet \(Dec 9\)\.$/m);
+  assert.match(mails[0].html, /1 line has no description yet \(Dec 9\)/);
+});
+
 test("on the billing day: one email to the owner, the two documents, the total in the subject, a few stats, and the link to resend", async () => {
   fresh();
   recordSession({ id: "a", cwd: "/w/acme", start: "2026-12-01T09:00:00-05:00", minutes: 120 });
