@@ -92,7 +92,7 @@ function clientForm(c) {
     sec("Delivery", el("div", { className: "fields" },
       el("div", {}, el("label", { htmlFor: id("cycle"), textContent: "Billing cycle" }), el("select", { id: id("cycle"), name: "cycle" }, ...CYCLES.map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.cycle || "month") === v })))),
       field("sendDaysBefore", "Send days early", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
-      el("p", { className: "hint", textContent: "Timesheet, work report and invoice, emailed to you. Forward them to your client." })),
+      el("p", { className: "hint", textContent: "Timesheet and invoice, emailed to you. Forward them to your client." })),
     sec("Taxes", el("label", {}, own, "Different taxes for this client"), el("p", { className: "hint", textContent: "Otherwise your default taxes apply." }), taxBox),
     el("div", { className: "box-foot", style: "justify-content:space-between" }, del, el("div", { className: "acts" }, status, err, save)));
   form.addEventListener("submit", async (ev) => {

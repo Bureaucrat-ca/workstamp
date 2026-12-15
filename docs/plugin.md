@@ -42,7 +42,7 @@ nothing else to add). You use it by talking to your agent.
 | "Import my sessions from before I installed Workstub." | Past sessions added, marked imported |
 | "Add my hours to the status line." | Today's hours and unbilled amount in the status line |
 | "Preview Northwind's November invoice." | Lines, totals, PDFs marked PREVIEW |
-| "Make Northwind's November documents and email them to me." | Timesheet, report and invoice (Professional) |
+| "Make Northwind's November documents and email them to me." | Timesheet and invoice (Professional) |
 | "Show my recovery code." | The record key's recovery code |
 | "What did I do in Tuesday's Acme session?" | The agent finds it and reads back its timeline or chat |
 
@@ -136,8 +136,7 @@ Ask your agent to add or remove it.
 
 | Document | Format |
 | --- | --- |
-| Timesheet | Excel (`.xlsx`), one row per session (or task) and day: times, recorded and billed hours, amounts, totals |
-| Work report | PDF, a page of numbers and charts, then what was done each day, with hours |
+| Timesheet | Excel (`.xlsx`), one row per session (or task) and day: times, source (recorded or added by hand), files changed, recorded and billed hours, amounts, totals |
 | Invoice | PDF, numbered in order, your business details, service period, up to five taxes, payment terms and instructions |
 
 - Per client: rate, currency, taxes, terms, contact, notes, language (English, French,

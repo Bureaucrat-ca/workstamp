@@ -1,6 +1,6 @@
 // Scheduled delivery (Professional): one short email to the account owner per client and billing
 // cycle, on the billing day less "send N days before", with the three documents attached. Never
-// to the client. The numbers in it come from lib/stats.mjs, the same as the work report's.
+// to the client. The numbers in it come from lib/stats.mjs, the same as the app's Analytics.
 process.env.TZ = "America/Toronto";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -35,7 +35,7 @@ async function account(client, { now, profile = {} } = {}) {
   return { store, rec, mails, run, acct: () => store.get(`acct#${sha(EMAIL)}`) };
 }
 
-test("on the billing day: one email to the owner, three documents, the total in the subject, a few stats, and the link to resend", async () => {
+test("on the billing day: one email to the owner, the two documents, the total in the subject, a few stats, and the link to resend", async () => {
   fresh();
   recordSession({ id: "a", cwd: "/w/acme", start: "2026-12-01T09:00:00-05:00", minutes: 120 });
   recordSession({ id: "b", cwd: "/w/acme", start: "2026-12-09T09:00:00-05:00", minutes: 300 });
@@ -49,7 +49,9 @@ test("on the billing day: one email to the owner, three documents, the total in 
   assert.equal(m.to, EMAIL, "only to the owner, whatever old settings said");
   assert.equal(m.cc, undefined);
   assert.equal(m.subject, "Acme · December · $800.00");
-  assert.deepEqual(m.attachments.map((a) => a.name.replace(/\d{4}-\d{4}/, "N")).sort(), ["invoice-N.pdf", "report-Acme-2026-12-01.pdf", "timesheet-Acme-2026-12-01.xlsx"]);
+  assert.deepEqual(m.attachments.map((a) => a.name.replace(/\d{4}-\d{4}/, "N")).sort(), ["invoice-N.pdf", "timesheet-Acme-2026-12-01.xlsx"], "the two documents: no work report");
+  assert.match(m.text, /^Attached: invoice \d{4}-\d{4} and timesheet, Dec 1 to Dec 31\.$/m);
+  assert.doesNotMatch(m.text + m.html, /report/i);
   assert.match(m.text, /\$800\.00/);
   assert.match(m.text, /8 hours/);
   assert.match(m.text, /3 sessions/);

@@ -177,7 +177,7 @@ for (const [where, open] of Object.entries(books)) {
         assert.equal(cents(inv.subtotal), inv.lines.reduce((a, l) => a + cents(l.amount), 0), `${client}: subtotal is the sum of the lines shown`);
         assert.equal(cents(inv.total), cents(inv.subtotal) + inv.taxes.reduce((a, t) => a + cents(t.amount), 0), `${client}: total is subtotal plus taxes shown`);
         const sheet = xlsxSheet(made.body.files.find((f) => f.name.endsWith(".xlsx")).data);
-        const amounts = column(sheet, "I");
+        const amounts = column(sheet, "K");
         assert.deepEqual(amounts.slice(0, -1).map(cents), inv.lines.map((l) => cents(l.amount)), `${client}: the timesheet's lines are the invoice's`);
         assert.equal(cents(amounts.at(-1)), cents(inv.subtotal), `${client}: the timesheet's total is the invoice's subtotal`);
         assert.equal(made.body.document.subtotal, inv.subtotal);

@@ -85,7 +85,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
 
   // A free account previews its documents, marked PREVIEW, and is offered Professional to make them.
   const preview = await ok(api("POST", "/v1/documents", { client: "northwind", ...firstWeek, preview: "files" }));
-  assert.deepEqual(preview.files.map((f) => f.name.replace(/-northwind.*/, "")).sort(), ["invoice-preview", "report-preview", "timesheet-preview"]);
+  assert.deepEqual(preview.files.map((f) => f.name.replace(/-northwind.*/, "")).sort(), ["invoice-preview", "timesheet-preview"]);
   const previewPdf = Buffer.from(preview.files.find((f) => f.name.startsWith("invoice")).data, "base64");
   const previewText = execFileSync("pdftotext", ["-", "-"], { input: previewPdf }).toString();
   assert.match(previewText, /\d{4}-0001/, "the number it would get");
@@ -94,7 +94,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.equal((await ok(api("GET", "/v1/documents"))).documents.length, 0, "a preview isn't kept");
   const refused = await api("POST", "/v1/documents", { client: "northwind", ...firstWeek });
   assert.equal(refused.status, 402);
-  assert.match(refused.body.error, /^northwind · \w{3} \d+ to \w{3} \d+, 20\d\d — 1\.75 billable hours · \$192\.50 ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice, timesheet and work report from 2 recorded sessions\. Your records stay yours\. → http\S+\/fake\/checkout\?id=/);
+  assert.match(refused.body.error, /^northwind · \w{3} \d+ to \w{3} \d+, 20\d\d — 1\.75 billable hours · \$192\.50 ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice and timesheet from 2 recorded sessions\. Your records stay yours\. → http\S+\/fake\/checkout\?id=/);
   const status = await server.api("GET", "/api/status", null, sessionOf(u));
   assert.equal(status.status, 200);
 
@@ -132,7 +132,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.equal(deliveries.length, 1, "a period is emailed once, however often the schedule runs");
   const names = deliveries[0].attachments;
   assert.ok(names.some((n) => /^timesheet-.*\.xlsx$/.test(n)), names.join());
-  assert.ok(names.some((n) => /^report-.*\.pdf$/.test(n)), names.join());
+  assert.ok(!names.some((n) => /^report-/.test(n)), names.join());
   assert.ok(names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
   assert.ok(!names.some((n) => n.endsWith(".json")));
   assert.match(deliveries[0].subject, /^northwind · Week of \w{3} \d+ · \$192\.50$/);
@@ -375,7 +375,7 @@ test("on Professional, the agent's API and the app work on one book; documents a
   assert.match(asked[0], /rosa@example\.com/);
   const mineSent = (await sent("rosa@example.com")).filter((m) => /^acme · /.test(m.subject));
   assert.equal(mineSent.length, 1, "the dismissed one wasn't sent");
-  assert.deepEqual(mineSent[0].attachments.map((n) => n.split("-")[0]).sort(), ["invoice", "report", "timesheet"]);
+  assert.deepEqual(mineSent[0].attachments.map((n) => n.split("-")[0]).sort(), ["invoice", "timesheet"]);
   assert.deepEqual(await sent("billing@acme.test"), []);
   const docs = (await server.api("GET", "/v1/documents", null, plan)).body.documents;
   assert.deepEqual(docs.slice(0, 2).map((d) => d.sent?.to), ["rosa@example.com", undefined]);
@@ -464,6 +464,6 @@ test("the API refuses what it should", async () => {
   assert.equal((await api("POST", "/v1/documents", { client: "acme", from: day, to: day, preview: true }, session)).status, 200, "a preview is free");
   const made = await api("POST", "/v1/documents", { client: "acme", from: day, to: day }, session);
   assert.equal(made.status, 402, "making documents needs Professional");
-  assert.match(made.body.error, /^acme · \w{3} \d+, 20\d\d — 1 billable hour ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice, timesheet and work report\. Your records stay yours\. → http\S+checkout/);
+  assert.match(made.body.error, /^acme · \w{3} \d+, 20\d\d — 1 billable hour ready to invoice\. Your paperwork is ready: upgrade to Professional \(US\$19\/month, cancel anytime\) to make the invoice and timesheet\. Your records stay yours\. → http\S+checkout/);
   assert.doesNotMatch(made.body.error, /trial|free month|days free/i);
 });

@@ -367,7 +367,7 @@ The lines and totals the documents would have. Nothing is saved or numbered. Fre
 | `from` | string | yes | `YYYY-MM-DD` |
 | `to` | string | yes | `YYYY-MM-DD`, not before `from` |
 | `exclude` | string[] | no | entry keys to leave out |
-| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `make` | string[] | no | any of `timesheet`, `invoice`; default both |
 | `files` | boolean | no | also return each document as a PDF |
 
 Returns the summary: `{ "preview": true, "client", "from", "to", "currency", "entries", "excluded",
@@ -379,8 +379,8 @@ not valid documents. Previewing never advances the invoice counter.
 
 ### make_documents
 
-Makes the timesheet (.xlsx), work report (PDF) and invoice (PDF) with Workstub's proof. Invoices
-get the next number. Work already on a different invoice is left out of all three; the same
+Makes the timesheet (.xlsx) and invoice (PDF) with Workstub's proof. Invoices
+get the next number. Work already on a different invoice is left out of both; the same
 invoice made again keeps its own. Needs Workstub Professional.
 
 | Input | Type | Required | Constraints |
@@ -389,7 +389,7 @@ invoice made again keeps its own. Needs Workstub Professional.
 | `from` | string | yes | `YYYY-MM-DD` |
 | `to` | string | yes | `YYYY-MM-DD`, not before `from` |
 | `exclude` | string[] | no | entry keys to leave out |
-| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `make` | string[] | no | any of `timesheet`, `invoice`; default both |
 | `send` | `"me"` | no | also email them to the user |
 
 `send: "me"` emails the three documents to the account's address in one short email. Workstub
@@ -403,7 +403,7 @@ many entries were left out), then one resource per file at
 Without Professional the call fails with the upgrade message, meant to be shown to the user as is:
 
 ```
-acme · December 2026 — 12.5 billable hours · $1,250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice, timesheet and work report from 6 recorded sessions. Your records stay yours. → https://checkout.stripe.com/…
+acme · December 2026 — 12.5 billable hours · $1,250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice and timesheet from 6 recorded sessions. Your records stay yours. → https://checkout.stripe.com/…
 ```
 
 Other failures: no such client; no work in the range; no billable work for an invoice; no business

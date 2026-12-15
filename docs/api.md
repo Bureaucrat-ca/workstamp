@@ -171,7 +171,7 @@ invoice's within `feeFrom` and `feeUntil`. Each line is rounded once to the cent
 their sum, and taxes apply to it as usual (400,000 a year, November 16 to 30: 16,666.67, HST 13 %
 2,166.67, total 18,833.34). The work's lines follow with their date, description and hours, and
 no rate or amount. The fee is owed with or without work: with none, the invoice is the fee and the
-totals, with no work section (and there is no timesheet or work report to make). A day already on
+totals, with no work section (and there is no timesheet to make). A day already on
 another invoice of the client is never billed again (made again, an invoice keeps its own days).
 Scheduled delivery does the same. The timesheet has no rate or amount column and shows the fee
 under its total.
@@ -402,7 +402,7 @@ from recorded work and added by hand.
 | `client` | only this client (`404` if unknown) |
 | `hide` | `1`: amounts are `null` |
 
-The numbers behind the app's Analytics, the work report's first page and the delivery email
+The numbers behind the app's Analytics and the delivery email
 (all from `lib/stats.mjs`). Hours are billable hours; `manual` is the part of them added by hand
 (no recorded time behind it); `recorded` is recorded time. No ratio between them is given. Amounts are
 before taxes, per currency, never added across currencies.
@@ -431,14 +431,14 @@ hours at this pace by the cycle's end), `null` until 5 days are worked in the cy
 
 ### POST /v1/documents
 
-Makes or previews a timesheet (.xlsx), work report (PDF) and invoice (PDF) for a client and range.
+Makes or previews a timesheet (.xlsx) and invoice (PDF) for a client and range.
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `client` | string | yes | an existing client |
 | `from` | string | yes | `YYYY-MM-DD` |
 | `to` | string | yes | `YYYY-MM-DD`, not before `from` |
-| `make` | string[] | no | any of `timesheet`, `report`, `invoice`; default all three |
+| `make` | string[] | no | any of `timesheet`, `invoice`; default both. `report` is refused (400): there is no work report |
 | `exclude` | string[] | no | entry keys to leave out |
 | `preview` | `true` or `"files"` | no | see below; free on every account |
 | `send` | `"me"` | no | also email them to you; not with `preview` |
@@ -507,7 +507,6 @@ base64-encoded:
     "number": "2026-0004",
     "files": [
       "timesheet-Northwind-2026-12-01.xlsx",
-      "report-Northwind-2026-12-01.pdf",
       "invoice-2026-0004.pdf",
       "invoice-2026-0004.json"
     ],
@@ -516,7 +515,6 @@ base64-encoded:
   "alreadyInvoiced": 0,
   "files": [
     { "name": "timesheet-Northwind-2026-12-01.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "data": "UEsDBBQ…" },
-    { "name": "report-Northwind-2026-12-01.pdf", "type": "application/pdf", "data": "JVBERi0…" },
     { "name": "invoice-2026-0004.pdf", "type": "application/pdf", "data": "JVBERi0…" },
     { "name": "invoice-2026-0004.json", "type": "application/json", "data": "ewogICJ…" }
   ]
@@ -548,7 +546,7 @@ base64-encoded:
 The `402` body says what the work comes to and links to checkout:
 
 ```json
-{ "error": "Northwind · December 2026 — 2.5 billable hours · $250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice, timesheet and work report from 1 recorded session. Your records stay yours. → https://checkout.stripe.com/…" }
+{ "error": "Northwind · December 2026 — 2.5 billable hours · $250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice and timesheet from 1 recorded session. Your records stay yours. → https://checkout.stripe.com/…" }
 ```
 
 ### POST /v1/documents/<id>/reissue

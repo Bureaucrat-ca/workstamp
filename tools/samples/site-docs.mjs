@@ -37,5 +37,4 @@ writeFileSync(`${out}/invoice.pdf`, make("invoice"));
 // The delivery email, for the homepage's sample.
 const mail = summaryMail({ name: "Alderbrook", c, me, period, list, invoice: made("invoice").invoice });
 console.log(`Subject: ${mail.subject}\n\n${mail.text}`);
-writeFileSync(`${out}/work-report.pdf`, make("report"));
 writeFileSync(`${out}/timesheet.xlsx`, make("timesheet"));

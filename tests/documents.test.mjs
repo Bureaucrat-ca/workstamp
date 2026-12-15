@@ -1,6 +1,5 @@
-// The three documents as a client reads them (pdftotext, the xlsx's XML) and as they are built:
-// a standard invoice, a styled timesheet with formulas, a work report with a page of numbers and
-// charts drawn as vectors. The report's numbers are lib/stats.mjs's.
+// The two documents as a client reads them (pdftotext, the xlsx's XML) and as they are built: a
+// standard invoice and a styled timesheet with formulas (and the timesheet's free preview, a PDF).
 process.env.TZ = "America/Toronto";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, inflateRawSync, inflateSync } from "node:zlib";
 import { makeDoc } from "../lib/paperwork.mjs";
-import { rowOf, stats } from "../lib/stats.mjs";
 import { xlsx } from "../lib/xlsx.mjs";
 import { checkSeal, seal, sealLine } from "../site/seal.js";
 import { unzipText } from "./unzip.mjs";
@@ -19,6 +17,8 @@ import { unzipText } from "./unzip.mjs";
 const dir = mkdtempSync(join(tmpdir(), "ws-docs-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const pdfText = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }).replace(/[\s  ]+/g, " "); };
+// A preview's text in drawing order: its rotated PREVIEW mark scrambles -layout's columns.
+const rawText = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-raw", f, "-"], { encoding: "utf8" }).replace(/[\s  ]+/g, " "); };
 const pages = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return Number(/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [f], { encoding: "utf8" }))[1]); };
 // Every content stream, inflated: what the pages draw.
 const drawn = (buf) => { const out = []; const s = buf.toString("latin1"); for (const m of s.matchAll(/stream\n/g)) { const start = m.index + 7, end = s.indexOf("\nendstream", start); try { out.push(inflateSync(buf.subarray(start, end)).toString("latin1")); } catch {} } return out.join("\n"); };
@@ -113,11 +113,11 @@ test("the timesheet: a branded header, one row per entry with real dates, times,
   // The header: a green band with the title and who it's from, then client, period and currency.
   assert.equal(cells.A1.v, "Timesheet");
   assert.equal(st("A1").fill, "FF20583D", "the title on Workstub's green");
-  assert.equal(st("I1").fill, "FF20583D", "the band runs the width of the table");
-  assert.equal(cells.I1.v, "Lena Ortiz Consulting");
+  assert.equal(st("K1").fill, "FF20583D", "the band runs the width of the table");
+  assert.equal(cells.K1.v, "Lena Ortiz Consulting");
   assert.match(sheet, /Northwind/);
   assert.match(sheet, /Dec 1, 2026 to Dec 31, 2026/);
-  for (const h of ["Date", "Start", "End", "Session", "Description", "Recorded h", "Billable h", "Rate", "Amount"]) assert.match(sheet, new RegExp(`<t xml:space="preserve">${h}</t>`), h);
+  assert.deepEqual(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"].map((c) => cells[`${c}6`].v), ["Date", "Start", "End", "Session", "Source", "Description", "Files", "Recorded h", "Billable h", "Rate", "Amount"]);
   assert.equal(st("A6").fill, "FF20583D", "the header row in Workstub's green");
   // Dates are dates (no time of day), times are times, hours 0.00, money with its currency.
   assert.equal(cells.A7.v, "46364", "a real date (Dec 8, 2026), a whole number");
@@ -125,28 +125,29 @@ test("the timesheet: a branded header, one row per entry with real dates, times,
   assert.equal(st("A7").code, "yyyy-mm-dd");
   assert.equal(st("B7").code, "hh:mm");
   assert.ok(+cells.B7.v > 0 && +cells.B7.v < 1, "a time of day: a fraction of a day");
-  assert.equal(st("F7").code, "0.00");
-  assert.equal(st("H7").code, '#,##0.00 [$CAD]');
-  assert.equal(st("I7").code, '#,##0.00 [$CAD]');
-  assert.ok(st("E7").wrap && st("E7").top, "descriptions wrap, rows align to the top");
+  assert.equal(st("H7").code, "0.00");
+  assert.equal(st("J7").code, '#,##0.00 [$CAD]');
+  assert.equal(st("K7").code, '#,##0.00 [$CAD]');
+  assert.ok(st("F7").wrap && st("F7").top, "descriptions wrap, rows align to the top");
   assert.ok(!/<row r="7"[^>]*customHeight/.test(sheet), "entry rows keep their automatic height, so wrapped text shows");
   // Subtle stripes: every other entry row on a light fill.
-  assert.equal(st("E7").fill, null);
-  assert.match(st("E8").fill, /^FF[EF][0-9A-F]{5}$/, "a light stripe");
-  assert.equal(st("A8").fill, st("I8").fill, "the whole row");
-  // Work added by hand: no times, no recorded hours, marked as such.
-  assert.equal(cells.D10.v, "added by hand");
-  assert.equal(cells.B10.v, undefined, "no start time");
-  assert.equal(cells.F10.v, undefined, "no recorded hours");
+  assert.equal(st("F7").fill, null);
+  assert.match(st("F8").fill, /^FF[EF][0-9A-F]{5}$/, "a light stripe");
+  assert.equal(st("A8").fill, st("K8").fill, "the whole row");
+  // Where each line comes from (what the work report used to show): recorded, with its session
+  // and the files it changed, or added by hand, with no session, times, files or recorded hours.
+  assert.deepEqual([cells.D7.v, cells.E7.v, cells.G7.v], ["s_000001", "Recorded", "3"]);
+  assert.equal(cells.E10.v, "Added by hand");
+  for (const c of ["B10", "D10", "G10", "H10"]) assert.equal(cells[c].v, undefined, `${c}: nothing for work added by hand`);
   // The totals: formulas, with their values for viewers that don't compute.
   const rows = [...sheet.matchAll(/<row r="(\d+)"/g)].map((m) => +m[1]);
   assert.equal(rows.at(-1), 7 + list.length - 1, "a total row right after the billable entries");
-  assert.deepEqual([cells.F11.f, cells.F11.v], ["SUM(F7:F10)", "8.45"], "recorded hours");
-  assert.deepEqual([cells.G11.f, cells.G11.v], ["SUM(G7:G10)", "9.75"], "billable hours, the invoice's");
-  assert.deepEqual([cells.I11.f, cells.I11.v], ["SUM(I7:I10)", "1096.88"], "the invoice's subtotal");
-  assert.equal(st("I11").code, '#,##0.00 [$CAD]');
-  assert.match(sheet, /<autoFilter ref="A6:I10"\/>/);
-  assert.match(sheet, /<col min="5" max="5" width="5\d"/, "the description column is wide");
+  assert.deepEqual([cells.H11.f, cells.H11.v], ["SUM(H7:H10)", "8.45"], "recorded hours");
+  assert.deepEqual([cells.I11.f, cells.I11.v], ["SUM(I7:I10)", "9.75"], "billable hours, the invoice's");
+  assert.deepEqual([cells.K11.f, cells.K11.v], ["SUM(K7:K10)", "1096.88"], "the invoice's subtotal");
+  assert.equal(st("K11").code, '#,##0.00 [$CAD]');
+  assert.match(sheet, /<autoFilter ref="A6:K10"\/>/);
+  assert.match(sheet, /<col min="6" max="6" width="5\d"/, "the description column is wide");
 });
 
 test("the timesheet's columns fit their headings and labels in every language", () => {
@@ -154,9 +155,9 @@ test("the timesheet's columns fit their headings and labels in every language", 
     const sheet = unzipText(makeDoc({ name: "Northwind", c: { ...client, locale }, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period, list, now }).files[0][1], "xl/worksheets/sheet1.xml");
     const widths = [...sheet.matchAll(/<col min="(\d+)" max="\d+" width="(\d+)"/g)].map((m) => +m[2]);
     const cells = cellsOf(sheet);
-    // Bold headings need about one width unit a character; the session column holds "added by hand".
-    for (const [i, c] of ["A", "B", "C", "D", "E", "F", "G", "H", "I"].entries()) assert.ok(cells[`${c}6`].v.length + 1 <= widths[i], `${locale} ${c}6 "${cells[`${c}6`].v}" fits ${widths[i]}`);
-    assert.ok(cells.D10.v.length + 1 <= widths[3], `${locale} "${cells.D10.v}" fits`);
+    // Bold headings need about one width unit a character; the source column holds "Added by hand".
+    for (const [i, c] of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"].entries()) assert.ok(cells[`${c}6`].v.length + 1 <= widths[i], `${locale} ${c}6 "${cells[`${c}6`].v}" fits ${widths[i]}`);
+    assert.ok(cells.E10.v.length + 1 <= widths[4], `${locale} "${cells.E10.v}" fits`);
   }
 });
 
@@ -168,7 +169,7 @@ test("the timesheet keeps its header in view and prints on landscape pages one p
   assert.match(sheet, /<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"\/>/);
   assert.match(sheet, /<oddFooter>.*&amp;P.*&amp;N<\/oddFooter>/, "page numbers");
   assert.match(book, /<definedName name="_xlnm.Print_Titles" localSheetId="0">'Timesheet'!\$6:\$6<\/definedName>/);
-  assert.match(book, /<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Timesheet'!\$A\$6:\$I\$10<\/definedName>/);
+  assert.match(book, /<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Timesheet'!\$A\$6:\$K\$10<\/definedName>/);
   assert.match(book, /<calcPr [^>]*fullCalcOnLoad="1"/, "apps that compute recompute the totals on opening");
 });
 
@@ -194,71 +195,38 @@ test("the timesheet in French: its own words, the same numbers and formats", () 
   const sheet = unzipText(fr, "xl/worksheets/sheet1.xml");
   assert.equal(cellsOf(sheet).A1.v, "Feuille de temps");
   assert.match(sheet, />Description</);
-  assert.match(sheet, />ajouté à la main</);
+  assert.match(sheet, />Ajouté à la main</);
+  assert.match(sheet, />Fichiers</);
   assert.match(unzipText(fr, "xl/workbook.xml"), /<sheet name="Vérification" sheetId="2"/);
-  assert.equal(cellsOf(sheet).I11.v, "1096.88");
+  assert.equal(cellsOf(sheet).K11.v, "1096.88");
 });
 
-test("the work report: the numbers, hours per day as vector bars in Workstub's green, then the work day by day; no weekday chart", () => {
-  const buf = make("report").files[0][1];
-  const text = pdfText(buf);
-  const s = stats(list.filter((v) => v.billable).map((v) => rowOf({ ...v })), { from: "2026-12-01", to: "2026-12-31", rate: 112.5 });
-  for (const w of ["WORK REPORT", "Northwind", "December 1, 2026 to December 31, 2026",
-    "HOURS", "9.75", "AMOUNT", "$1,096.88", "SESSIONS", "3", "DAYS WORKED", "3",
-    "Average per day worked", "3.25 h", "Longest day", "Dec 9", "5.25 h", "Recorded", "8.45 h", "Added by hand", "1.00 h",
-    "Hours per day", "Work by day", "Tuesday, December 8, 2026", "Checkout: retries no longer charge twice", "Wednesday, December 9, 2026", "Moved invoices to the new billing API", "Monday, December 14, 2026", "Planning call with the team"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
-  for (const w of ["Hours by weekday", "Billed vs recorded", "Mon Tue"]) assert.ok(!text.includes(w), `no "${w}"`);
-  assert.equal(s.hours, 9.75);
-  assert.equal(s.daysWorked, 3);
-  assert.ok(!/\d\s?%/.test(text), "no percentage of recorded time");
-  assert.ok(pageTexts(buf)[0].includes("Work by day"), "a short report's work starts on its first page");
-  assert.ok(!buf.toString("latin1").includes("/Image"), "charts are drawn, not pictures");
-  const ops = drawn(buf);
-  assert.ok(ops.includes("0.125 0.345 0.239 rg"), "bars in #20583d");
-  assert.ok((ops.match(/ c\b/g) || []).length > 8, "bars with rounded ends (curves)");
+test("no work report: Workstub makes two documents, the timesheet and the invoice", () => {
+  assert.throws(() => make("report"), /the timesheet and the invoice/);
 });
 
-test("the work report's work by day: each day's entries under it, in order, with the day's billed total; each entry's evidence; recorded and added by hand told apart", () => {
-  const pages = pageTexts(make("report", { proof: true }).files[0][1]);
-  const text = pages.join(" ");
-  const work = text.slice(text.indexOf("Work by day"));
-  const at = (w) => { const i = work.indexOf(w); assert.ok(i >= 0, `missing "${w}"\n${work}`); return i; };
-  // Days in order, each followed by its own entries, then the next day.
-  const order = ["Tuesday, December 8, 2026 3.50 h", "Checkout: retries no longer charge twice", "Added an idempotency key",
-    "Wednesday, December 9, 2026 5.25 h", "Moved invoices to the new billing API", "Fixed the CSV export's dates",
-    "Monday, December 14, 2026 1.00 h", "Planning call with the team"];
-  order.reduce((prev, w) => { const i = at(w); assert.ok(i > prev, `"${w}" in order`); return i; }, -1);
-  // Recorded work: its session, agent, files and recorded time (the evidence), and the hours billed.
-  assert.match(work, /Checkout: retries no longer charge twice .*?3\.50 h/);
-  assert.match(work, /s_000001 · claude-code · 3 files changed · 3\.40 h recorded/);
-  // Work added by hand: marked as such, with no recorded time or session.
-  assert.match(work, /Planning call with the team .*?ADDED BY HAND/);
-  assert.ok(!/Planning call with the team[^]*?h recorded/.test(work), "no recorded time for work added by hand");
-  assert.ok(text.includes("Verify at workstub.dev/verify"));
-});
-
-test("the work report never leaves a day's heading at the foot of a page", () => {
-  const many = Array.from({ length: 40 }, (_, i) => entry(1 + (i % 9), `2026-12-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`, 1, `Task ${i + 1}${i % 3 ? "" : "\nA second line of detail about this task, long enough to wrap in the report."}`, { session: `s${i}`, key: `k${i}` }));
-  const pages = pageTexts(make("report", { list: many }).files[0][1]);
-  assert.ok(pages.length >= 3);
-  for (const [i, p] of pages.entries()) {
-    const days = [...p.matchAll(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), December \d+, 2026/g)];
-    if (days.length) assert.match(p.slice(days.at(-1).index), /Task \d+/, `page ${i + 1}: its last day heading has work under it`);
-  }
+test("the timesheet's free preview: a PDF marked PREVIEW with each line's date, work, source and hours and the total; no proof", () => {
+  const [[name, buf]] = make("timesheet", { preview: true }).files;
+  assert.match(name, /^timesheet-preview-Northwind-2026-12-01\.pdf$/);
+  const text = rawText(buf);
+  for (const w of ["TIMESHEET", "Northwind", "December 1, 2026 to December 31, 2026", "DATE", "DESCRIPTION", "SOURCE", "HOURS",
+    "Dec 8, 2026", "Checkout: retries no longer charge twice", "Recorded", "3.50", "Planning call with the team", "Added by hand", "Total 9.75",
+    "Preview — not a valid timesheet"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(!text.includes("Verify at"), "nothing to verify");
 });
 
 test("work that isn't billable is left out of every document, like the invoice", () => {
   const sheet = unzipText(make("timesheet").files[0][1], "xl/worksheets/sheet1.xml");
   assert.ok(!sheet.includes("Looked into flaky test"), "not on the timesheet");
-  assert.ok(!pdfText(make("report").files[0][1]).includes("Looked into flaky test"), "not in the report");
+  assert.ok(!rawText(make("timesheet", { preview: true }).files[0][1]).includes("Looked into flaky test"), "not in its preview");
 });
 
 test("work of 0 h is left out of every document", () => {
   const zero = entry(5, "2026-12-10", 0, "Opened the repo and closed it");
-  const withZero = (doc) => make(doc, { list: [...list, zero] });
+  const withZero = (doc, extra = {}) => make(doc, { list: [...list, zero], ...extra });
   const sheet = unzipText(withZero("timesheet").files[0][1], "xl/worksheets/sheet1.xml");
   assert.ok(!sheet.includes("Opened the repo"), "not on the timesheet");
-  assert.ok(!pdfText(withZero("report").files[0][1]).includes("Opened the repo"), "not in the report");
+  assert.ok(!rawText(withZero("timesheet", { preview: true }).files[0][1]).includes("Opened the repo"), "not in its preview");
   assert.ok(!pdfText(withZero("invoice").files.find(([n]) => n.endsWith(".pdf"))[1]).includes("Opened the repo"), "not on the invoice");
   assert.deepEqual(makeDoc({ name: "Northwind", c: client, me, contractor: {}, doc: "timesheet", period, list: [zero], now }), { files: [], empty: true }, "only 0 h: nothing to make");
 });

@@ -1,6 +1,6 @@
 import { checkToken } from "./tsa.js";
 
-// The proof inside a Workstub Professional document (timesheet, work report or invoice).
+// The proof inside a Workstub Professional document (timesheet or invoice; work reports made before too).
 // Runs in the browser (workstub.dev/verify) and in Node (the server and `workstub verify`).
 //
 // A document carries one line of ASCII, invisible to readers of the file:

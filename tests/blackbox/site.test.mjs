@@ -60,7 +60,7 @@ test("the homepage offers the plugin and sign-in before how it works, and the sa
   assert.match(await p.textContent("#install"), /Sign Workstub in/);
   assert.doesNotMatch(await p.textContent("body"), /curl|install\.sh|trial/i);
   assert.equal((await fetch(server.url + "/install.sh")).status, 404, "no install script");
-  for (const f of ["timesheet.xlsx", "work-report.pdf", "invoice.pdf"]) {
+  for (const f of ["timesheet.xlsx", "invoice.pdf"]) {
     assert.ok(await p.$(`a[href='/samples/${f}'][download]`), f);
     const res = await fetch(server.url + "/samples/" + f);
     assert.equal(res.status, 200, f);
@@ -154,7 +154,7 @@ test("the homepage leads with its headline, Install for free, a Claude Code stat
   assert.equal(img.src, "/samples/preview/invoice.webp");
   assert.ok(img.w >= 300, `invoice ${img.w}px wide`);
   // Pricing is what it was: Free at $0, Professional at US$19 a month, the same features.
-  assert.deepEqual(await p.$$eval("#pricing li", (li) => li.map((l) => l.textContent.trim())), ["Automatic recording and sync", "Hours and earnings, in your agent", "Hosted MCP and API", "Document previews, marked PREVIEW", "Timesheets, work reports and invoices", "A proof in each document", "Emailed to you each billing cycle", "The web app"]);
+  assert.deepEqual(await p.$$eval("#pricing li", (li) => li.map((l) => l.textContent.trim())), ["Automatic recording and sync", "Hours and earnings, in your agent", "Hosted MCP and API", "Document previews, marked PREVIEW", "Timesheets and invoices", "A proof in each document", "Emailed to you each billing cycle", "The web app"]);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

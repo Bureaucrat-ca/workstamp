@@ -136,7 +136,7 @@ test("in French: the fee's words and dates in the client's language", () => {
   assert.equal(v.fee.label, "Travaux");
 });
 
-// --- The timesheet and the report ------------------------------------------------------------------
+// --- The timesheet ------------------------------------------------------------------
 
 test("the timesheet: hours on every row, no rate or amount column; the fee in its totals", () => {
   const out = makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
@@ -206,13 +206,13 @@ test("analytics: a fixed-fee client's earnings are the fee accrued so far, its p
 
 // --- The fee is owed with or without work ----------------------------------------------------------
 
-test("an invoice with no work: the fee line, no Work section, the totals; the timesheet and report have nothing to show", () => {
+test("an invoice with no work: the fee line, no Work section, the totals; the timesheet has nothing to show", () => {
   const out = invoice(RADIUM, "2026-12-01", "2026-12-31", []);
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
   for (const w of ["MONTHLY FEE", "31/31", "$33,333.33", "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!text.includes("WORK") && !text.includes("HOURS"), `no Work section\n${text}`);
   assert.deepEqual([out.invoice.lines, out.invoice.total], [[], 37666.66]);
-  for (const doc of ["timesheet", "report"]) assert.equal(makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
+  for (const doc of ["timesheet"]) assert.equal(makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
   const v = words(RADIUM, "2026-12-01", "2026-12-31", []);
   assert.deepEqual([v.lines, v.fee.lines.length, v.total[1]], [[], 1, "$37,666.66"]);
   // A per-hour client with no work still has nothing to invoice.
@@ -245,7 +245,7 @@ test("API: a month's fee is invoiced with no work; days already on an invoice ar
   assert.equal(preview.status, 200, JSON.stringify(preview.body));
   assert.deepEqual([preview.body.subtotal, preview.body.total], [33333.33, 37666.66]);
   const files = await call("POST", "/v1/documents", { ...dec, preview: "files" });
-  assert.deepEqual([files.status, files.body.files.map((f) => f.name.split("-")[0])], [200, ["invoice"]], "only the invoice: no work for a timesheet or report");
+  assert.deepEqual([files.status, files.body.files.map((f) => f.name.split("-")[0])], [200, ["invoice"]], "only the invoice: no work for a timesheet");
   assert.ok(pdfText(Buffer.from(files.body.files[0].data, "base64")).includes("Total due (CAD) $37,666.66"));
   const made = await call("POST", "/v1/documents", dec);
   assert.equal(made.status, 200, JSON.stringify(made.body));

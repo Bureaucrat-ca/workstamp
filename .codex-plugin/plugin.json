@@ -1,7 +1,7 @@
 {
   "name": "workstub",
   "version": "0.6.13",
-  "description": "Records coding sessions locally and syncs them to your Workstub account: hours, clients and earnings through your agent, and timesheets, work reports and invoices backed by verifiable records.",
+  "description": "Records coding sessions locally and syncs them to your Workstub account: hours, clients and earnings through your agent, and timesheets and invoices backed by verifiable records.",
   "author": {
     "name": "Bureaucrat Inc.",
     "url": "https://workstub.dev"
@@ -27,7 +27,7 @@
   "interface": {
     "displayName": "Workstub",
     "shortDescription": "Your coding sessions, ready to invoice",
-    "longDescription": "Records coding sessions locally and syncs them to your Workstub account, where your agent sees your hours, clients and earnings and makes timesheets, work reports and invoices backed by verifiable activity records.",
+    "longDescription": "Records coding sessions locally and syncs them to your Workstub account, where your agent sees your hours, clients and earnings and makes timesheets and invoices backed by verifiable activity records.",
     "developerName": "Bureaucrat Inc.",
     "category": "Productivity",
     "capabilities": [

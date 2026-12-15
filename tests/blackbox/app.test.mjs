@@ -135,7 +135,7 @@ test("make: leave an entry out, the preview follows; the invoice downloads", asy
   assert.notEqual((await after).total, before.total, "the invoice made again without it");
 
   await p.getByRole("checkbox", { name: "Timesheet" }).uncheck();
-  await p.getByRole("checkbox", { name: "Work report" }).uncheck();
+  assert.equal(await p.getByRole("checkbox", { name: "Work report" }).count(), 0, "no work report to make");
   const download = p.waitForEvent("download");
   await p.getByRole("button", { name: "Make", exact: true }).click();
   const file = await download;
@@ -176,7 +176,11 @@ for (const width of [390, 1280]) {
     const api = accountApi(server, u);
     const p = await page({ width });
     await p.goto(url + "#make");
-    const range = { client: "Alderbrook", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
+    // A client of its own, so Alderbrook's work stays free for the other tests.
+    const on = await p.evaluate(() => { const d = new Date(); d.setMonth(d.getMonth() - 1, 5); return d.toLocaleDateString("en-CA"); }); // last month: out of the other tests' views
+    assert.equal((await api("PUT", "/v1/clients/Northwind", { rate: 100 })).status, 200);
+    if (!(await api("GET", `/v1/entries?from=${on}&to=${on}&client=Northwind`)).body.entries?.length) assert.equal((await api("POST", "/v1/entries", { client: "Northwind", date: on, hours: 2, description: "Review" })).status, 200);
+    const range = { client: "Northwind", from: on, to: on };
     const made = await api("POST", "/v1/documents", { ...range, make: ["invoice"] });
     assert.equal(made.status, 200, JSON.stringify(made.body));
     const { id, number } = made.body.document;
@@ -184,12 +188,12 @@ for (const width of [390, 1280]) {
     const row = p.locator(`#d-rows tr[data-id="${id}"]`);
     const asked = [];
     p.on("dialog", (d) => { asked.push(d.message()); asked.length === 1 ? d.dismiss() : d.accept(); });
-    await row.getByRole("button", { name: `Reissue invoice ${number}, Alderbrook` }).click(); // dismissed: nothing happens
-    assert.match(asked[0], new RegExp(`Reissue invoice ${number} for Alderbrook`));
+    await row.getByRole("button", { name: `Reissue invoice ${number}, Northwind` }).click(); // dismissed: nothing happens
+    assert.match(asked[0], new RegExp(`Reissue invoice ${number} for Northwind`));
     assert.match(asked[0], /Nothing is emailed/);
     assert.equal((await api("GET", "/v1/documents")).body.documents[0].id, id, "nothing made");
     const download = p.waitForEvent("download");
-    await row.getByRole("button", { name: `Reissue invoice ${number}, Alderbrook` }).click();
+    await row.getByRole("button", { name: `Reissue invoice ${number}, Northwind` }).click();
     assert.equal((await download).suggestedFilename(), `invoice-${number}.pdf`);
     await p.waitForSelector(`#d-status:has-text('Reissued invoice ${number}')`);
     const [top] = (await api("GET", "/v1/documents")).body.documents;

@@ -2,7 +2,7 @@
 // an account on the server (Professional). Sessions are recorded as the real hook records them (tests/sample.mjs).
 process.env.TZ = "America/Toronto";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -180,7 +180,7 @@ for (const [where, open] of Object.entries(books)) {
       const made = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" });
       assert.equal(made.status, 200, JSON.stringify(made.body));
       const names = made.body.files.map((f) => f.name);
-      assert.ok(names.some((n) => n.endsWith(".xlsx")) && names.some((n) => n.startsWith("report-")) && names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
+      assert.ok(names.some((n) => n.endsWith(".xlsx")) && !names.some((n) => n.startsWith("report-")) && names.some((n) => /^invoice-.*\.pdf$/.test(n)), names.join());
       const inv = JSON.parse(Buffer.from(made.body.files.find((f) => f.name.endsWith(".json")).data, "base64"));
       assert.deepEqual(inv.lines.map((l) => [l.date, l.hours, !!l.manual]), [["2026-12-09", 1.5, false], ["2026-12-10", 0.5, true]], "not billable: left off the invoice");
       assert.equal(inv.subtotal, 200);
@@ -217,7 +217,7 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(alpha.invoice, { id: first.body.document.id, number: n1 });
       assert.equal(beta.invoice, null);
 
-      // A new invoice for the week: alpha is on n1 already, so it and its timesheet and report leave it out.
+      // A new invoice for the week: alpha is on n1 already, so it and its timesheet leave it out.
       const week = { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" };
       const preview = await call("POST", "/v1/documents", {}, { ...week, preview: true });
       assert.equal(preview.body.alreadyInvoiced, 1);
@@ -401,7 +401,7 @@ describe("sending documents by email", () => {
     assert.equal(mails[0].cc, undefined);
     assert.equal(mails[0].replyTo, undefined);
     assert.match(mails[0].subject, /Alderbrook/);
-    assert.ok(mails[0].attachments.length === 3 && !mails[0].attachments.some((n) => n.endsWith(".json")), mails[0].attachments.join());
+    assert.ok(mails[0].attachments.length === 2 && !mails[0].attachments.some((n) => n.endsWith(".json")), mails[0].attachments.join());
     assert.deepEqual(me.body.document.sent, { to: email, at: now().toISOString() });
     assert.deepEqual((await call("GET", "/v1/documents")).body.documents.map((d) => d.sent?.to), [email]);
   });
@@ -544,5 +544,22 @@ describe("reissue an invoice", () => {
     const sheet = await call("POST", "/v1/documents", {}, { ...DEC, make: ["timesheet"] });
     const r = await call("POST", `/v1/documents/${sheet.body.document.id}/reissue`);
     assert.deepEqual([r.status, r.body.error], [409, "Only an invoice can be reissued."]);
+  });
+});
+
+describe("no work report", () => {
+  test("the API refuses to make one, naming the two documents; a report made before still verifies", async () => {
+    const call = await proAccount();
+    await call("PUT", "/v1/clients/Northwind", {}, { rate: 100 });
+    for (const preview of [undefined, "files"]) {
+      const r = await call("POST", "/v1/documents", {}, { client: "Northwind", from: "2026-12-01", to: "2026-12-31", make: ["report"], ...(preview ? { preview } : {}) });
+      assert.equal(r.status, 400);
+      assert.match(r.body.error, /There is no work report: Workstub makes two documents, the timesheet and the invoice\./);
+    }
+    // Made with a fixed key while reports existed (tests/fixtures/old-report.pdf): still valid.
+    const old = readFileSync(new URL("./fixtures/old-report.pdf", import.meta.url));
+    const proof = await checkSeal(old, "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw");
+    assert.equal(proof.status, "valid");
+    assert.equal(proof.proof.doc, "report");
   });
 });

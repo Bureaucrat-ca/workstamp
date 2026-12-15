@@ -64,7 +64,7 @@ Ask your agent, in your own words:
 | "Add a 2-hour call with Northwind yesterday." | Work added by hand |
 | "Add my hours to the status line." | Today's hours and the cycle's unbilled amount, always in view |
 | "Preview Northwind's November invoice." | Your real figures, as PDFs marked PREVIEW |
-| "Make Northwind's November documents and email them to me." | Timesheet, work report and invoice (Professional) |
+| "Make Northwind's November documents and email them to me." | Timesheet and invoice (Professional) |
 
 Each task your agent starts gets one line for the client (`workstub task`), on the timesheet, the
 invoice and the status line.
@@ -73,9 +73,9 @@ invoice and the status line.
 
 Made by Workstub from sample data.
 
-| [Timesheet (.xlsx)](site/samples/timesheet.xlsx) | [Work report (PDF)](site/samples/work-report.pdf) | [Invoice (PDF)](site/samples/invoice.pdf) |
-| :---: | :---: | :---: |
-| [<img src="site/samples/preview/timesheet.webp" alt="Sample timesheet" width="260">](site/samples/timesheet.xlsx) | [<img src="site/samples/preview/work-report.webp" alt="Sample work report" width="260">](site/samples/work-report.pdf) | [<img src="site/samples/preview/invoice.webp" alt="Sample invoice" width="260">](site/samples/invoice.pdf) |
+| [Timesheet (.xlsx)](site/samples/timesheet.xlsx) | [Invoice (PDF)](site/samples/invoice.pdf) |
+| :---: | :---: |
+| [<img src="site/samples/preview/timesheet.webp" alt="Sample timesheet" width="260">](site/samples/timesheet.xlsx) | [<img src="site/samples/preview/invoice.webp" alt="Sample invoice" width="260">](site/samples/invoice.pdf) |
 
 ## Free and Professional
 
@@ -86,7 +86,7 @@ Made by Workstub from sample data.
 | Hosted MCP server and HTTP API | Yes | Yes |
 | Previews of your documents, marked PREVIEW | Yes | Yes |
 | Download or delete everything | Yes | Yes |
-| Timesheets, work reports and invoices, with a proof anyone can verify | | Yes |
+| Timesheets and invoices, with a proof anyone can verify | | Yes |
 | Emailed to you each billing cycle | | Yes |
 | The web app at [workstub.dev/app](https://workstub.dev/app) | | Yes |
 

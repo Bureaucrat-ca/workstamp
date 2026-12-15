@@ -2,7 +2,7 @@
 
 A coding-agent plugin that records sessions locally and syncs them to a Workstub account, where
 the agent (MCP server), scripts (API) and the app work with hours, clients and earnings; the paid
-plan makes, proves and delivers timesheets, work reports and invoices. Bureaucrat Inc. Repo
+plan makes, proves and delivers timesheets and invoices. Bureaucrat Inc. Repo
 `bureaucrat-ca/workstub`, site https://workstub.dev.
 
 ## Positioning

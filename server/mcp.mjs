@@ -26,7 +26,7 @@ function tools(server, run) {
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     locale: z.string().nullable().optional().describe("Like fr-CA, es-MX or en-US: the documents' language (en, fr, es) and date, number and money format"),
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
-    cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet, work report and invoice are emailed to the user at its end; off: not emailed"),
+    cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet and invoice are emailed to the user at its end; off: not emailed"),
     sendDaysBefore: z.number().int().min(0).max(14).nullable().optional().describe("Email the documents this many days before the cycle's end (default 0), covering work up to then"),
     feePerYear: z.number().min(0).nullable().optional().describe("Bill a fixed fee a year instead of hours (null: per hour). Each invoice bills a twelfth per month, prorated by the days it covers; its work lines show hours only"),
     feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
@@ -90,7 +90,7 @@ function tools(server, run) {
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. Free on every account.",
     annotations: READ,
-    inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"), files: z.boolean().optional() },
+    inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "invoice"])).min(1).optional().describe("Default: both"), files: z.boolean().optional() },
   }, async ({ files: withFiles, ...a }) => {
     const body = await run("POST", "/v1/documents", {}, { ...a, preview: withFiles ? "files" : true });
     if (!withFiles) return out(body);
@@ -99,10 +99,10 @@ function tools(server, run) {
   });
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx), work report and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Work already on a different invoice is left out of all three; alreadyInvoiced says how many entries. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
+    description: "Make the timesheet (.xlsx) and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Work already on a different invoice is left out of all three; alreadyInvoiced says how many entries. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
-      ...range, exclude, make: z.array(z.enum(["timesheet", "report", "invoice"])).min(1).optional().describe("Default: all three"),
+      ...range, exclude, make: z.array(z.enum(["timesheet", "invoice"])).min(1).optional().describe("Default: both"),
       send: z.enum(["me"]).optional().describe("Also email them to the user's own address, with the total and a few numbers"),
     },
   }, async (a) => {

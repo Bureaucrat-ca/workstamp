@@ -47,7 +47,7 @@ function show(name, r) {
   result.replaceChildren();
   const p = r.proof;
   if (r.status === "none") return result.append(verdict("none", `${name}: no Workstub proof`, "A preview, a sample, or a copy saved again by another program. Ask for the file as it was emailed."), checks(checksOf(r)), again());
-  const what = `${p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} · ${p.client} · ${day(p.period.first)} to ${day(p.period.last)}`;
+  const what = `${p.doc === "report" ? "Work report" : p.doc[0].toUpperCase() + p.doc.slice(1)}${p.number ? ` ${p.number}` : ""} · ${p.client} · ${day(p.period.first)} to ${day(p.period.last)}`;
   result.append(r.status === "valid"
     ? verdict("valid", `Made by Workstub on ${day(p.made)}, unchanged since`, what)
     : verdict("bad", "Changed after Workstub made it", what), checks(checksOf(r)));
@@ -60,7 +60,7 @@ function show(name, r) {
 
 async function open(f) {
   if (!f) return;
-  if (!/\.(pdf|xlsx)$/i.test(f.name)) return result.replaceChildren(verdict("none", `${f.name}: not a PDF or XLSX`, "Workstub documents are timesheets (.xlsx), work reports and invoices (.pdf)."), again());
+  if (!/\.(pdf|xlsx)$/i.test(f.name)) return result.replaceChildren(verdict("none", `${f.name}: not a PDF or XLSX`, "Workstub documents are timesheets (.xlsx) and invoices (.pdf)."), again());
   result.replaceChildren(verdict("busy", `Checking ${f.name}…`));
   try { show(f.name, await checkSeal(new Uint8Array(await f.arrayBuffer()), KEY)); }
   catch { result.replaceChildren(verdict("bad", "This browser can't check signatures.", "Try a current Chrome, Firefox or Safari."), again()); }

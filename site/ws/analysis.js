@@ -1,5 +1,5 @@
 // Analytics (#overview/analytics[/time|clients]), reached from the Overview: GET /v1/analytics
-// (lib/stats.mjs, the same numbers as the work report and the delivery email) for one date range
+// (lib/stats.mjs, the same numbers as the delivery email) for one date range
 // and client, shown as one of three views:
 //   Earnings  what the dates earned per currency, this cycle so far, per month, by client
 //   Time      billable hours (recorded work and work added by hand apart), recorded time, per

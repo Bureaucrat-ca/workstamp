@@ -102,7 +102,7 @@ function review(c) {
 const who = (c, line) => el("div", { className: "rb-who" }, el("b", { textContent: c.client }), el("small", { textContent: cycleLine(c.cycle, period === "previous") }), el("small", { className: "num", textContent: line }));
 
 function readyRow(e, c) {
-  // Without a rate there is no invoice to make, but the timesheet and work report can be.
+  // Without a rate there is no invoice to make, but the timesheet can be.
   const rated = c.rate != null || c.billing === "fixed" || e.hidden;
   const make = el("a", { className: "btn btn-primary", href: "#make", textContent: rated ? "Create invoice" : "Create documents" });
   make.setAttribute("aria-label", rated ? `Create ${c.client}'s invoice` : `Create ${c.client}'s documents`);

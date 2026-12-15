@@ -103,7 +103,7 @@ const ICONS = {
 };
 export const icon = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
 
-// Resend documents: the client's timesheet, work report and invoice for these dates, made again
+// Resend documents: the client's timesheet and invoice for these dates, made again
 // with every change since (the invoice keeps its number), emailed to you only (POST
 // /v1/documents, send: "me"), once you say yes.
 export function resendButton(client, from, to, done, fail) {

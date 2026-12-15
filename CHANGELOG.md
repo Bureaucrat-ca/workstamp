@@ -15,6 +15,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Changed
 
+- Workstub makes two documents, the timesheet and the invoice: the work report is gone (from Make,
+  the billing cycle's email, the API, where `make: ["report"]` is a 400, and the agent's tools).
+  Reports made before stay listed and still verify. The timesheet gains what the report showed: a
+  Source column (Recorded or Added by hand) and the files each session changed. A free account's
+  timesheet preview is now a PDF of the timesheet itself, marked PREVIEW.
 - Invoices are dry and laid out like a standard invoice: INVOICE with its number, date, due date,
   service period and terms ("Net 30") top right; From and Bill to; the lines under a green header
   row; Hours, Subtotal (only with taxes), each tax and the total due at the right; one discreet

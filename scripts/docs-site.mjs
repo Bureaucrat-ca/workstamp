@@ -121,7 +121,7 @@ ${table(["Ask", "Result"], [
   ["\"Add a 2-hour call with Northwind yesterday.\"", "Work added by hand"],
   ["\"Import my sessions from before I installed Workstub.\"", "Past sessions added, marked imported"],
   ["\"Preview Northwind's November invoice.\"", "Lines, totals, PDFs marked PREVIEW"],
-  ["\"Make Northwind's November documents and email them to me.\"", "Timesheet, work report and invoice (Professional)"],
+  ["\"Make Northwind's November documents and email them to me.\"", "Timesheet and invoice (Professional)"],
   ["\"Show my recovery code.\"", "This computer's recovery code"],
 ])}`,
   },
@@ -224,12 +224,11 @@ ${pre("WORKSTUB_HIDE_AMOUNTS=1")}`,
   },
   documents: {
     title: "Documents and delivery",
-    lead: "Timesheets, work reports and invoices, made on your account and emailed to you.",
+    lead: "Timesheets and invoices, made on your account and emailed to you.",
     body: `
 <h2 id="documents">Documents</h2>
 ${table(["Document", "Format"], [
-  ["Timesheet", "Excel (<code>.xlsx</code>): one row per session (or task) and day, with times, recorded and billed hours, amounts and totals"],
-  ["Work report", "PDF: a page of numbers and charts, then what was done each day, with hours"],
+  ["Timesheet", "Excel (<code>.xlsx</code>): one row per session (or task) and day, with times, where it comes from (recorded, or added by hand), files changed, recorded and billed hours, amounts and totals"],
   ["Invoice", "PDF: numbered in order, your business details and the client's, service period, dated lines, up to five taxes, payment terms and instructions"],
 ])}
 <p>A fixed-fee client's invoice bills the fee, a line per month prorated by its days, and lists the work in hours. Each client can have its own rate, currency, taxes, payment terms, contact, notes and language (English, French or Spanish). Made by your agent, the app or the billing cycle. <a href="/#demo">Sample documents</a></p>
@@ -368,7 +367,7 @@ ${pre("Show my recovery code.")}
 <p>Sign in with Google or an emailed code; no password, no card. Manage it at <a href="/account">workstub.dev/account</a>: plan, API keys, chat backups, download and delete.</p>
 <h2 id="plans">Free and Professional</h2>
 <p><strong>Free</strong>: recording, sync, your hours, clients and earnings through your agent, the MCP server and the API, and previews of your documents, marked PREVIEW. Up to 1 GB of records.</p>
-<p><strong>Workstub Professional</strong>, <span data-price="19" data-currency="USD">US$19</span> a month, charged when you start; cancel anytime. It adds timesheets, work reports and invoices with Workstub's proof, delivery each billing cycle, the app at <a href="/app">workstub.dev/app</a>, and keeping chats (off by default, encrypted with your record key).</p>
+<p><strong>Workstub Professional</strong>, <span data-price="19" data-currency="USD">US$19</span> a month, charged when you start; cancel anytime. It adds timesheets and invoices with Workstub's proof, delivery each billing cycle, the app at <a href="/app">workstub.dev/app</a>, and keeping chats (off by default, encrypted with your record key).</p>
 <p>If you cancel, the plan runs to the end of the period you paid for. Recording, sync, the MCP server, the API, downloading and deleting your data keep working. 90 days after the plan ends we delete what only Professional made on our side: the list of documents made and sent, and the delivery record. Documents you downloaded are yours.</p>
 <h2 id="data">Your data</h2>
 ${table(["What", "How"], [
@@ -511,7 +510,7 @@ function index() {
   };
   return shell({
     slug: "", title: "Documentation · Workstub",
-    description: "Install the Workstub plugin, sign in, and ask your agent for your hours, earnings, timesheets, work reports and invoices.",
+    description: "Install the Workstub plugin, sign in, and ask your agent for your hours, earnings, timesheets and invoices.",
     article: `<h1>Documentation</h1>
 <p class="lead">Install the plugin, sign in, and ask your coding agent for your hours, earnings and documents.</p>
 <div class="docs-quick">

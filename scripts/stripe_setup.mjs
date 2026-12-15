@@ -17,7 +17,7 @@ const TAX_CODE = "txcd_10103001";
 // One plan: Workstub Professional, US$19 a month, tax included, with 30 days free (set at
 // checkout). The lookup key is what the API asks for, so the price can change without code changes.
 export const PLANS = {
-  pro: { name: "Workstub Professional", description: "Your timesheets, work reports and invoices, made from your coding sessions and emailed on your schedule.", prices: { month: 19 } },
+  pro: { name: "Workstub Professional", description: "Your timesheets and invoices, made from your coding sessions and emailed on your schedule.", prices: { month: 19 } },
 };
 // Plans sold before Professional: archived, so they can't be bought. Existing subscriptions go on.
 const RETIRED = ["solo", "team"];
