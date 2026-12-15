@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs, Recording: what's recorded and what's never recorded are two lists, so on a phone
+  nothing never recorded reads as recorded.
+
 ## [0.6.15] - 2026-12-15
 
 ### Added

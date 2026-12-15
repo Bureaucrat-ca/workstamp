@@ -131,14 +131,23 @@ ${table(["Ask", "Result"], [
     body: `
 <h2 id="recorded">What's recorded</h2>
 <p>Plain JSON lines in the Workstub folder, one file per session.</p>
-${table(["Recorded", "Never recorded"], [
-  ["When each event happened, with the computer's UTC offset", "Prompts and replies"],
-  ["Which tool ran", "Code and file contents"],
-  ["Paths of files touched", "Command output"],
-  ["Program names, such as <code>npm test</code>", "Full commands and arguments"],
-  ["The session's folder", "Anything that looks like a key, token or password"],
-  ["Where the agent keeps its transcript (the path only)", ""],
-])}
+<h3>Recorded</h3>
+<ul>
+<li>When each event happened, with the computer's UTC offset</li>
+<li>Which tool ran</li>
+<li>Paths of files touched</li>
+<li>Program names, such as <code>npm test</code></li>
+<li>The session's folder</li>
+<li>Where the agent keeps its transcript (the path only)</li>
+</ul>
+<h3>Never recorded</h3>
+<ul>
+<li>Prompts and replies</li>
+<li>Code and file contents</li>
+<li>Command output</li>
+<li>Full commands and arguments</li>
+<li>Anything that looks like a key, token or password</li>
+</ul>
 <p>A session nobody used (opened and closed, no prompt, no tool call) isn't work: it is never sent, listed or described.</p>
 <h2 id="folder">Where it keeps its files</h2>
 ${table(["System", "Folder"], [
