@@ -185,6 +185,8 @@ without `/` or `\`. Returns the client.
 | `feeFrom` | string | `YYYY-MM-DD`: the fee's first day (optional) |
 | `feeUntil` | string | `YYYY-MM-DD`: the fee's last day (optional) |
 | `invoiceDescription` | string | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language. `feeDescription`, its old name, is accepted |
+| `hoursPerWeek` | number | 1 to 80 (default 40): a fixed fee's hours a week, which set what an [unpaid hour](#unpaid-time) takes off it |
+| `unpaid` | `{date, hours, note?}[]` | a fixed fee's [unpaid time](#unpaid-time), the whole list: one per date, hours more than 0 to 24, a note up to 200; `null` or `[]`: none |
 | `paymentMethods` | string[] | the [payment methods](#payment-methods) (their ids) printed on this client's invoice, in this order; `[]` or `null`: none (the default). Read back with the client |
 
 **Fixed fee.** A client with `feePerYear` is billed a twelfth of it per calendar month, whatever
@@ -217,6 +219,38 @@ under its total.
 ### DELETE /v1/clients/&lt;name&gt;
 
 Returns `{ "deleted": "<name>" }`, or `404`. Its entries stay in the record.
+
+### Unpaid time
+
+A fixed-fee client's hours off: a date and its hours (8 a full day, 4 a half day), with an
+optional note for you (never printed). Kept on the client (`unpaid`), never work: no entry, no
+hours. Each unpaid hour comes off the fee at `feePerYear / (52 × hoursPerWeek)`, the same in every
+month: 400,000 a year at 40 h a week is 192.3077 an hour, so 4 h is 769.23 and 8 h is 1,538.46.
+The invoice has one line per date under its month's fee line ("Unpaid time · Dec 12 · 4.00 h",
+−$769.23), each rounded to the cent; a month's lines never take off more than its fee line. Taxes
+apply to the subtotal after them (December 2026, 4 h and 8 h off: 33,333.33 − 769.23 − 1,538.46 =
+31,025.64, HST 13 % 4,033.33). Only dates inside the invoice's fee lines are deducted; unpaid time
+outside `feeFrom` to `feeUntil`, or for a client billed per hour, is refused (`400`). Unbilled and
+today's amount ([earnings](#get-v1earnings)) count the unpaid time up to today; the cycle's
+projection ([analytics](#get-v1analytics)) all of it.
+
+An invoice keeps what it deducted (`unpaid`: `{ "<date>": hours }`). Unpaid time added, changed or
+removed later for a date on it doesn't change it: the invoice is `pending` (in
+[GET /v1/documents](#get-v1documents) and on the day) until it is [reissued](#post-v1documentsidreissue).
+
+#### GET /v1/clients/&lt;name&gt;/unpaid
+
+`{ "client", "hoursPerWeek", "rate" (an unpaid hour, to the cent), "unpaid": [{ "date", "hours",
+"note"?, "amount", "invoice": { "id", "number" } | null, "pending" }] }`, in date order.
+
+#### POST /v1/clients/&lt;name&gt;/unpaid
+
+`{ "date": "2026-12-11", "hours": 4, "note": "Friday afternoon" }`: sets that date's unpaid time,
+replacing what the date had. Returns the day as listed.
+
+#### DELETE /v1/clients/&lt;name&gt;/unpaid/&lt;date&gt;
+
+`{ "deleted": "<date>", "invoice", "pending" }`; `404` when the date has none.
 
 ## Payment methods
 
@@ -444,7 +478,8 @@ Today's and this (or the previous) billing cycle's work per client and currency.
 (`week`, `2weeks` or `month`; the calendar month when it is `off`). `billing`: `hour` or
 `fixed`. A fixed-fee client earns its fee by the day: today's `amount` is one day's fee, and
 `unbilled.amount` is the fee for the cycle's days up to today that no invoice of the client's
-covers (its dates); its hours are counted as anyone's. Amounts are `null`
+covers (its dates), both less the [unpaid time](#unpaid-time) on those days (today's never below
+0); its hours are counted as anyone's. Amounts are `null`
 for clients without a rate or fee, and for all when `hideAmounts` is on. Amounts are never added across
 currencies. `billable` counts work added by hand; `manual` is that part of it, which has no
 recorded time behind it. `status`: `ready` (billable work on no invoice yet), `invoiced` (all of
@@ -647,8 +682,9 @@ The `402` body says what the work comes to and links to checkout:
 ### POST /v1/documents/<id>/reissue
 
 Reissues an invoice (Professional), when some of its information was wrong: makes it again with
-today's settings and client details, the same number and the same entries (those of its latest
-issue; work added to its dates since is left for the next invoice), with Workstub's proof. No body.
+today's settings and client details (a fixed fee's current unpaid time too), the same number and
+the same entries (those of its latest issue; work added to its dates since is left for the next
+invoice), with Workstub's proof. No body.
 It is never emailed.
 
 Returns what [Make](#make-professional) returns, for the invoice only (`invoice-<number>.pdf` and
@@ -659,7 +695,8 @@ unknown id; `409` "Only an invoice can be reissued." for a document without an i
 
 What was made, newest first (the newest 500): `{ "documents": [ <document>, … ] }`. Each is the
 `document` record above, without the files. Documents emailed by the billing cycle have
-`"scheduled": true`.
+`"scheduled": true`. A fixed-fee invoice whose [unpaid time](#unpaid-time) changed since it was
+made has `"pending": true` until it is reissued.
 
 Files are not kept and can't be downloaded again from this endpoint.
 

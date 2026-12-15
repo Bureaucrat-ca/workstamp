@@ -394,3 +394,100 @@ test("analytics: earned so far less the unpaid time to today; the projection les
   const c = a.cycle.find((x) => x.client === "Radium");
   assert.deepEqual([c.amount, c.projected, c.hours], [14284.53, 31025.64, 6.5]);
 });
+
+// --- Unpaid time through the API and the agent ------------------------------------------------------
+test("API: unpaid time is added, listed and removed for a client, one per date; outside the fee's dates or per hour, refused", async () => {
+  const call = await emptyBook();
+  assert.equal((await call("PUT", "/v1/clients/Radium", { feeFrom: "2026-12-01", feeUntil: "2027-11-30" })).status, 200);
+  const add = await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 4, note: "Friday afternoon" });
+  assert.equal(add.status, 200, JSON.stringify(add.body));
+  assert.deepEqual(add.body, { date: "2026-12-11", hours: 4, note: "Friday afternoon", amount: 769.23, invoice: null, pending: false });
+  // The same date again: its hours replaced, not added.
+  assert.equal((await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 8 })).body.amount, 1538.46);
+  await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-04", hours: 2 });
+  const list = await call("GET", "/v1/clients/Radium/unpaid");
+  assert.deepEqual(list.body.unpaid.map((u) => [u.date, u.hours, u.note]), [["2026-12-04", 2, undefined], ["2026-12-11", 8, undefined]], "in date order; the note went with the hours it was given with");
+  assert.deepEqual([list.body.hoursPerWeek, list.body.rate], [40, 192.31]);
+  assert.deepEqual((await call("GET", "/v1/clients/Radium")).body.unpaid, [{ date: "2026-12-04", hours: 2 }, { date: "2026-12-11", hours: 8 }], "kept on the client");
+  assert.deepEqual((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-04")).body, { deleted: "2026-12-04", invoice: null, pending: false });
+  assert.equal((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-04")).status, 404);
+  // Refused at entry: outside the fee's dates, a per-hour client, a client that isn't there, bad hours.
+  for (const [body, why] of [[{ date: "2026-11-30", hours: 4 }, /outside the fee's dates/], [{ date: "2027-12-01", hours: 4 }, /outside the fee's dates/], [{ date: "2026-12-11", hours: 0 }, /hours/], [{ date: "2026-12-11", hours: 4, extra: 1 }, /unknown field/]]) {
+    const r = await call("POST", "/v1/clients/Radium/unpaid", body);
+    assert.deepEqual([r.status, why.test(r.body.error)], [400, true], JSON.stringify([body, r.body]));
+  }
+  assert.equal((await call("PUT", "/v1/clients/Radium", { unpaid: [{ date: "2026-11-30", hours: 4 }] })).status, 400, "the whole list is checked the same way");
+  assert.equal((await call("PUT", "/v1/clients/Hourly", { rate: 100 })).status, 200);
+  assert.match((await call("POST", "/v1/clients/Hourly/unpaid", { date: "2026-12-11", hours: 4 })).body.error, /fixed-fee/);
+  assert.equal((await call("POST", "/v1/clients/Nobody/unpaid", { date: "2026-12-11", hours: 4 })).status, 404);
+  // Never work: not an entry, not hours.
+  assert.deepEqual((await call("GET", "/v1/entries", undefined, { from: "2026-12-01", to: "2026-12-31" })).body.entries, []);
+  // hoursPerWeek sets the rate: 20 h a week makes an hour 384.62.
+  await call("PUT", "/v1/clients/Radium", { hoursPerWeek: 20 });
+  assert.equal((await call("GET", "/v1/clients/Radium/unpaid")).body.unpaid[0].amount, 3076.92, "8 h × 400000 / 1040");
+  assert.equal((await call("PUT", "/v1/clients/Radium", { hoursPerWeek: 81 })).status, 400);
+});
+
+test("API: an invoiced month keeps its invoice; unpaid time added to it is pending until the invoice is reissued", async () => {
+  const call = await emptyBook();
+  const dec = { client: "Radium", from: "2026-12-01", to: "2026-12-31" };
+  await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-18", hours: 8 });
+  const made = (await call("POST", "/v1/documents", dec)).body.document;
+  assert.deepEqual([made.subtotal, made.unpaid], [31794.87, { "2026-12-18": 8 }], "33,333.33 − 1,538.46; what it deducted is kept with it");
+  assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, undefined, "as made: nothing pending");
+  // Friday afternoon off, after the invoice was made: the invoice doesn't change.
+  const late = await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 4 });
+  assert.deepEqual([late.body.invoice?.number, late.body.pending], [made.number, true]);
+  const listed = (await call("GET", "/v1/documents")).body.documents;
+  assert.deepEqual(listed.map((d) => [d.number, d.subtotal, d.pending]), [[made.number, 31794.87, true]], "the same invoice, pending");
+  assert.deepEqual((await call("GET", "/v1/clients/Radium/unpaid")).body.unpaid.map((u) => [u.date, u.pending]), [["2026-12-11", true], ["2026-12-18", false]]);
+  assert.equal((await call("POST", "/v1/documents", { ...dec, preview: true })).body.subtotal, 31025.64, "made again (its number), it would deduct both");
+  // Reissued: deducted, no longer pending.
+  const again = await call("POST", `/v1/documents/${made.id}/reissue`);
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.deepEqual([again.body.document.number, again.body.document.subtotal, again.body.document.total, again.body.document.unpaid], [made.number, 31025.64, 35058.97, { "2026-12-11": 4, "2026-12-18": 8 }]);
+  assert.deepEqual((await call("GET", "/v1/documents")).body.documents.map((d) => d.pending), [undefined, undefined], "the reissue, and the issue it replaced");
+  // Removed from an invoiced month: pending again, until reissued.
+  assert.deepEqual((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-11")).body, { deleted: "2026-12-11", invoice: { id: again.body.document.id, number: made.number }, pending: true });
+  assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, true);
+  assert.equal((await call("POST", `/v1/documents/${again.body.document.id}/reissue`)).body.document.subtotal, 31794.87);
+  assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, undefined);
+});
+
+test("MCP: \"I took Friday afternoon off unpaid\": add_unpaid_time with the client, the date and 4 h; listed, then removed", async () => {
+  const call = await emptyBook();
+  const { mcpResponse } = await import("../server/mcp.mjs");
+  const run = async (method, path, query, body) => { const r = await call(method, path, body, query); if (r.status !== 200) throw new Error(r.body.error); return r.body; };
+  let id = 0;
+  const tool = async (name, args = {}) => {
+    const req = new Request("http://x/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }) });
+    const { result, error } = await (await mcpResponse(req, run)).json();
+    return error || result.isError ? { error: error?.message ?? result.content[0].text } : JSON.parse(result.content[0].text);
+  };
+  assert.deepEqual(await tool("add_unpaid_time", { client: "Radium", date: "2026-12-11", hours: 4, note: "Friday afternoon" }), { date: "2026-12-11", hours: 4, note: "Friday afternoon", amount: 769.23, invoice: null, pending: false });
+  assert.deepEqual((await tool("list_unpaid_time", { client: "Radium" })).unpaid.map((u) => [u.date, u.hours, u.amount]), [["2026-12-11", 4, 769.23]]);
+  assert.equal((await tool("update_client", { name: "Radium", hoursPerWeek: 37.5 })).hoursPerWeek, 37.5);
+  assert.deepEqual(await tool("remove_unpaid_time", { client: "Radium", date: "2026-12-11" }), { deleted: "2026-12-11", invoice: null, pending: false });
+  assert.match((await tool("add_unpaid_time", { client: "Radium", date: "2026-12-11", hours: 25 })).error, /24|hours/);
+});
+
+test("scheduled delivery: the cycle's invoice deducts its unpaid time and keeps what it deducted, so nothing shows as pending", async () => {
+  const home = mkdtempSync(join(dir, "home-"));
+  process.env.WORKSTUB_HOME = home;
+  const { createHash } = await import("node:crypto");
+  const { records } = await import("../server/records.mjs");
+  const { memoryBlobs, memoryStore } = await import("../server/fakes.mjs");
+  const { unpaidState } = await import("../lib/book.mjs");
+  const sha = (s) => createHash("sha256").update(s).digest("hex");
+  const store = memoryStore(), mails = [], clock = { now: 0 };
+  const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(subject); }, now: () => clock.now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
+  const c = { opened: "2026-12-02T15:00:00Z", ...RADIUM, cycle: "month", unpaid: [{ date: "2026-12-18", hours: 8 }] };
+  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Radium: c }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
+    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Radium", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
+  clock.now = Date.parse("2027-01-01T13:00:00Z");
+  await rec.deliver("maya@example.com");
+  assert.deepEqual(mails, ["Radium · December · $17,702.40"], "Dec 16 to 31: 17,204.30 − 1,538.46 = 15,665.84, HST 2,036.56");
+  const a = await store.get(`acct#${sha("maya@example.com")}`);
+  assert.deepEqual([a.documents.at(-1).subtotal, a.documents.at(-1).unpaid], [15665.84, { "2026-12-18": 8 }]);
+  assert.equal(unpaidState(c, "Radium", a.documents).pending.size, 0);
+});

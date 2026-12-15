@@ -15,6 +15,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - The invoice has a line per unpaid date under its month's fee line ("Unpaid time · Dec 12 ·
   4.00 h", −$769.23; in French and Spanish too), and taxes apply to the subtotal after them. Only
   dates in the invoice's fee lines are deducted. The timesheet shows the unpaid time under the fee.
+- The API and the agent add, list and remove unpaid time (`/v1/clients/<name>/unpaid`;
+  `add_unpaid_time`, `list_unpaid_time`, `remove_unpaid_time`; `hoursPerWeek` and `unpaid` in
+  `update_client`). Unpaid time outside the fee's dates, or for a client billed per hour, is
+  refused. An invoice keeps what it deducted: unpaid time changed later for its dates leaves it
+  as made and marks it `pending` (in the documents list and on the day) until it is reissued.
+  Scheduled delivery deducts it too.
 
 ### Fixed
 

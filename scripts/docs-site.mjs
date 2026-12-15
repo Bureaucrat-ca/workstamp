@@ -241,6 +241,9 @@ ${table(["Document", "Format"], [
   ["Invoice", "PDF: numbered in order, your business details and the client's, service period, one line for the period's hours (the timesheet has the details), up to five taxes, payment terms and instructions"],
 ])}
 <p>A fixed-fee client's invoice bills the fee, a line per month prorated by its days; its timesheet has the work. The invoice's line says "Professional services" unless you give the client its own words. Each client can have its own rate, currency, taxes, payment terms, contact, notes and language (English, French or Spanish). Made by your agent, the app or the billing cycle. <a href="/#demo">Sample documents</a></p>
+<h2 id="unpaid">Unpaid time</h2>
+<p>A fixed-fee client's days off without pay: hours on a date (8 a full day, 4 a half day), entered in the client's details or by your agent. Each unpaid hour comes off the fee at the fee a year ÷ (52 × the client's hours a week, 40 by default): $192.31 an hour at $400,000 a year. The invoice has a line per date under that month's fee line, never taking off more than the month's fee, and taxes apply to what is left. It's never counted as work. Added for a month already invoiced, it waits until you reissue that invoice.</p>
+${pre("I took Friday afternoon off unpaid from Northwind.")}
 <h2 id="preview">Previews</h2>
 <p>On any account, your agent and the app preview them with your real figures. With Professional, the preview is the document exactly as it will be made, with its invoice number; only the proof is added when you make it. On a free account, previews are PDFs marked PREVIEW, with the number the invoice would get, no proof, and not valid as an invoice.</p>
 ${pre("Preview Northwind's November invoice.")}
@@ -295,6 +298,7 @@ ${pre("powershell -NoProfile -ExecutionPolicy Bypass -File bin\\workstub.ps1 sta
 ${pre("claude mcp add --transport http workstub https://workstub.dev/mcp")}
 ${table(["Tool", "What it does"], [
   ["<code>list_clients</code>, <code>update_client</code>, <code>delete_client</code>", "Clients: rate or fixed fee, currency, email, contact, payment terms, notes, language, billing cycle. Deleting a client keeps its work."],
+  ["<code>list_unpaid_time</code>, <code>add_unpaid_time</code>, <code>remove_unpaid_time</code>", "A fixed fee's unpaid time: hours off on a date, taken off the fee."],
   ["<code>get_settings</code>, <code>update_settings</code>", "Your business details, hidden amounts and chat backups."],
   ["<code>list_entries</code>", "Work in a date range, with your changes."],
   ["<code>update_entry</code>, <code>add_entry</code>, <code>delete_entry</code>", "Change an entry; add work by hand; delete work added by hand."],

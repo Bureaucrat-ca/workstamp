@@ -41,7 +41,7 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), paymentMethods (the ids of the payment methods its invoice prints), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), paymentMethods (the ids of the payment methods its invoice prints), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil, hoursPerWeek and unpaid time), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
@@ -61,6 +61,14 @@ function tools(server, run) {
     feeDescription: text(400).describe("invoiceDescription's old name"),
     paymentMethods: z.array(z.string()).max(10).nullable().optional().describe("The payment methods (ids from list_payment_methods) printed on this client's invoice, in this order; [] or null: none"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
+  // A fixed fee's unpaid time: hours off on a date, deducted from the fee; never work.
+  tool("list_unpaid_time", "A fixed-fee client's unpaid time: each date's hours off, note, amount (what it takes off the fee: feePerYear / (52 × hoursPerWeek) an hour, to the cent), and the invoice its date is on ({ id, number } or null). pending: true when that invoice was made before this unpaid time: it stays as made until reissued (reissue_invoice).", READ,
+    { client: z.string().describe("Client name") }, ({ client }) => run("GET", `/v1/clients/${encodeURIComponent(client)}/unpaid`));
+  tool("add_unpaid_time", "Record unpaid time for a fixed-fee client: hours off on a date, deducted from its fee on the invoice (8 a full day, 4 a half day; \"I took Friday afternoon off unpaid\": that Friday, 4). One per date: a date already there gets these hours. Only inside the fee's dates. Never work hours. Returns it with its amount, and pending: true when its date is on an invoice already made (reissue it to deduct this).", WRITE,
+    { client: z.string().describe("Client name"), date, hours: z.number().gt(0).max(24).describe("Hours off that day"), note: z.string().max(200).optional().describe("A few words for the user, never printed on the invoice") },
+    ({ client, ...day }) => run("POST", `/v1/clients/${encodeURIComponent(client)}/unpaid`, {}, day));
+  tool("remove_unpaid_time", "Remove a fixed-fee client's unpaid time on a date. pending: true when an invoice already made deducted it (reissue it to bill the day again).", { ...WRITE, destructiveHint: true, idempotentHint: true },
+    { client: z.string().describe("Client name"), date }, ({ client, date: day }) => run("DELETE", `/v1/clients/${encodeURIComponent(client)}/unpaid/${day}`));
   tool("delete_client", "Delete a client; its work stays in the record.", { ...WRITE, destructiveHint: true },
     { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
@@ -139,7 +147,7 @@ function tools(server, run) {
     lastSyncError: z.string().max(500).optional().describe("sync.lastError.message from status --json, if any"),
   }, ({ what, ...details }) => run("POST", "/v1/problems", {}, { what, details }));
 
-  tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle) and, for a reissued invoice, reissues: the document it remakes.", READ, null, () => run("GET", "/v1/documents"));
+  tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle), for a reissued invoice, reissues: the document it remakes, and pending: true for an invoice whose unpaid time changed since it was made (reissue_invoice deducts it).", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. endsAfterToday: true when the range ends after today (not over yet): tell the user. Free on every account.",
@@ -170,7 +178,7 @@ function tools(server, run) {
   });
 
   server.registerTool("reissue_invoice", {
-    description: "Reissue an invoice when some of its information was wrong: make it again with the current settings and client details, the same invoice number and the same work, with Workstub's proof. The documents list shows it as reissued (reissues: the id it remakes). It is not emailed to anyone. Returns the document and the invoice's files. Needs Workstub Professional.",
+    description: "Reissue an invoice when some of its information was wrong: make it again with the current settings and client details (a fixed fee's current unpaid time too), the same invoice number and the same work, with Workstub's proof. The documents list shows it as reissued (reissues: the id it remakes). It is not emailed to anyone. Returns the document and the invoice's files. Needs Workstub Professional.",
     annotations: { ...WRITE, idempotentHint: false },
     inputSchema: { id: z.string().describe("The invoice's document id, from list_documents") },
   }, async ({ id }) => {

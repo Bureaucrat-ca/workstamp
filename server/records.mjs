@@ -32,7 +32,7 @@ import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.mjs";
 import { leaveOutInvoiced } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
-import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, withClients } from "../lib/book.mjs";
+import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
 import { PARTS, mergeHeld } from "../lib/scope.mjs";
 import { seal } from "../site/seal.js";
 import { rowOf, stats } from "../lib/stats.mjs";
@@ -506,6 +506,8 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
             id: randomBytes(6).toString("hex"), made: at.toISOString(), client: name, from: period.first, to: period.last, currency: invoice?.currency || c.currency || a.config.profile.currency || "CAD",
             entries: list.filter((e) => e.billable && e.hours > 0).map((e) => e.key), billed: Object.fromEntries(list.filter((e) => e.billable && e.hours > 0).map((e) => [e.key, e.hours])), excluded: [], hours: s.hours, subtotal: invoice?.subtotal ?? null, taxes: invoice?.taxes ?? [], total: invoice?.total ?? null,
             number: invoice?.number || null, files: files.map(([n]) => n), sent: { ...sent, at: at.toISOString() }, scheduled: true,
+            // A fixed fee's unpaid time it deducted (lib/book.mjs: unpaidState), as the API keeps it.
+            ...(invoice?.fee ? { unpaid: unpaidOf(invoice.fee) } : {}),
           }].slice(-500);
           await saveAccount(a);
           log(`${name}: ${period.first} to ${period.last}`);

@@ -130,6 +130,9 @@ Annotations:
 | `list_clients` | read | any | `GET /v1/clients` |
 | `update_client` | write | any | `PUT /v1/clients/<name>` |
 | `delete_client` | destructive | any | `DELETE /v1/clients/<name>` |
+| `list_unpaid_time` | read | any | `GET /v1/clients/<name>/unpaid` |
+| `add_unpaid_time` | write | any | `POST /v1/clients/<name>/unpaid` |
+| `remove_unpaid_time` | destructive, `idempotentHint: true` | any | `DELETE /v1/clients/<name>/unpaid/<date>` |
 | `get_settings` | read | any | `GET /v1/settings` |
 | `list_payment_methods` | read | any | `GET /v1/payment` |
 | `add_payment_method` | write | any | `POST /v1/payment` |
@@ -184,6 +187,8 @@ Adds a client or changes the fields given.
 | `feeFrom` | string | no, nullable | `YYYY-MM-DD`: the fee's first day |
 | `feeUntil` | string | no, nullable | `YYYY-MM-DD`: the fee's last day |
 | `invoiceDescription` | string | no, nullable | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language (`feeDescription`, its old name, is accepted) |
+| `hoursPerWeek` | number | no, nullable | 1 to 80 (default 40): a fixed fee's hours a week; an unpaid hour comes off at `feePerYear / (52 × hoursPerWeek)` |
+| `unpaid` | `{date, hours, note?}[]` | no, nullable | a fixed fee's unpaid time, the whole list (one per date); to add or remove one day, `add_unpaid_time` and `remove_unpaid_time` |
 | `paymentMethods` | string[] | no, nullable | the payment methods (ids from `list_payment_methods`) printed on this client's invoice, in this order; `[]` or `null`: none |
 
 Returns the client: `{ "name", ...fields }`. A fixed fee is billed a twelfth per month, prorated
@@ -198,6 +203,42 @@ Deletes a client. Its work stays in the record.
 | `name` | string | yes |
 
 Returns `{ "deleted": "<name>" }`. An unknown client fails with "no such client".
+
+### list_unpaid_time
+
+A fixed-fee client's unpaid time (hours off, deducted from its fee; never work).
+
+| Input | Type | Required |
+|---|---|---|
+| `client` | string | yes |
+
+Returns `{ "client", "hoursPerWeek", "rate", "unpaid": [ { "date", "hours", "note"?, "amount",
+"invoice": { "id", "number" } | null, "pending" } ] }`. `pending: true`: the date is on an invoice
+made before this unpaid time; it stays as made until `reissue_invoice`.
+
+### add_unpaid_time
+
+Sets a fixed-fee client's unpaid time on a date ("I took Friday afternoon off unpaid": that
+Friday, 4 h). A date already there gets these hours.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `client` | string | yes | a fixed-fee client |
+| `date` | string | yes | `YYYY-MM-DD`, inside the fee's dates |
+| `hours` | number | yes | more than 0, at most 24 (8 a full day, 4 a half day) |
+| `note` | string | no | up to 200; never printed |
+
+Returns the day as `list_unpaid_time` lists it. See Unpaid time in docs/api.md.
+
+### remove_unpaid_time
+
+| Input | Type | Required |
+|---|---|---|
+| `client` | string | yes |
+| `date` | string | yes |
+
+Returns `{ "deleted": "<date>", "invoice", "pending" }`; `pending: true` when an invoice already
+made deducted it.
 
 ### get_settings
 
@@ -479,7 +520,9 @@ unknown id, or a document without an invoice ("Only an invoice can be reissued."
 The documents made, newest first. No inputs.
 
 Returns the `GET /v1/documents` body: `{ "documents": [ { "id", "made", "client", "from", "to",
-"currency", "hours", "total", "number", "files", "reissues"?, "sent"?: { "to", "at" }, "scheduled"? } ] }`.
+"currency", "hours", "total", "number", "files", "reissues"?, "sent"?: { "to", "at" }, "scheduled"?,
+"unpaid"?, "pending"? } ] }`. `pending: true`: a fixed-fee invoice whose unpaid time changed since it
+was made; `reissue_invoice` deducts it.
 `reissues`: on a reissued invoice, the id of the document it remakes; `made` is when.
 `scheduled: true` marks documents emailed at the end of the client's billing cycle.
 
