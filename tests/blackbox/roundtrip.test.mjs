@@ -181,7 +181,9 @@ for (const w of WIDTHS) {
     await api("PATCH", "/v1/settings", { currency: null, locale: null });
     const yours = w === 390 ? ["EUR", "fr-CA", "Canadian French"] : ["GBP", "es-MX", "Mexican Spanish"];
     const shows = async ([currency, , language]) => {
+      // The list may first show what it had, then what it loaded: wait for it to settle, then check.
       await p.locator("#c-rows tr", { hasText: name }).waitFor();
+      await idle(p);
       assert.match(await p.locator("#c-rows tr", { hasText: name }).textContent(), new RegExp(`80\\.00 ${currency}/h`), "the list");
       await p.locator("#c-rows tr", { hasText: name }).getByRole("link", { name: `Open ${name}` }).click();
       await p.waitForSelector("#cl-currency");
