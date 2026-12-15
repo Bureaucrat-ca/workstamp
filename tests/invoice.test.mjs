@@ -93,11 +93,23 @@ test("dry: no 'added by hand', no summary line, no amount due up top, the due da
   }
 });
 
-test("the address typed on one line prints on two: the street, then city, province and postal code", () => {
+test("addresses in the country's order: Canada's \"City ON K1A 0A1\", the US's \"City, ST 12345\"; the country when it isn't the other party's", () => {
   const lines = raw(pdfOf(invoice())).split("\n");
-  assert.ok(lines.some((l) => /^\s*3 Example Dr\s/.test(l) && !l.includes("Ottawa")), lines.join("\n"));
-  assert.ok(lines.some((l) => /^\s*Ottawa, ON K1A 0A1\s/.test(l)), lines.join("\n"));
-  assert.ok(lines.some((l) => /\s100 Sample Ave\s*$/.test(l)) && lines.some((l) => /\sSpringfield, IL 62701\s*$/.test(l)) && lines.some((l) => /\sUnited States\s*$/.test(l)), "the client's too");
+  const has = (re) => assert.ok(lines.some((l) => re.test(l)), `${re}\n${lines.join("\n")}`);
+  // Typed on one line before the fields: read into them and printed like them.
+  has(/^\s*3 Example Dr\s/); has(/^\s*Ottawa ON K1A 0A1\s/); has(/^\s*Canada\s/);
+  has(/\s100 Sample Ave\s*$/); has(/\sSpringfield, IL 62701\s*$/); has(/\sUnited States\s*$/);
+  assert.ok(!lines.some((l) => /Ottawa, ON/.test(l)));
+  // The same country: no country line on either side; a unit number before the street.
+  const home = raw(pdfOf(invoice({ c: { ...hourly, address: { street: "1 Main St", unit: "4", city: "Gatineau", region: "QC", postal: "J8X 1A1", country: "CA" } } })));
+  assert.ok(home.includes("4-1 Main St") && home.includes("Gatineau QC J8X 1A1") && !home.includes("Canada"), home);
+  // In French: the country's name too.
+  assert.ok(raw(pdfOf(invoice({ c: { ...hourly, locale: "fr-CA" } }))).includes("États-Unis"));
+});
+
+test("an address kept as typed (it didn't parse cleanly) prints as typed", () => {
+  const text = raw(pdfOf(invoice({ c: { ...hourly, address: "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4" } })));
+  for (const l of ["Alderbrook Market Ltd.", "400 King Street West", "Toronto ON M5V 1K4"]) assert.ok(text.includes(l), text);
 });
 
 // The double email: an invoice's email can come from your business email (settings), the

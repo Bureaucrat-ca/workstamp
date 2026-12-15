@@ -164,7 +164,7 @@ Adds a client or changes the fields given.
 | `name` | string | yes | 1 to 80 characters, no `/` or `\` |
 | `email` | string | no, nullable | email address, up to 200; printed on the invoice (Workstub never emails clients) |
 | `contact` | string | no, nullable | up to 120 ("Attn") |
-| `address` | string | no, nullable | up to 400 |
+| `address` | object or string | no, nullable | `{street, unit?, city, region?, postal?, country?}`; or text, read into the fields; see Addresses in docs/api.md |
 | `taxId` | string | no, nullable | up to 60 |
 | `notes` | string | no, nullable | up to 1000; replaces your settings' notes on this client's invoices |
 | `rate` | number | no, nullable | 0 or more (API: at most 1,000,000) |
@@ -203,7 +203,7 @@ Changes business details.
 | Input | Type | Required | Constraints |
 |---|---|---|---|
 | `name` | string | no, nullable | up to 120 |
-| `address` | string | no, nullable | up to 400 |
+| `address` | object or string | no, nullable | `{street, unit?, city, region?, postal?, country?}`; or text, read into the fields; see Addresses in docs/api.md |
 | `email` | string | no, nullable | up to 200 |
 | `phone` | string | no, nullable | up to 60 |
 | `notes` | string | no, nullable | up to 1000 |

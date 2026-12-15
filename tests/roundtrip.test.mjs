@@ -27,14 +27,14 @@ after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 // Every settings field, none at its default. Kept in step with lib/book.mjs: SETTINGS.
 export const FULL_SETTINGS = {
-  name: "Primeau Consulting", address: "12 Rue Principale\nGatineau QC J8X 1A1", email: "billing@primeau.example", phone: "+1 613 555 0100",
+  name: "Primeau Consulting", address: { street: "12 Rue Principale", unit: "Bureau 200", city: "Gatineau", region: "QC", postal: "J8X 1A1", country: "CA" }, email: "billing@primeau.example", phone: "+1 613 555 0100",
   taxIds: [{ name: "GST/HST", number: "123456789RT0001" }, { name: "QST", number: "1234567890TQ0001" }],
   currency: "USD", paymentTermsDays: 45, taxes: [{ name: "GST", rate: 5, number: "123456789RT0001" }, { name: "QST", rate: 9.975 }],
   notes: "Thank you for your business.", locale: "fr-CA", keepChats: true, hideAmounts: true,
 };
 // Every client field, none at its default. Kept in step with lib/book.mjs: CLIENT.
 export const FULL_CLIENT = {
-  email: "ap@northwind.example", contact: "Claire Dubé", rate: 137.5, currency: "EUR", address: "400 Bank Street\nOttawa ON K2P 1X9", taxId: "EU123456",
+  email: "ap@northwind.example", contact: "Claire Dubé", rate: 137.5, currency: "EUR", address: { street: "400 Main Street", unit: "Suite 12", city: "Burlington", region: "VT", postal: "05401-1234", country: "US" }, taxId: "EU123456",
   taxes: [{ name: "VAT", rate: 21, number: "NL001" }, { name: "Levy", rate: 0.5 }], cycle: "2weeks", sendDaysBefore: 3, paymentTermsDays: 20, notes: "PO 4471", locale: "es-MX",
   feePerYear: 400000, feeFrom: "2026-11-16", feeUntil: "2027-11-15", invoiceDescription: "Consulting services: backend and ML infrastructure engineering",
 };
@@ -88,6 +88,16 @@ test("a computer's synced settings and clients keep every field", async () => {
   assert.deepEqual(clean.profile, book.settings);
   const { opened, ...client } = book.clients.Northwind;
   assert.deepEqual(clean.clients.Northwind, { ...client, opened });
+});
+
+// Addresses typed before the fields, still on a computer: synced, each is read into the fields, or
+// kept as typed when it doesn't parse cleanly; an address that isn't valid is refused with why.
+test("a computer's synced addresses: typed ones parsed or kept as typed; an invalid one refused", () => {
+  const odd = "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4";
+  const clean = cleanConfig({ profile: { from: "Maya", address: "3 Example Dr, Ottawa, Ontario, Canada, K1J6 E3" }, clients: { Alderbrook: { address: odd } } });
+  assert.deepEqual(clean.profile.address, { street: "3 Example Dr", city: "Ottawa", region: "ON", postal: "K1J 6E3", country: "CA" });
+  assert.equal(clean.clients.Alderbrook.address, odd);
+  assert.throws(() => cleanConfig({ clients: { Alderbrook: { address: { street: "1 Main", city: "Ottawa", region: "ON", postal: "123" } } } }), /Alderbrook.*postal code/);
 });
 
 for (const [where, open] of Object.entries(books)) {

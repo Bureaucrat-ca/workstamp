@@ -80,12 +80,36 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(set.body.taxes.map((t) => t.rate), [5, 9.975]);
       const cleared = await call("PATCH", "/v1/settings", {}, { notes: null });
       assert.equal(cleared.body.notes, undefined);
-      assert.equal((await call("GET", "/v1/settings")).body.address, "12 Rue Example\nMontréal QC");
+      assert.equal((await call("GET", "/v1/settings")).body.address.legacy, "12 Rue Example\nMontréal QC", "no postal code: kept as typed");
       for (const bad of [{ colour: "red" }, { currency: "dollars" }, { taxes: [{ name: "GST", rate: 500 }] }, { taxIds: [{ name: "VAT" }] }, { paymentTermsDays: -1 }]) {
         const r = await call("PATCH", "/v1/settings", {}, bad);
         assert.equal(r.status, 400, JSON.stringify(bad));
         assert.ok(r.body.error);
       }
+    });
+
+    test("addresses: fields in and out, checked; text parsed into them, or kept as typed when it doesn't parse; refused with why", async () => {
+      const call = await open();
+      const ca = { street: "3 Example Dr", unit: "Suite 4", city: "Ottawa", region: "ON", postal: "K1J 6E3", country: "CA" };
+      const r = await call("PATCH", "/v1/settings", {}, { address: { ...ca, region: "on", postal: "k1j6e3", country: undefined } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.deepEqual(r.body.address, ca, "normalised; Canada by default");
+      assert.deepEqual((await call("GET", "/v1/settings")).body.address, ca);
+      // Text, as before: parsed the same way.
+      const typed = await call("PUT", "/v1/clients/Northwind", {}, { address: "100 Sample Ave, Springfield, IL 62701, United States" });
+      assert.deepEqual(typed.body.address, { street: "100 Sample Ave", city: "Springfield", region: "IL", postal: "62701", country: "US" });
+      // Not clean: kept as typed, read back with what was found, and sent back as read it stays.
+      const odd = "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4";
+      const kept = await call("PUT", "/v1/clients/Northwind", {}, { address: odd });
+      assert.deepEqual(kept.body.address, { city: "Toronto", region: "ON", postal: "M5V 1K4", country: "CA", legacy: odd });
+      assert.deepEqual((await call("PUT", "/v1/clients/Northwind", {}, { address: kept.body.address })).body.address, kept.body.address);
+      for (const [bad, why] of [[{ street: "1 Main", city: "Austin", region: "TX", postal: "7330", country: "US" }, /ZIP/], [{ street: "1 Main", city: "Ottawa", region: "ON", postal: "12345" }, /postal code/], [{ city: "Ottawa" }, /street/], [{ street: "1 Main", city: "X", country: "Canada" }, /country/]]) {
+        const no = await call("PUT", "/v1/clients/Northwind", {}, { address: bad });
+        assert.equal(no.status, 400, JSON.stringify(bad));
+        assert.match(no.body.error, why);
+      }
+      assert.deepEqual((await call("GET", "/v1/clients/Northwind")).body.address, kept.body.address, "a refused change changes nothing");
+      assert.equal((await call("PUT", "/v1/clients/Northwind", {}, { address: null })).body.address, undefined, "null clears it");
     });
 
     test("clients: create, change some fields, list, delete", async () => {

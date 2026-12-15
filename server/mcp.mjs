@@ -10,6 +10,15 @@ const date = z.string().regex(/^\d{4}-\d\d-\d\d$/).describe("YYYY-MM-DD");
 const range = { client: z.string().describe("Client name"), from: date, to: date };
 const exclude = z.array(z.string()).optional().describe("Entry keys to leave out");
 const text = (n) => z.string().max(n).nullable().optional();
+// An address: its fields (country: ISO 3166 alpha-2, CA by default; region: a province or state
+// code in Canada and the US), or text, read into them (kept as typed when it doesn't parse).
+const address = z.union([z.object({
+  street: z.string().max(200).optional(), unit: z.string().max(40).optional(), city: z.string().max(100).optional(),
+  region: z.string().max(60).optional().describe("Province or territory (Canada) or state (US) code like ON or NY; free elsewhere"),
+  postal: z.string().max(20).optional().describe("Postal code: A1A 1A1 in Canada, 12345 or 12345-6789 in the US"),
+  country: z.string().length(2).optional().describe("ISO 3166 alpha-2 code like CA, US or FR (default CA)"),
+  legacy: z.string().max(400).optional().describe("An address kept as typed, as read back: sent back as it is, it stays"),
+}), z.string().max(400)]).nullable().optional().describe("Postal address, printed on the invoice: {street, unit, city, region, postal, country}, or text");
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -21,7 +30,7 @@ function tools(server, run) {
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
-    contact: text(120).describe("Who to address (\"Attn\")"), address: text(400), taxId: text(60), notes: text(1000).describe("On this client's invoices instead of yours, e.g. a PO number"),
+    contact: text(120).describe("Who to address (\"Attn\")"), address, taxId: text(60), notes: text(1000).describe("On this client's invoices instead of yours, e.g. a PO number"),
     rate: z.number().min(0).nullable().optional(), currency: z.string().nullable().optional().describe("3-letter code like CAD"),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     locale: z.string().nullable().optional().describe("Like fr-CA, es-MX or en-US: the documents' language (en, fr, es) and date, number and money format"),
@@ -37,7 +46,7 @@ function tools(server, run) {
     { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
   tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
-    name: text(120), address: text(400), email: text(200), phone: text(60), notes: text(1000),
+    name: text(120), address, email: text(200), phone: text(60), notes: text(1000),
     locale: z.string().nullable().optional().describe("Like en-CA or fr: the default for clients without their own"),
     currency: z.string().nullable().optional().describe("3-letter code like CAD"),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),

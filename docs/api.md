@@ -93,7 +93,7 @@ Your business details.
 ```json
 {
   "name": "Lena Ortiz",
-  "address": "100 Main St\nToronto ON M5V 1A1",
+  "address": { "street": "100 Main St", "unit": "Suite 4", "city": "Toronto", "region": "ON", "postal": "M5V 1A1", "country": "CA" },
   "email": "lena@example.com",
   "phone": "+1 416 555 0100",
   "taxIds": [{ "name": "GST/HST", "number": "123456789RT0001" }],
@@ -116,7 +116,7 @@ Sets the fields given; `null` clears one. Returns the settings.
 | Field | Type | Rules |
 |---|---|---|
 | `name` | string | up to 120; needed before making an invoice |
-| `address` | string | up to 400 |
+| `address` | object or string | a postal address; see [Addresses](#addresses) |
 | `email` | string | up to 200 |
 | `phone` | string | up to 60 |
 | `taxIds` | `{name, number}[]` | up to 5; name up to 40, number up to 60 |
@@ -127,6 +127,27 @@ Sets the fields given; `null` clears one. Returns the settings.
 | `locale` | string | like `en-CA`, `fr-CA`, `es-MX`, `fr` |
 | `keepChats` | boolean | Professional's sync also keeps each session's chat, encrypted. `false` stops new uploads. |
 | `hideAmounts` | boolean | money shows as `••••` in the app and status line, and is `null` in `/v1/earnings` |
+
+### Addresses
+
+Your address and each client's are fields, printed on the invoice in the country's standard order
+("Ottawa ON K1A 0A1" in Canada, "Springfield, IL 62701" in the US), with the country's name only
+when it isn't the other party's.
+
+| Field | Rules |
+|---|---|
+| `street` | needed; up to 200 |
+| `unit` | optional; up to 40, like `Suite 4` or `4` |
+| `city` | needed; up to 100 |
+| `region` | Canada: a province or territory code (`ON`, `QC`, ...); US: a state code or `DC`; elsewhere optional, up to 60 |
+| `postal` | Canada: `A1A 1A1` (stored upper case, one space); US: `12345` or `12345-6789`; elsewhere optional, up to 20 |
+| `country` | ISO 3166 alpha-2, like `CA`, `US` or `FR`; default `CA` |
+
+A string is still accepted, as before: it is read into the fields. One that doesn't read cleanly
+(say, a company name on its own line, or no postal code) is kept as typed and printed as typed; it
+is returned as `{ ...the fields found, "legacy": "<as typed>" }`, and sent back like that it stays
+as it is. Send the fields without `legacy` to replace it. A value that isn't valid is refused with
+`400` and why.
 
 ## Clients
 
@@ -151,7 +172,7 @@ without `/` or `\`. Returns the client.
 | `contact` | string | up to 120 ("Attn") |
 | `rate` | number | 0 to 1,000,000 per hour; without one, amounts are `null` |
 | `currency` | string | 3 capital letters; default: your settings' |
-| `address` | string | up to 400 |
+| `address` | object or string | a postal address; see [Addresses](#addresses) |
 | `taxId` | string | up to 60 |
 | `taxes` | `{name, rate, number?}[]` | up to 5; replaces your default taxes for this client |
 | `cycle` | string | `week`, `2weeks`, `month` (default) or `off`: the billing cycle; at its end the three documents are emailed to you (Professional) |

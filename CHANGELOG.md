@@ -5,6 +5,16 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Addresses (yours and each client's) are fields: street, unit, city, province or state, postal
+  code and country. They are checked as they come in (Canada's provinces and A1A 1A1 postal codes,
+  US states and ZIP codes) and printed in the country's order: "Ottawa ON K1A 0A1",
+  "Springfield, IL 62701", with the country's name only when it isn't the other party's. The API
+  and the agent's tools take and return `address: {street, unit, city, region, postal, country}`
+  and still take text. An address typed before is read into the fields; one that doesn't read
+  cleanly is kept and printed as typed.
+
 ## [0.6.14] - 2026-12-15
 
 ### Fixed
