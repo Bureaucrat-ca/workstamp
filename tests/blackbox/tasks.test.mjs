@@ -60,9 +60,10 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   assert.deepEqual(p.lines.map((l) => [l.description, l.hours]), [["Fix tax rounding", 0.5], ["Add French invoices for Canada", 0.5]]);
   assert.equal(p.hours, 1);
   const files = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: "files", make: ["invoice", "timesheet"] }));
-  const textOf = (f) => execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(f.data, "base64") }).toString();
+  // In drawing order: a preview's PREVIEW mark scrambles -layout's columns.
+  const textOf = (f) => execFileSync("pdftotext", ["-raw", "-", "-"], { input: Buffer.from(f.data, "base64") }).toString();
   const [invoice, sheet] = ["invoice", "timesheet"].map((k) => files.files.find((f) => f.name.toLowerCase().includes(k)));
-  assert.match(textOf(invoice), /Professional services\s+1\.00\s+\$100\.00\s+\$100\.00/);
+  assert.match(textOf(invoice), /Professional services\s+December \d+, \d{4}\s+1\.00\s+\$100\.00\s+\$100\.00/);
   assert.doesNotMatch(textOf(invoice), /Fix tax rounding/);
   const tasks = textOf(sheet); // a free account's timesheet preview: a PDF
   assert.match(tasks, /Fix tax rounding/);
