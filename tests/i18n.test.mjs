@@ -28,13 +28,16 @@ const make = (doc, locale) => makeDoc({ name: "Northwind", c: client(locale), me
 const shots = process.env.WORKSTUB_SHOTS; // a folder: write one invoice per language as PNG
 
 const expect = {
-  "en-CA": { invoice: ["INVOICE", "Invoice no. 2027-0001", "Issue date January 4, 2027", "Due date February 18, 2027", "Payment terms 45 days", "BILLED TO", "Attn: Claire Dubé", "Tax ID EU123", "SERVICE PERIOD", "December 1, 2026 to December 31, 2026", "DESCRIPTION", "HOURS", "RATE", "AMOUNT", "Subtotal", "TOTAL DUE (CAD)", "12.75 hours at $112.50 an hour", "$1,649.18", "Dec 8, 2026", "PO 4471", "Backed by 3 recorded sessions", "Development work"],
+  "en-CA": { invoice: ["INVOICE", "INVOICE NO. 2027-0001", "DATE January 4, 2027", "DUE DATE February 18, 2027", "TERMS Net 45", "FROM", "BILL TO", "Attn: Claire Dubé", "Tax ID: EU123", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "DESCRIPTION", "HOURS", "RATE", "AMOUNT", "Hours 12.75", "Subtotal", "TPS (5%)", "Total due (CAD) $1,649.18", "Dec 8, 2026", "PO 4471", "Development work"],
+    gone: ["hours at", "added by hand", "AMOUNT DUE", "Due February"],
     report: ["WORK REPORT", "December 1, 2026 to December 31, 2026", "HOURS", "12.75", "DAYS WORKED", "Hours per day", "Work by day", "Tuesday, December 8, 2026", "3 files changed", "Hours are billable hours"],
     sheet: ["Timesheet", "Verification", "Record head", "Recorded h", "Billable h", "Period", "Dec 1, 2026 to Dec 31, 2026"] },
-  "fr-CA": { invoice: ["FACTURE", "Facture n° 2027-0001", "Date d’émission 4 janvier 2027", "Date d’échéance 18 février 2027", "Conditions de paiement 45 jours", "FACTURÉ À", "À l’attention de : Claire Dubé", "Numéro de taxe EU123", "PÉRIODE DE SERVICE", "Du 1 décembre 2026 au 31 décembre 2026", "DESCRIPTION", "HEURES", "TAUX", "MONTANT", "Sous-total", "TOTAL À PAYER (CAD)", "12,75 heures à 112,50 $ l’heure", "1 649,18 $", "TVQ 9,975 %", "8 déc. 2026", "Appuyée par 3 sessions enregistrées", "Travaux de développement", "«à confirmer»"],
+  "fr-CA": { invoice: ["FACTURE", "FACTURE N° 2027-0001", "DATE 4 janvier 2027", "ÉCHÉANCE 18 février 2027", "CONDITIONS Net 45 jours", "DE", "FACTURER À", "À l’attention de : Claire Dubé", "Numéro de taxe : EU123", "PÉRIODE DE SERVICE Du 1 décembre 2026 au 31 décembre 2026", "DESCRIPTION", "HEURES", "TAUX", "MONTANT", "Heures 12,75", "Sous-total", "Total à payer (CAD) 1 649,18 $", "TVQ (9,975 %)", "8 déc. 2026", "Travaux de développement", "señal «à", "confirmer»"],
+    gone: ["l’heure", "ajouté à la main", "MONTANT DÛ", "Échéance le"],
     report: ["RAPPORT DE TRAVAIL", "Du 1 décembre 2026 au 31 décembre 2026", "HEURES", "12,75", "JOURS TRAVAILLÉS", "Heures par jour", "Travail par jour", "Mardi 8 décembre 2026", "3 fichiers modifiés", "arrondi au quart d’heure"],
     sheet: ["Feuille de temps", "Vérification", "Fin du registre", "H enregistrées", "H facturables", "Période", "du 1 déc. 2026 au 31 déc. 2026", "Taux", "Montant"] },
-  "es-ES": { invoice: ["FACTURA", "Factura n.º 2027-0001", "Fecha de emisión 4 de enero de 2027", "Fecha de vencimiento 18 de febrero de 2027", "Condiciones de pago 45 días", "FACTURADO A", "A la atención de Claire Dubé", "Número fiscal EU123", "PERÍODO DEL SERVICIO", "Del 1 de diciembre de 2026 al 31 de diciembre de 2026", "DESCRIPCIÓN", "HORAS", "TARIFA", "IMPORTE", "Subtotal", "TOTAL A PAGAR (CAD)", "12,75 horas a 112,50 $ la hora", "1649,18 $", "8 dic 2026", "Respaldada por 3 sesiones registradas", "Trabajo de desarrollo", "¿listo? ¡sí!"],
+  "es-ES": { invoice: ["FACTURA", "FACTURA N.º 2027-0001", "FECHA 4 de enero de 2027", "VENCIMIENTO 18 de febrero de 2027", "CONDICIONES Neto a 45 días", "DE", "FACTURAR A", "A la atención de Claire Dubé", "Número fiscal: EU123", "PERÍODO DEL SERVICIO", "Del 1 de diciembre de 2026 al 31 de", "DESCRIPCIÓN", "HORAS", "TARIFA", "IMPORTE", "Horas 12,75", "Subtotal", "Total a pagar (CAD) 1649,18 $", "8 dic 2026", "Trabajo de desarrollo", "¿listo? ¡sí!"],
+    gone: ["la hora", "añadido a mano", "IMPORTE A PAGAR", "Vence el"],
     report: ["INFORME DE TRABAJO", "Del 1 de diciembre de 2026 al 31 de diciembre de 2026", "HORAS", "12,75", "DÍAS TRABAJADOS", "Horas por día", "Trabajo por día", "Martes, 8 de diciembre de 2026", "3 archivos modificados"],
     sheet: ["Hoja de horas", "Verificación", "Final del registro", "H registradas", "H facturables", "Período", "del 1 dic 2026 al 31 dic 2026", "Tarifa", "Importe"] },
 };
@@ -49,6 +52,7 @@ for (const [locale, want] of Object.entries(expect)) {
     const pdf = inv.files.find(([n]) => n.endsWith(".pdf"))[1];
     const out = flat(text(pdf));
     for (const w of want.invoice) assert.ok(out.includes(flat(w)), `${locale} invoice missing "${w}"\n${out}`);
+    for (const w of want.gone) assert.ok(!out.includes(flat(w)), `${locale} invoice still says "${w}"\n${out}`);
     assert.ok(!out.replace("¿listo?", "").includes("?"), `a character the PDF can't show became "?"\n${out}`);
     const report = flat(text(make("report", locale).files[0][1]));
     for (const w of want.report) assert.ok(report.includes(flat(w)), `${locale} report missing "${w}"\n${report}`);

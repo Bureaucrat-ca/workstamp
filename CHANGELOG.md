@@ -5,6 +5,25 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Changed
+
+- Invoices are dry and laid out like a standard invoice: INVOICE with its number, date, due date,
+  service period and terms ("Net 30") top right; From and Bill to; the lines under a green header
+  row; Hours, Subtotal (only with taxes), each tax and the total due at the right; one discreet
+  footer line (where to verify it and the record) on signed invoices only. Gone: "added by hand"
+  on lines, session ids, the "8.80 hours at $175.00 an hour" line, the amount due up top and its
+  "CAD · Due …" line, the date repeated on a day's later lines, a fee line's dates when they are
+  the service period, a tax number already among your registrations, and the records note.
+  English, French and Spanish.
+- Addresses typed on one line print as a postal address: the street, then "City, Province Postal
+  code", then any country. Addresses typed on several lines print as typed.
+
+### Fixed
+
+- Your email (or phone, or a registration) could print twice on an invoice: from your business
+  email and the account's, the name falling back to the email, your address, or your payment notes.
+  Each value now prints once.
+
 ## [0.6.13] - 2026-12-15
 
 ### Fixed

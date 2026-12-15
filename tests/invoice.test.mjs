@@ -1,0 +1,154 @@
+// The invoice as the owner wants it: dry, every value once, laid out like the invoice they send
+// today (INVOICE and its facts, From and Bill to, a green header row, the totals at the right, one
+// discreet footer line). Read back with pdftotext, in English, French and Spanish, per hour and
+// with a fixed fee. Fixed clocks only.
+process.env.TZ = "America/Toronto";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { buildInvoice, invoicePdf, invoiceText } from "../lib/documents.mjs";
+import { makeDoc } from "../lib/paperwork.mjs";
+import { periodOf } from "../lib/api.mjs";
+import { formats } from "../lib/i18n.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "ws-invoice-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+const flat = (s) => s.replace(/[\s  ]+/g, " ");
+const raw = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }); };
+const pdfText = (buf) => flat(raw(buf));
+
+const NOW = new Date("2027-01-04T12:00:00");
+const entry = (n, date, hours, description, extra = {}) => ({
+  key: `s${n}|${date}`, kind: "recorded", date, start: `${date}T14:00:00.000Z`, end: `${date}T16:00:00.000Z`, session: `s${n}`, short: `s_00000${n}`, agent: "claude-code",
+  recorded: hours, hours, description, billable: true, edited: [], files: 3, head: "a".repeat(64), ...extra,
+});
+const manual = (date, hours, description) => ({ key: `m_${date}`, kind: "manual", date, start: `${date}T00:00:00`, recorded: null, hours, description, billable: true, edited: [] });
+const work = [
+  entry(1, "2026-12-08", 3.5, "Checkout: retries no longer charge twice"),
+  entry(2, "2026-12-09", 2, "Moved invoices to the new billing API"),
+  entry(3, "2026-12-09", 1.25, "Fixed the CSV export's dates"),
+  manual("2026-12-14", 2.05, "Planning call with the team"),
+];
+const EMAIL = "owner@example.com";
+const me = { from: "Sample Consulting", email: EMAIL, phone: "+1 613 555 0100", address: "3 Example Dr, Ottawa, ON K1A 0A1", currency: "CAD", dueDays: 30,
+  taxIds: [{ name: "GST/HST", number: "123456789 RT0001" }], taxes: [{ name: "HST", rate: 13, number: "123456789 RT0001" }], notes: "Wire: Bank 001, transit 12345." };
+const hourly = { rate: 175, email: "ap@client.example", address: "100 Sample Ave, Springfield, IL 62701, United States", contact: "Pat Example" };
+const FIXED = { feePerYear: 120000, address: "1 Main St\nOttawa ON K1P 1A1" };
+const invoice = ({ c = hourly, from = "2026-12-01", to = "2026-12-31", list = work, settings = me, contractor = { name: settings.from }, proof = true } = {}) =>
+  makeDoc({ name: "Client Co", c, me: { ...settings }, contractor, doc: "invoice", period: periodOf(from, to), list, number: "2027-0007", now: NOW, proof });
+const pdfOf = (out) => out.files.find(([n]) => n.endsWith(".pdf"))[1];
+
+test("like the owner's invoice: INVOICE, its facts, From and Bill to, the lines, the totals at the right", () => {
+  const text = pdfText(pdfOf(invoice()));
+  for (const w of ["INVOICE", "INVOICE NO. 2027-0007", "DATE January 4, 2027", "DUE DATE February 3, 2027", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "TERMS Net 30",
+    "FROM", "Sample Consulting", "BILL TO", "Client Co", "Attn: Pat Example", "GST/HST: 123456789 RT0001",
+    "DATE DESCRIPTION HOURS RATE AMOUNT", "Hours 8.80", "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(text.indexOf("Hours 8.80") < text.indexOf("Subtotal"), "the hours above the subtotal");
+});
+
+test("dry: no 'added by hand', no summary line, no amount due up top, the due date and the currency once, no session ids", () => {
+  for (const [locale, gone] of [["en-CA", ["added by hand", "hours at", "an hour", "AMOUNT DUE", "CAD ·", "Due February", "s_00000"]],
+    ["fr-CA", ["ajouté à la main", "l’heure", "MONTANT DÛ", "CAD ·", "Échéance le", "s_00000"]],
+    ["es-ES", ["añadido a mano", "la hora", "IMPORTE A PAGAR", "CAD ·", "Vence el", "s_00000"]]]) {
+    const text = pdfText(pdfOf(invoice({ c: { ...hourly, locale } })));
+    for (const w of gone) assert.ok(!text.includes(w), `${locale}: "${w}" is gone\n${text}`);
+  }
+  // A fixed fee's work: the hours in the totals, no loose "6.75 hours" anywhere.
+  const fee = pdfText(pdfOf(invoice({ c: FIXED, from: "2026-11-16", to: "2026-12-31" })));
+  assert.ok(fee.includes("Hours 8.80") && !/\d hours/.test(fee), fee);
+});
+
+test("the address typed on one line prints on two: the street, then city, province and postal code", () => {
+  const lines = raw(pdfOf(invoice())).split("\n");
+  assert.ok(lines.some((l) => /^\s*3 Example Dr\s/.test(l) && !l.includes("Ottawa")), lines.join("\n"));
+  assert.ok(lines.some((l) => /^\s*Ottawa, ON K1A 0A1\s/.test(l)), lines.join("\n"));
+  assert.ok(lines.some((l) => /\s100 Sample Ave\s*$/.test(l)) && lines.some((l) => /\sSpringfield, IL 62701\s*$/.test(l)) && lines.some((l) => /\sUnited States\s*$/.test(l)), "the client's too");
+});
+
+// The double email: an invoice's email can come from your business email (settings), the
+// account's email (scheduled delivery, server/records.mjs: contractorOf, when the business email is
+// blank), the name itself (the delivery's name falls back to the account email) and your payment
+// notes. Whichever way, it's printed once.
+test("your email once, wherever it comes from", () => {
+  const count = (text, s) => text.split(s).length - 1;
+  const cases = {
+    "business email": invoice(),
+    "account email, the same as the business email": invoice({ contractor: { name: me.from, email: EMAIL } }),
+    "no business name: the account email as the name": { files: [["x.pdf", invoicePdf(buildInvoice({ client: "Client Co", c: hourly, period: periodOf("2026-12-01", "2026-12-31"), list: work, contractor: { name: EMAIL, email: EMAIL }, number: "1", issued: NOW, currency: "CAD", dueDays: 30 }))]] },
+    "no name at all": { files: [["x.pdf", invoicePdf(buildInvoice({ client: "Client Co", c: hourly, period: periodOf("2026-12-01", "2026-12-31"), list: work, contractor: { email: EMAIL }, number: "1", issued: NOW, currency: "CAD", dueDays: 30 }))]] },
+    "your notes give it for payment": invoice({ settings: { ...me, notes: `Interac e-Transfer to ${EMAIL}` } }),
+    "your address repeats it": invoice({ settings: { ...me, address: `3 Example Dr\nOttawa, ON K1A 0A1\n${EMAIL}` } }),
+  };
+  for (const [why, out] of Object.entries(cases)) assert.equal(count(pdfText(pdfOf(out)), EMAIL), 1, why);
+  // The phone and a registration typed in the address too: once.
+  const text = pdfText(pdfOf(invoice({ settings: { ...me, address: `3 Example Dr\n+1 613 555 0100\nGST/HST: 123456789 RT0001` } })));
+  assert.equal(count(text, "+1 613 555 0100"), 1);
+  assert.equal(count(text, "123456789 RT0001"), 1, "the HST number is with your registrations, not again on the tax's row");
+});
+
+// The rule: no value worth reading appears twice. Allowed pairs, each one deliberate:
+const ALLOWED = {
+  oneLine: "an invoice with one money line: that line's amount is the subtotal (the total without taxes)",
+  monthlyColumn: "the month's fee on each fee line: a column, like the rate on each line of work",
+  wholeMonth: "a fee line for a whole month: its amount is the month's fee (Share 31/31)",
+  oneWorkLine: "one line of work: its hours are the Hours row",
+  laterPages: "each later page's head: your name and the invoice number",
+};
+function values(inv, settings, contractorEmail, pages) {
+  const f = formats(inv.locale), money = (n) => f.money(n, inv.currency);
+  const v = invoiceText(inv);
+  const out = new Map(); // value -> times it may appear
+  const add = (s, times = 1) => { if (s) out.set(flat(s), Math.max(out.get(flat(s)) || 0, times)); };
+  for (const s of [settings.email, contractorEmail, inv.to.email, settings.phone, inv.from.name, ...(settings.taxIds || []).map((x) => x.number)]) add(s);
+  for (const s of [...v.from.lines, ...v.to.lines]) add(s);
+  add(inv.to.name); // in Bill to only
+  add(inv.from.name, pages); add(inv.number, pages); // ALLOWED.laterPages
+  for (const s of [f.long(inv.issued), f.long(inv.due), ...v.facts.map(([, x]) => x)]) add(s);
+  for (const d of new Set(inv.lines.map((l) => l.date))) add(f.short(d));
+  // Money and hours: each place the invoice shows a figure on purpose counts once, so the same
+  // figure in two of them is one of the ALLOWED pairs; anywhere else, it's a repeat.
+  const places = new Map(), place = (s) => places.set(flat(s), (places.get(flat(s)) || 0) + 1);
+  for (const l of inv.fee || []) { place(money(l.monthly)); place(money(l.amount)); } // ALLOWED.monthlyColumn, ALLOWED.wholeMonth
+  for (const l of inv.lines) if (l.amount != null) place(money(l.amount));
+  if (inv.total != null) { if (inv.taxes.length) place(money(inv.subtotal)); for (const x of inv.taxes) place(money(x.amount)); place(money(inv.total)); } // ALLOWED.oneLine
+  if (inv.lines.length && inv.total != null) place(f.h2(inv.lines.reduce((a, l) => a + l.hours, 0)));
+  for (const l of inv.lines) place(f.h2(l.hours)); // ALLOWED.oneWorkLine
+  for (const [s, n] of places) out.set(s, Math.max(out.get(s) || 0, n));
+  return out;
+}
+const times = (text, s) => (text.match(new RegExp(`(?<![\\w@.,/-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w@]|[.,]\\d)`, "g")) || []).length;
+
+test("the rule: no value appears twice, apart from the pairs allowed (listed in ALLOWED)", () => {
+  assert.deepEqual(Object.keys(ALLOWED), ["oneLine", "monthlyColumn", "wholeMonth", "oneWorkLine", "laterPages"]);
+  const one = [entry(1, "2026-12-08", 3.5, "Checkout")];
+  const variants = {
+    "hourly": { },
+    "hourly, French": { c: { ...hourly, locale: "fr-CA" } },
+    "hourly, Spanish, no taxes": { c: { ...hourly, locale: "es-ES", taxes: [] } },
+    "hourly, one line, no taxes": { list: one, c: { ...hourly, taxes: [] } },
+    "hourly, account email equal to the business email": { contractor: { name: me.from, email: EMAIL } },
+    "hourly, no business email: the account's": { settings: { ...me, email: undefined }, contractor: { name: me.from, email: EMAIL } },
+    "hourly, payment by email": { settings: { ...me, notes: `Interac e-Transfer to ${EMAIL}` } },
+    "fixed fee, two months, with work": { c: FIXED, from: "2026-11-16", to: "2026-12-31" },
+    "fixed fee, one month, no work, French": { c: { ...FIXED, locale: "fr-CA" }, list: [] },
+    "fixed fee, one month, one task, no taxes": { c: { ...FIXED, taxes: [] }, list: one },
+  };
+  for (const [name, o] of Object.entries(variants)) {
+    const out = invoice(o);
+    const pages = raw(pdfOf(out)).split("\f").length - 1;
+    const text = pdfText(pdfOf(out));
+    for (const [value, max] of values(out.invoice, o.settings || me, o.contractor?.email, pages)) {
+      const n = times(text, value);
+      assert.ok(n >= 1 && n <= max, `${name}: "${value}" appears ${n} times (at most ${max})\n${text}`);
+    }
+  }
+});
+
+test("free previews: marked PREVIEW, with no footer line", () => {
+  const text = pdfText(pdfOf(makeDoc({ name: "Client Co", c: hourly, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: NOW, preview: true })));
+  assert.match(text, /PREVIEW/);
+  assert.ok(!text.includes("workstub.dev/verify") && !text.includes("Backed by"), text);
+});

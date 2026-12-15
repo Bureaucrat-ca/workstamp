@@ -42,19 +42,20 @@ const me = { from: "Lena Ortiz Consulting", email: "lena@example.com", phone: "+
 const client = { rate: 112.5, email: "ap@northwind.example", address: "1 Main St\nOttawa ON K1P 1A1", contact: "Claire Dubé", taxId: "EU123", dueDays: 30 };
 const make = (doc, extra = {}) => makeDoc({ name: "Northwind", c: client, me: { ...me }, contractor: { name: me.from }, doc, period, list, number: "2027-0001", now, ...extra });
 
-test("the invoice: who from and to, number, dates and terms, the service period, dated lines with hours × rate, subtotal, each tax, the total and how to pay", () => {
+test("the invoice: who from and to, number, dates and terms, the service period, dated lines with hours × rate, the hours, subtotal, each tax, the total and how to pay", () => {
   const out = make("invoice");
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
-  for (const w of ["Lena Ortiz Consulting", "12 Rue Example", "Gatineau QC J8X 1A1", "lena@example.com", "+1 613 555 0100", "GST/HST 123456789 RT0001", "QST 1234567890 TQ0001",
-    "INVOICE", "Invoice no. 2027-0001", "Issue date January 4, 2027", "Due date February 3, 2027", "Payment terms 30 days",
-    "BILLED TO", "Northwind", "Attn: Claire Dubé", "1 Main St", "Ottawa ON K1P 1A1", "ap@northwind.example", "Tax ID EU123",
-    "SERVICE PERIOD", "December 1, 2026 to December 31, 2026",
+  for (const w of ["Lena Ortiz Consulting", "12 Rue Example", "Gatineau QC J8X 1A1", "+1 613 555 0100", "GST/HST: 123456789 RT0001", "QST: 1234567890 TQ0001",
+    "INVOICE", "INVOICE NO. 2027-0001", "DATE January 4, 2027", "DUE DATE February 3, 2027", "TERMS Net 30",
+    "BILL TO", "Northwind", "Attn: Claire Dubé", "1 Main St", "Ottawa ON K1P 1A1", "ap@northwind.example", "Tax ID: EU123",
+    "SERVICE PERIOD December 1, 2026 to December 31, 2026",
     "DATE", "DESCRIPTION", "HOURS", "RATE", "AMOUNT",
     "Dec 8, 2026", "Checkout: retries no longer charge twice", "Added an idempotency key", "3.50", "$112.50", "$393.75",
-    "Planning call with the team", "Subtotal", "$1,096.88", "GST 5%", "$54.84", "QST 9.975%", "$109.41", "TOTAL DUE (CAD)", "$1,261.13",
-    "PAYMENT", "Pay by Interac e-Transfer"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "Planning call with the team", "Hours 9.75", "Subtotal $1,096.88", "GST (5%) $54.84", "QST (9.975%) $109.41", "Total due (CAD) $1,261.13",
+    "PAYMENT", "Pay by Interac e-Transfer to lena@example.com"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!text.includes("Looked into flaky test"), "work that isn't billable stays off the bill");
-  assert.ok(text.indexOf("AMOUNT DUE") < text.indexOf("$1,261.13") && text.indexOf("$1,261.13") < text.indexOf("DESCRIPTION"), `the amount due stands out at the top\n${text}`);
+  assert.equal(text.split("$1,261.13").length - 1, 1, `the total once, at the bottom\n${text}`);
+  assert.equal(text.split("lena@example.com").length - 1, 1, "your email once: your notes give it");
   assert.equal(out.invoice.total, 1261.13);
   // Free previews stay watermarked.
   const preview = pdfText(make("invoice", { preview: true, number: undefined }).files[0][1]);
@@ -83,8 +84,7 @@ test("a signed invoice says where to verify it, readably and as a link; the reco
   const text = pdfText(signed);
   assert.ok(text.includes("Verify at workstub.dev/verify"), text);
   assert.match(signed.toString("latin1"), /\/URI \(https:\/\/workstub\.dev\/verify\)/, "a link");
-  assert.match(text, /3 recorded sessions and work added by hand · record [0-9a-f]{16}/);
-  assert.ok(text.includes("they don't show the work was correct"), "what the records don't show, once");
+  assert.match(text, /Verify at workstub\.dev\/verify · Backed by 3 recorded sessions · record [0-9a-f]{16}/, "one footer line");
   const ops = drawn(signed);
   const sizeOf = (s) => Number(new RegExp(`/F\\d+ ([\\d.]+) Tf [^<]*<${Buffer.from(s, "latin1").toString("hex")}`, "i").exec(ops)?.[1]);
   assert.ok(sizeOf("Verify at") >= 7.5, "the link is readable");
@@ -98,11 +98,11 @@ test("a long invoice: the table's header on every page, and the totals never alo
   for (let n = 6; n <= 40; n += 1) {
     const pages = pageTexts(invoiceOf(make("invoice", { list: many(n) })));
     const last = pages.length - 1;
-    assert.ok(pages[last].includes("TOTAL DUE") && pages[last].includes("PAYMENT"), `n=${n}: the totals and how to pay on the last page`);
+    assert.ok(pages[last].includes("Total due") && pages[last].includes("PAYMENT"), `n=${n}: the totals and how to pay on the last page`);
     assert.match(pages[last], /Task \d+/, `n=${n}: at least one line above the totals`);
     pages.forEach((p, i) => { if (/Task \d+/.test(p)) assert.ok(p.includes("DESCRIPTION"), `n=${n}, page ${i + 1}: the table's header`); });
     pages.slice(1).forEach((p, i) => assert.ok(p.includes("Invoice 2027-0001"), `n=${n}, page ${i + 2}: which invoice`));
-    pages.forEach((p, i) => assert.ok(p.includes(`Page ${i + 1} of ${pages.length}`), `n=${n}: page numbers`));
+    pages.forEach((p, i) => assert.equal(p.includes(`Page ${i + 1} of ${pages.length}`), pages.length > 1, `n=${n}: page numbers, when there are several`));
   }
 });
 

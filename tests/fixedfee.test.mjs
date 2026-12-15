@@ -10,7 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { feeLines, feeOf, parseClient } from "../lib/book.mjs";
-import { makeDoc, invoicePreview } from "../lib/paperwork.mjs";
+import { makeDoc } from "../lib/paperwork.mjs";
+import { invoiceText } from "../lib/documents.mjs";
 import { earnings } from "../lib/earnings.mjs";
 import { analytics } from "../lib/stats.mjs";
 import { lineOf } from "../lib/statusline.mjs";
@@ -80,14 +81,17 @@ const entry = (n, date, hours, description) => ({
 const work = [entry(1, "2026-12-08", 3.5, "Moved the ranking job to the GPU pool"), entry(2, "2026-12-09", 4.25, "Cut the embedding service's memory in half")];
 const me = { from: "Lena Ortiz Consulting", email: "lena@example.com", currency: "CAD", dueDays: 15, taxIds: [{ name: "Business number", number: "000000000" }, { name: "GST/HST", number: "000000000 RT0001" }] };
 const periodOf = (from, to) => ({ from: new Date(`${from}T00:00:00`).toISOString(), until: new Date(new Date(`${to}T00:00:00`).getTime() + 864e5).toISOString(), first: from, last: to });
+// The invoice's words and figures as its PDF writes them (lib/documents.mjs: invoiceText).
+const words = (c, from, to, list = work) => invoiceText(invoice(c, from, to, list).invoice);
 const invoice = (c, from, to, list = work) => makeDoc({ name: "Radium", c, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf(from, to), list, number: "2027-0001", now: new Date("2027-01-04T12:00:00") });
 
 test("the invoice of a full month: the fee line with its share, monthly fee and amount; the work in hours, no amounts; HST 13 %; the total", () => {
   const out = invoice({ ...RADIUM, feeDescription: "Consulting services: backend and ML infrastructure engineering" }, "2026-12-01", "2026-12-31");
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
-  for (const w of ["DESCRIPTION", "SHARE", "MONTHLY FEE", "AMOUNT", "Consulting services: backend and ML infrastructure", "engineering", "December 1 to December 31, 2026", "31/31", "$33,333.33",
+  for (const w of ["DESCRIPTION", "SHARE", "MONTHLY FEE", "AMOUNT", "Consulting services: backend and ML infrastructure", "engineering", "31/31", "$33,333.33",
     "WORK", "Dec 8, 2026", "Moved the ranking job to the GPU pool", "3.50", "Dec 9, 2026", "4.25",
-    "Subtotal $33,333.33", "HST 13% $4,333.33", "TOTAL DUE (CAD) $37,666.66", "Business number 000000000", "GST/HST 000000000 RT0001"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "Hours 7.75", "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66", "Business number: 000000000", "GST/HST: 000000000 RT0001"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(!text.includes("December 1 to December 31, 2026"), "a fee line covering the service period doesn't repeat its dates");
   assert.ok(!text.includes("RATE"), "no rate column");
   assert.ok(text.indexOf("MONTHLY FEE") < text.indexOf("WORK") && text.indexOf("WORK") < text.indexOf("Moved the ranking job"), `the fee first, then the work under its heading\n${text}`);
   // No amount on a task line: between the first task and the subtotal, only hours.
@@ -102,31 +106,30 @@ test("the owner's sample: Nov 16 to 30 at 400k a year is 15/30 of $33,333.33: 16
   const nov = [entry(1, "2026-11-18", 2, "Set up the training cluster")];
   const out = invoice(RADIUM, "2026-11-16", "2026-11-30", nov);
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
-  for (const w of ["Fixed fee", "November 16 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67", "Subtotal $16,666.67", "HST 13% $2,166.67", "$18,833.34"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["Fixed fee", "SERVICE PERIOD November 16, 2026 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67", "Subtotal $16,666.67", "HST (13%) $2,166.67", "$18,833.34"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.deepEqual([out.invoice.subtotal, out.invoice.taxes[0].amount, out.invoice.total], [16666.67, 2166.67, 18833.34]);
 });
 
 test("a range across two months: one fee line per month; a fee from Dec 15 bills 17/31 of December", () => {
-  const two = invoicePreview({ name: "Radium", c: RADIUM, me, contractor: { name: me.from }, period: periodOf("2026-11-16", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
+  const two = words(RADIUM, "2026-11-16", "2026-12-31", work);
   assert.deepEqual(two.fee.lines.map((l) => [l.dates, l.share, l.monthly, l.amount]), [["November 16 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67"], ["December 1 to December 31, 2026", "31/31", "$33,333.33", "$33,333.33"]]);
-  assert.deepEqual(two.totals, [["Subtotal", "$50,000.00"], ["HST 13%", "$6,500.00"]]);
+  assert.deepEqual(two.totals, [["Hours", "7.75"], ["Subtotal", "$50,000.00"], ["HST (13%)", "$6,500.00"]]);
   const late = invoice({ ...RADIUM, feeFrom: "2026-12-15" }, "2026-12-01", "2026-12-31");
   assert.equal(late.invoice.subtotal, 18279.57);
   assert.deepEqual(late.invoice.fee.map((l) => [l.from, l.to, l.days, l.of]), [["2026-12-15", "2026-12-31", 17, 31]]);
 });
 
 test("the preview's words are the PDF's: fee lines, the work heading, task lines without amounts (invoiceText)", () => {
-  const v = invoicePreview({ name: "Radium", c: RADIUM, me, contractor: { name: me.from }, period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
+  const v = words(RADIUM, "2026-12-01", "2026-12-31", work);
   assert.deepEqual(v.fee.head, { description: "Description", share: "Share", monthly: "Monthly fee", amount: "Amount" });
   assert.equal(v.fee.label, "Work");
   assert.deepEqual(v.head, { date: "Date", description: "Description", hours: "Hours" });
   for (const l of v.lines) assert.deepEqual(Object.keys(l).filter((k) => k === "rate" || k === "amount"), []);
   assert.equal(v.total[1], "$37,666.66");
-  assert.equal(v.due.amount, "$37,666.66");
 });
 
 test("in French: the fee's words and dates in the client's language", () => {
-  const v = invoicePreview({ name: "Radium", c: { ...RADIUM, locale: "fr-CA" }, me, contractor: { name: me.from }, period: periodOf("2026-11-16", "2026-11-30"), list: [entry(1, "2026-11-18", 2, "x")], now: new Date("2027-01-04T12:00:00") });
+  const v = words({ ...RADIUM, locale: "fr-CA" }, "2026-11-16", "2026-12-31", [entry(1, "2026-11-18", 2, "x")]);
   assert.deepEqual(v.fee.head, { description: "Description", share: "Part", monthly: "Honoraires mensuels", amount: "Montant" });
   assert.equal(v.fee.lines[0].text, "Honoraires fixes");
   assert.equal(v.fee.lines[0].dates, "Du 16 novembre au 30 novembre 2026");
@@ -206,11 +209,11 @@ test("analytics: a fixed-fee client's earnings are the fee accrued so far, its p
 test("an invoice with no work: the fee line, no Work section, the totals; the timesheet and report have nothing to show", () => {
   const out = invoice(RADIUM, "2026-12-01", "2026-12-31", []);
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
-  for (const w of ["MONTHLY FEE", "31/31", "$33,333.33", "Subtotal $33,333.33", "HST 13% $4,333.33", "TOTAL DUE (CAD) $37,666.66"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["MONTHLY FEE", "31/31", "$33,333.33", "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!text.includes("WORK") && !text.includes("HOURS"), `no Work section\n${text}`);
   assert.deepEqual([out.invoice.lines, out.invoice.total], [[], 37666.66]);
   for (const doc of ["timesheet", "report"]) assert.equal(makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
-  const v = invoicePreview({ name: "Radium", c: RADIUM, me, contractor: { name: me.from }, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") });
+  const v = words(RADIUM, "2026-12-01", "2026-12-31", []);
   assert.deepEqual([v.lines, v.fee.lines.length, v.total[1]], [[], 1, "$37,666.66"]);
   // A per-hour client with no work still has nothing to invoice.
   assert.equal(invoice({ rate: 100 }, "2026-12-01", "2026-12-31", []).empty, true);
