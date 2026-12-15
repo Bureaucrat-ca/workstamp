@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.16] - 2026-12-15
+
 ### Added
 
 - Unpaid time for fixed-fee clients: hours off on a date (8 a full day, 4 a half day), kept on
