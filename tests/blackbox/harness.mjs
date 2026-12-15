@@ -40,10 +40,8 @@ export async function startServer() {
     log: () => log,
     fake: async (path) => (await fetch(ready.url + path, { redirect: "manual" })),
     api: async (method, path, body, token) => {
-      const go = () => fetch(ready.url + path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
-      // A kept-alive connection the server closed as it was reused (its 5 s idle timeout, under
-      // load): a read is sent again once; it changes nothing.
-      const res = await go().catch((e) => { if (method === "GET" && e.cause?.code === "UND_ERR_SOCKET") return go(); throw e; });
+      // The server never closes an idle connection (server/dev.mjs), so none is reused as it closes.
+      const res = await fetch(ready.url + path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
       return { status: res.status, body: await res.json().catch(() => null) };
     },
   };

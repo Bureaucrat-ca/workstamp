@@ -74,6 +74,9 @@ const server = createServer((req, res) => {
     serveFile(new URL(req.url, "http://x").pathname, res);
   });
 });
+// Idle connections are closed by the client, never here: with Node's 5 s idle timeout, a busy
+// client could send a request on a connection just as the server closed it ("fetch failed").
+server.keepAliveTimeout = 0;
 server.listen(port, "127.0.0.1", () => {
   const url = `http://127.0.0.1:${server.address().port}`;
   site = url;
