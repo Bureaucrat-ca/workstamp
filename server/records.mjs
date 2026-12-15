@@ -275,7 +275,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const a = await account(email);
     // The documents made on the account, without who they went to: earnings counts the
     // invoices on each computer, offline.
-    const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency }) => ({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency }));
+    const documents = (a.documents || []).map(({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency, markedBilled }) => ({ id, made, client, from, to, number, entries, billed, hours, subtotal, total, currency, ...(markedBilled ? { markedBilled } : {}) }));
     // keyfp null, oldKeys []: helpers from before keys were per computer asked another computer's
     // recovery code when the account named a key not theirs; now each makes its own.
     return { config: a.config || null, keyfp: null, oldKeys: [], documents, deletedChats: await deletedChats(email) };

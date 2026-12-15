@@ -134,3 +134,27 @@ test("390 px: unpaid time is no work; the Overview's unbilled is the fee less it
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("1280 px: billed without Workstub: Billed marks the dates, the history lists it, Remove makes them unbilled again", async () => {
+  const p = await page({ width: 1280 });
+  await p.goto(url + "#make");
+  await p.selectOption("#m-client", "Northstar");
+  await p.waitForSelector("#m-pages:not([hidden]) canvas");
+  const answers = ["INV-7", true];
+  p.on("dialog", (d) => { const a = answers.shift(); a === true ? d.accept() : d.accept(a); });
+  await p.click("#m-billed");
+  const row = p.locator("#d-rows tr", { hasText: "Northstar" });
+  await row.waitFor();
+  assert.match(await row.textContent(), /Billed · INV-7/);
+  assert.ok(!/Not emailed/.test(await row.textContent()));
+  await p.goto(url + "#overview");
+  await p.waitForSelector("#ready li.rb");
+  assert.equal(await p.locator("#ready li.rb", { hasText: "Northstar" }).count(), 0, "its fee is billed: not ready to bill");
+  await p.goto(url + "#documents");
+  await row.getByRole("button", { name: "Remove billed, Northstar" }).click();
+  await p.waitForFunction(() => ![...document.querySelectorAll("#d-rows tr")].some((r) => r.textContent.includes("Northstar")));
+  await p.goto(url + "#overview");
+  await p.locator("#ready li.rb", { hasText: "Northstar" }).waitFor();
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

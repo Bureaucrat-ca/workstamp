@@ -123,6 +123,48 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await preview(call, "Alder", "2026-12-09", "2026-12-09")).hours, 2);
     });
 
+    test("1c. work already billed without Workstub: marked billed, it is locked and left out of invoices, and can be unmarked", async () => {
+      fresh();
+      recordSession({ id: "nov", cwd: "/work/a", start: "2026-11-25T10:00:00-05:00", minutes: 60 });
+      recordSession({ id: "dec", cwd: "/work/a", start: "2026-12-02T10:00:00-05:00", minutes: 60 });
+      const call = await open();
+      await forClient(call, "Alder", ["nov", "dec"]);
+      const r = await call("POST", "/v1/documents/billed", {}, { client: "Alder", from: "2026-11-01", to: "2026-11-30", reference: "INV-42" });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const doc = r.body.document;
+      assert.equal(doc.markedBilled, true);
+      assert.equal(doc.reference, "INV-42");
+      assert.deepEqual(doc.files, []);
+      assert.equal(doc.hours, 1);
+      const nov = (await entries(call, "2026-11-25", "2026-11-25"))[0];
+      assert.equal(nov.invoice?.id, doc.id, "on it like on an invoice");
+      assert.equal((await call("PATCH", `/v1/entries/${key(nov)}`, {}, { hours: 2 })).status, 409, "locked");
+      const p = await preview(call, "Alder", "2026-11-01", "2026-12-31");
+      assert.equal(p.alreadyInvoiced, 1);
+      assert.equal(p.hours, 1, "only December's");
+      assert.ok((await call("GET", "/v1/documents")).body.documents.some((d) => d.id === doc.id && d.markedBilled));
+      assert.equal((await call("POST", "/v1/documents/billed", {}, { client: "Alder", from: "2026-11-01", to: "2026-11-30" })).status, 409, "nothing left to mark");
+      assert.equal((await call("DELETE", `/v1/documents/${doc.id}`)).status, 200);
+      assert.equal((await entries(call, "2026-11-25", "2026-11-25"))[0].invoice, null, "unmarked: unbilled again");
+      assert.equal((await preview(call, "Alder", "2026-11-01", "2026-12-31")).hours, 2);
+    });
+
+    test("1d. a fixed fee's days marked billed are not invoiced again; a real invoice can't be deleted", async () => {
+      fresh();
+      recordSession({ id: "nov", cwd: "/work/r", start: "2026-11-25T10:00:00-05:00", minutes: 60 });
+      const call = await open();
+      await call("PUT", "/v1/clients/Radium", {}, { feePerYear: 400000, currency: "CAD" });
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Consulting" });
+      for (const e of await entries(call, "2026-11-25", "2026-11-25")) await call("PATCH", `/v1/entries/${key(e)}`, {}, { client: "Radium" });
+      const r = await call("POST", "/v1/documents/billed", {}, { client: "Radium", from: "2026-11-24", to: "2026-11-30" });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.document.subtotal, 7777.78, "7/30 of a month's fee");
+      assert.equal((await preview(call, "Radium", "2026-11-01", "2026-11-30")).subtotal, 25555.56, "Nov 1 to 23: 23/30");
+      const made = await call("POST", "/v1/documents", {}, { client: "Radium", from: "2026-11-01", to: "2026-11-23", make: ["invoice"] });
+      assert.equal(made.status, 200, JSON.stringify(made.body));
+      assert.equal((await call("DELETE", `/v1/documents/${made.body.document.id}`)).status, 409);
+    });
+
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.

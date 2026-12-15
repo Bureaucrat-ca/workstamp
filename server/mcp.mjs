@@ -36,6 +36,7 @@ const PAY_FIELDS = {
 const PAY_KINDS = "etransfer (Interac e-Transfer, Canada: email or phone), eft (direct deposit, Canada: institution, transit, account, holder), ach (US: routing, account, accountType, holder), wire (US: routing, account, bankName), zelle (US: email or phone), uk (UK: sortCode, account, holder), iban (IBAN countries: iban, bic, holder), intlwire (anywhere: bic, account, bankName, bankAddress?), link (anywhere: url), other (anywhere: text)";
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const DELETE_ONE = { ...WRITE, destructiveHint: true, idempotentHint: true };
 
 function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
@@ -147,7 +148,14 @@ function tools(server, run) {
     lastSyncError: z.string().max(500).optional().describe("sync.lastError.message from status --json, if any"),
   }, ({ what, ...details }) => run("POST", "/v1/problems", {}, { what, details }));
 
-  tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle), for a reissued invoice, reissues: the document it remakes, and pending: true for an invoice whose unpaid time changed since it was made (reissue_invoice deducts it).", READ, null, () => run("GET", "/v1/documents"));
+  tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle), for a reissued invoice, reissues: the document it remakes, and pending: true for an invoice whose unpaid time changed since it was made (reissue_invoice deducts it). markedBilled: true for work the user billed without Workstub (mark_billed): no files.", READ, null, () => run("GET", "/v1/documents"));
+
+  tool("mark_billed", "Mark a client's work in a range as billed when the user invoiced it without Workstub: its billable work (and a fixed fee's days) then counts as invoiced and is locked, with no document made and nothing emailed. reference: the user's own invoice number, if they give one. Free on every account.", WRITE, {
+    ...range, reference: z.string().max(60).optional().describe("The user's own invoice number or note"),
+  }, (a) => run("POST", "/v1/documents/billed", {}, a));
+  tool("unmark_billed", "Undo mark_billed: the work is unbilled again. Invoices made with Workstub can't be removed.", DELETE_ONE, {
+    id: z.string().describe("Its document id, from list_documents"),
+  }, ({ id }) => run("DELETE", `/v1/documents/${encodeURIComponent(id)}`));
 
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. endsAfterToday: true when the range ends after today (not over yet): tell the user. Free on every account.",

@@ -253,6 +253,9 @@ ${pre("Make Northwind's November documents and email them to me.")}
 <h2 id="reissue">Reissue an invoice</h2>
 <p>Some information on an invoice was wrong? Fix it in your settings or the client's details, then reissue it: Reissue in the app's Documents, or ask your agent. It's made again with the same number and the same work, with a new proof, and the documents list shows it was reissued. It isn't emailed to anyone.</p>
 ${pre("Reissue Northwind's invoice 2026-0004.")}
+<h2 id="billed">Billed already</h2>
+<p>Invoiced a client without Workstub? Mark those dates billed: Billed in Create documents, or ask your agent. That work and a fixed fee's days count as invoiced and are locked. No document is made. Remove it in Documents to undo.</p>
+${pre("I already invoiced Radium for November, invoice 2026-11.")}
 <h2 id="delivery">Delivery</h2>
 <p>At the end of each client's billing cycle (every week, two weeks or month, or up to 14 days before), one email to you with all three documents, the total and a few numbers, even with your computers off. Also whenever you ask. Workstub never emails your clients: check the documents, then forward them.</p>`,
   },
@@ -308,6 +311,7 @@ ${table(["Tool", "What it does"], [
   ["<code>preview_documents</code>", "The lines and totals documents would have; with <code>files: true</code>, the files as they will be made (Professional) or PDFs marked PREVIEW."],
   ["<code>make_documents</code>, <code>list_documents</code>", "Professional: makes the documents with proof, and with <code>send: \"me\"</code> emails them to you."],
   ["<code>reissue_invoice</code>", "Professional: makes an invoice again with your current details, the same number and the same work."],
+  ["<code>mark_billed</code>, <code>unmark_billed</code>", "Work you invoiced without Workstub: counted as invoiced and locked, or unbilled again."],
   ["<code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code>", "Your chat backups. Nothing is deleted without <code>confirm: true</code>."],
   ["<code>report_problem</code>", "Tells Workstub's team about a problem; they reply to your email."],
 ])}

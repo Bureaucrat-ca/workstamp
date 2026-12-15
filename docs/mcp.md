@@ -151,6 +151,8 @@ Annotations:
 | `preview_documents` | read | any | `POST /v1/documents` with `preview` |
 | `make_documents` | write, `openWorldHint: true` | Professional | `POST /v1/documents` |
 | `reissue_invoice` | write | Professional | `POST /v1/documents/<id>/reissue` |
+| `mark_billed` | write | any | `POST /v1/documents/billed` |
+| `unmark_billed` | destructive, `idempotentHint: true` | any | `DELETE /v1/documents/<id>` |
 | `list_documents` | read | any | `GET /v1/documents` |
 | `report_problem` | write, `openWorldHint: true` | any | `POST /v1/problems` |
 
@@ -514,6 +516,29 @@ Professional.
 Returns the new `document` record as text, with `reissues`: the id of the document it remakes,
 then the invoice's PDF and `.json` as resources (`workstub://documents/<id>/<name>`). Fails for an
 unknown id, or a document without an invoice ("Only an invoice can be reissued.").
+
+### mark_billed
+
+Marks a client's work in a range as billed when the user invoiced it without Workstub, as the
+app's Billed does: its billable work (and a fixed fee's days) counts as invoiced and is locked. No
+document file, no number from the invoices' sequence, nothing emailed. Any account.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `client` | string | yes | |
+| `from`, `to` | string | yes | `YYYY-MM-DD` |
+| `reference` | string | no | at most 60 characters: the user's own invoice number |
+
+Returns `{ document, alreadyInvoiced }`; `document.markedBilled` is `true`, `files` is empty. Fails
+when nothing in the range is unbilled.
+
+### unmark_billed
+
+Undoes `mark_billed`: the work is unbilled again. Fails for an invoice made with Workstub.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `id` | string | yes | its document id, from `list_documents` |
 
 ### list_documents
 

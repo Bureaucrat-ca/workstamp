@@ -158,7 +158,7 @@ function overlapChip(e) {
 }
 
 // Work on an invoice: its number, to its document. Read-only (the API refuses changes).
-const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href: `#documents/${enc(e.invoice.id)}`, textContent: `Invoiced · ${e.invoice.number}` }) : null);
+const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href: `#documents/${enc(e.invoice.id)}`, textContent: e.invoice.markedBilled ? (e.invoice.number ? `Billed · ${e.invoice.number}` : "Billed") : `Invoiced · ${e.invoice.number}` }) : null);
 
 // Where an entry's billed time came from, in a word.
 // Recorded is the usual case: no word.

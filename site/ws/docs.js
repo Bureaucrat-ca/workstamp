@@ -21,14 +21,14 @@ export async function showHistory(at) {
   const list = documents.filter((d) => (!client || d.client === client) && (!sent || (sent === "none" ? !d.sent : sent === "scheduled" ? d.sent && d.scheduled : d.sent && !d.scheduled)));
   $("d-rows").replaceChildren(...list.map((d) => el("tr", { dataset: { id: d.id }, className: d.id === at ? "hl" : "" },
     el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
-    el("td", { className: "nw c-num", dataset: { label: "Invoice" } }, d.number || "—", d.reissues ? el("small", { textContent: `Reissued ${day(iso(new Date(d.made)))}`, title: iso(new Date(d.made)) }) : null,
+    el("td", { className: "nw c-num", dataset: { label: "Invoice" } }, d.markedBilled ? (d.reference ? `Billed · ${d.reference}` : "Billed") : d.number || "—", d.reissues ? el("small", { textContent: `Reissued ${day(iso(new Date(d.made)))}`, title: iso(new Date(d.made)) }) : null,
       // Unpaid time changed since it was made: it stays as made until reissued.
       d.pending ? el("small", { className: "pending", textContent: "Pending", title: "Unpaid time changed: reissue it" }) : null),
     el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
     el("td", { className: "nw", textContent: day(iso(new Date(d.made))), title: iso(new Date(d.made)), dataset: { label: "Made" } }), // your day, not UTC's
     // Who it went to and when; Resend only once it was emailed.
-    el("td", { className: "c-sent" }, d.sent ? [el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }), el("small", { textContent: `Emailed to ${d.sent.to}` })] : el("span", { className: "badge", textContent: "Not emailed" })),
-    el("td", { className: "c-act c-push" }, d.number ? reissueButton(d) : null, d.sent ? resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e)) : null))));
+    el("td", { className: "c-sent" }, d.markedBilled ? null : d.sent ? [el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }), el("small", { textContent: `Emailed to ${d.sent.to}` })] : el("span", { className: "badge", textContent: "Not emailed" })),
+    el("td", { className: "c-act c-push" }, d.markedBilled ? unmarkButton(d) : d.number ? reissueButton(d) : null, d.sent ? resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e)) : null))));
   $("d-rows").closest(".box").hidden = !list.length;
   $("d-none").hidden = list.length > 0;
   $("d-rows").querySelector("tr.hl")?.scrollIntoView({ block: "center" });
@@ -58,6 +58,20 @@ function reissueButton(d) {
       await showHistory(made.id);
       say($("d-status"), `Reissued invoice ${made.number}: downloaded ${files.map((f) => f.name).join(", ")}`);
     } catch (e) { showErr($("d-err"), e); b.disabled = false; }
+  });
+  return b;
+}
+
+// Work billed without Workstub (Create's Billed): removed, it is unbilled again (DELETE
+// /v1/documents/<id>).
+function unmarkButton(d) {
+  const b = el("button", { type: "button", className: "btn-sm", textContent: "Remove" });
+  b.setAttribute("aria-label", `Remove billed, ${d.client}`);
+  b.addEventListener("click", async () => {
+    if (!confirm(`${d.client}, ${span(d.from, d.to)}: unbilled again?`)) return;
+    showErr($("d-err")); say($("d-status"));
+    b.disabled = true;
+    try { await call("DELETE", `/v1/documents/${enc(d.id)}`); await showHistory(); } catch (e) { showErr($("d-err"), e); b.disabled = false; }
   });
   return b;
 }
@@ -177,6 +191,21 @@ $("m-make").addEventListener("submit", async (ev) => {
     offerSend(made);
   } catch (e) { showErr($("m-err"), e); }
   $("m-go").disabled = false;
+});
+
+// Billed: the work chosen (and a fixed fee's days) billed without Workstub, no file, no email
+// (POST /v1/documents/billed); reference: your own invoice number, if any.
+$("m-billed").addEventListener("click", async () => {
+  showErr($("m-err")); say($("m-status")); $("m-send").hidden = true;
+  const r = range();
+  const reference = prompt(`${r.client}, ${span(r.from, r.to)}: billed. Invoice number (optional)`);
+  if (reference === null) return;
+  $("m-billed").disabled = true;
+  try {
+    const { document: d } = await call("POST", "/v1/documents/billed", { ...r, ...(reference.trim() ? { reference: reference.trim() } : {}) });
+    location.hash = `#documents/${enc(d.id)}`;
+  } catch (e) { showErr($("m-err"), e); }
+  $("m-billed").disabled = false;
 });
 
 // After making: the same documents emailed to you, once you say yes. Never to the client.
