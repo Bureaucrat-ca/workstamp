@@ -164,12 +164,12 @@ ${pre("Import my sessions from before I installed Workstub.")}
   },
   tasks: {
     title: "Tasks",
-    lead: "One line per task, for the client: on the timesheet, the invoice and the status line.",
+    lead: "One line per task, for the client: on the timesheet and the status line.",
     body: `
 <h2 id="task">Tasks</h2>
 <p>As your agent starts each task you give it, it names it in one line for the client:</p>
 ${pre('workstub task "Fix tax rounding"')}
-<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, invoice line and edits. <code>--update</code> gives the current task a better line when it changes. The status line shows the current one.</p>
+<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, timesheet line and edits. <code>--update</code> gives the current task a better line when it changes. The status line shows the current one.</p>
 <h2 id="descriptions">Sessions without a task</h2>
 <p>Each session that did billable work says what it did in one line ("Fixed the deploy script's TLS check"). Work before a session's first task is described this way too.</p>
 <ul>
@@ -229,9 +229,9 @@ ${pre("WORKSTUB_HIDE_AMOUNTS=1")}`,
 <h2 id="documents">Documents</h2>
 ${table(["Document", "Format"], [
   ["Timesheet", "Excel (<code>.xlsx</code>): one row per session (or task) and day, with times, where it comes from (recorded, or added by hand), files changed, recorded and billed hours, amounts and totals"],
-  ["Invoice", "PDF: numbered in order, your business details and the client's, service period, dated lines, up to five taxes, payment terms and instructions"],
+  ["Invoice", "PDF: numbered in order, your business details and the client's, service period, one line for the period's hours (the timesheet has the details), up to five taxes, payment terms and instructions"],
 ])}
-<p>A fixed-fee client's invoice bills the fee, a line per month prorated by its days, and lists the work in hours. Each client can have its own rate, currency, taxes, payment terms, contact, notes and language (English, French or Spanish). Made by your agent, the app or the billing cycle. <a href="/#demo">Sample documents</a></p>
+<p>A fixed-fee client's invoice bills the fee, a line per month prorated by its days; its timesheet has the work. The invoice's line says "Professional services" unless you give the client its own words. Each client can have its own rate, currency, taxes, payment terms, contact, notes and language (English, French or Spanish). Made by your agent, the app or the billing cycle. <a href="/#demo">Sample documents</a></p>
 <h2 id="preview">Previews</h2>
 <p>On any account, your agent and the app preview them with your real figures. With Professional, the preview is the document exactly as it will be made, with its invoice number; only the proof is added when you make it. On a free account, previews are PDFs marked PREVIEW, with the number the invoice would get, no proof, and not valid as an invoice.</p>
 ${pre("Preview Northwind's November invoice.")}

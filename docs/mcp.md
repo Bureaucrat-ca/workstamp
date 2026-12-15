@@ -177,7 +177,7 @@ Adds a client or changes the fields given.
 | `feePerYear` | number | no, nullable | 0 or more: bill a fixed fee a year instead of hours (null: per hour) |
 | `feeFrom` | string | no, nullable | `YYYY-MM-DD`: the fee's first day |
 | `feeUntil` | string | no, nullable | `YYYY-MM-DD`: the fee's last day |
-| `feeDescription` | string | no, nullable | up to 400: the fee line's words; default "Fixed fee" |
+| `invoiceDescription` | string | no, nullable | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language (`feeDescription`, its old name, is accepted) |
 
 Returns the client: `{ "name", ...fields }`. A fixed fee is billed a twelfth per month, prorated
 by the days an invoice covers, one line per month; see `PUT /v1/clients` in docs/api.md.

@@ -28,6 +28,15 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   "CAD · Due …" line, the date repeated on a day's later lines, a fee line's dates when they are
   the service period, a tax number already among your registrations, and the records note.
   English, French and Spanish.
+- Invoices are summaries, as invoices usually are; the timesheet has the details. Per hour: one
+  line for the period (DESCRIPTION, HOURS, RATE, AMOUNT; one per rate), the service period in
+  small grey under it, then Hours, Subtotal, taxes and the total due. A fixed fee: its fee lines
+  only, no Work section and no Hours row. The line's words are the client's new invoice
+  description, for either billing, else "Professional services" in the client's language: the
+  `invoiceDescription` field (app, API, agent) replaces `feeDescription`, which is still accepted
+  and still read when stored. The timesheet's total is the invoice's subtotal. What an invoice
+  bills is unchanged: it still records every entry, for its proof, duplicate protection and
+  reissue.
 - With Professional, a preview is the document exactly as Make produces it: its invoice number
   (its own when made before, else the next one), dates, wording and footer; only the proof is
   added when it's made. Free previews stay marked PREVIEW and now show the number the invoice

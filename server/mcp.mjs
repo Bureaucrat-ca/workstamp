@@ -17,7 +17,7 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil, feeDescription), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
@@ -28,9 +28,10 @@ function tools(server, run) {
     taxes: z.array(z.object({ name: z.string(), rate: z.number().describe("Percent"), number: z.string().optional() })).max(5).nullable().optional(),
     cycle: z.enum(["week", "2weeks", "month", "off"]).nullable().optional().describe("Billing cycle (default month). With Professional, the cycle's timesheet and invoice are emailed to the user at its end; off: not emailed"),
     sendDaysBefore: z.number().int().min(0).max(14).nullable().optional().describe("Email the documents this many days before the cycle's end (default 0), covering work up to then"),
-    feePerYear: z.number().min(0).nullable().optional().describe("Bill a fixed fee a year instead of hours (null: per hour). Each invoice bills a twelfth per month, prorated by the days it covers; its work lines show hours only"),
+    feePerYear: z.number().min(0).nullable().optional().describe("Bill a fixed fee a year instead of hours (null: per hour). Each invoice bills a twelfth per month, prorated by the days it covers; the work is on the timesheet"),
     feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
-    feeDescription: text(400).describe("The fee line's words on the invoice (default \"Fixed fee\")"),
+    invoiceDescription: text(400).describe("The invoice line's words, per hour or fixed fee (default \"Professional services\", in the client's language); the timesheet has the details"),
+    feeDescription: text(400).describe("invoiceDescription's old name"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
   tool("delete_client", "Delete a client; its work stays in the record.", { ...WRITE, destructiveHint: true },
     { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));

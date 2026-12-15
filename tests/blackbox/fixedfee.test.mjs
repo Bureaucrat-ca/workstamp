@@ -23,7 +23,7 @@ before(async () => {
   assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", currency: "CAD" })).status, 200);
   // A second fixed-fee client with no work at all: its fee is still owed.
   assert.equal((await api("PUT", "/v1/clients/Northstar", { feePerYear: 120000, taxes: [{ name: "HST", rate: 13 }] })).status, 200);
-  assert.equal((await api("PUT", "/v1/clients/Radium", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], feeDescription: "Consulting services: backend and ML infrastructure engineering" })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Radium", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], invoiceDescription: "Consulting services: backend and ML infrastructure engineering" })).status, 200);
   await startPlan(server, u);
   assert.equal(u.ws("sync").code, 0);
   url = server.url + "/app";
@@ -43,7 +43,7 @@ async function page(opts) {
   return p;
 }
 
-for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee accrued to today as unbilled; the preview's fee and work lines are the PDF's`, async () => {
+for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee accrued to today as unbilled; the preview's fee lines are the PDF's, no work`, async () => {
   const p = await page({ width });
   // The day the account says it is: the one the app's own earnings were counted on.
   const earned = p.waitForResponse((r) => r.url().includes("/v1/earnings"));
@@ -62,9 +62,9 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   const file = (await shown).files[0];
   await drawn(p, file);
   const pdfText = textOf(file);
-  for (const v of ["Consulting services: backend and ML infrastructure", "SHARE MONTHLY FEE AMOUNT", "$33,333.33 $33,333.33", "WORK", "DATE DESCRIPTION HOURS", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
+  for (const v of ["Consulting services: backend and ML infrastructure", "SHARE MONTHLY FEE AMOUNT", "$33,333.33 $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
   assert.match(pdfText, /(\d+)\/\1 \$33,333\.33/, "the whole month");
-  assert.ok(!/RATE|\$100/.test(pdfText), "no rate or amount on a task line");
+  assert.ok(!/RATE|\bWORK\b|\bHOURS\b/.test(pdfText), "the fee only: the work is the timesheet's");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
   assert.deepEqual(p.errors, []);
   await p.close();
@@ -83,7 +83,7 @@ test("390 px: a fixed-fee client with no work: ready to bill; its invoice is the
   await idle(p);
   assert.equal(await p.isVisible("#m-none"), true, "no work in these dates, said");
   const pdfText = textOf(file);
-  for (const v of ["Fixed fee", "$10,000.00", "Total due (CAD) $11,300.00"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
+  for (const v of ["Professional services", "$10,000.00", "Total due (CAD) $11,300.00"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
   assert.ok(!/\bHOURS\b|\bWORK\b/.test(pdfText), "no work table, no Work heading");
   assert.deepEqual(p.errors, []);
   await p.close();

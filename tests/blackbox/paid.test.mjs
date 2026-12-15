@@ -169,7 +169,9 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   // The PDF itself carries Workstub's proof: it reads normally, checks out with no records at
   // hand, and any edit to the file is caught, on the verify page.
   const pdfFile = made.paths.find((p) => p.endsWith(".pdf"));
-  assert.match(execFileSync("pdftotext", [pdfFile, "-"]).toString(), /Fixed duplicate charges on retry/);
+  const pdfWords = execFileSync("pdftotext", [pdfFile, "-"]).toString();
+  assert.match(pdfWords, /Professional services/, "one line for the period: the task is the timesheet's");
+  assert.doesNotMatch(pdfWords, /Fixed duplicate charges on retry/);
   const proof = await checkSeal(readFileSync(pdfFile), server.pub);
   assert.equal(proof.status, "valid");
   assert.ok(proof.proof.lines.some((l) => l.session === mine.short && l.hours === 1 && l.received));

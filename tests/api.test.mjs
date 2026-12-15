@@ -461,6 +461,19 @@ describe("the preview is the PDF", () => {
     assert.ok(lines(shown).join("\n").includes("Verify at workstub.dev/verify"));
   });
 
+  test("Professional: summary-only invoices, per hour and then a fixed fee (the description kept): the preview's text is Make's", async () => {
+    const call = await proAccount();
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    for (const [c, line] of [[{ rate: 100, invoiceDescription: "Backend engineering" }, /Backend engineering\s+\d+\.\d\d\s+\$100\.00/], [{ rate: null, feePerYear: 120000 }, /Backend engineering\s+7\/31\s+\$10,000\.00/]]) {
+      await call("PUT", "/v1/clients/Alderbrook", {}, c);
+      const shown = fileOf((await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"], preview: "files" })).body, /\.pdf$/);
+      const made = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"] });
+      assert.equal(made.status, 200, JSON.stringify(made.body));
+      assert.deepEqual(lines(shown), lines(fileOf(made.body, /\.pdf$/)), "the same text, line for line");
+      assert.match(lines(shown).join("\n"), line);
+    }
+  });
+
   test("the number: the next one, read only; previewing twice doesn't advance the counter; a remake's preview shows its own", async () => {
     const call = await proAccount();
     await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });

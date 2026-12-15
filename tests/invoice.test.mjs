@@ -1,7 +1,8 @@
-// The invoice as the owner wants it: dry, every value once, laid out like the invoice they send
-// today (INVOICE and its facts, From and Bill to, a green header row, the totals at the right, one
-// discreet footer line). Read back with pdftotext, in English, French and Spanish, per hour and
-// with a fixed fee. Fixed clocks only.
+// The invoice as the owner wants it: standard and dry, every value once, laid out like the invoice
+// they send today (INVOICE and its facts, From and Bill to, a green header row, the totals at the
+// right, one discreet footer line). The work is summarised (one line for the period's hours; a
+// fixed fee's lines only): the timesheet has the details. Read back with pdftotext, in English,
+// French and Spanish, per hour and with a fixed fee. Fixed clocks only.
 process.env.TZ = "America/Toronto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -12,7 +13,7 @@ import { after, test } from "node:test";
 import { buildInvoice, invoicePdf, invoiceText } from "../lib/documents.mjs";
 import { makeDoc } from "../lib/paperwork.mjs";
 import { periodOf } from "../lib/api.mjs";
-import { formats } from "../lib/i18n.mjs";
+import { formats, t } from "../lib/i18n.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "ws-invoice-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -41,12 +42,47 @@ const invoice = ({ c = hourly, from = "2026-12-01", to = "2026-12-31", list = wo
   makeDoc({ name: "Client Co", c, me: { ...settings }, contractor, doc: "invoice", period: periodOf(from, to), list, number: "2027-0007", now: NOW, proof });
 const pdfOf = (out) => out.files.find(([n]) => n.endsWith(".pdf"))[1];
 
-test("like the owner's invoice: INVOICE, its facts, From and Bill to, the lines, the totals at the right", () => {
-  const text = pdfText(pdfOf(invoice()));
+test("like the owner's invoice: INVOICE, its facts, From and Bill to, one line for the period's work, the totals at the right", () => {
+  const out = invoice();
+  const text = pdfText(pdfOf(out));
   for (const w of ["INVOICE", "INVOICE NO. 2027-0007", "DATE January 4, 2027", "DUE DATE February 3, 2027", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "TERMS Net 30",
     "FROM", "Sample Consulting", "BILL TO", "Client Co", "Attn: Pat Example", "GST/HST: 123456789 RT0001",
-    "DATE DESCRIPTION HOURS RATE AMOUNT", "Hours 8.80", "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "DESCRIPTION HOURS RATE AMOUNT", "Professional services 8.80 $175.00 $1,540.00",
+    "Hours 8.80", "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(text.indexOf("Hours 8.80") < text.indexOf("Subtotal"), "the hours above the subtotal");
+  // The service period in small grey under the description.
+  const lines = raw(pdfOf(out)).split("\n"), at = lines.findIndex((l) => l.includes("Professional services"));
+  assert.match(lines.slice(at + 1, at + 3).join(" "), /December 1, 2026 to December 31, 2026/);
+  // The details are the timesheet's: no task, date or DATE column on the invoice.
+  for (const w of ["Checkout: retries", "Planning call", "Dec 8, 2026", "DATE DESCRIPTION"]) assert.ok(!text.includes(w), `no "${w}"\n${text}`);
+  // What it bills is unchanged: every entry, in the invoice's record (lines), for the proof and duplicates.
+  assert.deepEqual(out.invoice.lines.map((l) => l.hours), [3.5, 2, 1.25, 2.05]);
+});
+
+test("the line's description: the client's invoice description, for either billing; else Professional services in the invoice's language", () => {
+  const line = (o) => pdfText(pdfOf(invoice(o)));
+  assert.ok(line({ c: { ...hourly, invoiceDescription: "Backend engineering" } }).includes("Backend engineering 8.80 $175.00 $1,540.00"));
+  assert.ok(line({ c: { ...hourly, feeDescription: "Stored before the rename" } }).includes("Stored before the rename 8.80"), "the old field still reads");
+  assert.ok(line({ c: { ...FIXED, invoiceDescription: "Retainer" }, list: [] }).includes("Retainer 31/31 $10,000.00 $10,000.00"));
+  assert.ok(line({ c: { ...FIXED }, list: [] }).includes("Professional services 31/31"));
+  assert.ok(line({ c: { ...hourly, locale: "fr-CA" } }).includes("Services professionnels 8,80"));
+  assert.ok(line({ c: { ...hourly, locale: "es-ES" } }).includes("Servicios profesionales 8,80"));
+});
+
+test("a fixed fee's invoice: its fee lines only; no Work section, tasks or Hours row", () => {
+  const out = invoice({ c: FIXED, from: "2026-11-16", to: "2026-12-31" });
+  const text = pdfText(pdfOf(out));
+  for (const w of ["DESCRIPTION SHARE MONTHLY FEE AMOUNT", "15/30", "31/31", "Subtotal $15,000.00", "Total due (CAD) $16,950.00"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["WORK", "Hours", "HOURS", "Checkout: retries", "8.80"]) assert.ok(!text.includes(w), `no "${w}"\n${text}`);
+  assert.equal(out.invoice.lines.length, 4, "the work it covers stays in its record");
+});
+
+test("the timesheet's total is the invoice's subtotal", async () => {
+  const { unzipText } = await import("./unzip.mjs");
+  const sheet = (o) => unzipText(makeDoc({ name: "Client Co", c: o.c, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf(o.from, o.to), list: work, now: NOW }).files[0][1], "xl/worksheets/sheet1.xml");
+  const totalOf = (xml) => +[...xml.matchAll(/<c r="[A-Z]+\d+"[^>]*>(?:<f>[^<]*<\/f>)?<v>([\d.]+)<\/v><\/c>(?=<\/row>)/g)].at(-1)[1];
+  assert.equal(totalOf(sheet({ c: hourly, from: "2026-12-01", to: "2026-12-31" })), invoice().invoice.subtotal);
+  assert.equal(totalOf(sheet({ c: FIXED, from: "2026-12-01", to: "2026-12-31" })), invoice({ c: FIXED }).invoice.subtotal, "a fixed fee: the fee under the total");
 });
 
 test("dry: no 'added by hand', no summary line, no amount due up top, the due date and the currency once, no session ids", () => {
@@ -56,9 +92,6 @@ test("dry: no 'added by hand', no summary line, no amount due up top, the due da
     const text = pdfText(pdfOf(invoice({ c: { ...hourly, locale } })));
     for (const w of gone) assert.ok(!text.includes(w), `${locale}: "${w}" is gone\n${text}`);
   }
-  // A fixed fee's work: the hours in the totals, no loose "6.75 hours" anywhere.
-  const fee = pdfText(pdfOf(invoice({ c: FIXED, from: "2026-11-16", to: "2026-12-31" })));
-  assert.ok(fee.includes("Hours 8.80") && !/\d hours/.test(fee), fee);
 });
 
 test("the address typed on one line prints on two: the street, then city, province and postal code", () => {
@@ -94,7 +127,8 @@ const ALLOWED = {
   oneLine: "an invoice with one money line: that line's amount is the subtotal (the total without taxes)",
   monthlyColumn: "the month's fee on each fee line: a column, like the rate on each line of work",
   wholeMonth: "a fee line for a whole month: its amount is the month's fee (Share 31/31)",
-  oneWorkLine: "one line of work: its hours are the Hours row",
+  oneWorkLine: "one line of work (one rate): its hours are the Hours row",
+  periodUnderLine: "the service period under the line's description, as the owner asked, and in the facts",
   laterPages: "each later page's head: your name and the invoice number",
 };
 function values(inv, settings, contractorEmail, pages) {
@@ -107,22 +141,22 @@ function values(inv, settings, contractorEmail, pages) {
   add(inv.to.name); // in Bill to only
   add(inv.from.name, pages); add(inv.number, pages); // ALLOWED.laterPages
   for (const s of [f.long(inv.issued), f.long(inv.due), ...v.facts.map(([, x]) => x)]) add(s);
-  for (const d of new Set(inv.lines.map((l) => l.date))) add(f.short(d));
+  for (const l of v.lines) add(l.dates, 2); // ALLOWED.periodUnderLine
   // Money and hours: each place the invoice shows a figure on purpose counts once, so the same
   // figure in two of them is one of the ALLOWED pairs; anywhere else, it's a repeat.
   const places = new Map(), place = (s) => places.set(flat(s), (places.get(flat(s)) || 0) + 1);
   for (const l of inv.fee || []) { place(money(l.monthly)); place(money(l.amount)); } // ALLOWED.monthlyColumn, ALLOWED.wholeMonth
-  for (const l of inv.lines) if (l.amount != null) place(money(l.amount));
+  for (const l of v.lines) if (l.amount) place(l.amount);
   if (inv.total != null) { if (inv.taxes.length) place(money(inv.subtotal)); for (const x of inv.taxes) place(money(x.amount)); place(money(inv.total)); } // ALLOWED.oneLine
-  if (inv.lines.length && inv.total != null) place(f.h2(inv.lines.reduce((a, l) => a + l.hours, 0)));
-  for (const l of inv.lines) place(f.h2(l.hours)); // ALLOWED.oneWorkLine
+  for (const [, x] of v.totals.filter(([k]) => k === t(inv.locale, "hours"))) place(x);
+  for (const l of v.lines) place(l.hours); // ALLOWED.oneWorkLine
   for (const [s, n] of places) out.set(s, Math.max(out.get(s) || 0, n));
   return out;
 }
 const times = (text, s) => (text.match(new RegExp(`(?<![\\w@.,/-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w@]|[.,]\\d)`, "g")) || []).length;
 
 test("the rule: no value appears twice, apart from the pairs allowed (listed in ALLOWED)", () => {
-  assert.deepEqual(Object.keys(ALLOWED), ["oneLine", "monthlyColumn", "wholeMonth", "oneWorkLine", "laterPages"]);
+  assert.deepEqual(Object.keys(ALLOWED), ["oneLine", "monthlyColumn", "wholeMonth", "oneWorkLine", "periodUnderLine", "laterPages"]);
   const one = [entry(1, "2026-12-08", 3.5, "Checkout")];
   const variants = {
     "hourly": { },

@@ -36,7 +36,7 @@ export const FULL_SETTINGS = {
 export const FULL_CLIENT = {
   email: "ap@northwind.example", contact: "Claire Dubé", rate: 137.5, currency: "EUR", address: "400 Bank Street\nOttawa ON K2P 1X9", taxId: "EU123456",
   taxes: [{ name: "VAT", rate: 21, number: "NL001" }, { name: "Levy", rate: 0.5 }], cycle: "2weeks", sendDaysBefore: 3, paymentTermsDays: 20, notes: "PO 4471", locale: "es-MX",
-  feePerYear: 400000, feeFrom: "2026-11-16", feeUntil: "2027-11-15", feeDescription: "Consulting services: backend and ML infrastructure engineering",
+  feePerYear: 400000, feeFrom: "2026-11-16", feeUntil: "2027-11-15", invoiceDescription: "Consulting services: backend and ML infrastructure engineering",
 };
 
 // Two recorded sessions, in December 2026; the book on this computer and on the account.
@@ -122,6 +122,15 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(pick(await call("GET", "/v1/clients/Fernhill%20Dental"), CLIENT), FULL_CLIENT);
     });
 
+    test("the invoice description's old name: feeDescription, sent or stored before the rename, is the invoiceDescription", async () => {
+      const call = ok(await open());
+      assert.equal((await call("PUT", "/v1/clients/Radium", { feeDescription: "Retainer" })).invoiceDescription, "Retainer", "sent under its old name");
+      const got = await call("GET", "/v1/clients/Radium");
+      assert.deepEqual([got.invoiceDescription, "feeDescription" in got], ["Retainer", false], "read back under its new name only");
+      await call("PUT", "/v1/clients/Radium", { invoiceDescription: null });
+      assert.equal((await call("GET", "/v1/clients/Radium")).invoiceDescription, undefined, "cleared");
+    });
+
     test("PATCH /v1/entries/<key> on recorded work: hours, description, billable and client are read back; null goes back to what was recorded", async () => {
       const call = ok(await open());
       for (const n of ["Alderbrook", "Fernhill"]) await call("PUT", `/v1/clients/${n}`, {});
@@ -191,6 +200,9 @@ for (const [where, open] of Object.entries(books)) {
       assert.deepEqual(await listed(), FULL_CLIENT);
       await tool("update_client", { name: "Northwind", ...nulls(CLIENT) });
       assert.deepEqual(await listed(), {});
+      await tool("update_client", { name: "Northwind", feeDescription: "Retainer" }); // its old name
+      assert.deepEqual(await listed(), { invoiceDescription: "Retainer" });
+      await tool("update_client", { name: "Northwind", invoiceDescription: null });
 
       // Work: the app's entry screen and work added by hand, through the agent.
       await tool("update_client", { name: "Fernhill" });

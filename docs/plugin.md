@@ -66,11 +66,11 @@ description one line each. `/workstub:report` covers everything else.
 ## Descriptions
 
 Each session that did billable work says what it did, in one line for the client ("Fixed the
-deploy script's TLS check"): on the timesheet, the invoice and in the Work log.
+deploy script's TLS check"): on the timesheet and in the Work log (the invoice sums the period).
 
 - Tasks: as your agent starts each task you give it, it names it (`task "<line>"`; `--update`
   when the task changes). A session can hold several; each is its own entry, with its own line,
-  hours and invoice line, and the status line shows the current one.
+  hours and timesheet line, and the status line shows the current one.
 - Work before a session's first task is described as below.
 - The describe skill writes it for the session you're in, when you ask.
 - After an import, your agent describes the imported sessions, from their chats on this computer.

@@ -54,14 +54,19 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   assert.equal(u.ws("sync").code, 0);
   assert.deepEqual(await entries(), [[`${today()}|1`, "Fix tax rounding", 0.5], [`${today()}|2`, "Add French invoices for Canada", 0.5]], "the grown session, sent again");
 
-  // One invoice line per task; the total is the session's hour, counted once.
+  // One line per task in what the invoice bills and on the timesheet; the invoice prints the
+  // period's one line. The total is the session's hour, counted once.
   const p = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: true }));
   assert.deepEqual(p.lines.map((l) => [l.description, l.hours]), [["Fix tax rounding", 0.5], ["Add French invoices for Canada", 0.5]]);
   assert.equal(p.hours, 1);
-  const files = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: "files", make: ["invoice"] }));
-  const text = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(files.files[0].data, "base64") }).toString();
-  assert.match(text, /Fix tax rounding/);
-  assert.match(text, /Add French invoices for Canada/);
+  const files = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: "files", make: ["invoice", "timesheet"] }));
+  const textOf = (f) => execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(f.data, "base64") }).toString();
+  const [invoice, sheet] = ["invoice", "timesheet"].map((k) => files.files.find((f) => f.name.toLowerCase().includes(k)));
+  assert.match(textOf(invoice), /Professional services\s+1\.00\s+\$100\.00\s+\$100\.00/);
+  assert.doesNotMatch(textOf(invoice), /Fix tax rounding/);
+  const tasks = textOf(sheet); // a free account's timesheet preview: a PDF
+  assert.match(tasks, /Fix tax rounding/);
+  assert.match(tasks, /Add French invoices for Canada/);
 
   // The status line: the client, the current task, today's hours.
   const env = { ...u.env, CLAUDE_CONFIG_DIR: u.env.CLAUDE_CONFIG_DIR };

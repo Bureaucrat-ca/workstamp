@@ -42,18 +42,17 @@ const me = { from: "Lena Ortiz Consulting", email: "lena@example.com", phone: "+
 const client = { rate: 112.5, email: "ap@northwind.example", address: "1 Main St\nOttawa ON K1P 1A1", contact: "Claire Dubé", taxId: "EU123", dueDays: 30 };
 const make = (doc, extra = {}) => makeDoc({ name: "Northwind", c: client, me: { ...me }, contractor: { name: me.from }, doc, period, list, number: "2027-0001", now, ...extra });
 
-test("the invoice: who from and to, number, dates and terms, the service period, dated lines with hours × rate, the hours, subtotal, each tax, the total and how to pay", () => {
+test("the invoice: who from and to, number, dates and terms, the service period, the period's line with hours × rate, the hours, subtotal, each tax, the total and how to pay", () => {
   const out = make("invoice");
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
   for (const w of ["Lena Ortiz Consulting", "12 Rue Example", "Gatineau QC J8X 1A1", "+1 613 555 0100", "GST/HST: 123456789 RT0001", "QST: 1234567890 TQ0001",
     "INVOICE", "INVOICE NO. 2027-0001", "DATE January 4, 2027", "DUE DATE February 3, 2027", "TERMS Net 30",
     "BILL TO", "Northwind", "Attn: Claire Dubé", "1 Main St", "Ottawa ON K1P 1A1", "ap@northwind.example", "Tax ID: EU123",
     "SERVICE PERIOD December 1, 2026 to December 31, 2026",
-    "DATE", "DESCRIPTION", "HOURS", "RATE", "AMOUNT",
-    "Dec 8, 2026", "Checkout: retries no longer charge twice", "Added an idempotency key", "3.50", "$112.50", "$393.75",
-    "Planning call with the team", "Hours 9.75", "Subtotal $1,096.88", "GST (5%) $54.84", "QST (9.975%) $109.41", "Total due (CAD) $1,261.13",
+    "DESCRIPTION HOURS RATE AMOUNT", "Professional services 9.75 $112.50 $1,096.88", "Hours 9.75", "Subtotal $1,096.88", "GST (5%) $54.84", "QST (9.975%) $109.41", "Total due (CAD) $1,261.13",
     "PAYMENT", "Pay by Interac e-Transfer to lena@example.com"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
-  assert.ok(!text.includes("Looked into flaky test"), "work that isn't billable stays off the bill");
+  for (const w of ["Looked into flaky test", "Checkout: retries", "Planning call", "Dec 8, 2026"]) assert.ok(!text.includes(w), `no "${w}": the tasks are the timesheet's`);
+  assert.deepEqual(out.invoice.lines.map((l) => l.hours), [3.5, 4, 1.25, 1], "it bills every billable entry, and only those");
   assert.equal(text.split("$1,261.13").length - 1, 1, `the total once, at the bottom\n${text}`);
   assert.equal(text.split("lena@example.com").length - 1, 1, "your email once: your notes give it");
   assert.equal(out.invoice.total, 1261.13);
@@ -93,14 +92,23 @@ test("a signed invoice says where to verify it, readably and as a link; the reco
   assert.ok(fr.includes("Vérifier sur workstub.dev/verify"), fr);
 });
 
-test("a long invoice: the table's header on every page, and the totals never alone, whatever the number of lines", () => {
-  const many = (n) => Array.from({ length: n }, (_, i) => entry(1 + (i % 9), `2026-12-${String(1 + (i % 28)).padStart(2, "0")}`, 1 + (i % 3) * 0.25, i % 4 ? `Task ${i + 1}` : `Task ${i + 1}: a longer description that wraps onto a second line in the description column\nWith a detail.`, { session: `s${i}`, key: `k${i}` }));
+test("many entries: still one page and one line; a long fixed fee: the table's header on every page, and the totals never alone", () => {
+  const many = Array.from({ length: 200 }, (_, i) => entry(1 + (i % 9), `2026-12-${String(1 + (i % 28)).padStart(2, "0")}`, 1 + (i % 3) * 0.25, `Task ${i + 1}`, { session: `s${i}`, key: `k${i}` }));
+  const one = pageTexts(invoiceOf(make("invoice", { list: many })));
+  assert.equal(one.length, 1);
+  assert.equal((one[0].match(/Professional services/g) || []).length, 1);
+  // A fee over many months: one line per month, as many pages as it takes.
+  const fee = (months) => {
+    const until = new Date(2026, 11 + months, 1);
+    return makeDoc({ name: "Northwind", c: { ...client, feePerYear: 120000, invoiceDescription: "Retainer" }, me: { ...me }, contractor: { name: me.from }, doc: "invoice", list,
+      period: { from: new Date("2026-12-01T00:00:00").toISOString(), until: until.toISOString() }, number: "2027-0001", now });
+  };
   for (let n = 6; n <= 40; n += 1) {
-    const pages = pageTexts(invoiceOf(make("invoice", { list: many(n) })));
+    const pages = pageTexts(invoiceOf(fee(n)));
     const last = pages.length - 1;
     assert.ok(pages[last].includes("Total due") && pages[last].includes("PAYMENT"), `n=${n}: the totals and how to pay on the last page`);
-    assert.match(pages[last], /Task \d+/, `n=${n}: at least one line above the totals`);
-    pages.forEach((p, i) => { if (/Task \d+/.test(p)) assert.ok(p.includes("DESCRIPTION"), `n=${n}, page ${i + 1}: the table's header`); });
+    assert.match(pages[last], /Retainer/, `n=${n}: at least one line above the totals`);
+    pages.forEach((p, i) => { if (/Retainer/.test(p)) assert.ok(p.includes("DESCRIPTION"), `n=${n}, page ${i + 1}: the table's header`); });
     pages.slice(1).forEach((p, i) => assert.ok(p.includes("Invoice 2027-0001"), `n=${n}, page ${i + 2}: which invoice`));
     pages.forEach((p, i) => assert.equal(p.includes(`Page ${i + 1} of ${pages.length}`), pages.length > 1, `n=${n}: page numbers, when there are several`));
   }

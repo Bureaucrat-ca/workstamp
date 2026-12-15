@@ -162,16 +162,16 @@ without `/` or `\`. Returns the client.
 | `feePerYear` | number | 0 to 1,000,000,000: bill this fixed fee a year instead of hours (the rate is then unused) |
 | `feeFrom` | string | `YYYY-MM-DD`: the fee's first day (optional) |
 | `feeUntil` | string | `YYYY-MM-DD`: the fee's last day (optional) |
-| `feeDescription` | string | up to 400: the fee line's words on the invoice; default "Fixed fee" |
+| `invoiceDescription` | string | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language. `feeDescription`, its old name, is accepted |
 
 **Fixed fee.** A client with `feePerYear` is billed a twelfth of it per calendar month, whatever
 the month's length. An invoice has one fee line per month its dates touch: the month's fee × the
 days covered ÷ the days in that month (November 16 to 30: 15/30), the days covered being the
 invoice's within `feeFrom` and `feeUntil`. Each line is rounded once to the cent; the subtotal is
 their sum, and taxes apply to it as usual (400,000 a year, November 16 to 30: 16,666.67, HST 13 %
-2,166.67, total 18,833.34). The work's lines follow with their date, description and hours, and
-no rate or amount. The fee is owed with or without work: with none, the invoice is the fee and the
-totals, with no work section (and there is no timesheet to make). A day already on
+2,166.67, total 18,833.34). The invoice has only the fee's lines; the work is on the timesheet,
+with the fee under its total. The fee is owed with or without work (with none, there is no
+timesheet to make). A day already on
 another invoice of the client is never billed again (made again, an invoice keeps its own days).
 Scheduled delivery does the same. The timesheet has no rate or amount column and shows the fee
 under its total.
@@ -443,8 +443,11 @@ Makes or previews a timesheet (.xlsx) and invoice (PDF) for a client and range.
 | `preview` | `true` or `"files"` | no | see below; free on every account |
 | `send` | `"me"` | no | also email them to you; not with `preview` |
 
-Only entries with `billable: true` and hours above 0 go into the documents, so the three match
-line for line. Entries already on a different [invoice](#invoiced-work) are left out of all three
+Only entries with `billable: true` and hours above 0 go into the documents. The timesheet has a
+line per entry; the invoice sums them, as invoices do: per hour, one line for the period
+(`invoiceDescription`, the service period under it, the hours, rate and amount; one per rate),
+then Hours, Subtotal, taxes and the total due; a fixed fee, its fee lines only. The timesheet's
+total is the invoice's subtotal, and the invoice still records every entry it bills. Entries already on a different [invoice](#invoiced-work) are left out of all three
 (and the preview); making the same invoice again (same client and range, so the same number) keeps
 its own. `alreadyInvoiced` in the answer says how many entries were left out.
 

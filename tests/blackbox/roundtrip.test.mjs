@@ -353,9 +353,10 @@ for (const w of WIDTHS) {
   });
 
   // A fixed-fee client: Billing set to Fixed fee shows the fee's fields only (no rate); saved,
-  // in the account, after a computer's sync and after a reload; back to Per hour clears them.
-  const FEE_FIELDS = ["feePerYear", "feeFrom", "feeUntil", "feeDescription"];
-  const feeOf = (w) => ({ feePerYear: w === 390 ? 400000 : 120000.5, feeFrom: "2026-11-16", feeUntil: w === 390 ? "2027-11-15" : "2027-06-30", feeDescription: `Consulting services ${w}: backend and ML infrastructure` });
+  // in the account, after a computer's sync and after a reload; back to Per hour clears them. The
+  // invoice description is either billing's: it stays.
+  const FEE_FIELDS = ["feePerYear", "feeFrom", "feeUntil", "invoiceDescription"];
+  const feeOf = (w) => ({ feePerYear: w === 390 ? 400000 : 120000.5, feeFrom: "2026-11-16", feeUntil: w === 390 ? "2027-11-15" : "2027-06-30", invoiceDescription: `Consulting services ${w}: backend and ML infrastructure` });
   test(`${w} px: a fixed-fee client: its fee, dates and description saved, in the account and after a reload; per hour again clears them`, async () => {
     const name = `Radium ${w}`;
     await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, currency: "CAD" });
@@ -397,7 +398,7 @@ for (const w of WIDTHS) {
     await p.fill("#cl-rate", "120");
     await save(p, "#cl-form");
     const back = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
-    assert.deepEqual([back.rate, ...FEE_FIELDS.map((k) => back[k])], [120, undefined, undefined, undefined, undefined]);
+    assert.deepEqual([back.rate, ...FEE_FIELDS.map((k) => back[k])], [120, undefined, undefined, undefined, want.invoiceDescription]);
     await reload(p);
     await p.waitForSelector("#cl-billing");
     assert.deepEqual([await p.inputValue("#cl-billing"), await p.inputValue("#cl-rate")], ["hour", "120"]);

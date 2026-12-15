@@ -60,13 +60,12 @@ function clientForm(c) {
   rows(taxBox, "taxes", c.taxes || []);
   taxBox.hidden = !own.checked;
   own.addEventListener("change", () => { taxBox.hidden = !own.checked; });
-  // Billing: per hour (a rate) or a fixed fee (a year's fee, its dates and its words on the
-  // invoice); only the chosen one's fields show, and saving clears the other's.
+  // Billing: per hour (a rate) or a fixed fee (a year's fee and its dates); only the chosen one's
+  // fields show, and saving clears the other's. The invoice line's words show for both.
   // Under the section's own "Billing" heading: named for screen readers, no second label.
   const billing = el("select", { id: id("billing"), name: "billing", ariaLabel: "Billing" }, ...[["hour", "Per hour"], ["fixed", "Fixed fee"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.feePerYear != null ? "fixed" : "hour") === v })));
   const hourly = field("rate", "Rate per hour", { type: "number", min: 0, step: "any" });
-  const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" }),
-    field("feeDescription", "Fee description", { maxLength: 400, placeholder: "Fixed fee" }, true)];
+  const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" })];
   const showBilling = () => { hourly.hidden = billing.value !== "hour"; for (const f of fixed) f.hidden = billing.value !== "fixed"; };
   showBilling();
   billing.addEventListener("change", showBilling);
@@ -85,6 +84,7 @@ function clientForm(c) {
       el("div", { className: "wide" }, billing),
       hourly,
       ...fixed,
+      field("invoiceDescription", "Invoice description", { maxLength: 400, placeholder: "Professional services" }, true),
       field("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaults.currency }),
       field("paymentTermsDays", "Payment terms (days)", { type: "number", min: 0, max: 365, step: 1 }),
       el("div", {}, el("label", { htmlFor: id("locale"), textContent: "Language" }), localeOptions(el("select", { id: id("locale"), name: "locale" }), c.locale, defaults.locale ? `Yours (${localeName(defaults.locale)})` : "Yours")),
@@ -100,11 +100,11 @@ function clientForm(c) {
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
     // Every field is read; the billing not chosen is cleared.
     const num = (k) => (v(k) == null ? null : Number(v(k)));
-    const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil"), feeDescription: v("feeDescription") };
+    const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil") };
     const perHour = f.billing.value === "hour";
     const body = {
       ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
-      contact: v("contact"), notes: v("notes"), locale: v("locale"),
+      contact: v("contact"), notes: v("notes"), locale: v("locale"), invoiceDescription: v("invoiceDescription"),
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
       taxes: own.checked ? readRows(taxBox, "taxes") : null,

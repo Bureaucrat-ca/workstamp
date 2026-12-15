@@ -64,9 +64,10 @@ test("a client with no fee has no fee lines; a per-hour client is not fixed-fee"
   assert.equal(feeOf({ rate: 100 }, "2026-12-01", "2026-12-31"), null);
 });
 
-test("the client's fee fields: a year's fee, from and until dates, a description; each cleared with null", () => {
-  assert.deepEqual(parseClient({ feePerYear: 400000, feeFrom: "2026-12-15", feeUntil: "2027-12-14", feeDescription: "Consulting services" }), { feePerYear: 400000, feeFrom: "2026-12-15", feeUntil: "2027-12-14", feeDescription: "Consulting services" });
-  assert.deepEqual(parseClient({ feePerYear: null, feeFrom: null, feeUntil: null, feeDescription: null }), { feePerYear: null, feeFrom: null, feeUntil: null, feeDescription: null });
+test("the client's fee fields: a year's fee, from and until dates, the invoice description (feeDescription, its old name, too); each cleared with null", () => {
+  assert.deepEqual(parseClient({ feePerYear: 400000, feeFrom: "2026-12-15", feeUntil: "2027-12-14", invoiceDescription: "Consulting services" }), { feePerYear: 400000, feeFrom: "2026-12-15", feeUntil: "2027-12-14", invoiceDescription: "Consulting services" });
+  assert.deepEqual(parseClient({ feeDescription: "Consulting services" }), { invoiceDescription: "Consulting services" });
+  assert.deepEqual(parseClient({ feePerYear: null, feeFrom: null, feeUntil: null, invoiceDescription: null }), { feePerYear: null, feeFrom: null, feeUntil: null, invoiceDescription: null });
   assert.throws(() => parseClient({ feePerYear: -1 }), /feePerYear/);
   assert.throws(() => parseClient({ feeFrom: "Dec 15" }), /feeFrom/);
   assert.throws(() => parseClient({ feeUntil: "2026-02-30" }), /feeUntil/);
@@ -85,18 +86,14 @@ const periodOf = (from, to) => ({ from: new Date(`${from}T00:00:00`).toISOString
 const words = (c, from, to, list = work) => invoiceText(invoice(c, from, to, list).invoice);
 const invoice = (c, from, to, list = work) => makeDoc({ name: "Radium", c, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf(from, to), list, number: "2027-0001", now: new Date("2027-01-04T12:00:00") });
 
-test("the invoice of a full month: the fee line with its share, monthly fee and amount; the work in hours, no amounts; HST 13 %; the total", () => {
-  const out = invoice({ ...RADIUM, feeDescription: "Consulting services: backend and ML infrastructure engineering" }, "2026-12-01", "2026-12-31");
+test("the invoice of a full month: the fee line with its share, monthly fee and amount; no work (the timesheet's); HST 13 %; the total", () => {
+  const out = invoice({ ...RADIUM, invoiceDescription: "Consulting services: backend and ML infrastructure engineering" }, "2026-12-01", "2026-12-31");
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
   for (const w of ["DESCRIPTION", "SHARE", "MONTHLY FEE", "AMOUNT", "Consulting services: backend and ML infrastructure", "engineering", "31/31", "$33,333.33",
-    "WORK", "Dec 8, 2026", "Moved the ranking job to the GPU pool", "3.50", "Dec 9, 2026", "4.25",
-    "Hours 7.75", "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66", "Business number: 000000000", "GST/HST: 000000000 RT0001"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66", "Business number: 000000000", "GST/HST: 000000000 RT0001"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!text.includes("December 1 to December 31, 2026"), "a fee line covering the service period doesn't repeat its dates");
   assert.ok(!text.includes("RATE"), "no rate column");
-  assert.ok(text.indexOf("MONTHLY FEE") < text.indexOf("WORK") && text.indexOf("WORK") < text.indexOf("Moved the ranking job"), `the fee first, then the work under its heading\n${text}`);
-  // No amount on a task line: between the first task and the subtotal, only hours.
-  const tasks = text.slice(text.indexOf("Moved the ranking job"), text.indexOf("Subtotal"));
-  assert.doesNotMatch(tasks, /\$/, `no money on the task lines\n${tasks}`);
+  for (const w of ["WORK", "Moved the ranking job", "Dec 8, 2026", "Hours"]) assert.ok(!text.includes(w), `no "${w}": the work is on the timesheet\n${text}`);
   assert.deepEqual([out.invoice.subtotal, out.invoice.taxes.map((t) => t.amount), out.invoice.total], [33333.33, [4333.33], 37666.66]);
   // Every line adds up: subtotal + HST = total.
   assert.equal(Math.round((out.invoice.subtotal + out.invoice.taxes[0].amount) * 100) / 100, out.invoice.total);
@@ -106,34 +103,31 @@ test("the owner's sample: Nov 16 to 30 at 400k a year is 15/30 of $33,333.33: 16
   const nov = [entry(1, "2026-11-18", 2, "Set up the training cluster")];
   const out = invoice(RADIUM, "2026-11-16", "2026-11-30", nov);
   const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
-  for (const w of ["Fixed fee", "SERVICE PERIOD November 16, 2026 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67", "Subtotal $16,666.67", "HST (13%) $2,166.67", "$18,833.34"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["Professional services", "SERVICE PERIOD November 16, 2026 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67", "Subtotal $16,666.67", "HST (13%) $2,166.67", "$18,833.34"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.deepEqual([out.invoice.subtotal, out.invoice.taxes[0].amount, out.invoice.total], [16666.67, 2166.67, 18833.34]);
 });
 
 test("a range across two months: one fee line per month; a fee from Dec 15 bills 17/31 of December", () => {
   const two = words(RADIUM, "2026-11-16", "2026-12-31", work);
   assert.deepEqual(two.fee.lines.map((l) => [l.dates, l.share, l.monthly, l.amount]), [["November 16 to November 30, 2026", "15/30", "$33,333.33", "$16,666.67"], ["December 1 to December 31, 2026", "31/31", "$33,333.33", "$33,333.33"]]);
-  assert.deepEqual(two.totals, [["Hours", "7.75"], ["Subtotal", "$50,000.00"], ["HST (13%)", "$6,500.00"]]);
+  assert.deepEqual(two.totals, [["Subtotal", "$50,000.00"], ["HST (13%)", "$6,500.00"]], "no Hours row for a fixed fee");
   const late = invoice({ ...RADIUM, feeFrom: "2026-12-15" }, "2026-12-01", "2026-12-31");
   assert.equal(late.invoice.subtotal, 18279.57);
   assert.deepEqual(late.invoice.fee.map((l) => [l.from, l.to, l.days, l.of]), [["2026-12-15", "2026-12-31", 17, 31]]);
 });
 
-test("the preview's words are the PDF's: fee lines, the work heading, task lines without amounts (invoiceText)", () => {
+test("the invoice's words (invoiceText): the fee's table only, no work lines", () => {
   const v = words(RADIUM, "2026-12-01", "2026-12-31", work);
   assert.deepEqual(v.fee.head, { description: "Description", share: "Share", monthly: "Monthly fee", amount: "Amount" });
-  assert.equal(v.fee.label, "Work");
-  assert.deepEqual(v.head, { date: "Date", description: "Description", hours: "Hours" });
-  for (const l of v.lines) assert.deepEqual(Object.keys(l).filter((k) => k === "rate" || k === "amount"), []);
+  assert.deepEqual([v.fee.label, v.lines], [undefined, []]);
   assert.equal(v.total[1], "$37,666.66");
 });
 
 test("in French: the fee's words and dates in the client's language", () => {
   const v = words({ ...RADIUM, locale: "fr-CA" }, "2026-11-16", "2026-12-31", [entry(1, "2026-11-18", 2, "x")]);
   assert.deepEqual(v.fee.head, { description: "Description", share: "Part", monthly: "Honoraires mensuels", amount: "Montant" });
-  assert.equal(v.fee.lines[0].text, "Honoraires fixes");
+  assert.equal(v.fee.lines[0].text, "Services professionnels");
   assert.equal(v.fee.lines[0].dates, "Du 16 novembre au 30 novembre 2026");
-  assert.equal(v.fee.label, "Travaux");
 });
 
 // --- The timesheet ------------------------------------------------------------------
@@ -143,7 +137,7 @@ test("the timesheet: hours on every row, no rate or amount column; the fee in it
   const sheet = unzipText(out.files[0][1], "xl/worksheets/sheet1.xml");
   const strings = sheet;
   assert.ok(!/>Rate</.test(strings) && !/>Amount</.test(strings), "no rate or amount heading");
-  assert.match(strings, />Fixed fee</);
+  assert.match(strings, />Professional services</, "the fee under its invoice description");
   assert.match(sheet, /<v>33333\.33<\/v>/, "the fee among the totals");
   assert.match(sheet, /<v>7\.75<\/v>/, "the hours' total");
 });
