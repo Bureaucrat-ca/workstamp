@@ -166,9 +166,9 @@ test("create documents: work, then which documents, then the preview, then Make,
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
   await p.goto(server.url + "/app#make");
   await p.selectOption("#m-client", "Fernhill");
-  await p.waitForSelector("#m-totals tr");
+  await p.waitForSelector("#m-pages canvas");
   await idle(p);
-  const tops = await p.evaluate(() => ["#m-rows", "#m-make", "#m-paper", "#m-go"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  const tops = await p.evaluate(() => ["#m-rows", "#m-make", "#m-pages", "#m-go"].map((s) => document.querySelector(s).getBoundingClientRect().top));
   assert.deepEqual([...tops].sort((a, b) => a - b), tops, "in reading order");
   assert.deepEqual(await p.$$eval("[data-view=make] h2", (hs) => hs.map((h) => h.textContent)), ["1. Work", "2. Documents", "3. Preview"]);
   assert.ok((await p.locator("#m-go").boundingBox()).height >= 43.5);

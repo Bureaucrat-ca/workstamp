@@ -20,6 +20,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   added when it's made. Free previews stay marked PREVIEW and now show the number the invoice
   would get. Previewing never advances the counter. `POST /v1/documents` with `preview: true` no
   longer returns `invoice` (the invoice's words): the app shows the PDF itself.
+- The app's invoice preview (Create documents) is the invoice's PDF itself, drawn page by page with
+  pdf.js (self-hosted, pinned at 6.5.438), the width of its column on phones and desktops, white in
+  either theme. The HTML copy of the invoice, which never quite looked like the PDF, is gone.
 - Addresses typed on one line print as a postal address: the street, then "City, Province Postal
   code", then any country. Addresses typed on several lines print as typed.
 

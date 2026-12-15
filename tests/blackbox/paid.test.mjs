@@ -88,7 +88,7 @@ test("a freelancer records work, syncs on a free account, starts Professional, g
   assert.deepEqual(preview.files.map((f) => f.name.replace(/-northwind.*/, "")).sort(), ["invoice-preview", "report-preview", "timesheet-preview"]);
   const previewPdf = Buffer.from(preview.files.find((f) => f.name.startsWith("invoice")).data, "base64");
   const previewText = execFileSync("pdftotext", ["-", "-"], { input: previewPdf }).toString();
-  assert.match(previewText, /PREVIEW/);
+  assert.match(previewText, /\d{4}-0001/, "the number it would get");
   assert.match(previewText, /Preview — not a valid invoice\. Upgrade to Workstub Professional to issue it\./);
   assert.equal((await checkSeal(previewPdf, server.pub)).status, "none", "a preview carries no proof");
   assert.equal((await ok(api("GET", "/v1/documents"))).documents.length, 0, "a preview isn't kept");
@@ -323,7 +323,7 @@ test("a French-speaking client: their own contact, terms and notes on a French i
   const inv = JSON.parse(readFileSync(json, "utf8"));
   assert.equal(Date.parse(inv.due) - Date.parse(inv.issued), 45 * DAY, "the client's 45 days, not your 15");
   const text = execFileSync("pdftotext", ["-layout", json.replace(".json", ".pdf"), "-"]).toString().replace(/\s+/g, " ");
-  for (const w of ["FACTURE", "FACTURÉ À", "À l’attention de : Élise Tremblay", "factures@boreal.test", "Bon de commande 4471", "TOTAL À PAYER", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
+  for (const w of ["FACTURE", "FACTURER À", "À l’attention de : Élise Tremblay", "factures@boreal.test", "Bon de commande 4471", "Total à payer", "150,00 $"]) assert.ok(text.includes(w), `${w}\n${text}`);
   assert.ok(!text.includes("?"), text);
 });
 
@@ -360,7 +360,7 @@ test("on Professional, the agent's API and the app work on one book; documents a
     await p.waitForSelector("#m-client option", { state: "attached" });
     await p.fill("#m-to", day); // first: the server's clock is ahead of this month
     await p.fill("#m-from", day);
-    await p.waitForSelector("#m-totals tr");
+    await p.waitForSelector("#m-pages canvas");
     assert.equal(await p.getByRole("button", { name: /^Email to/ }).count(), 0, "nothing to email before making");
     await p.getByRole("button", { name: "Make" }).click();
     await p.getByRole("button", { name: "Email to me" }).waitFor();

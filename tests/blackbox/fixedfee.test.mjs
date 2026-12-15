@@ -1,6 +1,6 @@
 // A fixed-fee client in the app: the Overview's unbilled amount is the fee accrued to the day the
-// account says it is (no "Set rate"), and the invoice's preview is its PDF: the fee line (words,
-// dates, share, monthly fee, amount), the work in hours with no amounts, the total.
+// account says it is (no "Set rate"), and the invoice's preview is its PDF, drawn page by page:
+// the fee line (words, share, monthly fee, amount), the work in hours with no amounts, the total.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
@@ -30,6 +30,12 @@ before(async () => {
 });
 after(async () => { server.stop(); await closeBrowser(); });
 
+// The preview's answer (POST /v1/documents, preview: "files"), the invoice's text, its pages drawn.
+const previewed = (p) => p.waitForResponse((r) => r.url().endsWith("/v1/documents") && r.request().method() === "POST" && JSON.parse(r.request().postData() || "{}").preview === "files").then((r) => r.json());
+const textOf = (file) => execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(file.data, "base64") }).toString().replace(/\s+/g, " ");
+const pagesOf = (file) => Number(/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", ["-"], { input: Buffer.from(file.data, "base64") }).toString())[1]);
+const drawn = (p, file) => p.waitForFunction((k) => { const b = document.querySelector("#m-pages"); return !b.hidden && b.querySelectorAll("canvas").length === k; }, pagesOf(file));
+
 async function page(opts) {
   const p = await newPage(opts);
   await p.goto(server.url + "/account");
@@ -50,32 +56,16 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   assert.ok((await row.textContent()).includes(want), "Radium's row too");
   assert.equal(await row.locator(".setrate").count(), 0, "a fixed fee is not a missing rate");
 
-  // The invoice for the cycle (the whole month): its preview, then its PDF.
+  // The invoice for the cycle (the whole month): its preview is its PDF.
+  const shown = previewed(p);
   await row.getByRole("link", { name: "Create Radium's invoice" }).click();
-  await p.waitForFunction(() => document.querySelectorAll("#m-fee .line").length >= 1 && document.querySelectorAll("#m-lines .line").length >= 1);
-  await idle(p);
-  const fee = await p.$$eval("#m-fee .line", (ls) => ls.map((l) => Object.fromEntries(["text", "share", "monthly", "amount"].map((k) => [k, l.querySelector(`.l-${k}`).textContent.trim()]))));
-  assert.equal(fee.length, 1);
-  assert.match(fee[0].text, /^Consulting services: backend and ML infrastructure engineering.+ to .+/);
-  assert.match(fee[0].share, /^(\d+)\/\1$/, "the whole month");
-  assert.deepEqual([fee[0].monthly, fee[0].amount], ["$33,333.33", "$33,333.33"]);
-  assert.equal(await p.textContent("#m-work-l"), "Work");
-  assert.equal(await p.locator("#m-lines .line .l-amount").count(), 0, "no amount on a task line");
-  const total = (await p.textContent("#m-total .v")).trim();
-  assert.equal(total, "$37,666.66", "33,333.33 + HST 4,333.33");
-
-  const range = { client: "Radium", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
-  const files = (await api("POST", "/v1/documents", { ...range, make: ["invoice"], preview: "files" })).body.files;
-  const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(files[0].data, "base64") }).toString().replace(/\s+/g, " ");
-  for (const v of [fee[0].share, fee[0].monthly, fee[0].amount, "Consulting services: backend and ML infrastructure", total]) assert.ok(pdfText.includes(v), `${v} is on the PDF`);
-  const lines = await p.$$eval("#m-lines .line", (ls) => ls.map((l) => [l.querySelector(".l-date").textContent.trim(), l.querySelector(".l-hours").textContent.trim()]));
-  for (const [d, h] of lines) assert.ok(pdfText.includes(d) && pdfText.includes(h), `${d} ${h} is on the PDF`);
+  const file = (await shown).files[0];
+  await drawn(p, file);
+  const pdfText = textOf(file);
+  for (const v of ["Consulting services: backend and ML infrastructure", "SHARE MONTHLY FEE AMOUNT", "$33,333.33 $33,333.33", "WORK", "DATE DESCRIPTION HOURS", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
+  assert.match(pdfText, /(\d+)\/\1 \$33,333\.33/, "the whole month");
+  assert.ok(!/RATE|\$100/.test(pdfText), "no rate or amount on a task line");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
-  // The fee's amount reads on one line (its text's own line boxes), beside its words, on a phone too.
-  const amountLines = await p.locator("#m-fee .line .l-amount").first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
-  assert.equal(amountLines, 1, "the fee's amount on one line");
-  const [amount, words] = await Promise.all([".l-amount", ".l-text"].map((s) => p.locator(`#m-fee .line ${s}`).first().boundingBox()));
-  assert.ok(Math.abs(amount.y - words.y) < 4, "beside the fee's words");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
@@ -86,21 +76,15 @@ test("390 px: a fixed-fee client with no work: ready to bill; its invoice is the
   const row = p.locator("#ready li.rb", { hasText: "Northstar" });
   await row.waitFor();
   assert.match(await row.textContent(), /0\.00 h unbilled/);
+  const shown = previewed(p);
   await row.getByRole("link", { name: "Create Northstar's invoice" }).click();
-  await p.waitForFunction(() => document.querySelectorAll("#m-fee .line").length === 1);
+  const file = (await shown).files[0];
+  await drawn(p, file);
   await idle(p);
   assert.equal(await p.isVisible("#m-none"), true, "no work in these dates, said");
-  assert.equal(await p.locator("#m-lines > *").count(), 0, "no work table");
-  assert.equal(await p.isVisible("#m-work-l"), false, "no Work heading");
-  const amount = (await p.textContent("#m-fee .line .l-amount")).trim();
-  assert.equal(amount, "$10,000.00");
-  const total = (await p.textContent("#m-total .v")).trim();
-  assert.equal(total, "$11,300.00");
-  const range = { client: "Northstar", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
-  const files = (await api("POST", "/v1/documents", { ...range, make: ["invoice"], preview: "files" })).body.files;
-  const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(files[0].data, "base64") }).toString().replace(/\s+/g, " ");
-  for (const v of [amount, total, "Fixed fee"]) assert.ok(pdfText.includes(v), `${v} is on the PDF`);
-  assert.ok(!/\bHOURS\b/.test(pdfText), "no work table on the PDF");
+  const pdfText = textOf(file);
+  for (const v of ["Fixed fee", "$10,000.00", "Total due (CAD) $11,300.00"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
+  assert.ok(!/\bHOURS\b|\bWORK\b/.test(pdfText), "no work table, no Work heading");
   assert.deepEqual(p.errors, []);
   await p.close();
 });

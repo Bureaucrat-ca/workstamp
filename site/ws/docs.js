@@ -1,7 +1,7 @@
 // Documents (Professional). History: what was made (GET /v1/documents), whether it was emailed to
 // you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
-// leave out, which documents, a preview of the invoice as its PDF writes it (POST /v1/documents,
-// preview: true), then Make (downloads them) and Email to me. Documents go to you only.
+// leave out, which documents, the invoice's PDF as Make will produce it (POST /v1/documents,
+// preview: "files"), then Make (downloads them) and Email to me. Documents go to you only.
 import { $, el, call, me, enc, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
 import { setWork } from "/ws/work.js";
 
@@ -61,7 +61,7 @@ async function loadMake() {
   showErr($("m-err")); say($("m-status")); $("m-send").hidden = true;
   const r = range();
   $("m-sub").textContent = r.client;
-  if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); paper(null); return; }
+  if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); asked++; leftOut(null); $("m-pages").hidden = true; $("m-pdf").hidden = true; return; }
   try {
     const { entries } = await call("GET", `/v1/entries?from=${r.from}&to=${r.to}&client=${enc(r.client)}`);
     boxes = new Map();
@@ -82,58 +82,55 @@ async function loadMake() {
   } catch (e) { showErr($("m-err"), e); }
 }
 
-// The invoice as it will be: its words and figures as its PDF writes them (POST /v1/documents,
-// preview: true: invoice, lib/documents.mjs: invoiceText), laid out like the PDF; nothing saved
-// or numbered. PDF downloads that preview's PDF.
+// The invoice as Make will produce it: its PDF (POST /v1/documents, preview: "files"; with
+// Professional the same file less its proof, else marked PREVIEW), each page drawn on a canvas by
+// pdf.js (site/vendor, loaded on first use), the page's width. PDF downloads that file. Nothing is
+// saved or numbered.
+const PDFJS = "/vendor/pdfjs-6.5.438";
+let pdfjs = null, shown = null, asked = 0;
 async function preview() {
   showErr($("m-err"));
-  try { paper(await call("POST", "/v1/documents", { ...range(), preview: true })); } catch (e) { paper(null); showErr($("m-err"), e); }
+  const n = ++asked;
+  let p = null, f = null;
+  try {
+    // The lines first; the file only when there is something to invoice (work, or a fixed fee owed).
+    p = await call("POST", "/v1/documents", { ...range(), preview: true });
+    if (p.entries.length || p.subtotal > 0) f = await call("POST", "/v1/documents", { ...range(), make: ["invoice"], preview: "files" });
+  } catch (e) { showErr($("m-err"), e); }
+  if (n !== asked) return; // a newer preview is on its way
+  leftOut(p);
+  shown = f?.files[0] || null;
+  $("m-pdf").hidden = !shown;
+  if (!shown) { $("m-pages").hidden = true; $("m-pages").replaceChildren(); return; }
+  try { await draw(Uint8Array.from(atob(shown.data), (c) => c.charCodeAt(0)), n); } catch (e) { if (n === asked) showErr($("m-err"), e); }
 }
-$("m-pdf").addEventListener("click", async () => {
-  showErr($("m-err"));
-  $("m-pdf").disabled = true;
-  try { (await call("POST", "/v1/documents", { ...range(), make: ["invoice"], preview: "files" })).files.forEach(download); } catch (e) { showErr($("m-err"), e); }
-  $("m-pdf").disabled = false;
-});
-const HIDDEN = "••••";
-function paper(p) {
-  // Work on another invoice is left out (lib/api.mjs: documents): unticked, and counted in one line.
+async function draw(data, n) {
+  if (!pdfjs) { pdfjs = await import(`${PDFJS}/pdf.min.mjs`); pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}/pdf.worker.min.mjs`; }
+  const task = pdfjs.getDocument({ data, standardFontDataUrl: `${PDFJS}/standard_fonts/`, isEvalSupported: false }), file = await task.promise;
+  const box = $("m-pages");
+  box.hidden = false; // measured before drawing
+  const width = Math.max(box.clientWidth, 320), canvases = [];
+  for (let i = 1; i <= file.numPages; i++) {
+    const page = await file.getPage(i), size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (width / size.width) * Math.min(window.devicePixelRatio || 1, 2) });
+    const canvas = el("canvas", { width: Math.round(viewport.width), height: Math.round(viewport.height) });
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `Invoice preview, page ${i} of ${file.numPages}`);
+    await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
+    canvases.push(canvas);
+  }
+  task.destroy();
+  if (n !== asked) return;
+  box.classList.toggle("hide", !!me.hide); // amounts hidden (Settings): the figures can't be read
+  box.replaceChildren(...canvases);
+}
+$("m-pdf").addEventListener("click", () => { if (shown) download(shown); });
+// Work on another invoice is left out (lib/api.mjs: documents): unticked, and counted in one line.
+function leftOut(p) {
   const n = p?.alreadyInvoiced || 0;
   $("m-left").textContent = n ? `${n} ${n === 1 ? "session" : "sessions"} already invoiced, left out` : "";
   $("m-left").hidden = !n;
-  if (p) { const kept = new Set(p.lines.map((l) => l.key)); for (const [key, box] of boxes) if (!excluded.has(key) && !kept.has(key)) { box.checked = false; box.disabled = true; } }
-  const v = p?.invoice;
-  $("m-pdf").hidden = !v;
-  $("m-paper").hidden = !v;
-  if (!v) { $("m-lines").replaceChildren(); $("m-totals").replaceChildren(); $("m-total").hidden = true; return; }
-  // Amounts hidden (Settings): every figure in money shows as ••••.
-  const withRate = "rate" in v.head, fee = v.fee;
-  const cash = (s) => (me.hide && (withRate || fee) && s ? HIDDEN : s);
-  const text = (id, t) => { $(id).textContent = t || ""; };
-  text("m-name", v.from.name); text("m-about", v.from.about.join("\n")); text("m-title", v.title);
-  $("m-facts").replaceChildren(...v.facts.flatMap(([k, x]) => [el("dt", { textContent: k }), el("dd", { textContent: x })]));
-  text("m-to-l", v.to.label); text("m-billto", v.to.name); text("m-to-lines", v.to.lines.join("\n"));
-  text("m-period-l", v.period.label); text("m-period", v.period.text);
-  text("m-due-l", v.due.label); text("m-due", cash(v.due.amount)); text("m-due-note", v.due.note);
-  // A fixed fee: its lines (words, dates, share, the month's fee, amount), then the work in hours.
-  $("m-fee").hidden = !fee;
-  $("m-work-l").hidden = !fee?.label;
-  $("m-fee").replaceChildren(...(fee ? [el("div", { className: "inv-row inv-th", ariaHidden: "true" }, ...[["text", "description"], ["share", "share"], ["monthly", "monthly"], ["amount", "amount"]].map(([c, k]) => el("span", { className: `l-${c}`, textContent: fee.head[k] }))),
-    ...fee.lines.map((l) => el("div", { className: "inv-row line" }, el("span", { className: "l-text" }, l.text, el("small", { textContent: l.dates })),
-      el("span", { className: "l-share", textContent: l.share }), el("span", { className: "l-monthly", textContent: cash(l.monthly) }), el("span", { className: "l-amount", textContent: cash(l.amount) })))] : []));
-  text("m-work-l", fee?.label);
-  $("m-lines").classList.toggle("norate", !withRate);
-  const cells = (l, fig = cash) => [el("span", { className: "l-date", textContent: l.date }), el("span", { className: "l-text" }, l.text, l.detail ? el("small", { textContent: l.detail }) : null, l.tag ? el("span", { className: "l-tag", textContent: l.tag }) : null),
-    el("span", { className: "l-hours", textContent: l.hours }), ...(withRate ? [el("span", { className: "l-rate", textContent: fig(l.rate) }), el("span", { className: "l-amount", textContent: fig(l.amount) })] : [])];
-  // A fixed fee's invoice with no work has no work table at all.
-  $("m-lines").replaceChildren(...(v.lines.length ? [el("div", { className: "inv-row inv-th", ariaHidden: "true" }, cells({ ...v.head, text: v.head.description }, (x) => x))] : []),
-    ...v.lines.map((l) => el("div", { className: "inv-row line" }, cells(l))));
-  text("m-hoursat", me.hide ? "" : v.hoursAt);
-  $("m-totals").replaceChildren(...v.totals.map(([k, x]) => el("tr", {}, el("td", { textContent: k }), el("td", { textContent: cash(x) }))));
-  $("m-total").hidden = false;
-  $("m-total").replaceChildren(el("span", { className: "k", textContent: v.total[0] }), el("span", { className: "v", textContent: cash(v.total[1]) }));
-  $("m-notes").hidden = !v.notes;
-  if (v.notes) { text("m-notes-l", v.notes.label); text("m-notes-t", v.notes.text); }
+  if (p) { const kept = new Set(p.entries); for (const [key, box] of boxes) if (!excluded.has(key) && !kept.has(key)) { box.checked = false; box.disabled = true; } }
 }
 
 $("m-make").addEventListener("submit", async (ev) => {
