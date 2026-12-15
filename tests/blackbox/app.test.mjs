@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page as newPage, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, idle, page as newPage, sessionOf, signIn, startPlan, startServer, user } from "./harness.mjs";
 
 let u, server, url;
 
@@ -123,6 +123,30 @@ test("the overview shows each client's cycle, follows changes, and leads to maki
 const previewed = (p) => p.waitForResponse((r) => r.url().endsWith("/v1/documents") && r.request().method() === "POST" && JSON.parse(r.request().postData() || "{}").preview === "files").then((r) => r.json());
 const pagesOf = (file) => Number(/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", ["-"], { input: Buffer.from(file.data, "base64") }).toString())[1]);
 const drawn = (p, n) => p.waitForFunction((k) => { const b = document.querySelector("#m-pages"); return !b.hidden && b.querySelectorAll("canvas").length === k; }, n);
+
+// The page's clock is fixed (to this moment), so its today and the dates below are the same day.
+test("make: a range that ends after today says so beside the dates, and still makes", async () => {
+  const p = await page({ width: 390 });
+  const now = new Date();
+  await p.clock.setFixedTime(now);
+  const local = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const shift = (n) => local(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12));
+  await p.goto(url + "#make");
+  await p.waitForSelector("#m-client option", { state: "attached" });
+  await idle(p);
+  const line = p.locator("#m-later");
+  for (const [to, shown] of [[shift(20), true], [shift(0), false], [shift(1), true], [shift(-1), false]]) {
+    await p.fill("#m-from", shift(-25));
+    await p.fill("#m-to", to);
+    await idle(p);
+    assert.equal(await line.isVisible(), shown, `to ${to}`);
+    if (shown) assert.match(await line.textContent(), /^Ends [A-Z][a-z]{2} \d{1,2}(, \d{4})?, after today$/);
+  }
+  await p.fill("#m-to", shift(20));
+  assert.equal(await p.getByRole("button", { name: "Make", exact: true }).isEnabled(), true, "it doesn't block");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
 
 test("make: leave an entry out, the preview follows; the invoice downloads", async () => {
   const p = await page({ width: 390 });
@@ -272,7 +296,7 @@ test("a client on a phone: delivery is one setting; the client's email is for th
   const form = p.locator("#cl-form form");
   await form.getByLabel("Email (on the invoice)").waitFor();
   assert.equal(await p.getByText(/copy to the client|\bCc\b/).count(), 0, "nothing is sent to clients");
-  assert.equal(await form.locator("select").count(), 2, "language and billing cycle, nothing per document");
+  assert.equal(await form.locator("select:not([name=country]):not([name=region])").count(), 2, "language and billing cycle, nothing per document (and the address's country and province)");
   assert.equal(await form.getByRole("group", { name: "Billing", exact: true }).getByRole("button").count(), 2, "billing: per hour or fixed fee, both in sight");
   await form.getByLabel("Billing cycle").selectOption("week");
   await form.getByLabel("Send days early").fill("2");

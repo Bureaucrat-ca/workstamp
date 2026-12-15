@@ -77,9 +77,17 @@ export function setMake({ client, from, to }) {
 }
 export const showMake = () => loadMake();
 
+// A period that isn't over yet: one line beside the dates. It doesn't stop anything.
+function later(to) {
+  const ends = !!to && to > iso(new Date());
+  $("m-later").hidden = !ends;
+  $("m-later").textContent = ends ? `Ends ${day(to)}, after today` : "";
+}
+
 async function loadMake() {
   showErr($("m-err")); say($("m-status")); $("m-send").hidden = true;
   const r = range();
+  later(r.to);
   $("m-sub").textContent = r.client;
   if (!r.client || !r.from || !r.to) { $("m-rows").replaceChildren(); asked++; leftOut(null); $("m-pages").hidden = true; $("m-pdf").hidden = true; return; }
   try {

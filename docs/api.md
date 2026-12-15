@@ -473,6 +473,9 @@ total is the invoice's subtotal, and the invoice still records every entry it bi
 (and the preview); making the same invoice again (same client and range, so the same number) keeps
 its own. `alreadyInvoiced` in the answer says how many entries were left out.
 
+A range may end after today: it isn't refused, and the preview's and Make's answers carry
+`"endsAfterToday": true` (not kept with the record), so the period can be said not to be over yet.
+
 #### Preview
 
 `preview: true` returns the lines and totals. Nothing is saved or numbered.

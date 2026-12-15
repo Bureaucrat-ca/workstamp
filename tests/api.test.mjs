@@ -16,6 +16,7 @@ import { device } from "../lib/keys.mjs";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { checkSeal, seal } from "../site/seal.js";
+import { mcpResponse } from "../server/mcp.mjs";
 
 const flat = (s) => s.replace(/[\s\u00a0\u202f]+/g, " ");
 const pdfText = (buf) => flat(execFileSync("pdftotext", ["-layout", "-", "-"], { input: buf }).toString());
@@ -227,6 +228,32 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-11-01", to: "2026-11-30" })).status, 409);
       assert.equal((await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["poster"] })).status, 400);
       void extra;
+    });
+
+    // Today is Dec 14 (a fixed clock, local days): a range ending later isn't over yet. It isn't
+    // refused; the answer says so, so the agent can tell the user. Not kept with the document.
+    test("a range that ends after today: endsAfterToday in the preview and the make answer, never stored", async () => {
+      const call = await open();
+      await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+      await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+      const ask = (to, extra = {}) => call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-01", to, ...extra });
+      assert.equal((await ask("2026-12-31", { preview: true })).body.endsAfterToday, true);
+      assert.equal((await ask("2026-12-15", { preview: true })).body.endsAfterToday, true, "tomorrow");
+      assert.equal("endsAfterToday" in (await ask("2026-12-14", { preview: true })).body, false, "today: over by tonight, not flagged");
+      assert.equal("endsAfterToday" in (await ask("2026-12-13", { preview: true })).body, false);
+      assert.equal((await ask("2026-12-31", { preview: "files", make: ["invoice"] })).body.endsAfterToday, true);
+      const made = await ask("2026-12-31");
+      assert.equal(made.status, 200, JSON.stringify(made.body));
+      assert.equal(made.body.endsAfterToday, true);
+      assert.equal("endsAfterToday" in made.body.document, false);
+      assert.equal((await call("GET", "/v1/documents")).body.documents.some((d) => "endsAfterToday" in d), false, "not kept");
+      // The agent's tools say it too.
+      const run = async (method, path, query, body) => { const r = await call(method, path, query, body); if (r.status !== 200) throw new Error(r.body.error); return r.body; };
+      for (const [name, args] of [["preview_documents", {}], ["make_documents", {}]]) {
+        const req = new Request("http://x/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { client: "Alderbrook", from: "2026-12-01", to: "2026-12-31", ...args } } }) });
+        const { result } = await (await mcpResponse(req, run)).json();
+        assert.equal(JSON.parse(result.content[0].text).endsAfterToday, true, name);
+      }
     });
 
     test("invoiced work: marked on its entries, left out of other invoices, kept by the same invoice made again, and locked", async () => {

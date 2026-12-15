@@ -372,7 +372,8 @@ The lines and totals the documents would have. Nothing is saved or numbered. Fre
 | `files` | boolean | no | also return each document as a PDF |
 
 Returns the summary: `{ "preview": true, "client", "from", "to", "currency", "entries", "excluded",
-"hours", "subtotal", "taxes", "total", "lines" }`. With `files: true`, `lines` is left out and each
+"hours", "subtotal", "taxes", "total", "lines" }`, and `"endsAfterToday": true` when `to` is after
+today (the period isn't over yet: worth telling the user). With `files: true`, `lines` is left out and each
 document comes as a resource (`workstub://previews/<name>`). With Professional each file is exactly
 what `make_documents` would make (the invoice's number, dates and wording), without the proof;
 otherwise PDFs marked PREVIEW on every page, with the number the invoice would get and no proof,
@@ -397,7 +398,7 @@ invoice made again keeps its own. Needs Workstub Professional.
 never emails clients: the user forwards the documents.
 
 Returns the `document` record as text (see `GET /v1/documents`), with `alreadyInvoiced` (how
-many entries were left out), then one resource per file at
+many entries were left out) and `endsAfterToday: true` when `to` is after today, then one resource per file at
 `workstub://documents/<id>/<name>`: the `.xlsx`, the PDFs, and the invoice's `.json` (used by
 `workstub verify`).
 

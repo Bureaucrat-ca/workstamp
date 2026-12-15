@@ -99,7 +99,7 @@ function tools(server, run) {
   tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle) and, for a reissued invoice, reissues: the document it remakes.", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {
-    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. Free on every account.",
+    description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. endsAfterToday: true when the range ends after today (not over yet): tell the user. Free on every account.",
     annotations: READ,
     inputSchema: { ...range, exclude, make: z.array(z.enum(["timesheet", "invoice"])).min(1).optional().describe("Default: both"), files: z.boolean().optional() },
   }, async ({ files: withFiles, ...a }) => {
@@ -110,17 +110,17 @@ function tools(server, run) {
   });
 
   server.registerTool("make_documents", {
-    description: "Make the timesheet (.xlsx) and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Work already on a different invoice is left out of all three; alreadyInvoiced says how many entries. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
+    description: "Make the timesheet (.xlsx) and invoice (PDF) for a client and range, with Workstub's proof. Invoices get the next number; made again for the same client and dates, an invoice keeps its number. Work already on a different invoice is left out of all three; alreadyInvoiced says how many entries; endsAfterToday: true when the range ends after today (not over yet): tell the user. Returns the summary and the files. send: \"me\" also emails them to the user (never to the client: the user forwards them). Needs Workstub Professional: without it, the error is a message for the user with what the work comes to and the link to upgrade; show it to them as it is.",
     annotations: { ...WRITE, openWorldHint: true },
     inputSchema: {
       ...range, exclude, make: z.array(z.enum(["timesheet", "invoice"])).min(1).optional().describe("Default: both"),
       send: z.enum(["me"]).optional().describe("Also email them to the user's own address, with the total and a few numbers"),
     },
   }, async (a) => {
-    const { document, alreadyInvoiced, files } = await run("POST", "/v1/documents", {}, a);
+    const { document, alreadyInvoiced, endsAfterToday, files } = await run("POST", "/v1/documents", {}, a);
     return {
       content: [
-        { type: "text", text: JSON.stringify({ ...document, alreadyInvoiced }) },
+        { type: "text", text: JSON.stringify({ ...document, alreadyInvoiced, ...(endsAfterToday ? { endsAfterToday } : {}) }) },
         ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
       ],
     };

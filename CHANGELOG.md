@@ -11,6 +11,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   there is none. The name stays what the client is called everywhere else. In the client form,
   the API (`legalName`) and the agent's tools.
 
+- Create documents says when the chosen period ends after today ("Ends Dec 31, after today"),
+  beside the dates; it doesn't stop you. The API's preview and Make answers, and the agent's
+  tools, carry `endsAfterToday: true`, so the agent can say so.
+
 ### Changed
 
 - Addresses (yours and each client's) are fields: street, unit, city, province or state, postal
