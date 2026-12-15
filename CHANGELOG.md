@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.14] - 2026-12-15
+
 ### Fixed
 
 - A browser could keep an old copy of the app's code and miss new features (a phone showed a client
