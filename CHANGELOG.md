@@ -12,6 +12,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - On phones and tablets every standalone button and link is 44 px tall (small buttons, Copy,
   the work log's View and Invoiced, Table, back links, the terms' and privacy's contents); install
   commands wrap instead of running out of sight; Download previews is no longer cut off.
+- Docs tables on phones: the name in each row is bold, above what it is, and no empty row is
+  left where the headings were. A long payment link wraps in Settings instead of being cut off.
 
 ## [0.6.15] - 2026-12-15
 

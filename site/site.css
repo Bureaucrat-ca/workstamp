@@ -146,7 +146,7 @@ pre{max-width:100%;overflow-x:auto}
 .list>li:first-child{border-top:0}
 .list>li>span{flex:1 1 14em}
 .list>li b{display:block;font-weight:600}
-.list>li small{display:block;color:var(--muted);font-size:13px}
+.list>li small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .empty{border:1px dashed var(--line);border-radius:var(--r-lg);padding:18px 20px;background:var(--surface)}
 .empty p{margin:4px 0 0}
 
@@ -421,9 +421,12 @@ body.ws{background:var(--canvas);font-size:15px;--field:#7d8f84}
   .doc h2{font-size:21px;margin-top:40px}
   .site-f{margin-top:64px}
   .narrow{padding-top:32px}
+  /* Stacked: the headings go (scripts/docs-site.mjs writes only name -> description tables), so
+     the name reads as one, above what it is */
   table.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
-  table.stack th{display:none}
+  table.stack tr:has(th){display:none}
   table.stack td{display:block;border:0;padding:2px 0}
+  table.stack td:first-child{font-weight:600}
   table.stack td:first-child code{white-space:normal;word-break:break-word}
   table.stack td+td code{white-space:nowrap}
 }

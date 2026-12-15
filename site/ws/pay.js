@@ -37,7 +37,7 @@ export async function showPayment() {
       showErr($("pay-err"));
       try { await fresh("DELETE", `/v1/payment/${encodeURIComponent(m.id)}`); say($("pay-status"), "Removed."); showPayment(); } catch (e) { showErr($("pay-err"), e); }
     });
-    return el("li", { dataset: { id: m.id } }, el("span", {}, el("b", { textContent: methodName(m) }), el("small", {}, ...methodFacts(m).flatMap((f, i) => [i ? " · " : "", el("span", { className: "nw", textContent: f })]))), el("div", { className: "acts" }, edit, del));
+    return el("li", { dataset: { id: m.id } }, el("span", {}, el("b", { textContent: methodName(m) }), el("small", {}, ...methodFacts(m).flatMap((f, i) => [i ? " · " : "", el("span", { className: f.length <= 24 ? "nw" : "", textContent: f })]))), el("div", { className: "acts" }, edit, del));
   }) : [el("li", { className: "muted", textContent: "None." })]));
 }
 
