@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { feeLines, feeOf, parseClient } from "../lib/book.mjs";
+import { Invalid, checkUnpaid, feeLines, feeOf, parseClient, sumFee, unpaidRate } from "../lib/book.mjs";
 import { makeDoc } from "../lib/paperwork.mjs";
 import { invoiceText } from "../lib/documents.mjs";
 import { earnings } from "../lib/earnings.mjs";
@@ -279,4 +279,89 @@ test("scheduled delivery: a fixed-fee client's cycle is invoiced and emailed wit
   // Run again: nothing more.
   await rec.deliver("maya@example.com");
   assert.equal(mails.length, 1);
+});
+
+// --- Unpaid time: hours off a fixed fee (the owner's rule, 2026-12-15) ------------------------------
+// Each unpaid hour is deducted at feePerYear / (52 × hoursPerWeek), the same in every month; one
+// line per date under its month's fee line, each rounded to the cent; a month's deductions never
+// more than its fee line. Stored on the client (unpaid: [{ date, hours, note? }]), never work.
+const OFF = [{ date: "2026-12-12", hours: 4, note: "Friday afternoon" }, { date: "2026-12-18", hours: 8 }];
+const RADIUM_OFF = { ...RADIUM, unpaid: OFF };
+
+test("unpaid time: deducted at feePerYear / (52 × hoursPerWeek): 400000 / 2080 = 192.3077 an hour; 40 h a week by default", () => {
+  assert.equal(Math.round(unpaidRate(RADIUM) * 10000) / 10000, 192.3077);
+  assert.equal(unpaidRate({ ...RADIUM, hoursPerWeek: 40 }), unpaidRate(RADIUM));
+  assert.equal(Math.round(unpaidRate({ ...RADIUM, hoursPerWeek: 37.5 }) * 10000) / 10000, 205.1282);
+});
+
+test("unpaid time: Dec 2026's fee 33,333.33; 4 h on Dec 12 is −769.23 and 8 h −1,538.46, one line each under the month's fee line", () => {
+  const [dec] = feeLines(RADIUM_OFF, "2026-12-01", "2026-12-31");
+  assert.equal(dec.amount, 33333.33, "the fee line itself is unchanged");
+  assert.deepEqual(dec.unpaid, [{ date: "2026-12-12", hours: 4, amount: 769.23 }, { date: "2026-12-18", hours: 8, amount: 1538.46 }]);
+  assert.equal(sumFee([dec]), 31025.64, "33,333.33 − 769.23 − 1,538.46");
+  assert.equal(feeOf(RADIUM_OFF, "2026-12-01", "2026-12-31"), 31025.64);
+  assert.equal(feeOf({ ...RADIUM, unpaid: [{ date: "2026-12-12", hours: 8 }] }, "2026-12-01", "2026-12-31"), 31794.87, "33,333.33 − 1,538.46");
+});
+
+test("unpaid time: the same rate in every month, whatever its length; only dates in the fee lines' days are deducted", () => {
+  const c = { ...RADIUM, unpaid: [{ date: "2027-02-05", hours: 4 }, { date: "2026-11-30", hours: 4 }] };
+  assert.deepEqual(feeLines(c, "2027-02-01", "2027-02-28")[0].unpaid, [{ date: "2027-02-05", hours: 4, amount: 769.23 }], "February: 769.23 too");
+  assert.equal(feeLines(c, "2026-12-01", "2026-12-31")[0].unpaid, undefined, "Nov 30 is not on December's invoice");
+  assert.deepEqual(feeLines(c, "2026-11-16", "2026-12-31").map((l) => l.unpaid?.length ?? 0), [1, 0], "Nov 30 under November's line");
+});
+
+test("unpaid time: a month's deductions never exceed its fee line: clamped, the latest dates first", () => {
+  // Fee from Dec 30: 2/31 of 33,333.33 = 2,150.54; two full days off are 3,076.92.
+  const c = { ...RADIUM, feeFrom: "2026-12-30", unpaid: [{ date: "2026-12-30", hours: 8 }, { date: "2026-12-31", hours: 8 }] };
+  const [dec] = feeLines(c, "2026-12-01", "2026-12-31");
+  assert.equal(dec.amount, 2150.54);
+  assert.deepEqual(dec.unpaid, [{ date: "2026-12-30", hours: 8, amount: 1538.46 }, { date: "2026-12-31", hours: 8, amount: 612.08, clamped: true }]);
+  assert.equal(sumFee([dec]), 0, "the month comes to nothing, never less");
+  // A day's fee (1,075.27 in December) less a full day off: 0, never negative.
+  assert.equal(feeOf({ ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 8 }] }, "2026-12-14", "2026-12-14"), 0);
+  assert.equal(feeOf({ ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 4 }] }, "2026-12-14", "2026-12-14"), 306.04, "1,075.27 − 769.23");
+});
+
+test("the client's unpaid time and hours a week: checked as they come in; null clears them", () => {
+  assert.deepEqual(parseClient({ hoursPerWeek: 37.5, unpaid: [{ date: "2026-12-18", hours: 8 }, { date: "2026-12-12", hours: 4, note: " Friday afternoon " }] }),
+    { hoursPerWeek: 37.5, unpaid: [{ date: "2026-12-12", hours: 4, note: "Friday afternoon" }, { date: "2026-12-18", hours: 8 }] }, "in date order, notes trimmed");
+  assert.deepEqual(parseClient({ hoursPerWeek: null, unpaid: null }), { hoursPerWeek: null, unpaid: null });
+  assert.deepEqual(parseClient({ unpaid: [] }), { unpaid: null }, "an empty list clears it");
+  for (const h of [0, 0.5, 81, "40"]) assert.throws(() => parseClient({ hoursPerWeek: h }), /hoursPerWeek must be a number from 1 to 80/, String(h));
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-12-12", hours: 0 }] }), /hours/);
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-12-12", hours: 25 }] }), /hours/);
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-02-30", hours: 4 }] }), /date/);
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-12-12", hours: 4, note: "x".repeat(201) }] }), /note/);
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-12-12", hours: 4 }, { date: "2026-12-12", hours: 2 }] }), /once/);
+  assert.throws(() => parseClient({ unpaid: [{ date: "2026-12-12", hours: 4, why: "x" }] }), /unknown field/);
+});
+
+test("unpaid time outside the fee's dates, or for a client billed per hour, is refused", () => {
+  assert.doesNotThrow(() => checkUnpaid({ ...RADIUM, feeFrom: "2026-12-01", feeUntil: "2026-12-31", unpaid: OFF }));
+  assert.throws(() => checkUnpaid({ ...RADIUM, feeFrom: "2026-12-15", unpaid: OFF }), (e) => e instanceof Invalid && /2026-12-12 is outside the fee's dates/.test(e.message));
+  assert.throws(() => checkUnpaid({ ...RADIUM, feeUntil: "2026-12-15", unpaid: OFF }), /2026-12-18 is outside the fee's dates/);
+  assert.throws(() => checkUnpaid({ rate: 100, unpaid: OFF }), /fixed-fee/);
+});
+
+const OFF_NOW = [{ date: "2026-12-12", hours: 4 }, { date: "2026-12-18", hours: 8 }];
+test("earnings: unbilled is the fee accrued to today less the unpaid time on or before today; never work hours", () => {
+  const r = earnings({ entries, clients: { ...clients, Radium: { ...RADIUM, unpaid: OFF_NOW } }, documents: [], now: NOW });
+  const c = r.clients.find((x) => x.client === "Radium");
+  assert.deepEqual(c.cycle.unbilled, { hours: 6.5, amount: 14284.53 }, "15,053.76 − 769.23; Dec 18 is still to come");
+  assert.deepEqual([c.cycle.billable, c.today.billable], [6.5, 1.5], "unpaid time is never hours");
+});
+
+test("earnings and the status line: today is the day's fee less today's unpaid time, never below 0", () => {
+  const half = earnings({ entries, clients: { Radium: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 4 }] } }, now: NOW });
+  assert.equal(half.clients[0].today.amount, 306.04);
+  assert.equal(lineOf(half), "Today 1.5 h · $306.04 │ Dec 6.5 h · $14,284.53 unbilled");
+  const full = earnings({ entries: entries.filter((e) => e.date !== "2026-12-14"), clients: { Radium: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 8 }] } }, now: NOW });
+  assert.equal(full.clients[0].today.amount, 0);
+  assert.equal(lineOf(full), "Today 0 h │ Dec 5 h · $13,515.30 unbilled", "a day off: no money today, none taken away");
+});
+
+test("analytics: earned so far less the unpaid time to today; the projection less all the cycle's unpaid time", () => {
+  const a = analytics({ entries, clients: { ...clients, Radium: { ...RADIUM, unpaid: OFF_NOW } }, from: "2026-12-01", to: "2026-12-31", now: NOW });
+  const c = a.cycle.find((x) => x.client === "Radium");
+  assert.deepEqual([c.amount, c.projected, c.hours], [14284.53, 31025.64, 6.5]);
 });

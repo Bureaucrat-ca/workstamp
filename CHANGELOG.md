@@ -5,6 +5,14 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Unpaid time for fixed-fee clients: hours off on a date (8 a full day, 4 a half day), kept on
+  the client (`unpaid`, one per date, with an optional note) and never counted as work. Each hour
+  is deducted at the fee a year ÷ (52 × the client's `hoursPerWeek`, 40 by default, 1 to 80):
+  $192.31 an hour at $400,000. Unbilled, today's amount (never below 0), the status line and
+  analytics' earnings and projection count it; a month's deductions never exceed its fee.
+
 ### Fixed
 
 - Docs, Recording: what's recorded and what's never recorded are two lists, so on a phone

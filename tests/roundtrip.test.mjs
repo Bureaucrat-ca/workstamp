@@ -37,6 +37,7 @@ export const FULL_CLIENT = {
   email: "ap@northwind.example", legalName: "Northwind Traders Inc.", contact: "Claire Dubé", rate: 137.5, currency: "EUR", address: { street: "400 Main Street", unit: "Suite 12", city: "Burlington", region: "VT", postal: "05401-1234", country: "US" }, taxId: "EU123456",
   taxes: [{ name: "VAT", rate: 21, number: "NL001" }, { name: "Levy", rate: 0.5 }], cycle: "2weeks", sendDaysBefore: 3, paymentTermsDays: 20, notes: "PO 4471", locale: "es-MX",
   feePerYear: 400000, feeFrom: "2026-11-16", feeUntil: "2027-11-15", invoiceDescription: "Consulting services: backend and ML infrastructure engineering",
+  hoursPerWeek: 37.5, unpaid: [{ date: "2026-12-12", hours: 4, note: "Friday afternoon" }, { date: "2026-12-18", hours: 8 }],
 };
 
 // Two recorded sessions, in December 2026; the book on this computer and on the account.

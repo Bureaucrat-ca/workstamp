@@ -56,6 +56,8 @@ function tools(server, run) {
     feePerYear: z.number().min(0).nullable().optional().describe("Bill a fixed fee a year instead of hours (null: per hour). Each invoice bills a twelfth per month, prorated by the days it covers; the work is on the timesheet"),
     feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
     invoiceDescription: text(400).describe("The invoice line's words, per hour or fixed fee (default \"Professional services\", in the client's language); the timesheet has the details"),
+    hoursPerWeek: z.number().min(1).max(80).nullable().optional().describe("A fixed fee's hours a week (default 40): each unpaid hour is deducted at feePerYear / (52 × hoursPerWeek)"),
+    unpaid: z.array(z.object({ date, hours: z.number().gt(0).max(24), note: z.string().max(200).optional() })).max(400).nullable().optional().describe("A fixed fee's unpaid time, the whole list (one per date; null: none). To add or remove one day, use add_unpaid_time or remove_unpaid_time"),
     feeDescription: text(400).describe("invoiceDescription's old name"),
     paymentMethods: z.array(z.string()).max(10).nullable().optional().describe("The payment methods (ids from list_payment_methods) printed on this client's invoice, in this order; [] or null: none"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
