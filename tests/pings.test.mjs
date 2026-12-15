@@ -2,7 +2,7 @@
 // recording publisher here. Publishing never fails or slows a request, and logs keep no address.
 // Fixed clocks only: the server's and the store's are the same mutable one.
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync } from "node:crypto";
 import { describe, test } from "node:test";
 import { api, respond } from "../server/app.mjs";
 import { fakeGoogle, installFakes, memoryStore, recordingPublisher } from "../server/fakes.mjs";
@@ -121,6 +121,66 @@ describe("new computer", () => {
     assert.ok(s[1].message.length < 400, "kept short");
     const a = await t.store.get(`acct#${sha("ana@example.com")}`);
     assert.deepEqual(Object.keys(a.devices["laptop-0002"]).sort(), ["added", "keyfp", "public"]);
+  });
+});
+
+// A Stripe event, signed as Stripe signs them (t=<seconds>,v1=<HMAC-SHA256 of "t.body">).
+const signed = (body, secret = WHSEC, at = T0) => { const t = Math.floor(at / 1000); return { "stripe-signature": `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}` }; };
+const event = (id, type, object, extra = {}) => JSON.stringify({ id, type, data: { object, ...extra } });
+const invoice = (reason, more = {}) => ({ object: "invoice", billing_reason: reason, customer_email: "maya@example.com", amount_paid: 1900, amount_due: 1900, currency: "usd", attempt_count: 1, parent: { subscription_details: { metadata: { account: "maya@example.com", app: "workstub" } } }, ...more });
+const sub = (more = {}) => ({ object: "subscription", id: "sub_1", metadata: { account: "maya@example.com", app: "workstub" }, cancel_at_period_end: false, current_period_end: Math.floor(Date.parse("2030-04-10T00:00:00Z") / 1000), ...more });
+
+describe("Stripe webhook", () => {
+  const post = (t, body, headers = signed(body)) => t.call("POST", "/api/stripe/webhook", body, null, headers);
+  test("started, renewed, failed and cancelled are each published with the email and amount", async () => {
+    const t = make();
+    for (const [id, type, obj, extra] of [
+      ["evt_1", "invoice.paid", invoice("subscription_create")],
+      ["evt_2", "invoice.paid", invoice("subscription_cycle", { amount_paid: 1900, currency: "usd" })],
+      ["evt_3", "invoice.payment_failed", invoice("subscription_cycle", { amount_paid: 0, attempt_count: 2, next_payment_attempt: Math.floor(Date.parse("2030-03-13T00:00:00Z") / 1000) })],
+      ["evt_4", "customer.subscription.updated", sub({ cancel_at_period_end: true }), { previous_attributes: { cancel_at_period_end: false } }],
+      ["evt_5", "customer.subscription.deleted", sub({ status: "canceled" })],
+    ]) assert.equal((await post(t, event(id, type, obj, extra))).status, 200, type);
+    const s = await t.sent();
+    assert.deepEqual(s.map((m) => m.subject), ["Workstub: subscription started", "Workstub: renewal paid", "Workstub: payment failed", "Workstub: cancelled", "Workstub: cancelled"]);
+    for (const m of s) assert.match(m.message, /maya@example\.com/);
+    assert.match(s[0].message, /19\.00 USD/);
+    assert.match(s[1].message, /19\.00 USD/);
+    assert.match(s[2].message, /19\.00 USD/);
+    assert.match(s[2].message, /attempt 2/);
+    assert.match(s[3].message, /2030-04-10/);
+    assert.match(s[4].message, /ended/);
+  });
+  test("an event Stripe sends again is published once; other events and other apps' are not", async () => {
+    const t = make();
+    const body = event("evt_9", "invoice.paid", invoice("subscription_cycle"));
+    await post(t, body);
+    await post(t, body);
+    await post(t, event("evt_10", "customer.created", { object: "customer" }));
+    await post(t, event("evt_11", "invoice.paid", invoice("subscription_cycle", { parent: { subscription_details: { metadata: { app: "other" } } } })));
+    await post(t, event("evt_12", "customer.subscription.updated", sub({ cancel_at_period_end: true }), { previous_attributes: { metadata: {} } }));
+    assert.equal((await t.sent()).length, 1);
+  });
+  test("a bad or old signature, or none: 400 and a failure metric; nothing published", async () => {
+    const t = make();
+    const body = event("evt_1", "invoice.paid", invoice("subscription_create"));
+    assert.equal((await post(t, body, signed(body, "whsec_wrong"))).status, 400);
+    assert.equal((await post(t, body, signed(body, WHSEC, T0 - 600e3))).status, 400, "older than 5 minutes");
+    assert.equal((await post(t, body, {})).status, 400);
+    assert.equal((await post(t, body + " ", signed(body))).status, 400, "the body changed");
+    assert.deepEqual(await t.sent(), []);
+    assert.equal(t.metrics.length, 4);
+    for (const m of t.metrics) { assert.equal(m.StripeWebhookFailures, 1); assert.equal(m.Reason, "signature"); }
+  });
+  test("a failure while handling it: 500 (Stripe tries again) and a failure metric", async (ctx) => {
+    ctx.mock.method(console, "error", () => {});
+    const t = make();
+    const put = t.store.put;
+    t.store.put = async (k, ...a) => { if (k.startsWith("stripe-event#")) throw new Error("DynamoDB is down"); return put(k, ...a); };
+    const body = event("evt_1", "invoice.paid", invoice("subscription_create"));
+    assert.equal((await post(t, body)).status, 500);
+    assert.equal(t.metrics.length, 1);
+    assert.equal(t.metrics[0].Reason, "processing");
   });
 });
 

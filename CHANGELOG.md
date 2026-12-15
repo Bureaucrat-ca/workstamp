@@ -7,6 +7,15 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Added
 
+- The owner is told, by email through the alerts topic: a new account (its first sign-in), a new
+  computer (with its OS and plugin version: the helper now sends both when a computer first
+  syncs; they aren't kept), Workstub Professional started, renewed, failing to renew or
+  cancelled (Stripe's webhook, `POST /api/stripe/webhook`), and once a day the new release
+  downloads with the day's new accounts and computers. Publishing never fails or slows a
+  request.
+- Report a problem: `POST /v1/problems` (signed in, 5 an hour) sends what happened, with the
+  account's email to reply to, to Workstub's team.
+
 - A client's legal name (optional): printed as the invoice's Bill to name, the client's name when
   there is none. The name stays what the client is called everywhere else. In the client form,
   the API (`legalName`) and the agent's tools.

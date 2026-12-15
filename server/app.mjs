@@ -51,7 +51,8 @@
 //                             making documents needs Professional (402 otherwise).
 //   POST /v1/problems         {what, details?}   a problem report to the owner (server/pings.mjs), signed in,
 //                             5 an hour; the app, scripts and the agent's report_problem tool
-// The owner is pinged (server/pings.mjs) on a first sign-in, a new computer and
+//   POST /api/stripe/webhook  Stripe's events, signed (server/stripe-events.mjs) -> {received}
+// The owner is pinged (server/pings.mjs) on a first sign-in, a new computer, Stripe's events and
 // once a day; handle.flush(ms) waits for pings still being published.
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
@@ -68,6 +69,7 @@ import { googleVerifier } from "./google.mjs";
 import { mcpResponse } from "./mcp.mjs";
 import { offer } from "./offer.mjs";
 import { pings } from "./pings.mjs";
+import { stripeWebhook } from "./stripe-events.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -91,11 +93,12 @@ export const redact = (x) => String(x instanceof Error ? x.stack || x.message : 
 const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
-// The pings, from deps: publish (the alerts topic's publisher; none: dropped), metric (an EMF line
-// out), downloads (the releases' download total).
+// The pings and the Stripe webhook, from deps: publish (the alerts topic's publisher; none: dropped),
+// metric (an EMF line out), downloads (the releases' download total), stripeWebhookSecret.
 function pingsOf(deps, { store, now, limit }) {
   const p = pings({ publish: deps.publish || (async () => {}), metric: deps.metric, downloads: deps.downloads, store, now, limit, HttpError, log: logError });
-  return p;
+  const webhook = stripeWebhook({ secret: deps.stripeWebhookSecret, store, now, pings: p, log: logError });
+  return { ...p, webhook };
 }
 
 export function api(deps) {
@@ -118,7 +121,7 @@ export function api(deps) {
     return p;
   };
   const read = (t, kind) => readAt(t, kind, now());
-  // Pings to the owner (server/pings.mjs).
+  // Pings to the owner (server/pings.mjs) and Stripe's webhook (server/stripe-events.mjs).
   const ping = pingsOf(deps, { store, now, limit: (...a) => limit(...a) });
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
@@ -503,6 +506,12 @@ export function api(deps) {
 
   // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
   // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
+  async function stripeEvent(raw, headers) {
+    const out = await ping.webhook(raw, headers);
+    if (out.status !== 200) throw new HttpError(out.status, out.body.error);
+    return out.body;
+  }
+
   const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, revokedSince, limit });
   async function web(req, ip = "?") {
     try {
@@ -522,8 +531,9 @@ export function api(deps) {
     }
   }
 
-  async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?" }) {
+  async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?", raw = "" }) {
     if (path.startsWith("/v1/")) return v1(method, path, query, headers, body);
+    if (method === "POST" && path === "/api/stripe/webhook") return stripeEvent(raw, headers);
     const apikey = /^\/api\/apikeys\/([0-9a-f]{12})$/.exec(path);
     if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
@@ -604,7 +614,7 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
     if (rawBody && rawBody.length) body = JSON.parse(rawBody);
     if (rawBody && rawBody.length > 5_000_000) throw new HttpError(413, "Too large.");
     const u = new URL(url, "http://x");
-    const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip });
+    const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip, raw: rawBody || "" });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
     const status = statusOf(e);

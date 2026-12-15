@@ -3,8 +3,13 @@
 // finds what's there by metadata and lookup key, and only fills gaps.
 //   node --env-file=.env scripts/stripe_setup.mjs
 // Prints what it did, never the key.
+// Also Stripe's webhook endpoint (workstub.dev/api/stripe/webhook): its signing secret goes into
+// .env (STRIPE_WEBHOOK_SECRET; STRIPE_LIVE_WEBHOOK_SECRET with --live), never printed.
 // --live sets up the live account with STRIPE_LIVE_SETUP_KEY (a one-time key that may write products,
 // prices and the portal; delete it after); otherwise the sandbox key.
+import { readFileSync, writeFileSync } from "node:fs";
+import { EVENTS } from "../server/stripe-events.mjs";
+
 const LIVE = process.argv.includes("--live");
 const KEY = LIVE ? process.env.STRIPE_LIVE_SETUP_KEY || process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
 if (!KEY) throw new Error((LIVE ? "STRIPE_LIVE_SECRET_KEY" : "STRIPE_SECRET_KEY") + " is not set");
@@ -84,3 +89,25 @@ const portal = {
 const current = (await stripe("/billing_portal/configurations?is_default=true&limit=1")).data[0];
 const config = current ? await stripe("/billing_portal/configurations/" + current.id, portal) : await stripe("/billing_portal/configurations", portal);
 console.log(current ? "portal updated" : "portal created", config.id);
+
+// The webhook (server/stripe-events.mjs): Stripe tells the API when Professional starts, renews,
+// fails to renew or is cancelled, and the API emails the owner. Stripe shows the endpoint's
+// signing secret only when it makes it: written to .env here, never printed. Then sync .env
+// (scripts/sync_env_secrets.py) and run scripts/aws_setup.py, which gives it to the Lambda.
+const HOOK = SITE + "/api/stripe/webhook";
+const SECRET_NAME = LIVE ? "STRIPE_LIVE_WEBHOOK_SECRET" : "STRIPE_WEBHOOK_SECRET";
+const hookFields = { url: HOOK, description: "Workstub: tells the owner about subscriptions", ...Object.fromEntries(EVENTS.map((e, i) => [`enabled_events[${i}]`, e])) };
+const hook = (await stripe("/webhook_endpoints?limit=100")).data.find((w) => w.url === HOOK);
+if (hook) {
+  await stripe("/webhook_endpoints/" + hook.id, hookFields);
+  console.log("webhook updated", hook.id, process.env[SECRET_NAME] ? "" : `(${SECRET_NAME} isn't in .env: roll the endpoint's secret in Stripe's dashboard and put it there)`);
+} else {
+  const made = await stripe("/webhook_endpoints", hookFields);
+  const envFile = new URL("../.env", import.meta.url);
+  let text = "";
+  try { text = readFileSync(envFile, "utf8"); } catch {}
+  const line = `${SECRET_NAME}=${made.secret}`;
+  text = new RegExp(`^${SECRET_NAME}=.*$`, "m").test(text) ? text.replace(new RegExp(`^${SECRET_NAME}=.*$`, "m"), () => line) : text + (text && !text.endsWith("\n") ? "\n" : "") + line + "\n";
+  writeFileSync(envFile, text);
+  console.log("webhook created", made.id, `(${SECRET_NAME} written to .env: sync it, then run scripts/aws_setup.py)`);
+}
