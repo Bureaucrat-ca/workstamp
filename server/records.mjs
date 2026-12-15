@@ -32,7 +32,7 @@ import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.mjs";
 import { leaveOutInvoiced, undescribedLines } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
-import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
+import { CLIENT, CYCLES, Invalid, capFrom, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
 import { PARTS, mergeHeld } from "../lib/scope.mjs";
 import { seal } from "../site/seal.js";
 import { rowOf, stats } from "../lib/stats.mjs";
@@ -460,8 +460,8 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   async function periodList(a, name, period, number) {
     const me = { ...a.config.profile, ...(a.numbers || {}) };
     const { first, last } = daysOf(period);
-    const all = await entriesFor(a.email, first, last);
-    return leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period)).list;
+    const all = await entriesFor(a.email, capFrom(a.config.clients, first), last);
+    return leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], clients: a.config.clients, name, period }), a.documents || [], number ?? numberOf(me, name, period)).list;
   }
 
   async function build(a, name, period, number, list) {

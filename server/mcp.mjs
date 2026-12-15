@@ -42,7 +42,7 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), paymentMethods (the ids of the payment methods its invoice prints), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil, hoursPerWeek and unpaid time), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), paymentMethods (the ids of the payment methods its invoice prints), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil, hoursPerWeek and unpaid time), maxHours (the most hours billed a cycle), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
@@ -58,6 +58,7 @@ function tools(server, run) {
     feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
     invoiceDescription: text(400).describe("The invoice line's words, per hour or fixed fee (default \"Professional services\", in the client's language); the timesheet has the details"),
     hoursPerWeek: z.number().min(1).max(80).nullable().optional().describe("A fixed fee's hours a week (default 40): each unpaid hour is deducted at feePerYear / (52 × hoursPerWeek)"),
+    maxHours: z.number().positive().max(10000).nullable().optional().describe("The most hours billed a billing cycle: work past it stays recorded, not billed (over). null: no limit"),
     unpaid: z.array(z.object({ date, hours: z.number().gt(0).max(24), note: z.string().max(200).optional() })).max(400).nullable().optional().describe("A fixed fee's unpaid time, the whole list (one per date; null: none). To add or remove one day, use add_unpaid_time or remove_unpaid_time"),
     feeDescription: text(400).describe("invoiceDescription's old name"),
     paymentMethods: z.array(z.string()).max(10).nullable().optional().describe("The payment methods (ids from list_payment_methods) printed on this client's invoice, in this order; [] or null: none"),

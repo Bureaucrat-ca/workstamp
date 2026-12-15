@@ -185,6 +185,28 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await call("POST", "/v1/documents", {}, { ...range, make: ["invoice"] })).status, 200);
     });
 
+    test("1f. a client's max hours per cycle: lines in date order, the one crossing it cut, the rest over the limit", async () => {
+      fresh();
+      recordSession({ id: "one", cwd: "/work/a", start: "2026-12-01T10:00:00-05:00", minutes: 60 });
+      recordSession({ id: "two", cwd: "/work/a", start: "2026-12-02T10:00:00-05:00", minutes: 90 });
+      recordSession({ id: "three", cwd: "/work/a", start: "2026-12-03T10:00:00-05:00", minutes: 60 });
+      recordSession({ id: "jan", cwd: "/work/a", start: "2027-01-04T10:00:00-05:00", minutes: 60 });
+      const call = await open();
+      await forClient(call, "Alder", ["one", "two", "three", "jan"]);
+      assert.equal((await call("PUT", "/v1/clients/Alder", {}, { maxHours: 2 })).status, 200);
+      assert.equal((await call("GET", "/v1/clients/Alder")).body.maxHours, 2);
+      const by = Object.fromEntries((await entries(call, "2026-12-01", "2027-01-31")).map((e) => [e.session.split("-").pop(), e]));
+      assert.deepEqual([by.one.hours, by.two.hours, by.three.hours, by.jan.hours], [1, 1, 0, 1], "2 h in December; January is a new cycle");
+      assert.deepEqual([by.one.over, by.two.over, by.three.over, by.jan.over], [undefined, 0.5, 1, undefined]);
+      assert.equal(by.three.recorded, 1, "still recorded");
+      // A day alone is cut the same: the cycle's earlier days count.
+      assert.equal((await entries(call, "2026-12-03", "2026-12-03"))[0].hours, 0);
+      assert.equal((await preview(call, "Alder", "2026-12-01", "2026-12-31")).hours, 2);
+      // No cap: all of it.
+      assert.equal((await call("PUT", "/v1/clients/Alder", {}, { maxHours: null })).status, 200);
+      assert.equal((await preview(call, "Alder", "2026-12-01", "2026-12-31")).hours, 3.5);
+    });
+
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.
