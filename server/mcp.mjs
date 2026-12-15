@@ -26,10 +26,11 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
+    legalName: text(200).describe("The client's legal name, printed as the invoice's Bill to name (default: the client's name)"),
     contact: text(120).describe("Who to address (\"Attn\")"), address, taxId: text(60), notes: text(1000).describe("On this client's invoices instead of yours, e.g. a PO number"),
     rate: z.number().min(0).nullable().optional(), currency: z.string().nullable().optional().describe("3-letter code like CAD"),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),

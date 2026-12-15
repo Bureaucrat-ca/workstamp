@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- A client's legal name (optional): printed as the invoice's Bill to name, the client's name when
+  there is none. The name stays what the client is called everywhere else. In the client form,
+  the API (`legalName`) and the agent's tools.
+
 ### Changed
 
 - Addresses (yours and each client's) are fields: street, unit, city, province or state, postal

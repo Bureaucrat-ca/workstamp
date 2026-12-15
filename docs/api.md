@@ -169,6 +169,7 @@ without `/` or `\`. Returns the client.
 | Field | Type | Rules |
 |---|---|---|
 | `email` | string | an email address, up to 200; printed on the invoice under "Billed to" (Workstub never emails clients) |
+| `legalName` | string | up to 200: printed as the invoice's "Bill to" name; default: the client's name, which stays its key everywhere else |
 | `contact` | string | up to 120 ("Attn") |
 | `rate` | number | 0 to 1,000,000 per hour; without one, amounts are `null` |
 | `currency` | string | 3 capital letters; default: your settings' |

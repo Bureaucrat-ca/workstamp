@@ -88,6 +88,7 @@ function clientForm(c) {
   const sec = (title, ...kids) => el("div", { className: "sec" }, el("h2", { textContent: title }), ...kids);
   const form = el("form", { className: "box" },
     sec("On the invoice", el("div", { className: "fields" },
+      field("legalName", "Legal name (Bill to)", { maxLength: 200, placeholder: c.name }),
       field("email", "Email (on the invoice)", { type: "email" }),
       field("contact", "Contact (Attn)", { maxLength: 120 }),
       field("taxId", "Tax ID"),
@@ -116,7 +117,7 @@ function clientForm(c) {
     const perHour = f.billing.value === "hour";
     const body = {
       ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: address.read(),
-      contact: v("contact"), notes: v("notes"), locale: v("locale"), invoiceDescription: v("invoiceDescription"),
+      legalName: v("legalName"), contact: v("contact"), notes: v("notes"), locale: v("locale"), invoiceDescription: v("invoiceDescription"),
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
       taxes: own.checked ? readRows(taxBox, "taxes") : null,

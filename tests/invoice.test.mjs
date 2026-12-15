@@ -107,6 +107,15 @@ test("addresses in the country's order: Canada's \"City ON K1A 0A1\", the US's \
   assert.ok(raw(pdfOf(invoice({ c: { ...hourly, locale: "fr-CA" } }))).includes("États-Unis"));
 });
 
+test("Bill to: the client's legal name when it has one, else its name; the name stays the file's", () => {
+  const out = invoice({ c: { ...hourly, legalName: "Client Company Holdings Inc." } });
+  const text = pdfText(pdfOf(out));
+  assert.ok(text.includes("BILL TO") && text.includes("Client Company Holdings Inc."), text);
+  assert.ok(!/\bClient Co\b(?! ?mpany)/.test(text.replace("Client Company Holdings Inc.", "")), "the short name isn't printed beside it");
+  assert.ok(pdfText(pdfOf(invoice())).includes("Client Co"), "no legal name: the name");
+  assert.equal(out.files[0][0], "invoice-2027-0007.pdf");
+});
+
 test("an address kept as typed (it didn't parse cleanly) prints as typed", () => {
   const text = raw(pdfOf(invoice({ c: { ...hourly, address: "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4" } })));
   for (const l of ["Alderbrook Market Ltd.", "400 King Street West", "Toronto ON M5V 1K4"]) assert.ok(text.includes(l), text);

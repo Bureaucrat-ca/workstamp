@@ -272,13 +272,13 @@ for (const w of WIDTHS) {
 
   // A client's form: every field, its own taxes on, then off, then every optional field cleared.
   const clientOf = (w) => ({
-    email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`,
+    email: `ap${w}@northwind.example`, legalName: `Northwind Traders ${w} Inc.`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`,
     address: w === 390 ? { street: `${w} Main Street`, unit: "Suite 12", city: "Burlington", region: "VT", postal: "05401", country: "US" } : { street: `${w} High Street`, city: "Oxford", region: "Oxfordshire", postal: "OX1 4AA", country: "GB" },
     rate: w === 390 ? 137.5 : 142, currency: w === 390 ? "USD" : "GBP", paymentTermsDays: w === 390 ? 20 : 60, locale: w === 390 ? "fr-FR" : "en-GB",
     notes: `PO ${w}`, cycle: w === 390 ? "week" : "2weeks", sendDaysBefore: w === 390 ? 3 : 7,
     taxes: [{ name: "VAT", rate: 20, number: `GB${w}` }, { name: "Levy", rate: 0.5 }],
   });
-  const CLIENT_FIELDS = ["email", "contact", "taxId", "rate", "currency", "paymentTermsDays", "locale", "notes", "cycle", "sendDaysBefore"];
+  const CLIENT_FIELDS = ["email", "legalName", "contact", "taxId", "rate", "currency", "paymentTermsDays", "locale", "notes", "cycle", "sendDaysBefore"];
   async function fillClient(p, want) {
     for (const k of CLIENT_FIELDS) {
       if (k === "locale" || k === "cycle") await p.selectOption(`#cl-${k}`, want[k]);

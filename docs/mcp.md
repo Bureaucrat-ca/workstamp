@@ -163,6 +163,7 @@ Adds a client or changes the fields given.
 |---|---|---|---|
 | `name` | string | yes | 1 to 80 characters, no `/` or `\` |
 | `email` | string | no, nullable | email address, up to 200; printed on the invoice (Workstub never emails clients) |
+| `legalName` | string | no, nullable | up to 200: the invoice's "Bill to" name; default: the client's name |
 | `contact` | string | no, nullable | up to 120 ("Attn") |
 | `address` | object or string | no, nullable | `{street, unit?, city, region?, postal?, country?}`; or text, read into the fields; see Addresses in docs/api.md |
 | `taxId` | string | no, nullable | up to 60 |
