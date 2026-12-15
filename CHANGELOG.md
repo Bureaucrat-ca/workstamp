@@ -14,6 +14,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   commands wrap instead of running out of sight; Download previews is no longer cut off.
 - Docs tables on phones: the name in each row is bold, above what it is, and no empty row is
   left where the headings were. A long payment link wraps in Settings instead of being cut off.
+- On phones: Create documents' checkboxes no longer run over the date, and its rows lose the
+  extra space; Overview's chevron stays at the row's edge; "← Settings" and "Analytics →" keep
+  their space; a checkbox sits beside the first line of a label that wraps.
 
 ## [0.6.15] - 2026-12-15
 

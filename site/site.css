@@ -67,7 +67,7 @@ section.block{padding:64px 0 0}
 .btn-link:hover,button.btn-link:hover{background:none;color:var(--green-2)}
 button:disabled{opacity:.6;cursor:default}
 .acts,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.arrow::after{content:" →"}
+.arrow::after{content:"→";margin-left:.3em}
 
 /* Fields */
 input,textarea,select{font:16px/22px var(--sans);padding:10px 12px;min-height:44px;border:1px solid var(--field);border-radius:7px;background:var(--surface);color:var(--ink);width:100%}
@@ -75,7 +75,9 @@ textarea{min-height:0;resize:vertical}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
 input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--neg)}
 label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
-label:has(input[type=checkbox]){font-weight:400;display:flex;gap:8px;align-items:center}
+label:has(input[type=checkbox]){font-weight:400;display:flex;gap:8px;align-items:flex-start}
+/* The box beside the label's first line, however many lines it wraps to */
+label:has(input[type=checkbox]) input[type=checkbox]{margin-top:max(0px,calc((1lh - 18px) / 2))}
 input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--green)}
 .hint{font-size:14px;color:var(--muted);margin:6px 0 0}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}

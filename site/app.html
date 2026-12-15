@@ -65,7 +65,8 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 #m-rows td:first-child{width:1%}
 #m-rows input{vertical-align:middle}
 .make .filters>div{max-width:none}
-#m-rows td{padding-top:9px;padding-bottom:9px}
+@media (min-width:641px){#m-rows td{padding-top:9px;padding-bottom:9px}}
+@media (max-width:640px){#m-rows td.c-date{order:-2}#m-rows td:first-child{width:auto}}
 .checks{display:grid;gap:6px;margin:8px 0 0}
 .checks label{margin:0;font-size:15px}
 /* The preview: the invoice's PDF, its pages drawn by pdf.js (site/ws/docs.js); white in either theme */
@@ -162,7 +163,7 @@ a.rb-link .rb-num{margin-left:auto}
 .golink small{display:block;color:var(--muted);font-size:13px}
 .golink .i{color:var(--green);width:20px;height:20px}
 .back{margin:0 0 4px!important;font-size:14px}
-.back a::before{content:"← "}
+.back a::before{content:"←";margin-right:.3em}
 @media (max-width:1060px){.rb-acts{flex:1 1 100%;justify-content:flex-start}}
 @media (max-width:860px){.seg button{min-height:44px}.shead a.arrow{min-height:44px;display:inline-flex;align-items:center}}
 @media (max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.hero-hours{padding-top:4px}}
@@ -175,6 +176,8 @@ a.rb-link .rb-num{margin-left:auto}
   #n-clients td.c-who{flex:1 1 10em;min-width:0}
   .rb-acts .btn{flex:1 1 auto}
   .docrows li>a,.docrows li.none{padding:12px 16px}
+  /* The chevron at the row's right edge, not wrapped alone onto a line of its own */
+  a.rb-link{position:relative;padding-right:36px}a.rb-link>.chev{position:absolute;right:12px;top:50%;translate:0 -50%}
   .golink{padding:12px 16px}
 }
 
