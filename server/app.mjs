@@ -49,6 +49,10 @@
 //   POST /api/account/delete  {confirm: email}   cancels the plan now, deletes everything -> {deleted}
 //   /v1/* (lib/api.mjs), Bearer session, plan or API key (not MCP tokens): the account's book, for every account;
 //                             making documents needs Professional (402 otherwise).
+//   POST /v1/problems         {what, details?}   a problem report to the owner (server/pings.mjs), signed in,
+//                             5 an hour; the app, scripts and the agent's report_problem tool
+// The owner is pinged (server/pings.mjs) on a first sign-in, a new computer and
+// once a day; handle.flush(ms) waits for pings still being published.
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
 // deletes what only Professional makes (documents' list, deliveries) 90 days after a plan ends. The records, entries and settings stay while the account exists.
@@ -63,6 +67,7 @@ import { oauth } from "./oauth.mjs";
 import { googleVerifier } from "./google.mjs";
 import { mcpResponse } from "./mcp.mjs";
 import { offer } from "./offer.mjs";
+import { pings } from "./pings.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -86,6 +91,13 @@ export const redact = (x) => String(x instanceof Error ? x.stack || x.message : 
 const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
+// The pings, from deps: publish (the alerts topic's publisher; none: dropped), metric (an EMF line
+// out), downloads (the releases' download total).
+function pingsOf(deps, { store, now, limit }) {
+  const p = pings({ publish: deps.publish || (async () => {}), metric: deps.metric, downloads: deps.downloads, store, now, limit, HttpError, log: logError });
+  return p;
+}
+
 export function api(deps) {
   const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
   // Two keys (docs/keys.md). key: documents' proofs and receipts (anyone checks them with the
@@ -106,6 +118,8 @@ export function api(deps) {
     return p;
   };
   const read = (t, kind) => readAt(t, kind, now());
+  // Pings to the owner (server/pings.mjs).
+  const ping = pingsOf(deps, { store, now, limit: (...a) => limit(...a) });
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
   async function count(name, windowMs) {
@@ -201,6 +215,7 @@ export function api(deps) {
     if (!timingSafeEqual(given, Buffer.from(rec.code))) throw bad("That code isn't right.");
     const taken = await store.take(k);
     if (!taken || taken.code !== rec.code) throw bad("That code has expired. Ask for a new one.");
+    ping.signedIn(email, "emailed code");
     return { email, session: newSession(email, "site") };
   }
 
@@ -212,6 +227,7 @@ export function api(deps) {
     const email = await verifyGoogle(credential);
     if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
     await limit(`google#${sha(email)}`, 20, 3600e3);
+    ping.signedIn(email, "Google");
     return { email, session: newSession(email, "site") };
   }
 
@@ -307,7 +323,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
+  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site, onComputer: ping.computer });
 
   // Any signed-in account, free or Professional: a session (site or device) or plan token.
   // Returns the token's payload.
@@ -385,6 +401,7 @@ export function api(deps) {
     for (const id of a.ids) await store.del(`apikey#${id}`);
     await store.del(`keys#${sha(email)}`);
     await dropConnections(email);
+    await store.del(`signup#${sha(email)}`);
     return { ...(await rec.forget(email)), keys: a.ids.length };
   }
 
@@ -468,7 +485,9 @@ export function api(deps) {
   async function v1(method, path, query, headers, body) {
     return onBook(await apiUser(headers), method, path, query, body);
   }
-  async function onBook(email, method, path, query = {}, body = {}) {
+  // via: where a problem report came from (the app or a script; the agent's MCP tools).
+  async function onBook(email, method, path, query = {}, body = {}, via = "the app or the API") {
+    if (method === "POST" && path === "/v1/problems") return ping.problem(email, body, via);
     const book = rec.book(email);
     const tz = (await book.read()).settings.tz;
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
@@ -494,7 +513,7 @@ export function api(deps) {
       const { email } = token;
       return await mcpResponse(req, async (method, path, query, body) => {
         await limit(`records#${sha(email)}`, 2000, DAY);
-        return onBook(email, method, path, query, body);
+        return onBook(email, method, path, query, body, "the agent (MCP)");
       });
     } catch (e) {
       const status = statusOf(e);
@@ -565,9 +584,12 @@ export function api(deps) {
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
     if (failures.length && alertTo) await mail(alertTo, `Workstub daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstub-api logs.\n`);
+    await ping.daily();
     return { done, failed, deleted };
   };
   handle.web = web;
+  // Waits (at most ms) for pings still being published: the Lambda calls it before it returns.
+  handle.flush = ping.flush;
   return handle;
 }
 

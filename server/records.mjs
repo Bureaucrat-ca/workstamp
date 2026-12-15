@@ -124,8 +124,13 @@ const months = (from, until) => {
   return out;
 };
 
+// A computer added by this request, until the account is saved: what its helper said about itself
+// ({ os, version }), for onComputer, never stored.
+const ADDED = Symbol("added computer");
+
 // signProof (sign, if not given): receipts anyone may check.
-export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
+// onComputer(email, { os, version }, computers): a computer the account didn't have was saved.
+export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev", onComputer = () => {} }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the computers' record keys the account had when read (a digest of their
   // fingerprints, `keys`), so a write that started before workstub key --new can't put an old key back.
@@ -133,8 +138,9 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   async function saveAccount(a) {
     const expect = a.keys;
     a.keys = keysOf(a);
-    const { expires, ...rest } = a;
+    const { expires, [ADDED]: added, ...rest } = a;
     if (!(await store.put(acctKey(a.email), rest, undefined, { field: "keys", expect }))) throw bad("Your account just changed. Run: workstub sync");
+    if (added) { delete a[ADDED]; onComputer(a.email, added, Object.keys(a.devices).length); }
   }
 
   // register: whether this token may add a computer not seen before (a computer's own token, not
@@ -148,6 +154,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     if (!register) throw new HttpError(403, "Only a signed-in computer can add itself to the account. Sign it in: workstub login");
     if (Object.keys(a.devices).length >= MAX_DEVICES) throw new HttpError(409, `This account has ${MAX_DEVICES} computers already. Write to support@workstub.dev.`);
     a.devices[device.id] = { public: device.public, added: new Date(now()).toISOString(), ...(keyfp ? { keyfp } : {}) };
+    a[ADDED] = { os: device.os, version: device.version };
   }
 
   // Each computer has its own record key; what it uploads must be encrypted with it. A computer
