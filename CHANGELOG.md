@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Fixed
+
+- A browser could keep an old copy of the app's code and miss new features (a phone showed a client
+  form without the Billing choice). The app's code is now never kept by the browser.
+- A client's Billing is two buttons in sight, Per hour and Fixed fee, instead of a dropdown.
+
 ### Added
 
 - Reissue an invoice when some information on it was wrong: Reissue on each invoice in Documents

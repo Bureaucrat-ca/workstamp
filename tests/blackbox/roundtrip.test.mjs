@@ -362,14 +362,15 @@ for (const w of WIDTHS) {
     await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, currency: "CAD" });
     const p = await page(w);
     await at(p, `#clients/${encodeURIComponent(name)}`);
-    await p.waitForSelector("#cl-billing");
+    await p.waitForSelector("#cl-billing", { state: "attached" });
     assert.equal(await p.inputValue("#cl-billing"), "hour");
     // One "Billing" on screen: the section's heading; the choice is named for screen readers.
     assert.equal(await p.locator("#cl-form").getByText("Billing", { exact: true }).count(), 1, "no second Billing label");
-    assert.equal(await p.getByRole("combobox", { name: "Billing", exact: true }).count(), 1, "the choice is named Billing");
+    assert.equal(await p.getByRole("group", { name: "Billing", exact: true }).count(), 1, "the choice is named Billing");
+    assert.ok(await p.getByRole("button", { name: "Fixed fee", exact: true }).isVisible(), "both choices in sight");
     assert.equal(await p.isVisible("#cl-rate"), true);
     assert.equal(await p.isVisible("#cl-feePerYear"), false, "per hour: no fee fields");
-    await p.selectOption("#cl-billing", "fixed");
+    await p.getByRole("button", { name: "Fixed fee", exact: true }).click();
     assert.equal(await p.isVisible("#cl-rate"), false, "fixed fee: no rate");
     const want = feeOf(w);
     for (const k of FEE_FIELDS) await p.fill(`#cl-${k}`, String(want[k]));
@@ -382,7 +383,7 @@ for (const w of WIDTHS) {
     const synced = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
     for (const k of FEE_FIELDS) assert.deepEqual(synced[k], want[k], `${k} after a computer's sync`);
     await reload(p);
-    await p.waitForSelector("#cl-billing");
+    await p.waitForSelector("#cl-billing", { state: "attached" });
     assert.equal(await p.inputValue("#cl-billing"), "fixed");
     const shown = await values(p, FEE_FIELDS.map((k) => `cl-${k}`));
     for (const k of FEE_FIELDS) assert.equal(shown[`cl-${k}`], String(want[k]), `${k} after a reload`);
@@ -393,14 +394,14 @@ for (const w of WIDTHS) {
     assert.equal(await row.locator(".setrate").count(), 0, "a fixed fee is not a missing rate");
     // Per hour again: the fee's fields cleared, the rate saved.
     await at(p, `#clients/${encodeURIComponent(name)}`);
-    await p.waitForSelector("#cl-billing");
-    await p.selectOption("#cl-billing", "hour");
+    await p.waitForSelector("#cl-billing", { state: "attached" });
+    await p.getByRole("button", { name: "Per hour", exact: true }).click();
     await p.fill("#cl-rate", "120");
     await save(p, "#cl-form");
     const back = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
     assert.deepEqual([back.rate, ...FEE_FIELDS.map((k) => back[k])], [120, undefined, undefined, undefined, want.invoiceDescription]);
     await reload(p);
-    await p.waitForSelector("#cl-billing");
+    await p.waitForSelector("#cl-billing", { state: "attached" });
     assert.deepEqual([await p.inputValue("#cl-billing"), await p.inputValue("#cl-rate")], ["hour", "120"]);
     assert.deepEqual(p.errors, []);
     await p.close();

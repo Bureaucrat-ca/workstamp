@@ -63,12 +63,23 @@ function clientForm(c) {
   // Billing: per hour (a rate) or a fixed fee (a year's fee and its dates); only the chosen one's
   // fields show, and saving clears the other's. The invoice line's words show for both.
   // Under the section's own "Billing" heading: named for screen readers, no second label.
-  const billing = el("select", { id: id("billing"), name: "billing", ariaLabel: "Billing" }, ...[["hour", "Per hour"], ["fixed", "Fixed fee"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.feePerYear != null ? "fixed" : "hour") === v })));
+  // Two buttons, both in sight (a dropdown reading "Per hour" didn't look like a choice); the
+  // choice itself is a hidden field the save reads.
+  const choice = el("input", { type: "hidden", id: id("billing"), name: "billing", value: c.feePerYear != null ? "fixed" : "hour" });
+  const seg = el("div", { className: "seg", role: "group", ariaLabel: "Billing" }, ...[["hour", "Per hour"], ["fixed", "Fixed fee"]].map(([v, t]) => {
+    const b = el("button", { type: "button", textContent: t });
+    b.dataset.v = v;
+    b.addEventListener("click", () => { if (choice.value === v) return; choice.value = v; choice.dispatchEvent(new Event("input", { bubbles: true })); showBilling(); });
+    return b;
+  }));
+  const billing = el("div", {}, choice, seg);
   const hourly = field("rate", "Rate per hour", { type: "number", min: 0, step: "any" });
   const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" })];
-  const showBilling = () => { hourly.hidden = billing.value !== "hour"; for (const f of fixed) f.hidden = billing.value !== "fixed"; };
+  function showBilling() {
+    hourly.hidden = choice.value !== "hour"; for (const f of fixed) f.hidden = choice.value !== "fixed";
+    for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.v === choice.value));
+  }
   showBilling();
-  billing.addEventListener("change", showBilling);
   const status = el("span", { className: "status", role: "status" });
   const err = el("p", { className: "err", role: "alert", style: "margin:0" });
   const del = el("button", { type: "button", className: "btn-danger", textContent: "Delete client" });

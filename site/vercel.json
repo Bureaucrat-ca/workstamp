@@ -161,6 +161,15 @@
           "value": "Bearer resource_metadata=\"https://workstub.dev/.well-known/oauth-protected-resource\""
         }
       ]
+    },
+    {
+      "source": "/(app|app\\.js|theme\\.js|ws/.*|pages/.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ]
 }
