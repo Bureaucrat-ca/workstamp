@@ -17,6 +17,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - On phones: Create documents' checkboxes no longer run over the date, and its rows lose the
   extra space; Overview's chevron stays at the row's edge; "← Settings" and "Analytics →" keep
   their space; a checkbox sits beside the first line of a label that wraps.
+- A black-box test holds every site page and app screen to this at 360 and 390 px: no sideways
+  scroll or cut-off content, 40 px tap targets, 16 px fields, docs tables as name and description,
+  dialogs that fit and nothing under the tab bar.
 
 ## [0.6.15] - 2026-12-15
 
