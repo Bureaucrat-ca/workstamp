@@ -62,7 +62,7 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   const file = (await shown).files[0];
   await drawn(p, file);
   const pdfText = textOf(file);
-  for (const v of ["Consulting services: backend and ML infrastructure", "SHARE MONTHLY FEE AMOUNT", "$33,333.33 $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
+  for (const v of ["Consulting services: backend and ML infrastructure", "SHARE MONTHLY FEE (CAD) AMOUNT (CAD)", "$33,333.33 $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(pdfText.includes(v), `${v} is on the preview\n${pdfText}`);
   assert.match(pdfText, /(\d+)\/\1 \$33,333\.33/, "the whole month");
   assert.ok(!/RATE|\bWORK\b|\bHOURS\b/.test(pdfText), "the fee only: the work is the timesheet's");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");

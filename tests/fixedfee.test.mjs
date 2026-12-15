@@ -118,14 +118,14 @@ test("a range across two months: one fee line per month; a fee from Dec 15 bills
 
 test("the invoice's words (invoiceText): the fee's table only, no work lines", () => {
   const v = words(RADIUM, "2026-12-01", "2026-12-31", work);
-  assert.deepEqual(v.fee.head, { description: "Description", share: "Share", monthly: "Monthly fee", amount: "Amount" });
+  assert.deepEqual(v.fee.head, { description: "Description", share: "Share", monthly: "Monthly fee (CAD)", amount: "Amount (CAD)" });
   assert.deepEqual([v.fee.label, v.lines], [undefined, []]);
   assert.equal(v.total[1], "$37,666.66");
 });
 
 test("in French: the fee's words and dates in the client's language", () => {
   const v = words({ ...RADIUM, locale: "fr-CA" }, "2026-11-16", "2026-12-31", [entry(1, "2026-11-18", 2, "x")]);
-  assert.deepEqual(v.fee.head, { description: "Description", share: "Part", monthly: "Honoraires mensuels", amount: "Montant" });
+  assert.deepEqual(v.fee.head, { description: "Description", share: "Part", monthly: "Honoraires mensuels (CAD)", amount: "Montant (CAD)" });
   assert.equal(v.fee.lines[0].text, "Services professionnels");
   assert.equal(v.fee.lines[0].dates, "Du 16 novembre au 30 novembre 2026");
 });

@@ -24,6 +24,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   province or state as a list for Canada and the US (text elsewhere), and the browser's address
   autofill. An address kept as typed shows "Check this address" with what was found filled in; it
   stays as typed until you change it.
+- The invoice's money columns name their currency: RATE (USD) and AMOUNT (USD), MONTHLY FEE (CAD)
+  and AMOUNT (CAD), in English, French and Spanish.
 
 ## [0.6.14] - 2026-12-15
 

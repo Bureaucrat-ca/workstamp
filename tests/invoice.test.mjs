@@ -47,7 +47,7 @@ test("like the owner's invoice: INVOICE, its facts, From and Bill to, one line f
   const text = pdfText(pdfOf(out));
   for (const w of ["INVOICE", "INVOICE NO. 2027-0007", "DATE January 4, 2027", "DUE DATE February 3, 2027", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "TERMS Net 30",
     "FROM", "Sample Consulting", "BILL TO", "Client Co", "Attn: Pat Example", "GST/HST: 123456789 RT0001",
-    "DESCRIPTION HOURS RATE AMOUNT", "Professional services 8.80 $175.00 $1,540.00",
+    "DESCRIPTION HOURS RATE (CAD) AMOUNT (CAD)", "Professional services 8.80 $175.00 $1,540.00",
     "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!/\bHours \d/.test(text) && !text.includes("Professional services December"), "one line already says its hours and the facts the period: neither is repeated");
   // The service period once, in the facts; not again under the line.
@@ -68,10 +68,24 @@ test("the line's description: the client's invoice description, for either billi
   assert.ok(line({ c: { ...hourly, locale: "es-ES" } }).includes("Servicios profesionales 8,80"));
 });
 
+test("the currency in the money columns' headings, in the invoice's language", () => {
+  const head = (c, extra = {}) => pdfText(pdfOf(invoice({ c, ...extra })));
+  const usd = { ...hourly, currency: "USD" };
+  for (const [locale, want] of [["en-CA", "DESCRIPTION HOURS RATE (USD) AMOUNT (USD)"], ["fr-CA", "DESCRIPTION HEURES TAUX (USD) MONTANT (USD)"], ["es-ES", "DESCRIPCIÓN HORAS TARIFA (USD) IMPORTE (USD)"]]) {
+    const text = head({ ...usd, locale });
+    assert.ok(text.includes(want), `${locale}: missing "${want}"\n${text}`);
+  }
+  for (const [locale, want] of [["en-CA", "SHARE MONTHLY FEE (CAD) AMOUNT (CAD)"], ["fr-CA", "PART HONORAIRES MENSUELS (CAD) MONTANT (CAD)"], ["es-ES", "PROPORCIÓN CUOTA MENSUAL (CAD) IMPORTE (CAD)"]]) {
+    const text = head({ ...FIXED, locale }, { list: [] });
+    assert.ok(text.includes(want), `${locale}: missing "${want}"\n${text}`);
+  }
+  assert.ok(head({ ...hourly, rate: undefined }).includes("DESCRIPTION HOURS"), "no rate: no money columns");
+});
+
 test("a fixed fee's invoice: its fee lines only; no Work section, tasks or Hours row", () => {
   const out = invoice({ c: FIXED, from: "2026-11-16", to: "2026-12-31" });
   const text = pdfText(pdfOf(out));
-  for (const w of ["DESCRIPTION SHARE MONTHLY FEE AMOUNT", "15/30", "31/31", "Subtotal $15,000.00", "Total due (CAD) $16,950.00"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  for (const w of ["DESCRIPTION SHARE MONTHLY FEE (CAD) AMOUNT (CAD)", "15/30", "31/31", "Subtotal $15,000.00", "Total due (CAD) $16,950.00"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   for (const w of ["WORK", "Hours", "HOURS", "Checkout: retries", "8.80"]) assert.ok(!text.includes(w), `no "${w}"\n${text}`);
   assert.equal(out.invoice.lines.length, 4, "the work it covers stays in its record");
 });
