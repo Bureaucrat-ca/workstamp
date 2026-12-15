@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { offsetAt, recordPayloads, recordSession } from "./sample.mjs";
+import { offsetAt, recordPayloads, recordSession, samplePayloads } from "./sample.mjs";
 import { hook, systemOffset, workstub } from "./recorders.mjs";
 import { unzipText } from "./unzip.mjs";
 import { api } from "../lib/api.mjs";
@@ -103,6 +103,24 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal(alder.hours, 2);
       assert.equal(alder.hours, alder.lines.reduce((a, e) => a + e.hours, 0));
       assert.ok(alder.lines.find((e) => e.session.endsWith("alpha")).overlaps.length === 2, "the preview's lines carry it too");
+    });
+
+    test("1b. only time actually worked at once is shared: a session's idle hours leave room for another's", async () => {
+      fresh();
+      // long: 10:00-10:30, then nothing until 14:00-14:30. middle: 11:00-12:00, inside long's first-to-last.
+      recordPayloads("claude-code", [
+        ...samplePayloads({ id: "long", cwd: "/work/a", start: "2026-12-09T10:00:00-05:00", minutes: 30 }),
+        ...samplePayloads({ id: "long", cwd: "/work/a", start: "2026-12-09T14:00:00-05:00", minutes: 30 }),
+      ]);
+      recordSession({ id: "middle", cwd: "/work/a2", start: "2026-12-09T11:00:00-05:00", minutes: 60 });
+      const call = await open();
+      await forClient(call, "Alder", ["long", "middle"]);
+      const by = Object.fromEntries((await entries(call, "2026-12-09", "2026-12-09")).map((e) => [e.session.split("-").pop(), e]));
+      assert.equal(by.long.hours, 1);
+      assert.equal(by.middle.hours, 1, "nothing of long's ran 11:00-12:00");
+      assert.equal(by.middle.shared, undefined);
+      assert.deepEqual(by.middle.overlaps, []);
+      assert.equal((await preview(call, "Alder", "2026-12-09", "2026-12-09")).hours, 2);
     });
 
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
