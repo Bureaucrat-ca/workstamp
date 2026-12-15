@@ -106,7 +106,8 @@ test("Claude Code describes an imported session with the describe skill", { skip
   const env = signedInClaude(u);
   const r = spawnSync("claude", ["-p", "--plugin-dir", ROOT, "--allowedTools", "Bash", "--model", "haiku", "I just imported my past sessions into Workstub. Describe them."], { cwd, env, encoding: "utf8", timeout: 300_000 });
   assert.equal(r.status, 0, r.stderr);
-  const line = u.ws("summary", "claude-code-past-deploy").out.trim();
+  // The day's line, as the user's session list shows it (each day of work is described).
+  const line = JSON.parse(u.ws("sessions", "--json").out).sessions.find((x) => x.id === "claude-code-past-deploy")?.description ?? "no summary yet";
   assert.doesNotMatch(line, /no summary yet|tool calls?/i, `${line}\n---\n${r.stdout}`);
   assert.ok(line.length <= 100 && !line.includes("\n"), line);
   assert.match(line, /TLS|certificate|deploy/i, line);
