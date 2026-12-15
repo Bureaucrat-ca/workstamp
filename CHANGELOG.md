@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.13] - 2026-12-15
+
 ### Fixed
 
 - With taxes on a client or in your settings, saving that client's rate or your business name saved
