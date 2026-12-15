@@ -20,6 +20,11 @@
   deletion leaves nothing. The originals stay on the computers, which send them again if needed.
   Versioning is suspended (it was on before); a lifecycle rule deletes the old versions 30 days
   after they were replaced, cleans up their delete markers and abandoned uploads.
+- Key "alias/workstub-payment" (KMS, symmetric, rotated yearly): wraps the data keys that encrypt
+  payment details (server/payment.mjs). Its key policy lets only the API's role use it
+  (GenerateDataKey and Decrypt, always with an account as encryption context); the AWS account's
+  administrators may manage it but not use it. The Lambda gets its ARN as WORKSTUB_PAYMENT_KEY.
+  About US$1 a month.
 - Schedule "workstub-daily" (EventBridge): runs the API's delivery once a day at 13:00 UTC.
 - Budget: $10 a month for everything tagged project=workstub, alerts to ALERT_EMAIL.
 - Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
@@ -43,7 +48,7 @@ REGION, NAME, TABLE, DOMAIN = "ca-central-1", "workstub-api", "workstub", "works
 TAGS = {"project": "workstub"}
 session = boto3.Session(region_name=REGION)
 ACCOUNT = session.client("sts").get_caller_identity()["Account"]
-db, iam, lam, logs, ses, budgets, s3, events, sns, cw = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events", "sns", "cloudwatch"))
+db, iam, lam, logs, ses, budgets, s3, events, sns, cw, kms = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events", "sns", "cloudwatch", "kms"))
 BUCKET = f"workstub-records-{ACCOUNT}"
 
 
@@ -80,6 +85,43 @@ def bucket():
         "Expiration": {"ExpiredObjectDeleteMarker": True},
         "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}]})
     s3.put_bucket_tagging(Bucket=BUCKET, Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in TAGS.items()]})
+
+
+PAYMENT_ALIAS = "alias/workstub-payment"
+
+
+def payment_key(role_arn: str) -> str:
+    """The KMS key for payment details: created once, rotation on, its policy limited to the API's
+    role (and its use to an account's encryption context). Returns its ARN."""
+    root = f"arn:aws:iam::{ACCOUNT}:root"
+    policy = {"Version": "2012-10-17", "Statement": [
+        # Administrators manage the key (and can't lock themselves out) but can't use it.
+        {"Sid": "manage", "Effect": "Allow", "Principal": {"AWS": root}, "Resource": "*",
+         "Action": ["kms:Create*", "kms:Describe*", "kms:Enable*", "kms:List*", "kms:Put*", "kms:Update*", "kms:Revoke*",
+                    "kms:Disable*", "kms:Get*", "kms:Delete*", "kms:TagResource", "kms:UntagResource",
+                    "kms:ScheduleKeyDeletion", "kms:CancelKeyDeletion", "kms:RotateKeyOnDemand"]},
+        # Only the API's role uses it, and only for one account's data keys at a time.
+        {"Sid": "api", "Effect": "Allow", "Principal": {"AWS": role_arn}, "Resource": "*",
+         "Action": ["kms:GenerateDataKey", "kms:Decrypt"],
+         "Condition": {"Null": {"kms:EncryptionContext:account": "false"}}},
+    ]}
+    try:
+        key_id = kms.describe_key(KeyId=PAYMENT_ALIAS)["KeyMetadata"]["KeyId"]
+    except kms.exceptions.NotFoundException:
+        for attempt in range(6):  # a role just made takes a moment to be accepted as a principal
+            try:
+                key_id = kms.create_key(Description="Workstub: payment details on invoices (server/payment.mjs)", KeyUsage="ENCRYPT_DECRYPT",
+                                        KeySpec="SYMMETRIC_DEFAULT", Policy=json.dumps(policy),
+                                        Tags=[{"TagKey": k, "TagValue": v} for k, v in TAGS.items()])["KeyMetadata"]["KeyId"]
+                break
+            except kms.exceptions.MalformedPolicyDocumentException:
+                if attempt == 5:
+                    raise
+                time.sleep(5)
+        kms.create_alias(AliasName=PAYMENT_ALIAS, TargetKeyId=key_id)
+    kms.put_key_policy(KeyId=key_id, PolicyName="default", Policy=json.dumps(policy))
+    kms.enable_key_rotation(KeyId=key_id)
+    return kms.describe_key(KeyId=key_id)["KeyMetadata"]["Arn"]
 
 
 RULE = "workstub-daily"
@@ -156,7 +198,7 @@ def role() -> str:
     return arn
 
 
-def function(role_arn: str, code: bytes):
+def function(role_arn: str, code: bytes, payment_key_arn: str):
     e = env()
     missing = [k for k in ("STRIPE_SECRET_KEY", "WORKSTUB_SIGNING_KEY") if not e.get(k)]
     if missing:
@@ -169,7 +211,9 @@ def function(role_arn: str, code: bytes):
                  # Only Vercel's routes send it (site/vercel.json); without it the URL takes anyone.
                  "WORKSTUB_ORIGIN_SECRET": e.get("WORKSTUB_ORIGIN_SECRET", ""),
                  # Sign-in tokens' own key (docs/keys.md); empty: the proof key signs them, as before.
-                 **{k: e.get(k, "") for k in ("WORKSTUB_AUTH_KEY", "WORKSTUB_AUTH_KID", "WORKSTUB_AUTH_KEY_SINCE")}}
+                 **{k: e.get(k, "") for k in ("WORKSTUB_AUTH_KEY", "WORKSTUB_AUTH_KID", "WORKSTUB_AUTH_KEY_SINCE")},
+                 # The KMS key for payment details (payment_key); not a secret: only the role may use it.
+                 "WORKSTUB_PAYMENT_KEY": payment_key_arn}
     if not variables["WORKSTUB_ORIGIN_SECRET"]:
         print("WARNING: WORKSTUB_ORIGIN_SECRET isn't in .env: the function URL answers anyone, and client addresses can be forged")
     group = f"/aws/lambda/{NAME}"
@@ -260,7 +304,8 @@ if __name__ == "__main__":
     table()
     bucket()
     mail()
-    function(role(), build())
+    api_role = role()
+    function(api_role, build(), payment_key(api_role))
     schedule()
     api = url()
     budget()
