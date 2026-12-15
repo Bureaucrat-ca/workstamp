@@ -42,7 +42,7 @@ export const PAGES = {
 <h2 id="claude-code">Claude Code</h2>
 <p>Send these as two separate prompts:</p>
 ${pre("/plugin marketplace add bureaucrat-ca/workstub\n/plugin install workstub@workstub")}
-<p><a href="/docs/claude-code">More on Claude Code</a></p>
+<p><a class="tap" href="/docs/claude-code">More on Claude Code</a></p>
 <h2 id="codex">Codex</h2>
 <p>In a terminal:</p>
 ${pre("codex plugin marketplace add bureaucrat-ca/workstub\ncodex plugin add workstub@workstub")}

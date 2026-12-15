@@ -427,6 +427,21 @@ body.ws{background:var(--canvas);font-size:15px;--field:#7d8f84}
   table.stack td:first-child code{white-space:normal;word-break:break-word}
   table.stack td+td code{white-space:nowrap}
 }
+/* Phones and tablets: every standalone control a thumb can hit (44 px); .tap for a link that
+   stands alone (not inside a sentence) */
+@media (max-width:860px){
+  .btn-sm,button.btn-sm,button.btn-link{min-height:44px}
+  .tap,.toc a{display:inline-flex;align-items:center;min-height:44px}
+  .toc{row-gap:0}
+  .pre .copy{height:44px;min-width:44px}
+}
+@media (max-width:640px){
+  /* A command shows whole: it wraps rather than scrolling out of sight */
+  .cmd code{white-space:pre-wrap;overflow-wrap:anywhere}
+  /* A button in a row of filters takes its own line rather than being cut off */
+  .filters>div:has(>button,>.btn){flex-basis:100%}
+  .filters>div>button,.filters>div>.btn{width:100%}
+}
 @media (max-width:400px){
   :root{--pad:16px}
   .brand{font-size:18px;gap:7px}
