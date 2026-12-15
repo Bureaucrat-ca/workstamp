@@ -296,6 +296,7 @@ ${table(["Tool", "What it does"], [
   ["<code>make_documents</code>, <code>list_documents</code>", "Professional: makes the documents with proof, and with <code>send: \"me\"</code> emails them to you."],
   ["<code>reissue_invoice</code>", "Professional: makes an invoice again with your current details, the same number and the same work."],
   ["<code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code>", "Your chat backups. Nothing is deleted without <code>confirm: true</code>."],
+  ["<code>report_problem</code>", "Tells Workstub's team about a problem; they reply to your email."],
 ])}
 <p>Full reference: <a href="${GH}/blob/main/docs/mcp.md">docs/mcp.md</a>.</p>
 <h2 id="api">API</h2>

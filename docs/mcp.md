@@ -145,6 +145,7 @@ Annotations:
 | `make_documents` | write, `openWorldHint: true` | Professional | `POST /v1/documents` |
 | `reissue_invoice` | write | Professional | `POST /v1/documents/<id>/reissue` |
 | `list_documents` | read | any | `GET /v1/documents` |
+| `report_problem` | write, `openWorldHint: true` | any | `POST /v1/problems` |
 
 Inputs marked "nullable" accept `null` to clear the field. Optional inputs left out are not changed.
 The /v1 API checks every value again; see [api.md](api.md) for its rules.
@@ -357,6 +358,21 @@ Without `confirm: true`, nothing is deleted:
 ```
 
 With `confirm: true`, returns `{ "deleted": <count> }`.
+
+### report_problem
+
+Sends a problem report to Workstub's team, only when the user asks to. They reply to the
+account's email. The agent first runs the helper's `status --json` and passes its
+`helper.version`, `helper.os` and `sync.lastError.message`. At most 5 an hour.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `what` | string | yes | 1 to 5000 characters |
+| `pluginVersion` | string | no | up to 40 characters |
+| `os` | string | no | up to 40 characters |
+| `lastSyncError` | string | no | up to 500 characters |
+
+Returns `{ "sent": true }`.
 
 ### preview_documents
 

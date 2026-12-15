@@ -302,3 +302,31 @@ describe("production pieces (server/outside.mjs), without the network", () => {
     assert.equal(snsSubject("x".repeat(150)).length, 99);
   });
 });
+
+describe("report_problem, the agent's tool (server/mcp.mjs)", () => {
+  const rpc = (id, method, params) => ({ jsonrpc: "2.0", id, method, params });
+  test("it sends what happened with the plugin's version, OS and last sync error to POST /v1/problems", async () => {
+    const { mcpResponse } = await import("../server/mcp.mjs");
+    const calls = [];
+    const run = async (method, path, query, body) => { calls.push({ method, path, body }); return { sent: true }; };
+    const post = async (msg) => (await (await mcpResponse(new Request("http://x/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify(msg) }), run)).json()).result;
+    const tool = (await post(rpc(1, "tools/list"))).tools.find((x) => x.name === "report_problem");
+    assert.ok(tool, "listed");
+    assert.equal(tool.annotations.readOnlyHint, false);
+    assert.deepEqual(tool.inputSchema.required, ["what"]);
+    const r = await post(rpc(2, "tools/call", { name: "report_problem", arguments: { what: "Sync fails on my laptop.", pluginVersion: "0.6.15", os: "darwin-arm64", lastSyncError: "The server answered 500." } }));
+    assert.deepEqual(JSON.parse(r.content[0].text), { sent: true });
+    assert.deepEqual(calls, [{ method: "POST", path: "/v1/problems", body: { what: "Sync fails on my laptop.", details: { pluginVersion: "0.6.15", os: "darwin-arm64", lastSyncError: "The server answered 500." } } }]);
+  });
+  test("through the account's MCP server: published, said to come from the agent", async () => {
+    const t = make();
+    const tok = signToken({ kind: "mcp", scope: "mcp", email: "maya@example.com", iat: T0, exp: T0 + 3600e3 }, t.deps.key);
+    const req = new Request(SITE + "/mcp", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify(rpc(1, "tools/call", { name: "report_problem", arguments: { what: "Hours are missing.", pluginVersion: "0.6.15" } })) });
+    const res = await t.h.web(req);
+    assert.equal(res.status, 200);
+    const [m] = await t.sent();
+    assert.equal(m.subject, "Workstub: problem report");
+    assert.match(m.message, /Sent from: the agent \(MCP\)/);
+    assert.match(m.message, /Plugin version: 0\.6\.15/);
+  });
+});

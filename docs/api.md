@@ -609,6 +609,20 @@ without a plan.
 
 Deleting is immediate and can't be undone. A deleted chat is never kept again.
 
+## Report a problem
+
+### POST /v1/problems
+
+Sends a problem report to Workstub's team, who reply to the account's email. Every account; at
+most 5 an hour (`429` after).
+
+| Field | Type | Required | Constraints |
+|---|---|---|---|
+| `what` | string | yes | what happened, 1 to 5000 characters |
+| `details` | object | no | any of `appVersion`, `page`, `browser`, `lastError`, `pluginVersion`, `os`, `lastSyncError` (strings, one line each, up to 1000 characters) |
+
+Returns `{ "sent": true }`. When it can't be sent, `502`: try again in a few minutes.
+
 ## Examples
 
 Add a client and two hours of work, then preview the month:
