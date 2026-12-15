@@ -48,7 +48,7 @@ test("like the owner's invoice: INVOICE, its facts, From and Bill to, one line f
   for (const w of ["INVOICE", "INVOICE NO. 2027-0007", "DATE January 4, 2027", "DUE DATE February 3, 2027", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "TERMS Net 30",
     "FROM", "Sample Consulting", "BILL TO", "Client Co", "Attn: Pat Example", "GST/HST: 123456789 RT0001",
     "DESCRIPTION HOURS RATE (CAD) AMOUNT (CAD)", "Professional services 8.80 $175.00 $1,540.00",
-    "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+    "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Digitally signed and timestamped · Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!/\bHours \d/.test(text) && !text.includes("Professional services December"), "one line already says its hours and the facts the period: neither is repeated");
   // The service period once, in the facts; not again under the line.
   assert.equal(text.split("December 1, 2026 to December 31, 2026").length - 1, 1, text);

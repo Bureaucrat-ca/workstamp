@@ -492,6 +492,9 @@ const proAccount = (pro = true) => books.account({ proof: true, seal: sealer, pr
 const DEC = { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13" };
 const fileOf = (body, re) => Buffer.from(body.files.find((f) => re.test(f.name)).data, "base64");
 const lines = (buf) => execFileSync("pdftotext", ["-layout", "-", "-"], { input: buf }).toString().split("\n").map((l) => l.trimEnd());
+const footer = (buf) => lines(buf).find((l) => l.includes("workstub.dev/verify")) ?? "";
+// Spacing collapsed: pdftotext lays columns out by the widest line, which the footer can be.
+const unfooted = (buf) => lines(buf).filter((l) => !l.includes("workstub.dev/verify")).map((l) => l.replace(/\s+/g, " ").trim());
 
 describe("the preview is the PDF", () => {
   test("Professional: the invoice preview is the invoice Make produces, line for line: its number, dates, footer; no PREVIEW mark, no proof", async () => {
@@ -506,7 +509,10 @@ describe("the preview is the PDF", () => {
     assert.equal(made.status, 200, JSON.stringify(made.body));
     const real = fileOf(made.body, /\.pdf$/);
     assert.equal((await checkSeal(real, PUB)).status, "valid");
-    assert.deepEqual(lines(shown), lines(real), "the same text, line for line");
+    // Line for line, but for the footer: only the made invoice is signed, and says so.
+    assert.deepEqual(unfooted(shown), unfooted(real), "the same text, line for line");
+    assert.match(footer(real), /Digitally signed and timestamped · Verify at workstub\.dev\/verify · Backed by/);
+    assert.match(footer(shown), /^\s*Verify at workstub\.dev\/verify · Backed by/, "the preview: where to verify, no claim");
     assert.ok(lines(shown).some((l) => l.includes(`INVOICE NO.`) && l.includes(made.body.document.number)), "the number it gets");
     assert.ok(!lines(shown).join("\n").includes("PREVIEW"));
     assert.ok(lines(shown).join("\n").includes("Verify at workstub.dev/verify"));
@@ -520,7 +526,7 @@ describe("the preview is the PDF", () => {
       const shown = fileOf((await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"], preview: "files" })).body, /\.pdf$/);
       const made = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"] });
       assert.equal(made.status, 200, JSON.stringify(made.body));
-      assert.deepEqual(lines(shown), lines(fileOf(made.body, /\.pdf$/)), "the same text, line for line");
+      assert.deepEqual(unfooted(shown), unfooted(fileOf(made.body, /\.pdf$/)), "the same text, line for line, but the signed footer");
       assert.match(lines(shown).join("\n"), line);
     }
   });

@@ -78,18 +78,27 @@ const styleOf = (styles, id) => {
 const pageTexts = (buf) => { const f = join(dir, `${Math.random()}.pdf`); writeFileSync(f, buf); return execFileSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" }).split("\f").slice(0, -1).map((p) => p.replace(/[\s  ]+/g, " ")); };
 const invoiceOf = (out) => out.files.find(([n]) => n.endsWith(".pdf"))[1];
 
-test("a signed invoice says where to verify it, readably and as a link; the record is small print, and previews don't point there", () => {
+test("a signed invoice says it is digitally signed and timestamped and where to verify it, readably and as a link; the record is small print", () => {
   const signed = invoiceOf(make("invoice", { proof: true }));
   const text = pdfText(signed);
-  assert.ok(text.includes("Verify at workstub.dev/verify"), text);
   assert.match(signed.toString("latin1"), /\/URI \(https:\/\/workstub\.dev\/verify\)/, "a link");
-  assert.match(text, /Verify at workstub\.dev\/verify · Backed by 3 recorded sessions · record [0-9a-f]{16}/, "one footer line");
+  assert.match(text, /Digitally signed and timestamped · Verify at workstub\.dev\/verify · Backed by 3 recorded sessions · record [0-9a-f]{16}/, "one footer line");
   const ops = drawn(signed);
   const sizeOf = (s) => Number(new RegExp(`/F\\d+ ([\\d.]+) Tf [^<]*<${Buffer.from(s, "latin1").toString("hex")}`, "i").exec(ops)?.[1]);
-  assert.ok(sizeOf("Verify at") >= 7.5, "the link is readable");
-  for (const out of [make("invoice"), make("invoice", { preview: true, number: undefined })]) assert.ok(!pdfText(invoiceOf(out)).includes("workstub.dev/verify"), "nothing to verify without a proof");
+  assert.ok(sizeOf("Digitally signed") >= 7.5, "the link is readable");
   const fr = pdfText(invoiceOf(makeDoc({ name: "Northwind", c: { ...client, locale: "fr-CA" }, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period, list, number: "2027-0001", now, proof: true })));
-  assert.ok(fr.includes("Vérifier sur workstub.dev/verify"), fr);
+  assert.ok(fr.includes("Signée numériquement et horodatée · Vérifier sur workstub.dev/verify"), fr);
+  const es = pdfText(invoiceOf(makeDoc({ name: "Northwind", c: { ...client, locale: "es-ES" }, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period, list, number: "2027-0001", now, proof: true })));
+  assert.ok(es.includes("Firmada digitalmente y con sello de tiempo · Verificar en workstub.dev/verify"), es);
+});
+
+test("previews and unsigned invoices don't claim a signature: a Professional's exact preview points where to verify, nothing else does", () => {
+  const draft = pdfText(invoiceOf(make("invoice", { proof: true, draft: true })));
+  assert.ok(draft.includes("Verify at workstub.dev/verify · Backed by 3 recorded sessions"), draft);
+  for (const [why, out] of [["a Professional's preview", draft], ["unsigned (made on this computer)", pdfText(invoiceOf(make("invoice")))], ["a free preview", pdfText(invoiceOf(make("invoice", { preview: true, number: undefined })))]]) {
+    assert.ok(!/signed|timestamped/i.test(out), `${why}: no claim\n${out}`);
+    if (why !== "a Professional's preview") assert.ok(!out.includes("workstub.dev/verify"), `${why}: nothing to verify`);
+  }
 });
 
 test("many entries: still one page and one line; a long fixed fee: the table's header on every page, and the totals never alone", () => {
