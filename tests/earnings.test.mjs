@@ -114,3 +114,12 @@ test("the previous cycle: each client's cycle before this one, whole, with what 
   assert.deepEqual([r.days[0].date, r.days.at(-1).date], ["2026-11-01", "2026-12-06"], "the days the cycles cover");
   assert.equal(r.today, "2026-12-13", "today stays today");
 });
+
+test("a client with a cap: the cycle carries it and what went over; the hours are the capped ones", () => {
+  const out = earnings({ entries: [rec("a", "Spot", "2026-12-02", 20, 20), rec("b", "Spot", "2026-12-09", 12, 10, { over: 2 })], clients: { Spot: { rate: 100, maxHours: 30 } }, now });
+  const [c] = out.clients;
+  assert.equal(c.cycle.billable, 30);
+  assert.equal(c.cycle.max, 30);
+  assert.equal(c.cycle.over, 2);
+  assert.equal(earnings({ entries: [rec("a", "Alder", "2026-12-02", 2, 2)], clients: { Alder: { rate: 100 } }, now }).clients[0].cycle.max, undefined, "no cap, none said");
+});

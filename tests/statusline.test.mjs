@@ -50,6 +50,13 @@ test("the line: today, the cycle and what is unbilled; amounts hidden as ••�
   assert.equal(lineOf({ ...earnings, clients: [], totals: [] }), "Workstub: no clients yet");
 });
 
+test("a client with a cap: the cycle's hours out of it", async () => {
+  const { lineOf } = await import("../lib/statusline.mjs");
+  const month = new Date(day).toLocaleString("en", { month: "short" });
+  const capped = { ...earnings, clients: [{ ...earnings.clients[0], cycle: { ...earnings.clients[0].cycle, max: 30 } }] };
+  assert.equal(lineOf(capped), `Today 2 h · $200.00 │ ${month} 10.5/30 h · $1,050.00 unbilled`);
+});
+
 // Codex's status line is a local MCP server, the helper: `statusline --mcp`, read about once a second.
 test("statusline --mcp: the tool advertising the resource, and the line from the cache, as Codex reads them", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ws-codex-mcp-"));
