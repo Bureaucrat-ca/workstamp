@@ -89,7 +89,8 @@ legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
 .addr>.a-street{grid-column:span 4}
 .addr>.a-country,.addr>.a-check{grid-column:1/-1}
 .addr label{margin-top:0}
-.addr>.a-check{margin:0 0 8px;color:var(--warn)}
+.addr>.a-check{margin:0 0 8px}
+.addr>.a-check b{color:var(--warn);font-weight:600}
 .addr>div{margin-bottom:12px}
 @media (max-width:640px){.addr>.a-city,.addr>.a-country{grid-column:1/-1}.addr>.a-region,.addr>.a-postal{grid-column:span 3}}
 

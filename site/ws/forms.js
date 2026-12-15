@@ -49,7 +49,7 @@ export function localeOptions(sel, current, blank) {
 // A postal address (lib/address.mjs): street and unit, city, province or state, postal code and
 // country, laid out compactly. The region is a list for Canada and the US (its label and the
 // postal code's follow the country), text elsewhere. An address kept as typed (it didn't read
-// into the fields) says "Check this address", the fields found filled in; until one is changed,
+// into the fields) says "Check this address" and how it was typed, the fields found filled in; until one is changed,
 // saving keeps it as typed. read(): the fields to save (every control read), null when blank, or
 // undefined to leave a kept-as-typed address as it is.
 const COUNTRY_ORDER = (() => {
@@ -69,7 +69,8 @@ export function addressFields(prefix, value) {
   const unit = cell("unit", "Unit", input("unit", { autocomplete: "address-line2", maxLength: 40 }));
   const city = cell("city", "City", input("city", { autocomplete: "address-level2", maxLength: 100 }));
   const region = cell("region", "", null), postal = cell("postal", "", input("postal", { autocomplete: "postal-code", maxLength: 20 }));
-  const check = a.legacy ? el("p", { className: "hint a-check", textContent: "Check this address" }) : null;
+  // As it was typed, beside the line, so nothing has to be remembered.
+  const check = a.legacy ? el("p", { className: "hint a-check" }, el("b", { textContent: "Check this address" }), ` · ${a.legacy.split(/\s*\n\s*/).join(", ")}`) : null;
   // The region's control and the labels for the country chosen, keeping what was there.
   const place = (was) => {
     const c = country.value, list = REGIONS[c], [regionLabel, postalLabel] = PLACE[c] || ["Region", "Postal code"];
