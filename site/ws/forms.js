@@ -52,7 +52,7 @@ export function localeOptions(sel, current, blank) {
 // into the fields) says "Check this address" and how it was typed, the fields found filled in; until one is changed,
 // saving keeps it as typed. read(): the fields to save (every control read), null when blank, or
 // undefined to leave a kept-as-typed address as it is.
-const COUNTRY_ORDER = (() => {
+export const COUNTRY_ORDER = (() => {
   const name = new Intl.DisplayNames(["en"], { type: "region" });
   const rest = COUNTRIES.filter((c) => c !== "CA" && c !== "US").map((c) => [c, name.of(c)]).sort((a, b) => a[1].localeCompare(b[1]));
   return [["CA", name.of("CA")], ["US", name.of("US")], ...rest];

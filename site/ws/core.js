@@ -21,13 +21,53 @@ async function request(method, path, body, bearer) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: "Bearer " + bearer } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const out = await res.json().catch(() => ({}));
   if (out.signIn) { signInAgain(out.error); throw new Error(out.error || "Sign in again."); }
-  if (!res.ok) throw Object.assign(new Error(out.error || "Something went wrong."), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(out.error || "Something went wrong."), { status: res.status, reauth: !!out.reauth });
   return out;
 }
 // /v1 (the account's book): the plan token with Professional, else the session.
 export const call = (method, path, body) => request(method, path, body, me.token || me.session);
 // /api (the account itself): always the site session.
 export const api = (method, path, body) => request(method, path, body, me.session);
+// A change that needs a recent sign-in (payment details): the site session; when the server asks
+// (reauth), Google's sign-in runs again here, then the change is sent once more.
+export async function fresh(method, path, body) {
+  try { return await request(method, path, body, me.session); } catch (e) {
+    if (!e.reauth) throw e;
+    await signInHere(e.message);
+    return request(method, path, body, me.session);
+  }
+}
+
+// Google's sign-in, in a dialog over the page: the new session replaces this one (the same
+// account only). Without Google (no client id), the sign-in page, which comes back here.
+const tokenEmail = (t) => { try { return JSON.parse(atob(t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))).email; } catch { return null; } };
+async function signInHere(why) {
+  const { googleClientId } = await request("GET", "/api/config");
+  if (!googleClientId) { signInAgain(why); throw new Error(why); }
+  if (!window.google?.accounts?.id) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"), { src: "https://accounts.google.com/gsi/client", async: true, onload: ok, onerror: () => fail(new Error("Google's sign-in didn't load. Try again.")) })));
+  const out = el("p", { className: "err", role: "alert" });
+  const button = el("div", { className: "google" });
+  const cancel = el("button", { type: "button", className: "btn-sm", textContent: "Cancel" });
+  const box = el("dialog", { className: "reauth" }, el("h2", { textContent: "Sign in again" }), el("p", { className: "small muted", textContent: why || "To be sure it's you." }), button, out, el("div", { className: "acts" }, cancel));
+  document.body.append(box);
+  box.showModal();
+  try {
+    return await new Promise((ok, fail) => {
+      cancel.addEventListener("click", () => fail(new Error("Not saved: sign in again to save it.")));
+      box.addEventListener("cancel", () => fail(new Error("Not saved: sign in again to save it.")));
+      window.google.accounts.id.initialize({ client_id: googleClientId, callback: async (r) => {
+        showErr(out);
+        try {
+          const { session: s } = await request("POST", "/api/login/google", { credential: r.credential });
+          if (tokenEmail(s)?.toLowerCase() !== me.email?.toLowerCase()) throw new Error(`Sign in as ${me.email}.`);
+          me.session = s; local.set("ws-session", s);
+          ok();
+        } catch (x) { showErr(out, x); }
+      } });
+      window.google.accounts.id.renderButton(button, { theme: "outline", size: "large", text: "signin_with", width: 280 });
+    });
+  } finally { box.close(); box.remove(); }
+}
 
 export const showErr = (node, e) => { node.textContent = e ? e.message || String(e) : ""; };
 export const say = (node, text) => { node.textContent = text || ""; };

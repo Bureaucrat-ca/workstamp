@@ -5,6 +5,7 @@
 // fields are cleared, saved, and found cleared, with nothing else lost. At a phone's width and a
 // desktop's. Waits are the app's own signals: its "Saved." status, the screen it goes to, idle().
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import { accountApi, closeBrowser, idle, page as newPage, signIn, siteSessionOf, startPlan, startServer, user } from "./harness.mjs";
 
@@ -600,6 +601,72 @@ for (const w of WIDTHS) {
     await reload(p);
     assert.equal(await p.locator("#key-list li", { hasText: name }).count(), 0);
     assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  // Payment (Settings, Business; the client's choice): a Canadian direct deposit added with fake
+  // numbers, chosen for a client, shown masked after a reload (on the list, the client and the
+  // method's form), printed in full on the invoice's PDF. Then, signed in more than 5 minutes ago,
+  // removing it asks to sign in again (Google) and then goes through.
+  test(`${w} px: a payment method: added, chosen for a client, masked after a reload, in full on the invoice; an old sign-in asked again`, async () => {
+    const account = { 390: "1234567053", 1280: "7654321088" }[w], label = `Payroll ${w}`;
+    const p = await newPage({ width: w });
+    await p.goto(server.url + "/contact");
+    await p.evaluate(async (s) => { localStorage.setItem("ws-consent", "no"); localStorage.setItem("ws-session", s); }, await siteSessionOf(server, u, { fresh: true }));
+    p.on("dialog", (d) => { if (!p.expectDialog) { p.errors.push(`unexpected dialog: ${d.message()}`); d.dismiss(); } else { p.expectDialog = false; d.accept(); } });
+
+    await at(p, "#settings/business");
+    await p.getByRole("button", { name: "Add a payment method" }).click();
+    await p.selectOption("#pay-country", "CA");
+    await p.selectOption("#pay-type", "eft");
+    await p.fill("#pay-label", label);
+    for (const [k, v] of [["institution", "999"], ["transit", "12345"], ["account", account], ["holder", "Jordan Sample"]]) await p.fill(`#pay-${k}`, v);
+    await p.locator("#pay-form").getByRole("button", { name: "Save" }).click();
+    await p.waitForSelector(`#pay-list li:has-text("${label}")`);
+    await idle(p);
+    assert.equal(await p.textContent("#pay-err"), "");
+    const m = (await api("GET", "/v1/payment")).methods.find((x) => x.label === label);
+    assert.deepEqual([m.type, m.country, m.institution, m.transit, m.account, m.holder], ["eft", "CA", "•••", "•••", "•••" + account.slice(-3), "•••ple"]);
+
+    await at(p, "#clients/Alderbrook");
+    await p.locator("#cl-form").getByRole("checkbox", { name: new RegExp(label) }).check();
+    await save(p, "#cl-form");
+    assert.deepEqual((await api("GET", "/v1/clients/Alderbrook")).paymentMethods, [m.id]);
+    await reload(p);
+    assert.equal(await p.locator("#cl-form").getByRole("checkbox", { name: new RegExp(label) }).isChecked(), true, "chosen after a reload");
+
+    await at(p, "#settings/business");
+    assert.match(await p.textContent(`#pay-list li[data-id="${m.id}"]`), new RegExp(`${label} · •••${account.slice(-3)}`));
+    await p.locator(`#pay-list li[data-id="${m.id}"]`).getByRole("button", { name: /^Edit/ }).click();
+    assert.deepEqual(await values(p, ["pay-institution", "pay-transit", "pay-account", "pay-holder"]), { "pay-institution": "•••", "pay-transit": "•••", "pay-account": "•••" + account.slice(-3), "pay-holder": "•••ple" }, "the form shows it masked");
+    assert.ok(!(await p.content()).includes(account), "the full number is nowhere on the page");
+    await p.click("#pay-cancel");
+
+    // The invoice's PDF (the preview's file: nothing is made) has the numbers in full.
+    await at(p, "#make");
+    await p.selectOption("#m-client", "Alderbrook");
+    await p.waitForSelector("#m-pdf:not([hidden])");
+    await idle(p);
+    const download = p.waitForEvent("download");
+    await p.click("#m-pdf");
+    const text = execFileSync("pdftotext", [await (await download).path(), "-"], { encoding: "utf8" }).replace(/\s+/g, " ");
+    assert.ok(text.includes(`PAYMENT Direct deposit (EFT) Institution 999 · Transit 12345 · Account ${account} Account holder: Jordan Sample`), text);
+
+    // Signed in 6 minutes ago: removing it asks to sign in again, then goes through.
+    await server.advance(6 * 60_000);
+    await at(p, "#settings/business");
+    await p.evaluate(() => (window.fakeGoogleEmail = "maya@example.com"));
+    p.expectDialog = true;
+    await p.locator(`#pay-list li[data-id="${m.id}"]`).getByRole("button", { name: /^Remove/ }).click();
+    const again = p.locator("dialog.reauth");
+    await again.getByRole("button", { name: "Sign in with Google" }).click();
+    await p.waitForSelector(`#pay-status:text-is("Removed.")`);
+    await idle(p);
+    assert.equal((await api("GET", "/v1/payment")).methods.some((x) => x.id === m.id), false);
+    assert.equal(await again.count(), 0, "the sign-in closed");
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
+    // The one error the browser logs: the server's 401 that asked to sign in again.
+    assert.deepEqual(p.errors, ["Failed to load resource: the server responded with a status of 401 (Unauthorized)"]);
     await p.close();
   });
 }

@@ -20,13 +20,14 @@ const UI_ONLY = {
   "POST /api/account/delete": "deleting the account",
 };
 
-// The app's calls: call("METHOD", "/v1/…") and api("METHOD", "/api/…"), path parameters as :x.
+// The app's calls: call("METHOD", "/v1/…"), api("METHOD", "/api/…") and fresh("METHOD", "/v1/…")
+// (a change that needs a recent sign-in), path parameters as :x.
 function appRoutes() {
   const files = [...readdirSync(join(ROOT, "site/ws")).map((f) => join("site/ws", f)), "site/chats.js"].filter((f) => f.endsWith(".js"));
   const routes = new Set();
   for (const f of files) {
     const src = readFileSync(join(ROOT, f), "utf8");
-    for (const [, method, quoted, templated, concat] of src.matchAll(/\b(?:call|api)\("(GET|POST|PUT|PATCH|DELETE)", (?:"([^"]+)"|`([^`]+)`)(\s*\+)?/g)) {
+    for (const [, method, quoted, templated, concat] of src.matchAll(/\b(?:call|api|fresh)\("(GET|POST|PUT|PATCH|DELETE)", (?:"([^"]+)"|`([^`]+)`)(\s*\+)?/g)) {
       let path = quoted ?? templated.replace(/\/\$\{[^}]*\}/g, "/:x").replace(/\$\{[^}]*\}/g, "");
       if (concat) path += ":x";
       routes.add(`${method} ${path.split("?")[0]}`);

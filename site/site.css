@@ -433,3 +433,12 @@ body.ws{background:var(--canvas);font-size:15px;--field:#7d8f84}
   .brand svg{width:24px;height:24px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Payment (Settings, Business; a client's choice): methods as checkboxes, one per line. */
+.checks{display:grid;gap:10px}
+.checks label{align-items:flex-start;overflow-wrap:anywhere}
+#pay-err:empty,#pay-status:empty{display:none}
+/* Signing in again before a change that needs it (core.js: fresh). */
+dialog.reauth{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);padding:22px;width:min(400px,calc(100vw - 32px));box-shadow:var(--shadow)}
+dialog.reauth::backdrop{background:rgba(0,0,0,.4)}
+dialog.reauth h2{font-size:19px;margin:0 0 4px}
+dialog.reauth .acts{display:flex;justify-content:flex-end;margin-top:12px}

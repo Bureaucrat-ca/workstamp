@@ -28,6 +28,10 @@ before(async () => {
   await api("PUT", "/v1/clients/Alderbrook", { rate: 100, address: "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4", email: "ap@alder.example", taxes: [{ name: "HST", rate: 13, number: "2" }] });
   const manual = await api("POST", "/v1/entries", { client: "Alderbrook", date: iso(day(3)), hours: 1.5, description: "Planning call" });
   await startPlan(server, pro);
+  // A payment method (fake numbers; a change needs the site's session), chosen for the client.
+  const pm = await server.api("POST", "/v1/payment", { type: "eft", institution: "999", transit: "12345", account: "1234567053", holder: "Jordan Sample" }, await siteSessionOf(server, pro));
+  assert.equal(pm.status, 200, JSON.stringify(pm.body));
+  await api("PUT", "/v1/clients/Alderbrook", { paymentMethods: [pm.body.id] });
   assert.equal(pro.ws("sync").code, 0);
   const recorded = (await api("GET", `/v1/entries?from=${iso(day(1))}&to=${iso(day(28))}`)).entries.find((e) => e.kind === "recorded");
   keys = { recorded: recorded.key, manual: manual.key };
@@ -125,8 +129,8 @@ for (const width of [390, 1280]) test(`${width} px: Professional: every screen's
     [`#entry/${encodeURIComponent(keys.recorded)}`, () => document.querySelector("#e-hours").value],
     [`#entry/${keys.manual}`, () => document.querySelector("#e-hours").value],
     ["#documents"], ["#make", null], ["#clients"],
-    ["#clients/Alderbrook", () => document.querySelectorAll("#cl-form .row").length === 1],
-    ["#settings/business", () => document.querySelectorAll("#s-biz .row").length === 3],
+    ["#clients/Alderbrook", () => document.querySelectorAll("#cl-form .row").length === 1 && document.querySelector("#cl-form [name=paymentMethods]:checked")],
+    ["#settings/business", () => document.querySelectorAll("#s-biz .row").length === 3 && document.querySelector("#pay-list li[data-id]")],
     ["#settings/preferences"], ["#settings/account"], ["#settings/connections"], ["#settings/data"],
   ], width);
   assert.ok(forms >= 15, `the forms were found (${forms})`);
@@ -134,6 +138,9 @@ for (const width of [390, 1280]) test(`${width} px: Professional: every screen's
   // The address's fields are among the controls checked, on your business and on a client.
   const ADDRESS = ["street", "unit", "city", "region", "postal", "country"];
   for (const form of ["s-biz", "cl-form"]) assert.deepEqual(ADDRESS.filter((k) => !named[form]?.includes(k)), [], `#${form}'s address fields`);
+  // Payment: the method's form (its country, kind, label and the kind's fields) and a client's choice.
+  assert.deepEqual(["country", "type", "label", "email", "phone"].filter((k) => !named["pay-form"]?.includes(k)), [], "#pay-form's fields");
+  assert.ok(named["cl-form"].includes("paymentMethods"), "the client's payment methods");
 });
 
 test("a free account: home and its settings' forms", async () => {

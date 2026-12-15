@@ -580,6 +580,23 @@ a.rb-link .rb-num{margin-left:auto}
         </div>
         <div class="box-foot"><span class="status" role="status"></span><p class="err" role="alert" style="margin:0"></p><button class="btn-primary">Save</button></div>
       </form>
+      <div class="box" id="s-pay">
+        <div class="box-head"><div><h2>Payment</h2><p class="small muted">On the invoices of the clients you choose.</p></div><button type="button" class="btn-sm" id="pay-add">Add a payment method</button></div>
+        <ul class="list" id="pay-list"></ul>
+        <p class="sec err" id="pay-err" role="alert" style="margin:0;padding-top:0;padding-bottom:0"></p>
+        <form id="pay-form" hidden>
+          <div class="sec">
+            <div class="fields">
+              <div><label for="pay-country">Bank's country</label><select id="pay-country" name="country" autocomplete="off"></select></div>
+              <div><label for="pay-type">Method</label><select id="pay-type" name="type"></select></div>
+              <div class="wide"><label for="pay-label">Label</label><input id="pay-label" name="label" maxlength="60" placeholder="Optional"></div>
+            </div>
+            <div class="fields" id="pay-fields"></div>
+          </div>
+          <div class="box-foot"><button type="button" id="pay-cancel">Cancel</button><button class="btn-primary">Save</button></div>
+        </form>
+        <p class="sec status" id="pay-status" role="status" style="margin:0;padding-top:0"></p>
+      </div>
     </div>
 
     <div class="setpanel" data-set-panel="preferences" hidden>

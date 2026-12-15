@@ -6,6 +6,7 @@ import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull, 
 import { rows, readRows, localeOptions, localeName, addressFields } from "/ws/forms.js";
 import { cycleText } from "/ws/docs.js";
 import { setWork } from "/ws/work.js";
+import { loadPayment, paymentChoices } from "/ws/pay.js";
 
 export async function showList() {
   showErr($("c-err"));
@@ -48,14 +49,18 @@ export async function showClient(name, at) {
   const c = clients.find((x) => x.name === name);
   if (!c) { $("cl-form").replaceChildren(el("p", { className: "err", textContent: "No such client. " }, el("a", { href: "#clients", textContent: "All clients" }))); return; }
   $("cl-work").onclick = () => setWork({ client: c.name });
-  $("cl-form").replaceChildren(clientForm(c));
+  let methods = [];
+  try { methods = await loadPayment(); } catch {}
+  $("cl-form").replaceChildren(clientForm(c, methods));
   if (at === "rate") { $("cl-rate").scrollIntoView({ block: "center" }); $("cl-rate").focus({ preventScroll: true }); }
 }
 
-function clientForm(c) {
+// methods: the account's payment methods, to choose which print on this client's invoice.
+function clientForm(c, methods = []) {
   const id = (k) => `cl-${k}`;
   const field = (k, label, props = {}, wide = false) => el("div", wide ? { className: "wide" } : {}, el("label", { htmlFor: id(k), textContent: label }), el(props.rows ? "textarea" : "input", { id: id(k), name: k, value: c[k] ?? "", ...props }));
   const address = addressFields("cl", c.address);
+  const paying = paymentChoices(c, methods);
   const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
   const taxBox = el("div", { className: "rowsel" });
   rows(taxBox, "taxes", c.taxes || []);
@@ -102,6 +107,7 @@ function clientForm(c) {
       field("paymentTermsDays", "Payment terms (days)", { type: "number", min: 0, max: 365, step: 1 }),
       el("div", {}, el("label", { htmlFor: id("locale"), textContent: "Language" }), localeOptions(el("select", { id: id("locale"), name: "locale" }), c.locale, defaults.locale ? `Yours (${localeName(defaults.locale)})` : "Yours")),
       field("notes", "Invoice notes (instead of yours)", { rows: 2, maxLength: 1000 }, true))),
+    sec("Payment", paying.box),
     sec("Delivery", el("div", { className: "fields" },
       el("div", {}, el("label", { htmlFor: id("cycle"), textContent: "Billing cycle" }), el("select", { id: id("cycle"), name: "cycle" }, ...CYCLES.map(([v, t]) => el("option", { value: v, textContent: t, selected: (c.cycle || "month") === v })))),
       field("sendDaysBefore", "Send days early", { type: "number", min: 0, max: 14, step: 1, value: c.sendDaysBefore ?? 0 })),
@@ -121,6 +127,7 @@ function clientForm(c) {
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
       taxes: own.checked ? readRows(taxBox, "taxes") : null,
+      paymentMethods: paying.read(),
     };
     save.disabled = true;
     try { Object.assign(c, await call("PUT", `/v1/clients/${enc(c.name)}`, body)); saved(form); status.textContent = "Saved."; } catch (e) { showErr(err, e); }

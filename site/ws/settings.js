@@ -1,5 +1,5 @@
-// Settings, one area for every account. Professional: Business (GET/PATCH /v1/settings) and
-// Preferences (hide amounts). Every account, with or without a plan: Account & plan (GET
+// Settings, one area for every account. Professional: Business (GET/PATCH /v1/settings, and
+// Payment: site/ws/pay.js) and Preferences (hide amounts). Every account, with or without a plan: Account & plan (GET
 // /api/plan, Stripe's checkout and portal, sign out here or everywhere), Connections (apps
 // signed in to the MCP server, API keys) and Data & privacy (export, chat backups, the record
 // key's recovery code, deleting the account). Account actions use the site session (/api).
@@ -7,6 +7,7 @@ import { $, el, api, call, me, local, session, showErr, say, blankNull, dayLong,
 import { rows, readRows, localeOptions, addressFields } from "/ws/forms.js";
 import { yourDefaults } from "/ws/clients.js";
 import { chatBackups } from "/chats.js";
+import { showPayment } from "/ws/pay.js";
 
 const loaded = new Set();
 // section "index": the list of sections alone (#settings on a phone).
@@ -15,7 +16,7 @@ export function show(section) {
   for (const a of document.querySelectorAll("[data-set]")) a.dataset.set === section ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   for (const p of document.querySelectorAll("[data-set-panel]")) p.hidden = p.dataset.setPanel !== section;
   showErr($("err"));
-  ({ business: loadBusiness, preferences: loadBusiness, account: loadAccount, connections: loadConnections, data: loadData })[section]?.();
+  ({ business: () => { loadBusiness(); showPayment(); }, preferences: loadBusiness, account: loadAccount, connections: loadConnections, data: loadData })[section]?.();
 }
 
 // --- Business and preferences ------------------------------------------------------------------------
