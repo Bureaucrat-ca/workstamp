@@ -1,20 +1,24 @@
 // Form pieces shared by Settings and Clients: lists of small records edited as rows of inputs
-// (tax registrations, taxes), the documents' locales, and a postal address.
+// (tax registrations, taxes, a fixed fee's unpaid time), the documents' locales, and a postal address.
 import { el } from "/ws/core.js";
 import { COUNTRIES, REGIONS } from "/ws/regions.js";
 
+// [key, label, type, input properties?] per field; the add button's words.
 const SHAPES = {
   taxIds: [["name", "Name", "text"], ["number", "Number", "text"]],
   taxes: [["name", "Name", "text"], ["rate", "Rate %", "number"], ["number", "Number", "text"]],
+  unpaid: [["date", "Date", "date"], ["hours", "Hours", "number", { min: 0, max: 24 }], ["note", "Note", "text", { maxLength: 200 }]],
 };
+const ADD = { taxIds: "Add a registration", taxes: "Add a tax", unpaid: "Add" };
 export function rows(box, shape, list = []) {
   box.replaceChildren();
   const add = (item = {}) => {
-    const row = el("div", { className: "row" }, ...SHAPES[shape].map(([k, label, type]) => {
+    const row = el("div", { className: "row" }, ...SHAPES[shape].map(([k, label, type, props]) => {
       // No name: the form's own fields (a client's rate, your business name) keep theirs alone.
       const i = el("input", { type, placeholder: label, value: item[k] ?? "" });
       i.dataset.k = k;
       if (type === "number") Object.assign(i, { min: 0, max: 100, step: "any" });
+      Object.assign(i, props);
       i.setAttribute("aria-label", label);
       return i;
     }));
@@ -23,7 +27,7 @@ export function rows(box, shape, list = []) {
     row.append(rm);
     plus.before(row);
   };
-  const plus = el("button", { type: "button", className: "btn-sm", textContent: shape === "taxes" ? "Add a tax" : "Add a registration" });
+  const plus = el("button", { type: "button", className: "btn-sm", textContent: ADD[shape] });
   plus.style.justifySelf = "start";
   plus.addEventListener("click", () => add());
   box.append(plus);

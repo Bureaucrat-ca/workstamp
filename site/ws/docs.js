@@ -21,7 +21,9 @@ export async function showHistory(at) {
   const list = documents.filter((d) => (!client || d.client === client) && (!sent || (sent === "none" ? !d.sent : sent === "scheduled" ? d.sent && d.scheduled : d.sent && !d.scheduled)));
   $("d-rows").replaceChildren(...list.map((d) => el("tr", { dataset: { id: d.id }, className: d.id === at ? "hl" : "" },
     el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
-    el("td", { className: "nw c-num", dataset: { label: "Invoice" } }, d.number || "—", d.reissues ? el("small", { textContent: `Reissued ${day(iso(new Date(d.made)))}`, title: iso(new Date(d.made)) }) : null),
+    el("td", { className: "nw c-num", dataset: { label: "Invoice" } }, d.number || "—", d.reissues ? el("small", { textContent: `Reissued ${day(iso(new Date(d.made)))}`, title: iso(new Date(d.made)) }) : null,
+      // Unpaid time changed since it was made: it stays as made until reissued.
+      d.pending ? el("small", { className: "pending", textContent: "Pending", title: "Unpaid time changed: reissue it" }) : null),
     el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
     el("td", { className: "nw", textContent: day(iso(new Date(d.made))), title: iso(new Date(d.made)), dataset: { label: "Made" } }), // your day, not UTC's
     // Who it went to and when; Resend only once it was emailed.

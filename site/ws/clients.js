@@ -1,5 +1,6 @@
 // Clients (Professional): the list (GET /v1/clients) and one client's settings (PUT
-// /v1/clients/<name>): what goes on their invoice, their rate or fixed fee, terms and language, their delivery
+// /v1/clients/<name>): what goes on their invoice, their rate or fixed fee (with its hours a week and
+// unpaid time), terms and language, their delivery
 // (billing cycle and days early: the three documents emailed to you), and their own taxes.
 // Deleting a client keeps its work in the record.
 import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull, watch, saved } from "/ws/core.js";
@@ -62,7 +63,7 @@ function clientForm(c, methods = []) {
   const address = addressFields("cl", c.address);
   const paying = paymentChoices(c, methods);
   const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
-  const taxBox = el("div", { className: "rowsel" });
+  const taxBox = el("div", { className: "rowsel", dataset: { rows: "taxes" } });
   rows(taxBox, "taxes", c.taxes || []);
   taxBox.hidden = !own.checked;
   own.addEventListener("change", () => { taxBox.hidden = !own.checked; });
@@ -80,7 +81,12 @@ function clientForm(c, methods = []) {
   }));
   const billing = el("div", {}, choice, seg);
   const hourly = field("rate", "Rate per hour", { type: "number", min: 0, step: "any" });
-  const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" })];
+  // A fixed fee's unpaid time: rows of date, hours and note (lib/book.mjs: parseUnpaid).
+  const unpaidBox = el("div", { className: "rowsel", dataset: { rows: "unpaid" } });
+  rows(unpaidBox, "unpaid", c.unpaid || []);
+  const fixed = [field("feePerYear", "Fee per year", { type: "number", min: 0, step: "any" }), field("feeFrom", "Fee from", { type: "date" }), field("feeUntil", "Fee until", { type: "date" }),
+    field("hoursPerWeek", "Hours per week", { type: "number", min: 1, max: 80, step: "any", placeholder: "40" }),
+    el("fieldset", { className: "wide" }, el("legend", { textContent: "Unpaid time" }), unpaidBox)];
   function showBilling() {
     hourly.hidden = choice.value !== "hour"; for (const f of fixed) f.hidden = choice.value !== "fixed";
     for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.v === choice.value));
@@ -119,7 +125,7 @@ function clientForm(c, methods = []) {
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
     // Every field is read; the billing not chosen is cleared.
     const num = (k) => (v(k) == null ? null : Number(v(k)));
-    const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil") };
+    const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil"), hoursPerWeek: num("hoursPerWeek"), unpaid: readRows(unpaidBox, "unpaid") };
     const perHour = f.billing.value === "hour";
     const body = {
       ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: address.read(),

@@ -7,6 +7,7 @@
 //     while its submit runs), so a field shown is a field saved;
 //   - is never read as form.elements[k] where k gives a list (RadioNodeList), anywhere, at load
 //     or at save.
+//   - reads each shown row's fields (taxes, a fixed fee's unpaid time) when it is saved.
 // Its saves never reach the account: every request but a read is refused here.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -32,6 +33,8 @@ before(async () => {
   const pm = await server.api("POST", "/v1/payment", { type: "eft", institution: "999", transit: "12345", account: "1234567053", holder: "Jordan Sample" }, await siteSessionOf(server, pro));
   assert.equal(pm.status, 200, JSON.stringify(pm.body));
   await api("PUT", "/v1/clients/Alderbrook", { paymentMethods: [pm.body.id] });
+  // A fixed-fee client with its hours a week and unpaid time: the form's fixed-fee state.
+  await api("PUT", "/v1/clients/Boreal", { feePerYear: 400000, hoursPerWeek: 37.5, unpaid: [{ date: iso(day(1)), hours: 4, note: "Dentist" }, { date: iso(day(2)), hours: 8 }] });
   assert.equal(pro.ws("sync").code, 0);
   const recorded = (await api("GET", `/v1/entries?from=${iso(day(1))}&to=${iso(day(28))}`)).entries.find((e) => e.kind === "recorded");
   keys = { recorded: recorded.key, manual: manual.key };
@@ -97,6 +100,8 @@ const check = (p) => p.evaluate(() => {
     g.read = new Set(); g.reading = form;
     try { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); } finally { g.reading = null; }
     for (const [name, list] of byName) if (!list.some((c) => g.read.has(c))) problems.push(`${id}: "${name}" isn't read when the form is saved`);
+    // Rows of small records (taxes, unpaid time) have no names: each shown row's fields are read too.
+    for (const i of form.querySelectorAll("[data-rows] .row input")) if (i.checkVisibility() && !g.read.has(i)) problems.push(`${id}: a row's ${i.dataset.k} isn't read when the form is saved`);
   }
   const named = Object.fromEntries([...view.querySelectorAll("form")].map((f) => [f.id || f.parentElement.closest("[id]")?.id || "?", [...f.elements].map((c) => c.name).filter(Boolean)]));
   return { forms: view.querySelectorAll("form").length, problems, lists: g.lists.splice(0), named };
@@ -130,6 +135,7 @@ for (const width of [390, 1280]) test(`${width} px: Professional: every screen's
     [`#entry/${keys.manual}`, () => document.querySelector("#e-hours").value],
     ["#documents"], ["#make", null], ["#clients"],
     ["#clients/Alderbrook", () => document.querySelectorAll("#cl-form .row").length === 1 && document.querySelector("#cl-form [name=paymentMethods]:checked")],
+    ["#clients/Boreal", () => document.querySelectorAll("#cl-form [data-rows=unpaid] .row").length === 2],
     ["#settings/business", () => document.querySelectorAll("#s-biz .row").length === 3 && document.querySelector("#pay-list li[data-id]")],
     ["#settings/preferences"], ["#settings/account"], ["#settings/connections"], ["#settings/data"],
   ], width);
@@ -141,6 +147,7 @@ for (const width of [390, 1280]) test(`${width} px: Professional: every screen's
   // Payment: the method's form (its country, kind, label and the kind's fields) and a client's choice.
   assert.deepEqual(["country", "type", "label", "email", "phone"].filter((k) => !named["pay-form"]?.includes(k)), [], "#pay-form's fields");
   assert.ok(named["cl-form"].includes("paymentMethods"), "the client's payment methods");
+  assert.ok(named["cl-form"].includes("hoursPerWeek"), "a fixed fee's hours a week");
 });
 
 test("a free account: home and its settings' forms", async () => {

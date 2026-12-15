@@ -31,6 +31,8 @@ before(async () => {
   const api = accountApi(server, pro);
   assert.equal((await api("PUT", `/v1/clients/${encodeURIComponent(CLIENT)}`, { rate: 100, email: "accounts-payable.department@alderbrook-market-example.com" })).status, 200);
   assert.equal((await api("PUT", "/v1/clients/Northwind", { rate: 85 })).status, 200);
+  // A fixed-fee client with unpaid time: its form's hours a week and rows of date, hours and note.
+  assert.equal((await api("PUT", "/v1/clients/Boreal", { feePerYear: 400000, hoursPerWeek: 37.5, unpaid: [{ date: isoDay(1), hours: 4, note: "Dentist, then the school pickup" }, { date: isoDay(2), hours: 8 }] })).status, 200);
   await startPlan(server, pro);
   assert.equal((await api("PATCH", "/v1/settings", { keepChats: true, name: "Maya Lindqvist" })).status, 200);
   assert.equal(pro.ws("sync").code, 0);
@@ -67,6 +69,7 @@ const APP = [
   ["documents", go("/app#documents", "#d-rows tr")],
   ["create documents, its preview", async (p) => { await go("/app#make", "#m-client option[value=Northwind]", "attached")(p); await p.selectOption("#m-client", "Northwind"); await p.locator("#m-pages canvas").first().waitFor(); }],
   ["clients", go("/app#clients", "#c-rows tr")], ["a client", go(`/app#clients/${encodeURIComponent(CLIENT)}`, "#cl-form [name=paymentMethods]:checked")],
+  ["a fixed-fee client, its unpaid time", go("/app#clients/Boreal", "#cl-form [data-rows=unpaid] .row")],
   ["settings", go("/app#settings", "[data-view=settings][data-at=index]")], ["business and payment", go("/app#settings/business", "#pay-list li")],
   ["a payment method's form", async (p) => { await go("/app#settings/business", "#pay-list li")(p); await p.click("#pay-add"); await p.waitForSelector("#pay-form:not([hidden])"); }],
   ["account", go("/app#settings/account", "#plan-title:not(:empty)")], ["connections", go("/app#settings/connections", "#key-list li")],

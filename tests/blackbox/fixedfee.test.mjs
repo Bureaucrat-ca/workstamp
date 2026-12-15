@@ -88,3 +88,49 @@ test("390 px: a fixed-fee client with no work: ready to bill; its invoice is the
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+// Unpaid time: never work (not on the Overview's hours or in the Work log), taken off the fee
+// accrued to today; added to an invoiced month, the invoice is pending until reissued.
+test("390 px: unpaid time is no work; the Overview's unbilled is the fee less it; added after the invoice, the invoice is Pending until reissued", async () => {
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const first = iso(day(1)), second = iso(day(2)), last = iso(new Date(day(1).getFullYear(), day(1).getMonth() + 1, 0));
+  assert.equal((await api("PUT", "/v1/clients/Boreal", { feePerYear: 400000, unpaid: [{ date: first, hours: 4, note: "Dentist" }] })).status, 200);
+  const p = await page({ width: 390 });
+  const earned = p.waitForResponse((r) => r.url().includes("/v1/earnings"));
+  await p.goto(url + "#overview");
+  const { today } = await (await earned).json();
+  const row = p.locator("#ready li.rb", { hasText: "Boreal" });
+  await row.waitFor();
+  const text = await row.textContent();
+  assert.ok(text.includes(money(cents(accrued(today) - 769.23))), `the fee to today less 4 h (769.23)\n${text}`);
+  assert.match(text, /0\.00 h unbilled/, "no hours: unpaid time isn't work");
+  await p.goto(url + "#work");
+  await p.waitForSelector("#w-rows tr");
+  assert.equal(await p.locator("#w-rows tr", { hasText: "Boreal" }).count(), 0, "not in the Work log");
+  assert.equal(await p.locator("#w-rows", { hasText: "Dentist" }).count(), 0);
+
+  // The month invoiced; then a full day off on the 2nd: the invoice stays as made, Pending.
+  const made = await api("POST", "/v1/documents", { client: "Boreal", from: first, to: last, make: ["invoice"] });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const { id, number, subtotal } = made.body.document;
+  assert.equal(subtotal, 32564.1, "33,333.33 − 769.23");
+  assert.equal((await api("POST", "/v1/clients/Boreal/unpaid", { date: second, hours: 8 })).body.pending, true);
+  await p.goto(url + `#documents/${id}`);
+  const doc = p.locator(`#d-rows tr[data-id="${id}"]`);
+  await doc.waitFor();
+  assert.match(await doc.locator("td.c-num").innerText(), new RegExp(`${number}\\s*Pending`));
+  assert.ok((await doc.textContent()).includes(money(32564.1)), "the invoice as made");
+  p.on("dialog", (d) => d.accept());
+  const download = p.waitForEvent("download");
+  await doc.getByRole("button", { name: `Reissue invoice ${number}, Boreal` }).click();
+  await download;
+  await p.waitForSelector(`#d-status:has-text('Reissued invoice ${number}')`);
+  const [top] = (await api("GET", "/v1/documents")).body.documents;
+  assert.deepEqual([top.number, top.subtotal, top.pending], [number, 31025.64, undefined], "both deducted, no longer pending");
+  const shown = p.locator(`#d-rows tr[data-id="${top.id}"]`);
+  assert.doesNotMatch(await shown.locator("td.c-num").innerText(), /Pending/);
+  assert.equal(await p.locator("#d-rows td.c-num", { hasText: "Pending" }).count(), 0, "the issue it replaced isn't pending either");
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

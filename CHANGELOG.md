@@ -21,6 +21,11 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   refused. An invoice keeps what it deducted: unpaid time changed later for its dates leaves it
   as made and marks it `pending` (in the documents list and on the day) until it is reissued.
   Scheduled delivery deducts it too.
+- The app: a fixed-fee client's form has Hours per week and an Unpaid time list (date, hours,
+  note; Add and Remove). The documents list marks an invoice Pending until it is reissued. The
+  Overview and the Work log never list unpaid time as work. The form guards (round trip,
+  structure, phones at 360 and 390 px) cover it; the structural guard now also checks that every
+  shown row's fields are saved.
 
 ### Fixed
 
