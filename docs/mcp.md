@@ -131,6 +131,10 @@ Annotations:
 | `update_client` | write | any | `PUT /v1/clients/<name>` |
 | `delete_client` | destructive | any | `DELETE /v1/clients/<name>` |
 | `get_settings` | read | any | `GET /v1/settings` |
+| `list_payment_methods` | read | any | `GET /v1/payment` |
+| `add_payment_method` | write | any | `POST /v1/payment` |
+| `update_payment_method` | write | any | `PATCH /v1/payment/<id>` |
+| `remove_payment_method` | destructive, `idempotentHint: true` | any | `DELETE /v1/payment/<id>` |
 | `update_settings` | write | any | `PATCH /v1/settings` |
 | `list_entries` | read | any | `GET /v1/entries` |
 | `update_entry` | write | any | `PATCH /v1/entries/<key>` |
@@ -179,6 +183,7 @@ Adds a client or changes the fields given.
 | `feeFrom` | string | no, nullable | `YYYY-MM-DD`: the fee's first day |
 | `feeUntil` | string | no, nullable | `YYYY-MM-DD`: the fee's last day |
 | `invoiceDescription` | string | no, nullable | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language (`feeDescription`, its old name, is accepted) |
+| `paymentMethods` | string[] | no, nullable | the payment methods (ids from `list_payment_methods`) printed on this client's invoice, in this order; `[]` or `null`: none |
 
 Returns the client: `{ "name", ...fields }`. A fixed fee is billed a twelfth per month, prorated
 by the days an invoice covers, one line per month; see `PUT /v1/clients` in docs/api.md.
@@ -196,6 +201,29 @@ Returns `{ "deleted": "<name>" }`. An unknown client fails with "no such client"
 ### get_settings
 
 Your business details. No inputs. Returns the settings object (see `GET /v1/settings`).
+
+### Payment methods
+
+How the user's invoices say to pay them (see "Payment methods" in [api.md](api.md): the kinds by
+the bank's country and their fields). Sensitive values are only ever returned masked (`•••053`);
+the full values are printed on invoices only. Every change emails the user what changed.
+
+Over the MCP server, the agent's sign-in (its OAuth token) is enough to change them; the web's
+rule (signed in within the last 5 minutes) applies to the site's session only. The email is sent
+for changes made here too, saying they came through the agent.
+
+- `list_payment_methods`: no inputs. Returns `{ "methods": [...masked], "country" }`.
+- `add_payment_method`: `type` (`etransfer`, `eft`, `ach`, `wire`, `zelle`, `uk`, `iban`,
+  `intlwire`, `link`, `other`), `country`, `label`, and the type's fields (`email`, `phone`,
+  `institution`, `transit`, `routing`, `sortCode`, `account`, `iban`, `bic`, `holder`,
+  `accountType`, `bankName`, `bankAddress`, `url`, `text`). Returns it, masked.
+- `update_payment_method`: `id` and the fields to change; a field left out, or sent back masked as
+  listed, keeps its value. Returns it, masked.
+- `remove_payment_method`: `id`, `confirm`. Without `confirm: true` nothing is removed: it returns
+  `{ "confirm", "method" }` to ask the user. With it, `{ "deleted": "<id>" }`, and the method
+  leaves every client's choice.
+
+A client chooses which print with `update_client`'s `paymentMethods`.
 
 ### update_settings
 

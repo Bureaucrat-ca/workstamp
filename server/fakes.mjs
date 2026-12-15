@@ -20,6 +20,7 @@
 //                           (or, with key=other, by a key Google never published)
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { recipients } from "./outside.mjs";
+import { localKeys } from "./payment.mjs";
 
 // Google, faked: the OAuth client ID, the published keys (JWKS) and ID tokens signed with them.
 export const GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -136,7 +137,7 @@ export function installFakes() {
   const stripe = fakeStripe(() => base, now);
   const google = fakeGoogle(now);
   const deps = {
-    store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), timestampOf: async () => null, // no timestamp authority offline
+    store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), paymentKeys: localKeys(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo, html } = {}) => {
       recipients(to, cc); // what SES would be asked: refused the same way (server/outside.mjs)
       mailbox.set(to, { to, subject, text, ...(html ? { html } : {}), code: (text.match(/\b\d{6}\b/) || [])[0], attachments: attachments.map((a) => ({ name: a.name, bytes: Buffer.from(a.data, "base64").length })) });

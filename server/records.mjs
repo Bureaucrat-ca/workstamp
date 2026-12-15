@@ -23,6 +23,9 @@
 //   records/<h>/chats/<session>  the agent's transcript of it, gzipped (only with keepChats on)
 // Both are given back only to the account's own sign-ins (getBlob), still encrypted.
 // And readable: chatsgone#<h> { sessions }: chats their owner deleted, never kept again.
+// Kept encrypted by the application (server/payment.mjs, a KMS key), on the account item but never
+// in its config, so no computer is sent any of it:
+//   acct#<h>.payment     { keys, methods, clients }: payment methods and which clients print them
 // <h> is a hash of the account email.
 import { createHash, randomBytes } from "node:crypto";
 import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
@@ -33,6 +36,9 @@ import { CLIENT, CYCLES, Invalid, SETTINGS, clientName, mergeAssignments, parseC
 import { PARTS, mergeHeld } from "../lib/scope.mjs";
 import { seal } from "../site/seal.js";
 import { rowOf, stats } from "../lib/stats.mjs";
+import { paymentBook } from "./payment.mjs";
+import { maskedOf } from "../lib/payment.mjs";
+import { countryOf } from "../lib/address.mjs";
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
@@ -53,7 +59,12 @@ const NAME_CHARS = /[\u0000-\u001f\u007f"<>]/;
 const ISO = (v) => typeof v === "string" && v.length <= 40 && !isNaN(Date.parse(v));
 const pick = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
 function within(what, fn) { try { return fn(); } catch (e) { if (e instanceof Invalid) throw new Invalid(`${what}: ${e.message}`); throw e; } }
+// Payment details never leave the account (server/payment.mjs): a computer can't send any.
+const PAYMENT = ["payment", "paymentMethods"];
+const carriesPayment = (config) => [config, config?.profile, ...Object.values(config?.clients && typeof config.clients === "object" ? config.clients : {})]
+  .some((o) => o && typeof o === "object" && PAYMENT.some((k) => k in o));
 export function cleanConfig(config) {
+  if (carriesPayment(config)) throw new Invalid("payment details are never synced: they stay on the account (workstub.dev)");
   const obj = (v, what) => { if (v != null && (typeof v !== "object" || Array.isArray(v))) throw new Invalid(`${what} must be an object`); return v || {}; };
   const clients = {};
   for (const [name, c] of Object.entries(obj(config.clients, "clients"))) {
@@ -125,7 +136,9 @@ const months = (from, until) => {
 };
 
 // signProof (sign, if not given): receipts anyone may check.
-export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev" }) {
+// paymentKeys: the key provider for payment details (server/payment.mjs: localKeys, or
+// server/outside.mjs kmsKeys in production), or a function giving one (or a promise of one).
+export function records({ store, blobs, mail, now, sign, signProof = sign, signBytes, stamp, bad, HttpError, site = "https://workstub.dev", paymentKeys = null }) {
   const account = async (email) => (await store.get(acctKey(email))) || { email, devices: {}, ledger: {} };
   // Every write expects the computers' record keys the account had when read (a digest of their
   // fingerprints, `keys`), so a write that started before workstub key --new can't put an old key back.
@@ -444,8 +457,10 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     const { list } = leaveOutInvoiced(listFor({ raw: all, edits: a.config.adjustments, manual: a.config.manual, assignments: a.config.assignments, computers: a.config.computers, documents: a.documents || [], name, period }), a.documents || [], number ?? numberOf(me, name, period));
     const files = [];
     let invoice = null;
+    // How to pay, as this client's invoice prints it: opened only now, to make it.
+    const paying = (await payment(a.email).chosen(name)).length ? await payment(a.email).open(name) : [];
     for (const doc of DOCS) {
-      const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true, documents: a.documents || [] });
+      const out = makeDoc({ name, c, me, contractor: contractorOf(a), doc, period, list, number, now: new Date(now()), proof: true, documents: a.documents || [], payment: paying });
       if (out.invoice) { invoice = out.invoice; number = invoice.number; }
       // Timestamp (independent authority) and sign each document's proof, so anyone can check it at
       // workstub.dev/verify.
@@ -497,11 +512,33 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { config: a.config || null, ledger: a.ledger || {}, devices: Object.keys(a.devices).length };
   }
 
+  // The account's payment methods (server/payment.mjs), kept on the account item outside its config.
+  // via: who changes them ("app", "agent"), for the email every change sends the owner.
+  const keyProvider = { generate: async (c) => (await keysOrFail()).generate(c), unwrap: async (w, c) => (await keysOrFail()).unwrap(w, c) };
+  async function keysOrFail() { const k = await (typeof paymentKeys === "function" ? paymentKeys() : paymentKeys); if (!k) throw new HttpError(503, "Payment details can't be kept right now. Try again later."); return k; }
+  const VIA = { app: "from the app at workstub.dev", agent: "through your agent (the MCP server)" };
+  function payment(email, via = "app") {
+    return paymentBook({
+      keys: keyProvider, account: sha(email), now,
+      read: async () => (await account(email)).payment,
+      write: async (p) => { const a = await account(email); if (p.methods.length) a.payment = p; else delete a.payment; await saveAccount(a); },
+      home: async () => countryOf((await account(email)).config?.profile?.address) || "CA",
+      // What changed, by kind and masked value, never a value (lib/payment.mjs: summaryOf).
+      notify: (lines) => mail(email, "Your payment details changed", [
+        `Your payment details on Workstub changed on ${new Date(now()).toISOString().slice(0, 16).replace("T", " ")} UTC, ${VIA[via] || VIA.app}:`, "",
+        ...lines, "",
+        "They print on the invoices of the clients you chose.", "",
+        "If this wasn't you, sign in at https://workstub.dev/account, check Settings, Business, Payment, and write to support@workstub.dev.", "",
+        "Workstub · workstub.dev"].join("\n")),
+    });
+  }
+
   // The book of one account, for the API (lib/api.mjs). Changes made here count as the newest
-  // settings, so each computer takes them on its next sync.
-  function book(email) {
+  // settings, so each computer takes them on its next sync. via: who is asking ("app", "agent").
+  function book(email, { via = "app" } = {}) {
     return {
       chats: { list: () => chats(email), remove: (session) => deleteChat(email, session), removeAll: () => deleteChats(email) },
+      payment: payment(email, via),
       async read() {
         const a = await account(email);
         const cfg = a.config || {};
@@ -573,6 +610,8 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
         items: stored.filter((b) => b.key.startsWith(prefix + "chats/")).map((b) => ({ session: b.key.slice(prefix.length + 6), bytes: b.bytes })),
       },
       approvals: approvals.map(({ expires, ...x }) => x),
+      // Payment methods as the app shows them: masked (the values are only ever printed on invoices).
+      payment: { methods: (a.payment?.methods || []).map(maskedOf), clients: a.payment?.clients || {} },
     };
   }
 
@@ -591,7 +630,7 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
   }
 
   // Deletes everything kept for one account: entries, encrypted records (every version), the
-  // account itself, and its place in the daily run, in that order so a failed run is finished
+  // account itself (its payment details with it: they are kept on its item), and its place in the daily run, in that order so a failed run is finished
   // by the next one.
   async function forget(email) {
     const a = await store.get(acctKey(email));

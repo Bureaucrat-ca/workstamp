@@ -7,6 +7,20 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ### Added
 
+- Payment details on invoices: your payment methods (Interac e-Transfer and direct deposit in
+  Canada; ACH, wire and Zelle in the US; UK bank transfer; IBAN; international wire, a payment
+  link such as a Stripe Payment Link, or other text anywhere), offered by your bank's country and
+  checked as they come in (routing and IBAN check digits, Canada's institution, transit and
+  account lengths). Each client chooses which print on its invoice (none by default): a PAYMENT
+  block under the totals, in the invoice's language, a link clickable as "Pay online". The API
+  (`/v1/payment`, a client's `paymentMethods`) and the agent's tools (`list_payment_methods`,
+  `add_payment_method`, `update_payment_method`, `remove_payment_method`).
+- Payment details are locked down: encrypted with a key of their own (AWS KMS) on top of the
+  database's encryption, opened only to make a document, shown masked everywhere (•••053) but on
+  the invoice's PDF, never synced to computers, never in logs or emails' text, deleted with the
+  account. Every change is emailed to you. On the web, changing them needs a sign-in from the
+  last 5 minutes.
+
 - A client's legal name (optional): printed as the invoice's Bill to name, the client's name when
   there is none. The name stays what the client is called everywhere else. In the client form,
   the API (`legalName`) and the agent's tools.

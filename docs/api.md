@@ -185,6 +185,7 @@ without `/` or `\`. Returns the client.
 | `feeFrom` | string | `YYYY-MM-DD`: the fee's first day (optional) |
 | `feeUntil` | string | `YYYY-MM-DD`: the fee's last day (optional) |
 | `invoiceDescription` | string | up to 400: the invoice line's words, per hour or fixed fee; default "Professional services", in the client's language. `feeDescription`, its old name, is accepted |
+| `paymentMethods` | string[] | the [payment methods](#payment-methods) (their ids) printed on this client's invoice, in this order; `[]` or `null`: none (the default). Read back with the client |
 
 **Fixed fee.** A client with `feePerYear` is billed a twelfth of it per calendar month, whatever
 the month's length. An invoice has one fee line per month its dates touch: the month's fee × the
@@ -216,6 +217,72 @@ under its total.
 ### DELETE /v1/clients/&lt;name&gt;
 
 Returns `{ "deleted": "<name>" }`, or `404`. Its entries stay in the record.
+
+## Payment methods
+
+How your invoices say to pay you. You can have up to 10; each client chooses which print on its
+invoice (`paymentMethods` on the client). The invoice prints them under the totals, under
+PAYMENT, in its language, with every value in full: the PDF is the only place a value appears.
+
+Sensitive values (account numbers, transit, institution, routing, IBAN, sort code, the email or
+phone of an e-Transfer or Zelle, the account holder, an "other" method's text) are kept
+encrypted, and the API only ever returns them masked: `•••053` (the last 3 characters of a value
+of 7 or more), `•••` for a shorter one. Type, label, country, bank name and address, BIC, account
+type and a link's URL are returned as they are. Payment details are never synced to your
+computers, never in logs, and never in an email's text; they are deleted with your account.
+
+Every change (added, changed, removed) is emailed to you: what changed, by kind and masked value,
+and when.
+
+**Who may change them.** Over HTTP, adding, changing or removing a method needs the site's
+session (signed in on workstub.dev) **signed in within the last 5 minutes**; otherwise the
+answer is `401` with `{ "error", "reauth": true }`: sign in again (the app runs Google's sign-in
+again and retries). API keys, plan tokens and a computer's session can read them (masked) but
+not change them (`403`). The MCP server's tools (`add_payment_method` and the others) change them
+with the agent's own sign-in (its OAuth token), without the 5 minutes; the email is sent all the
+same.
+
+| Type | Bank's country | Fields |
+|---|---|---|
+| `etransfer` | CA | Interac e-Transfer: `email` or `phone` |
+| `eft` | CA | direct deposit: `institution` (3 digits), `transit` (5), `account` (7 to 12), `holder` |
+| `ach` | US | `routing` (9 digits, ABA check digit), `account` (4 to 17), `accountType` (`checking` or `savings`), `holder` |
+| `wire` | US | `routing`, `account`, `bankName` |
+| `zelle` | US | `email` or `phone` |
+| `uk` | GB | `sortCode` (6 digits, written 12-34-56), `account` (8 digits), `holder` |
+| `iban` | an IBAN country | `iban` (its country's length, check digits), `bic` (8 or 11), `holder` |
+| `intlwire` | any | `bic`, `account` (an account number or an IBAN), `bankName`, `bankAddress` (optional) |
+| `link` | any | `url`: an https link (a Stripe Payment Link or another), printed "Pay online: <url>" |
+| `other` | any | `text`: up to 300 characters, 6 lines |
+
+Every method also has `country` (the bank's, ISO 3166 alpha-2; default: your address's) and an
+optional `label` (up to 60, yours: shown in the app, not printed).
+
+### GET /v1/payment
+
+`{ "methods": [ { "id", "type", "country", "label"?, ...fields, "added", "changed" } ], "country" }`:
+`country` is the default bank country.
+
+### POST /v1/payment
+
+Adds one: `{ "type", "country"?, "label"?, ...its fields }`. Returns it, masked.
+
+```json
+{ "type": "eft", "institution": "999", "transit": "12345", "account": "1234567053", "holder": "Sample Consulting Inc." }
+```
+
+### PATCH /v1/payment/&lt;id&gt;
+
+Changes the fields given. A field left out, or sent back masked exactly as it was returned, keeps
+its stored value; a masked value that isn't the one shown is refused. `type` and `country` can't
+change (remove the method and add another). Returns it, masked; `404` for an unknown id.
+
+### DELETE /v1/payment/&lt;id&gt;
+
+Removes it, and from every client's `paymentMethods`. Returns `{ "deleted": "<id>" }`.
+
+On this computer's API (the CLI's local book) these answer `404`: payment details are kept only
+on the account.
 
 ## Entries
 

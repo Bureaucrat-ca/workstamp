@@ -15,8 +15,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { MAX_METHODS, lastOf, maskedOf, parseMethod, summaryOf } from "../lib/payment.mjs";
 import { Invalid } from "../lib/book.mjs";
+import { ApiError } from "../lib/api.mjs";
 
-export class NoSuchMethod extends Error {}
 const empty = () => ({ keys: {}, methods: [], clients: {} });
 const AAD = (account, id, field) => `${account}|${id}|${field}`;
 
@@ -60,7 +60,7 @@ export function localKeys(master = randomBytes(32)) {
 // tells the owner what changed (server/records.mjs emails it).
 export function paymentBook({ keys, account, read, write, home, now = Date.now, notify }) {
   const load = async () => { const p = (await read()) || empty(); return { keys: { ...p.keys }, methods: [...p.methods], clients: { ...p.clients } }; };
-  const find = (p, id) => { const m = p.methods.find((x) => x.id === id); if (!m) throw new NoSuchMethod("no such payment method"); return m; };
+  const find = (p, id) => { const m = p.methods.find((x) => x.id === id); if (!m) throw new ApiError(404, "no such payment method"); return m; };
   const context = { account };
   // Seals the new values of these methods ([[method, secrets]]) with one new data key; keys no
   // value uses any more are dropped.
@@ -81,7 +81,9 @@ export function paymentBook({ keys, account, read, write, home, now = Date.now, 
   const build = (old, id, parsed) => ({ id, type: parsed.type, country: parsed.country, ...parsed.plain, sealed: Object.fromEntries(parsed.kept.map((k) => [k, old.sealed[k]])), added: old.added ?? stamp(), changed: stamp() });
 
   return {
-    async list() { const p = await load(); return { methods: p.methods.map(maskedOf) }; },
+    async list() { const p = await load(); return { methods: p.methods.map(maskedOf), country: await home() }; },
+    // Every client's choice: { <client>: [ids] } (masked lists and the export).
+    async choices() { return (await load()).clients; },
     async add(body) {
       const p = await load();
       if (p.methods.length >= MAX_METHODS) throw new Invalid(`an account has at most ${MAX_METHODS} payment methods`);

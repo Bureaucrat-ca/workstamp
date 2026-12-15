@@ -48,7 +48,11 @@
 //   GET  /api/account/export                     -> everything readable we hold, as JSON
 //   POST /api/account/delete  {confirm: email}   cancels the plan now, deletes everything -> {deleted}
 //   /v1/* (lib/api.mjs), Bearer session, plan or API key (not MCP tokens): the account's book, for every account;
-//                             making documents needs Professional (402 otherwise).
+//                             making documents needs Professional (402 otherwise). Changing payment
+//                             details (POST, PATCH, DELETE /v1/payment) needs the site session,
+//                             signed in within 5 minutes (else 401, reauth: true); other tokens
+//                             can read them (masked), not change them (403). The MCP server's
+//                             tools change them with its own sign-in.
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
 // deletes what only Professional makes (documents' list, deliveries) 90 days after a plan ends. The records, entries and settings stay while the account exists.
@@ -87,7 +91,7 @@ const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 export function api(deps) {
-  const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks } = deps;
+  const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks, paymentKeys = null } = deps;
   // Two keys (docs/keys.md). key: documents' proofs and receipts (anyone checks them with the
   // public key at workstub.dev/verify; seal.js PROOF_KEYS). authKey: sign-in tokens (sessions,
   // plan, MCP, links), checked only here; they name it (kid). Without authKey, as before: sign-in
@@ -307,7 +311,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site });
+  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site, paymentKeys });
 
   // Any signed-in account, free or Professional: a session (site or device) or plan token.
   // Returns the token's payload.
@@ -466,10 +470,23 @@ export function api(deps) {
   // independent timestamp), and can be emailed to the account's owner (send: "me"), at most 50 a
   // day per account.
   async function v1(method, path, query, headers, body) {
+    if (method !== "GET" && /^\/v1\/payment(?:\/|$)/.test(path)) await paymentChange(headers);
     return onBook(await apiUser(headers), method, path, query, body);
   }
-  async function onBook(email, method, path, query = {}, body = {}) {
-    const book = rec.book(email);
+  // Payment details change only with someone who just proved who they are: the site's session
+  // (the app), signed in within PAY_FRESH_MS; else the app signs in again (reauth) and retries.
+  // Scripts and computers (API keys, device sessions, plan tokens) can read them, masked, only.
+  // The MCP server's tools don't come here: the agent's own sign-in (OAuth) is its proof.
+  const PAY_FRESH_MS = 5 * 60e3;
+  async function paymentChange(headers) {
+    const p = read(tokenOf(headers), "session");
+    if (!p || p.scope !== "site") throw new HttpError(403, "Change payment details in the app (Settings, Business) or through your agent.");
+    await live(p);
+    if (!(now() - (p.auth ?? p.iat) <= PAY_FRESH_MS)) throw new HttpError(401, "To be sure it's you, sign in again to change payment details.", { reauth: true });
+  }
+  // via: who is asking ("app": the API; "agent": the MCP server), for the email about payment changes.
+  async function onBook(email, method, path, query = {}, body = {}, via = "app") {
+    const book = rec.book(email, { via });
     const tz = (await book.read()).settings.tz;
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
     // Without Professional: what this work comes to, and the link to upgrade (server/offer.mjs).
@@ -494,7 +511,7 @@ export function api(deps) {
       const { email } = token;
       return await mcpResponse(req, async (method, path, query, body) => {
         await limit(`records#${sha(email)}`, 2000, DAY);
-        return onBook(email, method, path, query, body);
+        return onBook(email, method, path, query, body, "agent");
       });
     } catch (e) {
       const status = statusOf(e);

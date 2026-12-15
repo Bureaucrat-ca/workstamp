@@ -1,12 +1,12 @@
 // The API on AWS Lambda (scripts/aws_setup.py), behind workstub.dev/api/* (a Vercel rewrite).
 // Same handler as the local server; storage in DynamoDB, mail through SES, real Stripe.
 import { api, isWeb, respond } from "./app.mjs";
-import { dynamoStore, realStripe, s3Blobs, sesMail } from "./outside.mjs";
+import { dynamoStore, kmsKeys, realStripe, s3Blobs, sesMail } from "./outside.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { privateKeyObject } from "../lib/tokens.mjs";
 
 const SITE = "https://workstub.dev";
-let handle;
+let handle, kms;
 
 // The sign-in tokens' own key (docs/keys.md), once WORKSTUB_AUTH_KEY is set.
 const authKeys = () => (process.env.WORKSTUB_AUTH_KEY ? { authKey: privateKeyObject(process.env.WORKSTUB_AUTH_KEY), authKid: process.env.WORKSTUB_AUTH_KID || "a1", authSince: Number(process.env.WORKSTUB_AUTH_KEY_SINCE) || 0 } : {});
@@ -37,7 +37,10 @@ export async function handler(event) {
   // Refused before anything else runs (an EventBridge event isn't a request: no header).
   if (!scheduled && !fromVercel(headers)) return { statusCode: 403, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "Use https://workstub.dev." }) };
   delete headers[ORIGIN_HEADER]; // the secret goes no further
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE });
+  // Payment details' key (KMS, WORKSTUB_PAYMENT_KEY), made when first needed; until the variable is
+  // set, payment details can't be kept (503).
+  const paymentKeys = process.env.WORKSTUB_PAYMENT_KEY ? () => (kms ||= kmsKeys()) : null;
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE, paymentKeys });
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
   if (scheduled) return handle.schedule();
   const path = event.rawPath ?? "/";

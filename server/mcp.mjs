@@ -19,6 +19,21 @@ const address = z.union([z.object({
   country: z.string().length(2).optional().describe("ISO 3166 alpha-2 code like CA, US or FR (default CA)"),
   legacy: z.string().max(400).optional().describe("An address kept as typed, as read back: sent back as it is, it stays"),
 }), z.string().max(400)]).nullable().optional().describe("Postal address, printed on the invoice: {street, unit, city, region, postal, country}, or text");
+// A payment method's fields (site/ws/paytypes.js), all text; which a kind takes is in its description.
+const PAY_FIELDS = {
+  label: text(60).describe("The user's own name for it, shown in the app; not printed"),
+  email: text(200).describe("etransfer, zelle: the email to send to (or phone)"), phone: text(30).describe("etransfer, zelle: the phone number (or email)"),
+  institution: text(3).describe("eft: the 3-digit institution number"), transit: text(5).describe("eft: the 5-digit transit number"),
+  routing: text(9).describe("ach, wire: the 9-digit ABA routing number"), sortCode: text(8).describe("uk: the sort code, 12-34-56"),
+  account: text(40).describe("eft (7 to 12 digits), ach and wire (4 to 17), uk (8), intlwire (an account number or IBAN)"),
+  iban: text(42).describe("iban: the IBAN"), bic: text(11).describe("iban, intlwire: the BIC (SWIFT code), 8 or 11 characters"),
+  holder: text(120).describe("eft, ach, uk, iban: the account holder's name"),
+  accountType: z.enum(["checking", "savings"]).nullable().optional().describe("ach: checking or savings"),
+  bankName: text(120).describe("wire, intlwire: the bank's name"), bankAddress: text(300).describe("intlwire: the bank's address (optional)"),
+  url: text(500).describe("link: an https payment link (a Stripe Payment Link or any other), printed as \"Pay online: <url>\""),
+  text: text(300).describe("other: what to print, up to 6 lines"),
+};
+const PAY_KINDS = "etransfer (Interac e-Transfer, Canada: email or phone), eft (direct deposit, Canada: institution, transit, account, holder), ach (US: routing, account, accountType, holder), wire (US: routing, account, bankName), zelle (US: email or phone), uk (UK: sortCode, account, holder), iban (IBAN countries: iban, bic, holder), intlwire (anywhere: bic, account, bankName, bankAddress?), link (anywhere: url), other (anywhere: text)";
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -26,7 +41,7 @@ function tools(server, run) {
   const out = (body) => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
   const tool = (name, description, annotations, inputSchema, fn) => server.registerTool(name, { description, annotations, ...(inputSchema ? { inputSchema } : {}) }, async (args) => out(await fn(args)));
 
-  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
+  tool("list_clients", "Your clients, with legalName (the invoice's Bill to name), paymentMethods (the ids of the payment methods its invoice prints), address, rate (or a fixed fee a year: feePerYear, feeFrom, feeUntil), invoiceDescription (the invoice line's words), currency, email, contact, payment terms, notes, locale, billing cycle and when the documents are emailed to the user.", READ, null, () => run("GET", "/v1/clients"));
   tool("update_client", "Add a client or change its details. Fields given are set; null clears one. Payment terms, notes and locale override your settings for this client. Workstub never emails clients: documents go to the user, who forwards them.", WRITE, {
     name: z.string().describe("Client name"),
     email: text(200).describe("The client's billing address, printed on the invoice"),
@@ -42,10 +57,27 @@ function tools(server, run) {
     feeFrom: date.nullable().optional().describe("The fixed fee's first day"), feeUntil: date.nullable().optional().describe("The fixed fee's last day"),
     invoiceDescription: text(400).describe("The invoice line's words, per hour or fixed fee (default \"Professional services\", in the client's language); the timesheet has the details"),
     feeDescription: text(400).describe("invoiceDescription's old name"),
+    paymentMethods: z.array(z.string()).max(10).nullable().optional().describe("The payment methods (ids from list_payment_methods) printed on this client's invoice, in this order; [] or null: none"),
   }, ({ name, ...c }) => run("PUT", `/v1/clients/${encodeURIComponent(name)}`, {}, c));
   tool("delete_client", "Delete a client; its work stays in the record.", { ...WRITE, destructiveHint: true },
     { name: z.string() }, ({ name }) => run("DELETE", `/v1/clients/${encodeURIComponent(name)}`));
   tool("get_settings", "Your business details used on invoices.", READ, null, () => run("GET", "/v1/settings"));
+  // Payment methods: how invoices say to pay the user. Kept encrypted; only ever shown masked
+  // (•••053): the full values are printed on invoices only. Every change emails the user.
+  tool("list_payment_methods", "How the user's invoices say to pay them: their payment methods, sensitive values masked (•••053, never shown in full), and country: the default bank country. Each client chooses which print on its invoice (list_clients: paymentMethods).", READ, null, () => run("GET", "/v1/payment"));
+  tool("add_payment_method", `Add a way to pay the user, printed on the invoices of the clients that choose it (update_client paymentMethods). Only with values the user gave you. Kinds, by the bank's country (default: the user's address's): ${PAY_KINDS}. The user is emailed about every change. Returns it masked.`, WRITE, {
+    type: z.enum(["etransfer", "eft", "ach", "wire", "zelle", "uk", "iban", "intlwire", "link", "other"]),
+    country: z.string().length(2).optional().describe("The bank's country, ISO 3166 alpha-2 like CA, US or GB (default: the user's address's)"), ...PAY_FIELDS,
+  }, (a) => run("POST", "/v1/payment", {}, a));
+  tool("update_payment_method", "Change a payment method: the fields given are set; a field left out (or sent back masked as listed) keeps its value. Its kind and country can't change: remove it and add another. The user is emailed about every change. Returns it masked.", WRITE,
+    { id: z.string().describe("From list_payment_methods"), ...PAY_FIELDS }, ({ id, ...a }) => run("PATCH", `/v1/payment/${encodeURIComponent(id)}`, {}, a));
+  tool("remove_payment_method", "Remove a payment method, and from every client's choice. Call it first without confirm to see it, ask the user, then again with confirm: true. The user is emailed.", { ...WRITE, destructiveHint: true, idempotentHint: true },
+    { id: z.string().describe("From list_payment_methods"), confirm: z.boolean().optional().describe("true only after the user confirmed removing it; without it nothing is removed") }, async ({ id, confirm: yes }) => {
+      if (yes) return run("DELETE", `/v1/payment/${encodeURIComponent(id)}`);
+      const method = (await run("GET", "/v1/payment")).methods.find((m) => m.id === id);
+      if (!method) throw new Error("No such payment method.");
+      return { confirm: "Nothing was removed. Ask the user to confirm removing this payment method, then call remove_payment_method again with confirm: true.", method };
+    });
   tool("update_settings", "Change business details. Fields given are set; null clears one.", WRITE, {
     name: text(120), address, email: text(200), phone: text(60), notes: text(1000),
     locale: z.string().nullable().optional().describe("Like en-CA or fr: the default for clients without their own"),
