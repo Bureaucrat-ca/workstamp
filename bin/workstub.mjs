@@ -13,7 +13,7 @@ import { nearNames, sameName } from "../lib/names.mjs";
 import { placeOf, sessions, shortId } from "../lib/sessions.mjs";
 import { assignments, clients, computers, saveAssignments, saveClients, saveComputers, saveSummary, summaryOf, thisComputer } from "../lib/clients.mjs";
 import { Invalid, answerOf, assign as choose, clientFor, clientName, folderRule, learned, parseComputer, setComputer, validClientName } from "../lib/book.mjs";
-import { betweenSyncs, newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
+import { about, betweenSyncs, lastSyncError, newRecordKey, sync as syncNow, syncState, useCode } from "../lib/sync.mjs";
 import { device, pendingReset, recordKey, writeRecoveryCode } from "../lib/keys.mjs";
 import { AccountError, account, accountToken, apiBase, call, forgetMcpToken, mcpToken, netError, planToken, saveAccount } from "../lib/account.mjs";
 import { netFetch } from "../lib/net.mjs";
@@ -380,8 +380,9 @@ async function status() {
   const body = {
     recording: { sessions: list.length, last: last ? { at: last.end, agent: last.agent } : null, intact: list.length - broken, broken, unassigned },
     account: signedIn ? { email: a.email, plan: plan?.name ? "professional" : plan?.unknown ? "unknown" : "free", ...(plan?.until ? { until: plan.until } : {}) } : null,
-    sync: signedIn ? { last: st.at || null, waiting } : null,
+    sync: signedIn ? { last: st.at || null, waiting, lastError: lastSyncError() } : null,
     setup: setupDone(),
+    helper: about(),
   };
   if (asJson) return console.log(JSON.stringify(body, null, 2));
   const hint = importHint();
