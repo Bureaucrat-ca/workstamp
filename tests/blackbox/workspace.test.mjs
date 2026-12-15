@@ -3,7 +3,7 @@
 // and a signed-out visit brought back to where it was going.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, page as newPage, signIn, siteSessionOf, startPlan, startServer, user } from "./harness.mjs";
+import { accountApi, closeBrowser, page as newPage, signIn, siteSession, siteSessionOf, startPlan, startServer, user } from "./harness.mjs";
 
 let server, pro, free;
 const day = (d) => { const n = new Date(); const x = new Date(n.getFullYear(), n.getMonth(), d, 10); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -49,6 +49,19 @@ test("Professional: each route has its screen and nav item; Analytics is the Ove
   assert.equal(await p.isVisible(".site-h"), false, "no marketing header inside the app");
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+test("Connect a computer shows until a computer is connected, with or without a plan", async () => {
+  const web = await newPage();
+  await web.goto(server.url + "/contact");
+  await web.evaluate((s) => { localStorage.setItem("ws-consent", "no"); localStorage.setItem("ws-session", s); }, await siteSession(server, "sam@example.com"));
+  await at(web, "/app");
+  assert.equal(await web.isVisible("#connect-card"), true, "no computer yet");
+  assert.equal(free.ws("sync").code, 0);
+  const p = await page(free);
+  await at(p, "/app");
+  assert.equal(await p.isVisible("[data-view=home] [data-plan=pro]"), true);
+  assert.equal(await p.isVisible("#connect-card"), false, "a computer is connected");
 });
 
 test("a free account is kept out of the workspace, not out of its settings, and isn't shown a dashboard", async () => {

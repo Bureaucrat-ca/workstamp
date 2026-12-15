@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { accountApi, closeBrowser, idle, page as newPage, sessionOf, signIn, siteSessionOf, startPlan, startServer, testFontGaps, user } from "./harness.mjs";
+import { accountApi, closeBrowser, idle, page as newPage, sessionOf, signIn, siteSession, siteSessionOf, startPlan, startServer, testFontGaps, user } from "./harness.mjs";
 
 let server, pro, free, invoice;
 const day = (d) => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), d, 10); };
@@ -65,7 +65,9 @@ test("a free account's pages offer no plan to manage, and hidden things stay hid
 });
 
 test("cards side by side are as tall as each other", async () => {
-  const p = await page(free, { width: 1280 });
+  // An account with no computer yet, so both cards show.
+  const p = await page(null, { width: 1280 });
+  await p.evaluate((s) => localStorage.setItem("ws-session", s), await siteSession(server, "web-only@example.com"));
   await p.goto(server.url + "/app");
   await p.waitForSelector("[data-view=home]:not([hidden])");
   const heights = await p.$$eval("[data-view=home] .split.even > .card", (cs) => cs.map((c) => Math.round(c.getBoundingClientRect().height)));

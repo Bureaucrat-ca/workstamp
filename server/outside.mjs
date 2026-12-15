@@ -25,7 +25,9 @@ export function realStripe(key = process.env.STRIPE_SECRET_KEY) {
         for (const s of subs) {
           const item = s.items.data[0];
           // The plan is the first part of the price's lookup key (solo_a_month), set by scripts/stripe_setup.mjs.
-          const plan = item?.price?.lookup_key?.split("_")[0] ?? null;
+          // A price whose key moved to a newer price: its product's metadata.plan.
+          const price = item?.price;
+          const plan = price?.lookup_key?.split("_")[0] ?? (typeof price?.product === "string" ? (await call("/products/" + price.product)).metadata?.plan : price?.product?.metadata?.plan) ?? null;
           out.push({ id: s.id, status: s.status, plan, seats: item?.quantity ?? 1, periodEnd: (s.current_period_end ?? item?.current_period_end ?? 0) * 1000 });
         }
       }

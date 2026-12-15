@@ -25,6 +25,17 @@ test("a subscription's plan, seats and period come from its first item", async (
   assert.deepEqual(await realStripe("sk_test_x").subscriptionsFor("a@b.co"), [{ id: "sub_1", status: "active", plan: "team", seats: 3, periodEnd: 1800000000000 }]);
 });
 
+// setup moves a price's lookup key to a new price when the amount or product changes; the
+// subscriptions already on the old price keep their plan through the product's metadata.
+test("a subscription on a price that lost its lookup key keeps its plan from the product", async () => {
+  stub({
+    "/customers?": { data: [{ id: "cus_1" }] },
+    "/subscriptions?": { data: [{ id: "sub_1", status: "active", items: { data: [{ quantity: 1, current_period_end: 1800000000, price: { lookup_key: null, product: "prod_old" } }] } }] },
+    "/products/prod_old": { id: "prod_old", metadata: { app: "workstamp", plan: "pro" } },
+  });
+  assert.equal((await realStripe("sk_test_x").subscriptionsFor("a@b.co"))[0].plan, "pro");
+});
+
 test("checkout uses the looked-up price, the seat count and the account email", async () => {
   const calls = stub({ "/prices?": { data: [{ id: "price_1" }] }, "/customers?": { data: [] }, "/checkout/sessions": { url: "https://checkout.stripe.com/c/pay/x" } });
   const url = await realStripe("sk_test_x").checkout({ email: "a@b.co", lookupKey: "solo_a_month", seats: 1, success: "s", cancel: "c" });

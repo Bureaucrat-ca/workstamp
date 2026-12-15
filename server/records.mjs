@@ -653,5 +653,5 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     return { records };
   }
 
-  return { saveConfig, getConfig, resetKey, saveSession, saveChat, getBlob, chats, deleteChat, deleteChats, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts") };
+  return { saveConfig, getConfig, resetKey, saveSession, saveChat, getBlob, chats, deleteChat, deleteChats, deliver, sendDocuments, status, book, inZone, lapse, exportAll, forget, dropProfessional, accounts: () => store.members("accounts"), computers: async (email) => Object.keys((await store.get(acctKey(email)))?.devices || {}).length };
 }

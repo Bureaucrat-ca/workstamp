@@ -119,6 +119,7 @@ async function start() {
   document.documentElement.classList.toggle("pro", me.pro);
   for (const e of document.querySelectorAll("[data-pro]")) e.hidden = !me.pro;
   for (const e of document.querySelectorAll("[data-free]")) e.hidden = me.pro;
+  $("connect-card").hidden = p.computers > 0;
   for (const a of document.querySelectorAll("[data-icon]")) a.prepend(icon(a.dataset.icon));
   try { const s = await call("GET", "/v1/settings"); me.name = s.name || null; me.hide = !!s.hideAmounts; clientsView.yourDefaults(s); } catch {}
   identity();

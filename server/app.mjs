@@ -14,7 +14,7 @@
 //   GET  /api/connections     Bearer site session -> {connections: [{id, name, host, since, used}]}
 //   DELETE /api/connections/<id>                  removes an MCP connection: it stops at once
 //   GET  /api/config                             -> {googleClientId}   for the site's Google button
-//   GET  /api/plan            Bearer session     -> {plan, seats, until, token}
+//   GET  /api/plan            Bearer session     -> {plan, seats, until, token, computers}
 //   POST /api/login/oauth     Bearer mcp (scope device) -> {session}   the plugin's helper signs a computer in
 //                             through the MCP sign-in (browser), then keeps a device session
 //   POST /api/token/mcp       Bearer device session -> {access_token, token_type, scope: "mcp", expires_in}
@@ -245,10 +245,10 @@ export function api(deps) {
 
   async function plan(headers) {
     const { email, auth, iat } = await bearer(headers, "session");
-    const sub = await subscriptionOf(email);
-    if (!sub) return { email, plan: null };
+    const [sub, computers] = await Promise.all([subscriptionOf(email), rec.computers(email)]);
+    if (!sub) return { email, plan: null, computers };
     const until = sub.periodEnd + PLAN_GRACE;
-    return { email, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", auth: auth ?? iat, email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, iat: now(), exp: until }) };
+    return { email, computers, plan: sub.plan, seats: sub.seats, until, end: sub.periodEnd, trial: sub.status === "trialing", token: sign({ kind: "plan", auth: auth ?? iat, email, plan: sub.plan, seats: sub.seats, trial: sub.status === "trialing" || undefined, end: sub.periodEnd, iat: now(), exp: until }) };
   }
 
   async function checkout(headers, { plan: p = "pro" }) {
