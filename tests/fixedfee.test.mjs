@@ -343,6 +343,35 @@ test("unpaid time outside the fee's dates, or for a client billed per hour, is r
   assert.throws(() => checkUnpaid({ rate: 100, unpaid: OFF }), /fixed-fee/);
 });
 
+test("the invoice: a line per unpaid date under its month's fee line; HST 13 % on the reduced subtotal", () => {
+  const out = invoice(RADIUM_OFF, "2026-12-01", "2026-12-31");
+  assert.deepEqual([out.invoice.subtotal, out.invoice.taxes[0].amount, out.invoice.total], [31025.64, 4033.33, 35058.97], "31,025.64 × 13 % = 4,033.33");
+  const v = words(RADIUM_OFF, "2026-12-01", "2026-12-31");
+  assert.deepEqual(v.fee.lines.map((l) => [l.text, l.share, l.amount]), [["Professional services", "31/31", "$33,333.33"], ["Unpaid time · Dec 12 · 4.00 h", "", "−$769.23"], ["Unpaid time · Dec 18 · 8.00 h", "", "−$1,538.46"]]);
+  assert.deepEqual(v.totals, [["Subtotal", "$31,025.64"], ["HST (13%)", "$4,033.33"]]);
+  const text = pdfText(out.files.find(([n]) => n.endsWith(".pdf"))[1]);
+  // The PDF's fonts have no minus sign: it is printed as an en dash.
+  for (const w of ["Unpaid time · Dec 12 · 4.00 h –$769.23", "Unpaid time · Dec 18 · 8.00 h –$1,538.46", "Subtotal $31,025.64", "HST (13%) $4,033.33", "Total due (CAD) $35,058.97"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(!text.includes("Friday afternoon"), "the note is yours, not the client's");
+  assert.deepEqual(out.invoice.fee[0].unpaid, [{ date: "2026-12-12", hours: 4, amount: 769.23 }, { date: "2026-12-18", hours: 8, amount: 1538.46 }], "kept in the invoice's data");
+});
+
+test("the invoice's unpaid lines in French and Spanish", () => {
+  const fr = words({ ...RADIUM_OFF, locale: "fr-CA" }, "2026-12-01", "2026-12-31");
+  assert.deepEqual(fr.fee.lines.slice(1).map((l) => [l.text, l.amount]), [["Temps non rémunéré · 12 déc. · 4,00 h", "−769,23\u00a0$"], ["Temps non rémunéré · 18 déc. · 8,00 h", "−1\u00a0538,46\u00a0$"]]);
+  const es = words({ ...RADIUM_OFF, locale: "es-MX" }, "2026-12-01", "2026-12-31");
+  assert.deepEqual(es.fee.lines.slice(1).map((l) => l.text), ["Tiempo no remunerado · 12 dic · 4.00 h", "Tiempo no remunerado · 18 dic · 8.00 h"]);
+});
+
+test("the timesheet: the unpaid time under the fee, never among the work's hours", () => {
+  const out = makeDoc({ name: "Radium", c: RADIUM_OFF, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
+  const sheet = unzipText(out.files[0][1], "xl/worksheets/sheet1.xml");
+  assert.match(sheet, /<v>33333\.33<\/v>/, "the fee");
+  assert.match(sheet, />Unpaid time</);
+  assert.match(sheet, /<v>-2307\.69<\/v>/, "less the unpaid time");
+  assert.match(sheet, /<v>7\.75<\/v>/, "the work's hours as they were");
+});
+
 const OFF_NOW = [{ date: "2026-12-12", hours: 4 }, { date: "2026-12-18", hours: 8 }];
 test("earnings: unbilled is the fee accrued to today less the unpaid time on or before today; never work hours", () => {
   const r = earnings({ entries, clients: { ...clients, Radium: { ...RADIUM, unpaid: OFF_NOW } }, documents: [], now: NOW });

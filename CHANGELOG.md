@@ -12,6 +12,9 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   is deducted at the fee a year ÷ (52 × the client's `hoursPerWeek`, 40 by default, 1 to 80):
   $192.31 an hour at $400,000. Unbilled, today's amount (never below 0), the status line and
   analytics' earnings and projection count it; a month's deductions never exceed its fee.
+- The invoice has a line per unpaid date under its month's fee line ("Unpaid time · Dec 12 ·
+  4.00 h", −$769.23; in French and Spanish too), and taxes apply to the subtotal after them. Only
+  dates in the invoice's fee lines are deducted. The timesheet shows the unpaid time under the fee.
 
 ### Fixed
 
