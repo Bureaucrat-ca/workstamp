@@ -169,7 +169,7 @@ for (const [where, open] of Object.entries(books)) {
       // The invoice's file, in the client's language (the app shows it: tests/blackbox/paid.test.mjs).
       const pdf = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", make: ["invoice"], preview: "files" });
       const text = pdfText(Buffer.from(pdf.body.files[0].data, "base64"));
-      for (const s of ["Maya Lindqvist", "1 Main St", "Toronto ON", "Numéro de taxe : 987654321", "GST/HST : 123456789 RT0001", "Heures 2,75", "Sous-total 275,00 $", "GST (5 %) 13,75 $", "QST (9,975 %) 27,43 $", "316,18 $"]) assert.ok(text.includes(flat(s)), `${s} is on the PDF\n${text}`);
+      for (const s of ["Maya Lindqvist", "1 Main St", "Toronto ON", "Numéro de taxe : 987654321", "GST/HST : 123456789 RT0001", "Sous-total 275,00 $", "GST (5 %) 13,75 $", "QST (9,975 %) 27,43 $", "316,18 $"]) assert.ok(text.includes(flat(s)), `${s} is on the PDF\n${text}`);
 
       const fewer = await call("POST", "/v1/documents", {}, { client: "Alderbrook", from: "2026-12-07", to: "2026-12-13", exclude: [b.key], preview: true });
       assert.equal(fewer.body.hours, 1.25);

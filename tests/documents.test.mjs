@@ -49,7 +49,7 @@ test("the invoice: who from and to, number, dates and terms, the service period,
     "INVOICE", "INVOICE NO. 2027-0001", "DATE January 4, 2027", "DUE DATE February 3, 2027", "TERMS Net 30",
     "BILL TO", "Northwind", "Attn: Claire Dubé", "1 Main St", "Ottawa ON K1P 1A1", "ap@northwind.example", "Tax ID: EU123",
     "SERVICE PERIOD December 1, 2026 to December 31, 2026",
-    "DESCRIPTION HOURS RATE AMOUNT", "Professional services 9.75 $112.50 $1,096.88", "Hours 9.75", "Subtotal $1,096.88", "GST (5%) $54.84", "QST (9.975%) $109.41", "Total due (CAD) $1,261.13",
+    "DESCRIPTION HOURS RATE AMOUNT", "Professional services 9.75 $112.50 $1,096.88", "Subtotal $1,096.88", "GST (5%) $54.84", "QST (9.975%) $109.41", "Total due (CAD) $1,261.13",
     "PAYMENT", "Pay by Interac e-Transfer to lena@example.com"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   for (const w of ["Looked into flaky test", "Checkout: retries", "Planning call", "Dec 8, 2026"]) assert.ok(!text.includes(w), `no "${w}": the tasks are the timesheet's`);
   assert.deepEqual(out.invoice.lines.map((l) => l.hours), [3.5, 4, 1.25, 1], "it bills every billable entry, and only those");

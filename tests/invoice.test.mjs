@@ -48,11 +48,10 @@ test("like the owner's invoice: INVOICE, its facts, From and Bill to, one line f
   for (const w of ["INVOICE", "INVOICE NO. 2027-0007", "DATE January 4, 2027", "DUE DATE February 3, 2027", "SERVICE PERIOD December 1, 2026 to December 31, 2026", "TERMS Net 30",
     "FROM", "Sample Consulting", "BILL TO", "Client Co", "Attn: Pat Example", "GST/HST: 123456789 RT0001",
     "DESCRIPTION HOURS RATE AMOUNT", "Professional services 8.80 $175.00 $1,540.00",
-    "Hours 8.80", "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
-  assert.ok(text.indexOf("Hours 8.80") < text.indexOf("Subtotal"), "the hours above the subtotal");
-  // The service period in small grey under the description.
-  const lines = raw(pdfOf(out)).split("\n"), at = lines.findIndex((l) => l.includes("Professional services"));
-  assert.match(lines.slice(at + 1, at + 3).join(" "), /December 1, 2026 to December 31, 2026/);
+    "Subtotal $1,540.00", "HST (13%) $200.20", "Total due (CAD) $1,740.20", "Verify at workstub.dev/verify · Backed by 3 recorded sessions · record"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
+  assert.ok(!/\bHours \d/.test(text) && !text.includes("Professional services December"), "one line already says its hours and the facts the period: neither is repeated");
+  // The service period once, in the facts; not again under the line.
+  assert.equal(text.split("December 1, 2026 to December 31, 2026").length - 1, 1, text);
   // The details are the timesheet's: no task, date or DATE column on the invoice.
   for (const w of ["Checkout: retries", "Planning call", "Dec 8, 2026", "DATE DESCRIPTION"]) assert.ok(!text.includes(w), `no "${w}"\n${text}`);
   // What it bills is unchanged: every entry, in the invoice's record (lines), for the proof and duplicates.
