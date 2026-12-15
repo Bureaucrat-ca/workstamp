@@ -220,3 +220,34 @@ test("free previews: marked PREVIEW, with no footer line", () => {
   assert.match(text, /Preview — not a valid invoice/);
   assert.ok(!text.includes("workstub.dev/verify") && !text.includes("Backed by"), text);
 });
+
+// How to pay (lib/payment.mjs): the client's chosen payment methods under the totals, in full, in
+// the invoice's language; given apart from the invoice's data, which never holds them.
+const PAYING = [
+  { id: "pm_1", type: "etransfer", country: "CA", email: "pay@sample.example" },
+  { id: "pm_2", type: "eft", country: "CA", institution: "999", transit: "12345", account: "1234567053", holder: "Sample Consulting Inc." },
+  { id: "pm_3", type: "link", country: "CA", url: "https://buy.stripe.com/test_7sample" },
+];
+const paid = (o = {}, payment = PAYING) => makeDoc({ name: "Client Co", c: hourly, me: { ...me, notes: undefined }, contractor: { name: me.from }, doc: "invoice", period: periodOf("2026-12-01", "2026-12-31"), list: work, number: "2027-0007", now: NOW, proof: true, payment, ...o });
+
+test("how to pay: PAYMENT under the totals, each chosen method on short lines with its full values, a link clickable; nothing in the invoice's data", () => {
+  const out = paid();
+  const text = pdfText(pdfOf(out));
+  assert.ok(text.includes("Total due (CAD) $1,740.20 PAYMENT Interac e-Transfer: pay@sample.example Direct deposit (EFT) Institution 999 · Transit 12345 · Account 1234567053 Account holder: Sample Consulting Inc. Pay online: https://buy.stripe.com/test_7sample"), text);
+  assert.match(Buffer.from(pdfOf(out)).toString("latin1"), /\/URI \(https:\/\/buy\.stripe\.com\/test_7sample\)/);
+  const json = out.files.find(([n]) => n.endsWith(".json"))[1].toString();
+  for (const v of ["1234567053", "pay@sample.example", "Sample Consulting Inc."]) assert.ok(!json.includes(v) && !JSON.stringify(out.invoice).includes(v), v);
+  // In French and Spanish.
+  const fr = pdfText(pdfOf(paid({ c: { ...hourly, locale: "fr-CA" } })));
+  assert.ok(fr.includes("PAIEMENT Virement Interac : pay@sample.example Dépôt direct (TEF) Institution 999 · Transit 12345 · Compte 1234567053 Titulaire du compte : Sample Consulting Inc. Payer en ligne : https://buy.stripe.com/test_7sample"), fr);
+  const es = pdfText(pdfOf(paid({ c: { ...hourly, locale: "es-ES" } })));
+  assert.ok(es.includes("PAGO Transferencia Interac: pay@sample.example Depósito directo (EFT) Institución 999 · Tránsito 12345 · Cuenta 1234567053 Titular de la cuenta: Sample Consulting Inc. Pagar en línea: https://buy.stripe.com/test_7sample"), es);
+});
+
+test("how to pay: none chosen, no PAYMENT block; notes stay as they were, after the methods when there are both", () => {
+  assert.ok(!pdfText(pdfOf(paid({}, []))).includes("PAYMENT"));
+  assert.ok(pdfText(pdfOf(invoice())).includes("PAYMENT Wire: Bank 001, transit 12345."), "notes alone, as before");
+  const both = pdfText(pdfOf(paid({ me: me }, PAYING.slice(0, 1))));
+  assert.ok(both.includes("PAYMENT Interac e-Transfer: pay@sample.example Wire: Bank 001, transit 12345."), both);
+  assert.equal(both.split("PAYMENT").length - 1, 1, "one heading");
+});

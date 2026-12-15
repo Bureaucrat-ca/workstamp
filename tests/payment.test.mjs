@@ -155,13 +155,13 @@ test("the invoice's lines for each kind, in English, French and Spanish, with th
   assert.deepEqual(paymentLines(eft, "fr-CA").title, "Dépôt direct (TEF)");
   assert.deepEqual(paymentLines(eft, "fr-CA").lines[0].text, "Institution 999 · Transit 12345 · Compte 1234567053");
   assert.deepEqual(paymentLines(eft, "es-MX").lines[1], { label: "Titular de la cuenta: ", text: "Jordan Sample" });
-  assert.deepEqual(paymentLines({ type: "etransfer", email: "pay@example.com" }, "en-CA"), { title: null, lines: [{ label: "Interac e-Transfer: ", text: "pay@example.com" }] });
-  assert.deepEqual(paymentLines({ type: "zelle", phone: "5550100142" }, "en-US").lines, [{ label: "Zelle: ", text: "555-010-0142" }]);
+  assert.deepEqual(paymentLines({ type: "etransfer", email: "pay@example.com" }, "en-CA"), { title: null, lines: [{ label: "Interac e-Transfer: ", text: "pay@example.com", strong: true }] });
+  assert.deepEqual(paymentLines({ type: "zelle", phone: "5550100142" }, "en-US").lines, [{ label: "Zelle: ", text: "555-010-0142", strong: true }]);
   assert.deepEqual(paymentLines({ type: "ach", routing: "999999992", account: "123456789", accountType: "savings", holder: "Jo" }, "en-US").lines[0].text, "Routing 999999992 · Account 123456789 (savings)");
   assert.deepEqual(paymentLines({ type: "ach", routing: "999999992", account: "123456789", accountType: "checking", holder: "Jo" }, "es-ES").lines[0].text, "Ruta (ABA) 999999992 · Cuenta 123456789 (corriente)");
   assert.deepEqual(paymentLines({ type: "iban", iban: "DE89370400440532013000", bic: "FAKEDEX1XXX", holder: "Jo" }, "en-CA").lines[0].text, "IBAN DE89 3704 0044 0532 0130 00 · BIC FAKEDEX1XXX");
   assert.deepEqual(paymentLines({ type: "uk", sortCode: "12-34-56", account: "12345678", holder: "Jo" }, "en-GB").lines[0].text, "Sort code 12-34-56 · Account 12345678");
-  assert.deepEqual(paymentLines({ type: "link", url: "https://buy.stripe.com/test_0" }, "en-CA"), { title: null, lines: [{ label: "Pay online: ", text: "https://buy.stripe.com/test_0", url: "https://buy.stripe.com/test_0" }] });
+  assert.deepEqual(paymentLines({ type: "link", url: "https://buy.stripe.com/test_0" }, "en-CA"), { title: null, lines: [{ label: "Pay online: ", text: "https://buy.stripe.com/test_0", url: "https://buy.stripe.com/test_0", strong: true }] });
   assert.deepEqual(paymentLines({ type: "link", url: "https://buy.stripe.com/test_0" }, "fr-CA").lines[0].label, "Payer en ligne : ");
   assert.deepEqual(paymentLines({ type: "link", url: "https://buy.stripe.com/test_0" }, "es-ES").lines[0].label, "Pagar en línea: ");
   assert.deepEqual(paymentLines({ type: "intlwire", bic: "FAKEJPX1", account: "1234", bankName: "Sample Bank", bankAddress: "1 Sample St" }, "en-CA"), { title: "International wire transfer", lines: [{ text: "SWIFT/BIC FAKEJPX1 · Account 1234" }, { label: "Bank: ", text: "Sample Bank, 1 Sample St" }] });
