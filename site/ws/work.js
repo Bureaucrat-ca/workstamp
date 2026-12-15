@@ -176,6 +176,8 @@ function workRow(e, dayHours) {
       el("div", { className: "tags" },
         invoiceChip(e),
         overlapChip(e),
+        // Past the client's max hours for the cycle (lib/book.mjs: capHours): recorded, not billed.
+        e.over > 0 ? el("span", { className: "badge warn", textContent: `${hrs(e.over)} over the limit` }) : null,
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
     el("td", { className: "n c-rec" + (hrs(e.recorded) === hrs(e.billable ? e.hours : 0) ? " same" : ""), textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
     el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),

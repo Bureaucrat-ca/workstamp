@@ -470,6 +470,23 @@ for (const w of WIDTHS) {
     await p.close();
   });
 
+  test(`${w} px: a client's max hours per cycle: saved, kept after a reload, cleared when emptied`, async () => {
+    const name = `Spot ${w}`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90 });
+    const p = await page(w);
+    await at(p, `#clients/${encodeURIComponent(name)}`);
+    await p.getByLabel("Max hours per cycle").fill("30");
+    await save(p, "#cl-form");
+    assert.equal((await api("GET", `/v1/clients/${encodeURIComponent(name)}`)).maxHours, 30);
+    await reload(p);
+    assert.equal(await p.getByLabel("Max hours per cycle").inputValue(), "30");
+    await p.getByLabel("Max hours per cycle").fill("");
+    await save(p, "#cl-form");
+    assert.equal((await api("GET", `/v1/clients/${encodeURIComponent(name)}`)).maxHours, undefined, "no limit");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
   test(`${w} px: who a session is for, said in the work log (a new client, then one you have), is in the account and stays after a reload`, async () => {
     const [id, k] = UNASSIGNED[w], date = iso(day(k)), name = `Oak ${w}`;
     const read = async () => (await api("GET", `/v1/entries?from=${date}&to=${date}`)).entries.find((e) => e.session?.endsWith(id));

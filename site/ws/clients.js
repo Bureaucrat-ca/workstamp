@@ -80,7 +80,8 @@ function clientForm(c, methods = []) {
     return b;
   }));
   const billing = el("div", {}, choice, seg);
-  const hourly = field("rate", "Rate per hour", { type: "number", min: 0, step: "any" });
+  // Per hour: the rate, and the most hours a cycle bills (lib/book.mjs: capHours; empty: no limit).
+  const hourly = [field("rate", "Rate per hour", { type: "number", min: 0, step: "any" }), field("maxHours", "Max hours per cycle", { type: "number", min: 0, step: "any" })];
   // A fixed fee's unpaid time: rows of date, hours and note (lib/book.mjs: parseUnpaid).
   const unpaidBox = el("div", { className: "rowsel", dataset: { rows: "unpaid" } });
   rows(unpaidBox, "unpaid", c.unpaid || []);
@@ -88,7 +89,7 @@ function clientForm(c, methods = []) {
     field("hoursPerWeek", "Hours per week", { type: "number", min: 1, max: 80, step: "any", placeholder: "40" }),
     el("fieldset", { className: "wide" }, el("legend", { textContent: "Unpaid time" }), unpaidBox)];
   function showBilling() {
-    hourly.hidden = choice.value !== "hour"; for (const f of fixed) f.hidden = choice.value !== "fixed";
+    for (const f of hourly) f.hidden = choice.value !== "hour"; for (const f of fixed) f.hidden = choice.value !== "fixed";
     for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.v === choice.value));
   }
   showBilling();
@@ -106,7 +107,7 @@ function clientForm(c, methods = []) {
       address.box)),
     sec("Billing", el("div", { className: "fields" },
       el("div", { className: "wide" }, billing),
-      hourly,
+      ...hourly,
       ...fixed,
       field("invoiceDescription", "Invoice description", { maxLength: 400, placeholder: "Professional services" }, true),
       field("currency", "Currency", { maxLength: 3, pattern: "[A-Za-z]{3}", placeholder: defaults.currency }),
@@ -125,10 +126,10 @@ function clientForm(c, methods = []) {
     const f = form.elements, v = (k) => blankNull(f[k].value.trim());
     // Every field is read; the billing not chosen is cleared.
     const num = (k) => (v(k) == null ? null : Number(v(k)));
-    const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil"), hoursPerWeek: num("hoursPerWeek"), unpaid: readRows(unpaidBox, "unpaid") };
+    const hour = { rate: num("rate"), maxHours: num("maxHours") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil"), hoursPerWeek: num("hoursPerWeek"), unpaid: readRows(unpaidBox, "unpaid") };
     const perHour = f.billing.value === "hour";
     const body = {
-      ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: address.read(),
+      ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, ...Object.fromEntries(Object.keys(hour).map((k) => [k, null])) }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: address.read(),
       legalName: v("legalName"), contact: v("contact"), notes: v("notes"), locale: v("locale"), invoiceDescription: v("invoiceDescription"),
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),
