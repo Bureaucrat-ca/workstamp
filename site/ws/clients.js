@@ -3,7 +3,7 @@
 // (billing cycle and days early: the three documents emailed to you), and their own taxes.
 // Deleting a client keeps its work in the record.
 import { $, el, call, me, enc, clients, loadClients, money, showErr, blankNull, watch, saved } from "/ws/core.js";
-import { rows, readRows, localeOptions, localeName } from "/ws/forms.js";
+import { rows, readRows, localeOptions, localeName, addressFields } from "/ws/forms.js";
 import { cycleText } from "/ws/docs.js";
 import { setWork } from "/ws/work.js";
 
@@ -55,6 +55,7 @@ export async function showClient(name, at) {
 function clientForm(c) {
   const id = (k) => `cl-${k}`;
   const field = (k, label, props = {}, wide = false) => el("div", wide ? { className: "wide" } : {}, el("label", { htmlFor: id(k), textContent: label }), el(props.rows ? "textarea" : "input", { id: id(k), name: k, value: c[k] ?? "", ...props }));
+  const address = addressFields("cl", c.address);
   const own = el("input", { type: "checkbox", name: "ownTaxes", checked: Array.isArray(c.taxes) });
   const taxBox = el("div", { className: "rowsel" });
   rows(taxBox, "taxes", c.taxes || []);
@@ -90,7 +91,7 @@ function clientForm(c) {
       field("email", "Email (on the invoice)", { type: "email" }),
       field("contact", "Contact (Attn)", { maxLength: 120 }),
       field("taxId", "Tax ID"),
-      field("address", "Address", { rows: 3, maxLength: 400 }, true))),
+      address.box)),
     sec("Billing", el("div", { className: "fields" },
       el("div", { className: "wide" }, billing),
       hourly,
@@ -114,7 +115,7 @@ function clientForm(c) {
     const hour = { rate: num("rate") }, fee = { feePerYear: num("feePerYear"), feeFrom: v("feeFrom"), feeUntil: v("feeUntil") };
     const perHour = f.billing.value === "hour";
     const body = {
-      ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: v("address"),
+      ...(perHour ? { ...hour, ...Object.fromEntries(Object.keys(fee).map((k) => [k, null])) } : { ...fee, rate: null }), currency: v("currency")?.toUpperCase() ?? null, email: v("email"), taxId: v("taxId"), address: address.read(),
       contact: v("contact"), notes: v("notes"), locale: v("locale"), invoiceDescription: v("invoiceDescription"),
       paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")),
       cycle: f.cycle.value, sendDaysBefore: v("sendDaysBefore") == null ? 0 : Number(v("sendDaysBefore")),

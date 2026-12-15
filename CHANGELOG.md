@@ -14,6 +14,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   and the agent's tools take and return `address: {street, unit, city, region, postal, country}`
   and still take text. An address typed before is read into the fields; one that doesn't read
   cleanly is kept and printed as typed.
+- The app's Business settings and client form have the address's fields: a country list, the
+  province or state as a list for Canada and the US (text elsewhere), and the browser's address
+  autofill. An address kept as typed shows "Check this address" with what was found filled in; it
+  stays as typed until you change it.
 
 ## [0.6.14] - 2026-12-15
 

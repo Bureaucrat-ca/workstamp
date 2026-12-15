@@ -4,7 +4,7 @@
 // signed in to the MCP server, API keys) and Data & privacy (export, chat backups, the record
 // key's recovery code, deleting the account). Account actions use the site session (/api).
 import { $, el, api, call, me, local, session, showErr, say, blankNull, dayLong, day, watch, saved } from "/ws/core.js";
-import { rows, readRows, localeOptions } from "/ws/forms.js";
+import { rows, readRows, localeOptions, addressFields } from "/ws/forms.js";
 import { yourDefaults } from "/ws/clients.js";
 import { chatBackups } from "/chats.js";
 
@@ -24,13 +24,18 @@ async function loadBusiness() {
   try {
     const s = await call("GET", "/v1/settings");
     yourDefaults(s);
-    for (const k of ["name", "email", "phone", "address", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
+    for (const k of ["name", "email", "phone", "currency", "paymentTermsDays", "notes"]) f.elements[k].value = s[k] ?? "";
+    showAddress(s.address);
     localeOptions(f.elements.locale, s.locale, "Canadian English (default)");
     for (const box of f.querySelectorAll("[data-rows]")) rows(box, box.dataset.rows, s[box.dataset.rows]);
     $("s-hide").checked = !!s.hideAmounts;
     $("s-keepchats").checked = !!s.keepChats;
   } catch (e) { showErr(f.querySelector(".err"), e); }
 }
+// Your address's fields (site/ws/forms.js: addressFields), there before the settings are read.
+let address;
+const showAddress = (a) => { address = addressFields("s", a); $("s-address").replaceChildren(address.box); };
+showAddress();
 // Saves a form's fields: its .status says Saved., its .err what went wrong.
 function saving(form, body) {
   form.addEventListener("submit", async (ev) => {
@@ -39,14 +44,14 @@ function saving(form, body) {
     showErr(out); say(status);
     const go = form.querySelector("button:not([type=button])");
     go.disabled = true;
-    try { const s = await call("PATCH", "/v1/settings", body(form)); me.name = s.name || null; me.hide = !!s.hideAmounts; yourDefaults(s); dispatchEvent(new Event("ws-identity")); saved(form); say(status, "Saved."); } catch (e) { showErr(out, e); }
+    try { const s = await call("PATCH", "/v1/settings", body(form)); if (form.id === "s-biz") showAddress(s.address); me.name = s.name || null; me.hide = !!s.hideAmounts; yourDefaults(s); dispatchEvent(new Event("ws-identity")); saved(form); say(status, "Saved."); } catch (e) { showErr(out, e); }
     go.disabled = false;
   });
   watch(form);
 }
 saving($("s-biz"), (f) => {
   const v = (k) => blankNull(f.elements[k].value.trim());
-  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address"), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale") };
+  const body = { name: v("name"), email: v("email"), phone: v("phone"), address: address.read(), currency: v("currency")?.toUpperCase() ?? null, paymentTermsDays: v("paymentTermsDays") == null ? null : Number(v("paymentTermsDays")), notes: v("notes"), locale: v("locale") };
   for (const box of f.querySelectorAll("[data-rows]")) body[box.dataset.rows] = readRows(box, box.dataset.rows);
   return body;
 });

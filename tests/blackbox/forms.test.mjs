@@ -23,8 +23,9 @@ before(async () => {
   assert.equal(pro.ws("assign", "claude-code-alpha", "Alderbrook").code, 0);
   await signIn(server, pro, "maya@example.com");
   const api = async (m, path, body) => { const r = await accountApi(server, pro)(m, path, body); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
-  await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", currency: "CAD", taxes: [{ name: "GST", rate: 5, number: "1" }, { name: "QST", rate: 9.975 }], taxIds: [{ name: "GST/HST", number: "123" }] });
-  await api("PUT", "/v1/clients/Alderbrook", { rate: 100, email: "ap@alder.example", taxes: [{ name: "HST", rate: 13, number: "2" }] });
+  await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", address: { street: "3 Example Dr", unit: "Suite 4", city: "Ottawa", region: "ON", postal: "K1A 0A1" }, currency: "CAD", taxes: [{ name: "GST", rate: 5, number: "1" }, { name: "QST", rate: 9.975 }], taxIds: [{ name: "GST/HST", number: "123" }] });
+  // A client's address typed before the fields, kept as typed: the form's "Check this address" state.
+  await api("PUT", "/v1/clients/Alderbrook", { rate: 100, address: "Alderbrook Market Ltd.\n400 King Street West\nToronto ON M5V 1K4", email: "ap@alder.example", taxes: [{ name: "HST", rate: 13, number: "2" }] });
   const manual = await api("POST", "/v1/entries", { client: "Alderbrook", date: iso(day(3)), hours: 1.5, description: "Planning call" });
   await startPlan(server, pro);
   assert.equal(pro.ws("sync").code, 0);
@@ -69,8 +70,8 @@ function watch() {
   });
 }
 
-async function page(u) {
-  const p = await newPage({ width: 1280 });
+async function page(u, width = 1280) {
+  const p = await newPage({ width });
   await p.addInitScript(watch);
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-consent", "no"); localStorage.setItem("ws-session", s); }, await siteSessionOf(server, u));
@@ -93,13 +94,14 @@ const check = (p) => p.evaluate(() => {
     try { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); } finally { g.reading = null; }
     for (const [name, list] of byName) if (!list.some((c) => g.read.has(c))) problems.push(`${id}: "${name}" isn't read when the form is saved`);
   }
-  return { forms: view.querySelectorAll("form").length, problems, lists: g.lists.splice(0) };
+  const named = Object.fromEntries([...view.querySelectorAll("form")].map((f) => [f.id || f.parentElement.closest("[id]")?.id || "?", [...f.elements].map((c) => c.name).filter(Boolean)]));
+  return { forms: view.querySelectorAll("form").length, problems, lists: g.lists.splice(0), named };
 });
 
 // Each problem once, with the first route it was found on (Settings' panels share one page).
-async function screens(u, routes) {
-  const p = await page(u);
-  const all = new Map();
+async function screens(u, routes, width) {
+  const p = await page(u, width);
+  const all = new Map(), named = {};
   let forms = 0;
   for (const [route, ready] of routes) {
     await p.goto(`${server.url}/app${route}`);
@@ -110,14 +112,15 @@ async function screens(u, routes) {
     const loaded = await p.evaluate(() => window.__forms.lists.splice(0));
     const r = await check(p);
     forms += r.forms;
+    Object.assign(named, r.named);
     for (const x of [...loaded.map((x) => `${x} (at load)`), ...r.problems, ...r.lists.map((x) => `${x} (at save)`)]) if (!all.has(x)) all.set(x, route);
   }
   await p.close();
-  return { problems: [...all].map(([x, route]) => `${route}: ${x}`), forms };
+  return { problems: [...all].map(([x, route]) => `${route}: ${x}`), forms, named };
 }
 
-test("Professional: every screen's forms: no shared names, every named control saved, no form.elements list", async () => {
-  const { problems, forms } = await screens(pro, [
+for (const width of [390, 1280]) test(`${width} px: Professional: every screen's forms: no shared names, every named control saved, no form.elements list`, async () => {
+  const { problems, forms, named } = await screens(pro, [
     ["#overview"], ["#overview/analytics"], ["#work"],
     [`#entry/${encodeURIComponent(keys.recorded)}`, () => document.querySelector("#e-hours").value],
     [`#entry/${keys.manual}`, () => document.querySelector("#e-hours").value],
@@ -125,9 +128,12 @@ test("Professional: every screen's forms: no shared names, every named control s
     ["#clients/Alderbrook", () => document.querySelectorAll("#cl-form .row").length === 1],
     ["#settings/business", () => document.querySelectorAll("#s-biz .row").length === 3],
     ["#settings/preferences"], ["#settings/account"], ["#settings/connections"], ["#settings/data"],
-  ]);
+  ], width);
   assert.ok(forms >= 15, `the forms were found (${forms})`);
   assert.deepEqual(problems, []);
+  // The address's fields are among the controls checked, on your business and on a client.
+  const ADDRESS = ["street", "unit", "city", "region", "postal", "country"];
+  for (const form of ["s-biz", "cl-form"]) assert.deepEqual(ADDRESS.filter((k) => !named[form]?.includes(k)), [], `#${form}'s address fields`);
 });
 
 test("a free account: home and its settings' forms", async () => {

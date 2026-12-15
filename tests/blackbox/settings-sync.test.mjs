@@ -17,7 +17,7 @@ test("a business name and a client's rate set in the app survive a computer's sy
   assert.equal(u.ws("assign", "--computer", "Acme").code, 0);
   assert.equal(u.ws("sync").code, 0);
   // Set in the app after the computer's last sync.
-  assert.equal((await api("PATCH", "/v1/settings", { name: "Primeau Consulting", address: "1 Main St" })).status, 200);
+  assert.equal((await api("PATCH", "/v1/settings", { name: "Primeau Consulting", address: { street: "1 Main St", city: "Ottawa", region: "ON", postal: "K1A 0A1" } })).status, 200);
   assert.equal((await api("PUT", "/v1/clients/Acme", { rate: 150 })).status, 200);
   // Cleared on the account: stays cleared.
   assert.equal((await api("PATCH", "/v1/settings", { phone: "555-0100" })).status, 200);
@@ -28,7 +28,7 @@ test("a business name and a client's rate set in the app survive a computer's sy
   assert.equal(u.ws("sync").code, 0);
   const s = (await api("GET", "/v1/settings")).body;
   assert.equal(s.name, "Primeau Consulting");
-  assert.equal(s.address, "1 Main St");
+  assert.deepEqual(s.address, { street: "1 Main St", city: "Ottawa", region: "ON", postal: "K1A 0A1", country: "CA" });
   assert.ok(!s.phone, "a field cleared on the account doesn't come back");
   const acme = (await api("GET", "/v1/clients/Acme")).body;
   assert.equal(acme.rate, 150);

@@ -76,10 +76,25 @@ const values = (p, ids) => p.evaluate((ids) => Object.fromEntries(ids.map((id) =
 const asApi = (rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== "").map(([k, v]) => [k, k === "rate" ? Number(v) : v])));
 const asForm = (rows, keys) => rows.map((r) => Object.fromEntries(keys.map((k) => [k, r[k] == null ? "" : String(r[k])])));
 
-const SETTINGS_FIELDS = { name: "s-name", email: "s-email", phone: "s-phone", currency: "s-currency", address: "s-address", paymentTermsDays: "s-terms", locale: "s-locale", notes: "s-notes" };
+// An address on a form (site/ws/forms.js: addressFields): its country first (the region is a list
+// for Canada and the US, text elsewhere), then each field; read back as the form shows it.
+const ADDRESS = ["street", "unit", "city", "region", "postal", "country"];
+async function fillAddress(p, prefix, a) {
+  await p.selectOption(`#${prefix}-country`, a.country);
+  for (const k of ADDRESS.slice(0, 5)) {
+    const id = `#${prefix}-${k}`;
+    if (await p.locator(id).evaluate((e) => e.tagName === "SELECT")) await p.selectOption(id, a[k] ?? "");
+    else await p.fill(id, a[k] ?? "");
+  }
+}
+const addressShown = (p, prefix) => p.evaluate(([prefix, keys]) => Object.fromEntries(keys.map((k) => [k, document.getElementById(`${prefix}-${k}`).value])), [prefix, ADDRESS]);
+const addressForm = (a = {}) => Object.fromEntries(ADDRESS.map((k) => [k, a[k] ?? (k === "country" ? "CA" : "")]));
+
+const SETTINGS_FIELDS = { name: "s-name", email: "s-email", phone: "s-phone", currency: "s-currency", paymentTermsDays: "s-terms", locale: "s-locale", notes: "s-notes" };
 const settingsOf = (w) => ({
   name: `Primeau Consulting ${w}`, email: `billing${w}@primeau.example`, phone: `+1 613 555 0${w}`, currency: w === 390 ? "USD" : "EUR",
-  address: `${w} Rue Principale\nGatineau QC J8X 1A1`, paymentTermsDays: w === 390 ? 45 : 21, locale: w === 390 ? "fr-CA" : "es-MX", notes: `Merci, ${w}.`,
+  address: w === 390 ? { street: `${w} Rue Principale`, unit: "Bureau 200", city: "Gatineau", region: "QC", postal: "J8X 1A1", country: "CA" } : { street: `${w} Broadway`, city: "New York", region: "NY", postal: "10012-3456", country: "US" },
+  paymentTermsDays: w === 390 ? 45 : 21, locale: w === 390 ? "fr-CA" : "es-MX", notes: `Merci, ${w}.`,
   taxIds: [{ name: "GST/HST", number: `123456789RT0${w}` }, { name: "QST", number: `1234567890TQ${w}` }],
   taxes: [{ name: "GST", rate: 5, number: `RT${w}` }, { name: "QST", rate: 9.975 }],
 });
@@ -95,6 +110,7 @@ for (const w of WIDTHS) {
       if (k === "locale") await p.selectOption(`#${id}`, want[k]);
       else await p.fill(`#${id}`, String(want[k]));
     }
+    await fillAddress(p, "s", want.address);
     await fillRows(p, "#s-biz [data-rows=taxIds]", want.taxIds);
     await fillRows(p, "#s-biz [data-rows=taxes]", want.taxes);
     await save(p, "#s-biz");
@@ -110,6 +126,7 @@ for (const w of WIDTHS) {
     await reload(p);
     const shown = await values(p, Object.values(SETTINGS_FIELDS));
     for (const [k, id] of Object.entries(SETTINGS_FIELDS)) assert.equal(shown[id], String(want[k]), `${k} after a reload`);
+    assert.deepEqual(await addressShown(p, "s"), addressForm(want.address), "the address after a reload");
     assert.deepEqual(await readRows(p, "#s-biz [data-rows=taxIds]"), asForm(want.taxIds, ["name", "number"]));
     assert.deepEqual(await readRows(p, "#s-biz [data-rows=taxes]"), asForm(want.taxes, ["name", "rate", "number"]));
 
@@ -119,6 +136,7 @@ for (const w of WIDTHS) {
       if (k === "locale") await p.selectOption(`#${id}`, "");
       else await p.fill(`#${id}`, "");
     }
+    await fillAddress(p, "s", { country: want.address.country });
     await fillRows(p, "#s-biz [data-rows=taxIds]", []);
     await fillRows(p, "#s-biz [data-rows=taxes]", []);
     await save(p, "#s-biz");
@@ -129,6 +147,7 @@ for (const w of WIDTHS) {
     await reload(p);
     const blank = await values(p, Object.values(SETTINGS_FIELDS));
     for (const [k, id] of Object.entries(SETTINGS_FIELDS)) assert.equal(blank[id], k === "name" ? want.name : "", `${k} after a reload`);
+    assert.deepEqual(await addressShown(p, "s"), addressForm(), "the address after a reload: blank, in Canada");
     assert.deepEqual([await readRows(p, "#s-biz [data-rows=taxIds]"), await readRows(p, "#s-biz [data-rows=taxes]")], [[], []]);
     assert.deepEqual(p.errors, []);
     await p.close();
@@ -253,17 +272,19 @@ for (const w of WIDTHS) {
 
   // A client's form: every field, its own taxes on, then off, then every optional field cleared.
   const clientOf = (w) => ({
-    email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`, address: `${w} Bank Street\nOttawa ON K2P 1X9`,
+    email: `ap${w}@northwind.example`, contact: `Claire Dubé ${w}`, taxId: `EU${w}`,
+    address: w === 390 ? { street: `${w} Main Street`, unit: "Suite 12", city: "Burlington", region: "VT", postal: "05401", country: "US" } : { street: `${w} High Street`, city: "Oxford", region: "Oxfordshire", postal: "OX1 4AA", country: "GB" },
     rate: w === 390 ? 137.5 : 142, currency: w === 390 ? "USD" : "GBP", paymentTermsDays: w === 390 ? 20 : 60, locale: w === 390 ? "fr-FR" : "en-GB",
     notes: `PO ${w}`, cycle: w === 390 ? "week" : "2weeks", sendDaysBefore: w === 390 ? 3 : 7,
     taxes: [{ name: "VAT", rate: 20, number: `GB${w}` }, { name: "Levy", rate: 0.5 }],
   });
-  const CLIENT_FIELDS = ["email", "contact", "taxId", "address", "rate", "currency", "paymentTermsDays", "locale", "notes", "cycle", "sendDaysBefore"];
+  const CLIENT_FIELDS = ["email", "contact", "taxId", "rate", "currency", "paymentTermsDays", "locale", "notes", "cycle", "sendDaysBefore"];
   async function fillClient(p, want) {
     for (const k of CLIENT_FIELDS) {
       if (k === "locale" || k === "cycle") await p.selectOption(`#cl-${k}`, want[k]);
       else await p.fill(`#cl-${k}`, String(want[k]));
     }
+    await fillAddress(p, "cl", want.address);
     await p.getByLabel("Different taxes for this client").check();
     await fillRows(p, "#cl-form .rowsel", want.taxes);
   }
@@ -277,6 +298,7 @@ for (const w of WIDTHS) {
     await p.waitForSelector("#cl-rate");
     const shown = await values(p, CLIENT_FIELDS.map((k) => `cl-${k}`));
     for (const k of CLIENT_FIELDS) assert.equal(shown[`cl-${k}`], String(want[k]), `${k} after a reload`);
+    assert.deepEqual(await addressShown(p, "cl"), addressForm(want.address), "the address after a reload");
     assert.equal(await p.getByLabel("Different taxes for this client").isChecked(), true);
     assert.deepEqual(await readRows(p, "#cl-form .rowsel"), asForm(want.taxes, ["name", "rate", "number"]));
   }
@@ -286,7 +308,7 @@ for (const w of WIDTHS) {
     await save(p, "#cl-form");
     const off = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
     assert.equal(off.taxes, undefined, "own taxes off");
-    for (const k of CLIENT_FIELDS) assert.deepEqual(off[k], want[k], `${k} kept with taxes off`);
+    for (const k of [...CLIENT_FIELDS, "address"]) assert.deepEqual(off[k], want[k], `${k} kept with taxes off`);
     await reload(p);
     await p.waitForSelector("#cl-rate");
     assert.equal(await p.getByLabel("Different taxes for this client").isChecked(), false);
@@ -297,15 +319,41 @@ for (const w of WIDTHS) {
       if (k === "locale") await p.selectOption("#cl-locale", "");
       else await p.fill(`#cl-${k}`, "");
     }
+    await fillAddress(p, "cl", { country: want.address.country });
     await save(p, "#cl-form");
     const c = await api("GET", `/v1/clients/${encodeURIComponent(name)}`);
+    assert.equal(c.address, undefined, "the address cleared");
     for (const k of CLIENT_FIELDS) if (!["cycle", "sendDaysBefore"].includes(k)) assert.equal(c[k], undefined, `${k} cleared`);
     assert.deepEqual([c.cycle, c.sendDaysBefore ?? 0], [want.cycle, 0], "the cycle stays; days early back to none");
     await reload(p);
     await p.waitForSelector("#cl-rate");
     const shown = await values(p, CLIENT_FIELDS.map((k) => `cl-${k}`));
     for (const k of CLIENT_FIELDS) assert.equal(shown[`cl-${k}`], k === "cycle" ? want.cycle : k === "sendDaysBefore" ? "0" : "", `${k} after a reload`);
+    assert.deepEqual(await addressShown(p, "cl"), addressForm(), "the address after a reload: blank, in Canada");
   }
+
+  // An address typed before the fields that didn't read cleanly: the form says to check it, with
+  // the fields found filled in. Saving other changes keeps it as typed; changing it saves the fields.
+  test(`${w} px: an address kept as typed: "Check this address", the fields found filled in; kept until changed`, async () => {
+    const name = `Typed ${w}`, typed = `Alderbrook Market Ltd.\n${w} King Street West\nToronto ON M5V 1K4`;
+    await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, address: typed });
+    const p = await page(w);
+    await at(p, `#clients/${encodeURIComponent(name)}`);
+    await p.waitForSelector("#cl-rate");
+    assert.equal(await p.locator("#cl-form").getByText("Check this address").isVisible(), true);
+    assert.deepEqual(await addressShown(p, "cl"), addressForm({ city: "Toronto", region: "ON", postal: "M5V 1K4", country: "CA" }));
+    await p.fill("#cl-contact", "Jordan");
+    await save(p, "#cl-form");
+    assert.deepEqual((await api("GET", `/v1/clients/${encodeURIComponent(name)}`)).address.legacy, typed, "kept as typed");
+    await p.fill("#cl-street", `${w} King Street West`);
+    await save(p, "#cl-form");
+    assert.deepEqual((await api("GET", `/v1/clients/${encodeURIComponent(name)}`)).address, { street: `${w} King Street West`, city: "Toronto", region: "ON", postal: "M5V 1K4", country: "CA" });
+    await reload(p);
+    await p.waitForSelector("#cl-rate");
+    assert.equal(await p.locator("#cl-form").getByText("Check this address").count(), 0);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
 
   test(`${w} px: a client: every field and its own taxes saved, in the account and after a reload; taxes off, then cleared, nothing else lost`, async () => {
     const name = `Northwind ${w}`;

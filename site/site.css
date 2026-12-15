@@ -82,6 +82,15 @@ input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;acce
 .fields .wide{grid-column:1/-1}
 fieldset{border:0;padding:0;margin:12px 0 0}
 legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
+/* A postal address (site/ws/forms.js: addressFields): street and unit, city, region and postal code, country */
+.addr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px}
+.addr>*{grid-column:span 2}
+.addr>.a-street{grid-column:span 4}
+.addr>.a-country,.addr>.a-check{grid-column:1/-1}
+.addr label{margin-top:0}
+.addr>.a-check{margin:0 0 8px;color:var(--warn)}
+.addr>div{margin-bottom:12px}
+@media (max-width:640px){.addr>.a-city,.addr>.a-country{grid-column:1/-1}.addr>.a-region,.addr>.a-postal{grid-column:span 3}}
 
 /* Status: text first, colour second */
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:18px;font-weight:600;padding:2px 8px;border-radius:5px;background:var(--soft);color:var(--muted);white-space:nowrap}
