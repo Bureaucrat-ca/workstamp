@@ -496,3 +496,53 @@ describe("the preview is the PDF", () => {
     assert.equal("invoice" in r.body, false);
   });
 });
+
+// Reissue: an invoice made again with the current settings and client details, the same number and
+// the same entries, as a new document that says which one it reissues. Proven like any document.
+// Never emailed.
+describe("reissue an invoice", () => {
+  test("the same number and entries, today's details; listed as reissued; its proof checks; nothing emailed", async () => {
+    let mailed = 0;
+    const call = await proAccount();
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist", address: "1 Old Rd, Ottawa, ON K1A 0A1" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    const made = await call("POST", "/v1/documents", {}, { ...DEC, make: ["invoice"] });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const { id, number, entries } = made.body.document;
+    // Some info was wrong: the address and the client's details change, and more work lands in its dates.
+    await call("PATCH", "/v1/settings", {}, { address: "3 Example Dr, Ottawa, ON K1A 0A1" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { contact: "Pat Example" });
+    await call("POST", "/v1/entries", {}, { client: "Alderbrook", date: "2026-12-10", hours: 2, description: "Added later" });
+
+    const again = await call("POST", `/v1/documents/${id}/reissue`);
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    const d = again.body.document;
+    assert.deepEqual([d.number, d.entries, d.reissues, d.client, d.from, d.to], [number, entries, id, "Alderbrook", DEC.from, DEC.to], "the same invoice");
+    assert.equal(d.sent, undefined, "not emailed");
+    assert.deepEqual(again.body.files.map((f) => f.name), [`invoice-${number}.pdf`, `invoice-${number}.json`], "the invoice only");
+    const pdf = fileOf(again.body, /\.pdf$/);
+    const text = lines(pdf).join("\n");
+    assert.ok(text.includes("3 Example Dr") && !text.includes("1 Old Rd") && text.includes("Attn: Pat Example"), "today's details");
+    assert.ok(!text.includes("Added later"), "the same entries: work added since isn't on it");
+    const proof = await checkSeal(pdf, PUB);
+    assert.equal(proof.status, "valid", "its proof checks at /verify");
+    assert.equal(proof.proof.number, number);
+    // The history: the reissue, newest first, says which it reissues and when.
+    const [top] = (await call("GET", "/v1/documents")).body.documents;
+    assert.deepEqual([top.id, top.reissues, top.number, top.made.slice(0, 10)], [d.id, id, number, "2026-12-14"]);
+    // The work added since is still free for the next invoice, and the invoiced work stays on it.
+    const free = (await call("GET", "/v1/entries", { from: "2026-12-10", to: "2026-12-10", client: "Alderbrook", status: "billable" })).body.entries;
+    assert.deepEqual(free.map((e) => e.description), ["Added later"]);
+    assert.equal(mailed, 0);
+  });
+
+  test("only an invoice, only one that exists", async () => {
+    const call = await proAccount();
+    await call("PATCH", "/v1/settings", {}, { name: "Maya Lindqvist" });
+    await call("PUT", "/v1/clients/Alderbrook", {}, { rate: 100 });
+    assert.equal((await call("POST", "/v1/documents/nope/reissue")).status, 404);
+    const sheet = await call("POST", "/v1/documents", {}, { ...DEC, make: ["timesheet"] });
+    const r = await call("POST", `/v1/documents/${sheet.body.document.id}/reissue`);
+    assert.deepEqual([r.status, r.body.error], [409, "Only an invoice can be reissued."]);
+  });
+});

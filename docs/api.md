@@ -551,6 +551,17 @@ The `402` body says what the work comes to and links to checkout:
 { "error": "Northwind · December 2026 — 2.5 billable hours · $250.00 ready to invoice. Your paperwork is ready: upgrade to Professional (US$19/month, cancel anytime) to make the invoice, timesheet and work report from 1 recorded session. Your records stay yours. → https://checkout.stripe.com/…" }
 ```
 
+### POST /v1/documents/<id>/reissue
+
+Reissues an invoice (Professional), when some of its information was wrong: makes it again with
+today's settings and client details, the same number and the same entries (those of its latest
+issue; work added to its dates since is left for the next invoice), with Workstub's proof. No body.
+It is never emailed.
+
+Returns what [Make](#make-professional) returns, for the invoice only (`invoice-<number>.pdf` and
+`.json`): a new document record with `reissues`, the id of the document it remakes. `404` for an
+unknown id; `409` "Only an invoice can be reissued." for a document without an invoice.
+
 ### GET /v1/documents
 
 What was made, newest first (the newest 500): `{ "documents": [ <document>, … ] }`. Each is the

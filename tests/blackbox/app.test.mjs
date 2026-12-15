@@ -169,6 +169,41 @@ for (const [width, colorScheme] of [[320, "light"], [1280, "dark"]]) {
   });
 }
 
+// Reissue: an invoice made again with today's details, its number and its work; downloaded after
+// you confirm, never emailed; the history shows it reissued, with the day.
+for (const width of [390, 1280]) {
+  test(`documents, ${width} px: Reissue an invoice: confirm, it downloads with its number, the history says reissued and when`, async () => {
+    const api = accountApi(server, u);
+    const p = await page({ width });
+    await p.goto(url + "#make");
+    const range = { client: "Alderbrook", from: await p.inputValue("#m-from"), to: await p.inputValue("#m-to") };
+    const made = await api("POST", "/v1/documents", { ...range, make: ["invoice"] });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const { id, number } = made.body.document;
+    await p.goto(url + `#documents/${id}`);
+    const row = p.locator(`#d-rows tr[data-id="${id}"]`);
+    const asked = [];
+    p.on("dialog", (d) => { asked.push(d.message()); asked.length === 1 ? d.dismiss() : d.accept(); });
+    await row.getByRole("button", { name: `Reissue invoice ${number}, Alderbrook` }).click(); // dismissed: nothing happens
+    assert.match(asked[0], new RegExp(`Reissue invoice ${number} for Alderbrook`));
+    assert.match(asked[0], /Nothing is emailed/);
+    assert.equal((await api("GET", "/v1/documents")).body.documents[0].id, id, "nothing made");
+    const download = p.waitForEvent("download");
+    await row.getByRole("button", { name: `Reissue invoice ${number}, Alderbrook` }).click();
+    assert.equal((await download).suggestedFilename(), `invoice-${number}.pdf`);
+    await p.waitForSelector(`#d-status:has-text('Reissued invoice ${number}')`);
+    const [top] = (await api("GET", "/v1/documents")).body.documents;
+    assert.deepEqual([top.reissues, top.number, top.sent], [id, number, undefined], "reissued, the same number, not emailed");
+    const shown = p.locator(`#d-rows tr[data-id="${top.id}"]`);
+    assert.equal(await shown.getAttribute("class"), "hl", "the reissue is marked");
+    const when = new Date(top.made).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    assert.match(await shown.locator("td.c-num").innerText(), new RegExp(`${number}\\s*Reissued ${when}`));
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+}
+
 test("settings: change the business name; keep each session's chat", async () => {
   const p = await page();
   await p.goto(url + "#settings/business");

@@ -5,6 +5,14 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+### Added
+
+- Reissue an invoice when some information on it was wrong: Reissue on each invoice in Documents
+  (after you confirm, it downloads), `POST /v1/documents/<id>/reissue`, or the agent's
+  `reissue_invoice` tool. It's made again with your current settings and the client's details, the
+  same number and the same work, with a new proof; the history shows "Reissued" and the day. It is
+  never emailed. Resend is unchanged.
+
 ### Changed
 
 - Invoices are dry and laid out like a standard invoice: INVOICE with its number, date, due date,
@@ -27,6 +35,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   code", then any country. Addresses typed on several lines print as typed.
 
 ### Fixed
+
+- Documents' Made date was the UTC day: an invoice made in the evening showed tomorrow's date.
 
 - Your email (or phone, or a registration) could print twice on an invoice: from your business
   email and the account's, the name falling back to the email, your address, or your payment notes.

@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "make_documents", "preview_documents", "set_computer", "update_client", "update_entry", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "make_documents", "preview_documents", "reissue_invoice", "set_computer", "update_client", "update_entry", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -172,6 +172,16 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const proof = await checkSeal(pdf, server.pub);
   assert.equal(proof.status, "valid");
   assert.ok(!(await checkSeal(pdf, "FeWte-X2w9Q9SQHHR9vE0P6PyTs2HScGTG4oEd-dKJ0")).status.startsWith("valid"), "checked against this server's key");
+
+  // Reissued through the agent: the same number, a new proof, listed as reissued, not emailed.
+  const before = (await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json()).length;
+  const re = await call("reissue_invoice", { id: doc.id });
+  const again = JSON.parse(re.content[0].text);
+  assert.deepEqual([again.number, again.reissues, again.sent], [doc.number, doc.id, undefined]);
+  const rePdf = Buffer.from(re.content.find((c) => c.type === "resource" && c.resource.mimeType === "application/pdf").resource.blob, "base64");
+  assert.equal((await checkSeal(rePdf, server.pub)).status, "valid", "its proof checks");
+  assert.equal((await body("list_documents", {})).documents[0].reissues, doc.id);
+  assert.equal((await (await server.fake("/fake/mail?to=" + encodeURIComponent(email))).json()).length, before, "nothing emailed");
 
   // Made and emailed: to the account only, never to the client.
   assert.ok((await mcp.callTool({ name: "make_documents", arguments: { client: "northwind", from: day, to: day, make: ["timesheet"], send: "client" } })).isError);

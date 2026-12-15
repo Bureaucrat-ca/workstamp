@@ -1,8 +1,8 @@
 // Documents (Professional). History: what was made (GET /v1/documents), whether it was emailed to
-// you, and Resend; each client's delivery schedule. Create: a client's dates, the entries to
+// you, Reissue (an invoice) and Resend; each client's delivery schedule. Create: a client's dates, the entries to
 // leave out, which documents, the invoice's PDF as Make will produce it (POST /v1/documents,
 // preview: "files"), then Make (downloads them) and Email to me. Documents go to you only.
-import { $, el, call, me, enc, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
+import { $, el, call, me, enc, iso, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
 import { setWork } from "/ws/work.js";
 
 const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
@@ -21,12 +21,12 @@ export async function showHistory(at) {
   const list = documents.filter((d) => (!client || d.client === client) && (!sent || (sent === "none" ? !d.sent : sent === "scheduled" ? d.sent && d.scheduled : d.sent && !d.scheduled)));
   $("d-rows").replaceChildren(...list.map((d) => el("tr", { dataset: { id: d.id }, className: d.id === at ? "hl" : "" },
     el("td", { className: "c-who c-first" }, el("b", { textContent: d.client }), el("small", { className: "nw", textContent: span(d.from, d.to), title: `${d.from} to ${d.to}` })),
-    el("td", { className: "nw", textContent: d.number || "—", dataset: { label: "Invoice" } }),
+    el("td", { className: "nw c-num", dataset: { label: "Invoice" } }, d.number || "—", d.reissues ? el("small", { textContent: `Reissued ${day(iso(new Date(d.made)))}`, title: iso(new Date(d.made)) }) : null),
     el("td", { className: "n c-end", textContent: me.hide ? "••••" : d.total == null ? "—" : money(d.total, d.currency) }),
-    el("td", { className: "nw", textContent: day(d.made), title: d.made.slice(0, 10), dataset: { label: "Made" } }),
+    el("td", { className: "nw", textContent: day(iso(new Date(d.made))), title: iso(new Date(d.made)), dataset: { label: "Made" } }), // your day, not UTC's
     // Who it went to and when; Resend only once it was emailed.
     el("td", { className: "c-sent" }, d.sent ? [el("span", { className: "badge good", title: d.sent.at.slice(0, 10), textContent: `${d.scheduled ? "On schedule" : "Emailed"} ${day(d.sent.at)}` }), el("small", { textContent: `Emailed to ${d.sent.to}` })] : el("span", { className: "badge", textContent: "Not emailed" })),
-    el("td", { className: "c-act c-push" }, d.sent ? resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e)) : null))));
+    el("td", { className: "c-act c-push" }, d.number ? reissueButton(d) : null, d.sent ? resendButton(d.client, d.from, d.to, (m) => { say($("d-status"), m); showHistory(); }, (e) => showErr($("d-err"), e)) : null))));
   $("d-rows").closest(".box").hidden = !list.length;
   $("d-none").hidden = list.length > 0;
   $("d-rows").querySelector("tr.hl")?.scrollIntoView({ block: "center" });
@@ -38,6 +38,26 @@ export async function showHistory(at) {
   $("d-sched").replaceChildren(...(clients.length ? clients.map((c) => el("li", {},
     el("span", {}, el("b", { textContent: c.name }), el("small", { textContent: c.cycle === "off" ? "No email" : `${cycleText(c)}${c.sendDaysBefore ? `, ${c.sendDaysBefore} ${c.sendDaysBefore === 1 ? "day" : "days"} early` : ", when the cycle ends"}` })),
     el("a", { className: "btn btn-sm", href: `#clients/${enc(c.name)}`, textContent: "Change", ariaLabel: `Change ${c.name}'s delivery` }))) : [el("li", { className: "muted", textContent: "No clients yet." })]));
+}
+
+// Reissue: the invoice made again with today's details, its number and its work (POST
+// /v1/documents/<id>/reissue), downloaded once you say yes; the history lists it as reissued.
+// Never emailed.
+function reissueButton(d) {
+  const b = el("button", { type: "button", className: "btn-sm", textContent: "Reissue" });
+  b.setAttribute("aria-label", `Reissue invoice ${d.number}, ${d.client}`);
+  b.addEventListener("click", async () => {
+    if (!confirm(`Reissue invoice ${d.number} for ${d.client} with your current details? It keeps its number and work, and downloads. Nothing is emailed.`)) return;
+    showErr($("d-err")); say($("d-status"));
+    b.disabled = true;
+    try {
+      const { document: made, files } = await call("POST", `/v1/documents/${enc(d.id)}/reissue`);
+      files.forEach(download);
+      await showHistory(made.id);
+      say($("d-status"), `Reissued invoice ${made.number}: downloaded ${files.map((f) => f.name).join(", ")}`);
+    } catch (e) { showErr($("d-err"), e); b.disabled = false; }
+  });
+  return b;
 }
 
 // --- Create -------------------------------------------------------------------------------------

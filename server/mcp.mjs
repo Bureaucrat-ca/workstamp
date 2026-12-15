@@ -85,7 +85,7 @@ function tools(server, run) {
       return { confirm: `Nothing was deleted. Ask the user to confirm deleting all ${chats.length} chat backups (it can't be undone), then call delete_all_chats again with confirm: true.`, count: chats.length };
     });
 
-  tool("list_documents", "Documents made, newest first, with their invoice number, total and when they were emailed (scheduled: by the billing cycle).", READ, null, () => run("GET", "/v1/documents"));
+  tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle) and, for a reissued invoice, reissues: the document it remakes.", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {
     description: "The lines and totals documents would have. Nothing is saved or numbered. files: also each document's file: with Workstub Professional exactly as make_documents would make it (the invoice's number, dates and wording), without the proof; otherwise a PDF marked PREVIEW with the number the invoice would get. To look at, not to send. Free on every account.",
@@ -110,6 +110,20 @@ function tools(server, run) {
     return {
       content: [
         { type: "text", text: JSON.stringify({ ...document, alreadyInvoiced }) },
+        ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
+      ],
+    };
+  });
+
+  server.registerTool("reissue_invoice", {
+    description: "Reissue an invoice when some of its information was wrong: make it again with the current settings and client details, the same invoice number and the same work, with Workstub's proof. The documents list shows it as reissued (reissues: the id it remakes). It is not emailed to anyone. Returns the document and the invoice's files. Needs Workstub Professional.",
+    annotations: { ...WRITE, idempotentHint: false },
+    inputSchema: { id: z.string().describe("The invoice's document id, from list_documents") },
+  }, async ({ id }) => {
+    const { document, files } = await run("POST", `/v1/documents/${encodeURIComponent(id)}/reissue`);
+    return {
+      content: [
+        { type: "text", text: JSON.stringify(document) },
         ...files.map((f) => ({ type: "resource", resource: { uri: `workstub://documents/${document.id}/${encodeURIComponent(f.name)}`, mimeType: f.type, blob: f.data } })),
       ],
     };

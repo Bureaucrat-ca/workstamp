@@ -234,11 +234,14 @@ ${table(["Document", "Format"], [
 ])}
 <p>A fixed-fee client's invoice bills the fee, a line per month prorated by its days, and lists the work in hours. Each client can have its own rate, currency, taxes, payment terms, contact, notes and language (English, French or Spanish). Made by your agent, the app or the billing cycle. <a href="/#demo">Sample documents</a></p>
 <h2 id="preview">Previews</h2>
-<p>On any account, your agent previews them with your real figures: PDFs marked PREVIEW, with no proof, not numbered, and not valid as an invoice.</p>
+<p>On any account, your agent and the app preview them with your real figures. With Professional, the preview is the document exactly as it will be made, with its invoice number; only the proof is added when you make it. On a free account, previews are PDFs marked PREVIEW, with the number the invoice would get, no proof, and not valid as an invoice.</p>
 ${pre("Preview Northwind's November invoice.")}
 <h2 id="make">Professional</h2>
 <p>With Workstub Professional, the documents are made on your account with Workstub's proof. <a href="/docs/integrity">Integrity and verification</a></p>
 ${pre("Make Northwind's November documents and email them to me.")}
+<h2 id="reissue">Reissue an invoice</h2>
+<p>Some information on an invoice was wrong? Fix it in your settings or the client's details, then reissue it: Reissue in the app's Documents, or ask your agent. It's made again with the same number and the same work, with a new proof, and the documents list shows it was reissued. It isn't emailed to anyone.</p>
+${pre("Reissue Northwind's invoice 2026-0004.")}
 <h2 id="delivery">Delivery</h2>
 <p>At the end of each client's billing cycle (every week, two weeks or month, or up to 14 days before), one email to you with all three documents, the total and a few numbers, even with your computers off. Also whenever you ask. Workstub never emails your clients: check the documents, then forward them.</p>`,
   },
@@ -290,8 +293,9 @@ ${table(["Tool", "What it does"], [
   ["<code>set_computer</code>", "Who a computer's work is for."],
   ["<code>earnings</code>", "Today's and this cycle's work per client: recorded, billable, unbilled and invoiced, per currency."],
   ["<code>analytics</code>", "Hours and earnings for a date range."],
-  ["<code>preview_documents</code>", "The lines and totals documents would have; with <code>files: true</code>, PDFs marked PREVIEW."],
+  ["<code>preview_documents</code>", "The lines and totals documents would have; with <code>files: true</code>, the files as they will be made (Professional) or PDFs marked PREVIEW."],
   ["<code>make_documents</code>, <code>list_documents</code>", "Professional: makes the documents with proof, and with <code>send: \"me\"</code> emails them to you."],
+  ["<code>reissue_invoice</code>", "Professional: makes an invoice again with your current details, the same number and the same work."],
   ["<code>list_chats</code>, <code>delete_chat</code>, <code>delete_all_chats</code>", "Your chat backups. Nothing is deleted without <code>confirm: true</code>."],
 ])}
 <p>Full reference: <a href="${GH}/blob/main/docs/mcp.md">docs/mcp.md</a>.</p>

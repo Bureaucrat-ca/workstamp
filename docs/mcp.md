@@ -143,6 +143,7 @@ Annotations:
 | `delete_all_chats` | destructive, `idempotentHint: true` | any | `DELETE /v1/chats` |
 | `preview_documents` | read | any | `POST /v1/documents` with `preview` |
 | `make_documents` | write, `openWorldHint: true` | Professional | `POST /v1/documents` |
+| `reissue_invoice` | write | Professional | `POST /v1/documents/<id>/reissue` |
 | `list_documents` | read | any | `GET /v1/documents` |
 
 Inputs marked "nullable" accept `null` to clear the field. Optional inputs left out are not changed.
@@ -371,8 +372,10 @@ The lines and totals the documents would have. Nothing is saved or numbered. Fre
 
 Returns the summary: `{ "preview": true, "client", "from", "to", "currency", "entries", "excluded",
 "hours", "subtotal", "taxes", "total", "lines" }`. With `files: true`, `lines` is left out and each
-document comes as a PDF resource (`workstub://previews/<name>`). Preview PDFs are marked PREVIEW on
-every page, carry no proof and no number, and are not valid documents.
+document comes as a resource (`workstub://previews/<name>`). With Professional each file is exactly
+what `make_documents` would make (the invoice's number, dates and wording), without the proof;
+otherwise PDFs marked PREVIEW on every page, with the number the invoice would get and no proof,
+not valid documents. Previewing never advances the invoice counter.
 
 ### make_documents
 
@@ -410,12 +413,28 @@ To resend documents, as the app's Resend does, call `make_documents` again for t
 dates with `send: "me"`: they are made again with every change since, and the invoice keeps its
 number.
 
+### reissue_invoice
+
+Reissues an invoice when some of its information was wrong, as the app's Reissue does: makes it
+again with the current settings and client details, the same invoice number and the same work
+(the entries of its latest issue), with Workstub's proof. Never emailed. Needs Workstub
+Professional.
+
+| Input | Type | Required | Constraints |
+|---|---|---|---|
+| `id` | string | yes | the invoice's document id, from `list_documents` |
+
+Returns the new `document` record as text, with `reissues`: the id of the document it remakes,
+then the invoice's PDF and `.json` as resources (`workstub://documents/<id>/<name>`). Fails for an
+unknown id, or a document without an invoice ("Only an invoice can be reissued.").
+
 ### list_documents
 
 The documents made, newest first. No inputs.
 
 Returns the `GET /v1/documents` body: `{ "documents": [ { "id", "made", "client", "from", "to",
-"currency", "hours", "total", "number", "files", "sent"?: { "to", "at" }, "scheduled"? } ] }`.
+"currency", "hours", "total", "number", "files", "reissues"?, "sent"?: { "to", "at" }, "scheduled"? } ] }`.
+`reissues`: on a reissued invoice, the id of the document it remakes; `made` is when.
 `scheduled: true` marks documents emailed at the end of the client's billing cycle.
 
 The proof shows a document is unchanged since it was signed and timestamped. It does not show the
