@@ -219,7 +219,7 @@ for (const recorder of list) {
     writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com" }));
     writeFileSync(join(home, "setup-done"), "");
     const bin = fakeBinary(mkdtempSync(join(tmpdir(), "ws-bin-")));
-    const env = { WORKSTUB_HOME: home, WORKSTUB_BIN: bin.path, WORKSTUB_DEV: "", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const env = { WORKSTUB_HOME: home, WORKSTUB_BIN: bin.path, WORKSTUB_DEV: "", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "", WORKSTUB_NO_CATCHUP: "" };
     const r = recorder.run("codex", JSON.stringify({ session_id: "free", hook_event_name: "Stop" }), env);
     assert.equal(r.status, 0, r.stderr);
     for (let i = 0; i < 120 && !existsSync(join(home, "workstub-ran-here")); i++) await new Promise((ok) => setTimeout(ok, 250));

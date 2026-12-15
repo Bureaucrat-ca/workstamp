@@ -27,7 +27,9 @@ function manifest(file, agent, shell) {
   return command;
 }
 
-const exec = (cmd, args, input, env, cwd) => spawnSync(cmd, args, { input, cwd, env: { ...process.env, ...env }, encoding: "utf8", timeout: 60_000 });
+// The background catch-up (workstub import) is off unless a test turns it on (WORKSTUB_NO_CATCHUP:
+// ""): each hook would start one, a helper process that slows every test after it.
+const exec = (cmd, args, input, env, cwd) => spawnSync(cmd, args, { input, cwd, env: { ...process.env, WORKSTUB_NO_CATCHUP: "1", ...env }, encoding: "utf8", timeout: 60_000 });
 const plugin = { CLAUDE_PLUGIN_ROOT: ROOT.replace(/[\\/]$/, ""), PLUGIN_ROOT: ROOT.replace(/[\\/]$/, "") };
 // Codex runs a hook in PowerShell as -Command <command> plus these lines (codex-rs hooks command_runner).
 const CODEX_TAIL = "\nif ($?) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nexit 1";
