@@ -217,3 +217,23 @@ export async function s3Blobs(bucket = process.env.WORKSTUB_BUCKET) {
     },
   };
 }
+
+// AWS KMS: the key that wraps payment details' data keys (alias/workstub-payment, rotated yearly,
+// used only by the API's role: scripts/aws_setup.py; WORKSTUB_PAYMENT_KEY names it). The same
+// interface as server/payment.mjs localKeys. The account is the encryption context: a data key
+// opens only for the account it was made for. sdk: the client's classes (tests pass fakes).
+export async function kmsKeys(keyId = process.env.WORKSTUB_PAYMENT_KEY, sdk = null) {
+  if (!keyId) throw new Error("WORKSTUB_PAYMENT_KEY isn't set: run scripts/aws_setup.py");
+  const { KMSClient, GenerateDataKeyCommand, DecryptCommand } = sdk || (await import("@aws-sdk/client-kms"));
+  const kms = new KMSClient({ region: process.env.AWS_REGION || "ca-central-1" });
+  return {
+    async generate(context) {
+      const r = await kms.send(new GenerateDataKeyCommand({ KeyId: keyId, KeySpec: "AES_256", EncryptionContext: context }));
+      return { plaintext: Buffer.from(r.Plaintext), wrapped: Buffer.from(r.CiphertextBlob).toString("base64") };
+    },
+    async unwrap(wrapped, context) {
+      const r = await kms.send(new DecryptCommand({ KeyId: keyId, CiphertextBlob: Buffer.from(wrapped, "base64"), EncryptionContext: context }));
+      return Buffer.from(r.Plaintext);
+    },
+  };
+}
