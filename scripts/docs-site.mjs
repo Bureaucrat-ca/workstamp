@@ -166,7 +166,7 @@ ${table(["System", "Folder"], [
 </ul>
 <p>An agent's running time isn't always time worth billing: check your hours and change any entry before you send.</p>
 <h2 id="import">Import</h2>
-<p>Sessions from before you installed Workstub, rebuilt from the transcripts Claude Code (about 30 days) and Codex keep on your computer, with only what the recorder would keep, and marked as imported. Safe to run again: recorded and running sessions are skipped.</p>
+<p>Work the recorder missed is added from the transcripts Claude Code (about 30 days) and Codex keep on your computer: sessions from before you installed Workstub, and anything while it wasn't running. It happens by itself, keeps only what the recorder would, is marked as imported and is never counted twice.</p>
 ${pre("Import my sessions from before I installed Workstub.")}
 <h2 id="offline">Offline</h2>
 <p>Recording never needs the network. Signed out, Workstub keeps recording and sends nothing.</p>`,

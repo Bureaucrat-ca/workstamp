@@ -34,8 +34,9 @@ documents: it uses your account through the MCP server. This helper does what ha
   workstub login [--no-browser]  sign this computer in to your account, in the browser
   workstub logout                stop syncing and forget the sign-in here
   workstub sync [--quiet]        send new sessions to your account (runs by itself after sessions)
-  workstub import [--since 2026-11-01] [--agent claude-code|codex] [--dry-run]
-                                 sessions from before Workstub, from the agents' transcripts
+  workstub import [--since 2026-11-01] [--agent claude-code|codex] [--dry-run|--quiet]
+                                 what the agents' transcripts have that Workstub didn't record (also
+                                 done by itself before each sync)
   workstub import --by-folder    imported sessions without a client, grouped by folder
   workstub statusline [--install|--uninstall]   today's hours and earnings for Claude Code's
                                  status line (from the last sync; never the network)
@@ -241,9 +242,18 @@ async function readStdin() {
   return Buffer.concat(chunks).toString("utf8").replace(/\r\n/g, "\n");
 }
 
+// What the transcripts have that the records don't (lib/import.mjs), before every sync: a session
+// whose hooks never ran or stopped is caught up by the next one that runs, deduplicated.
+async function catchUp() {
+  if (process.env.WORKSTUB_NO_CATCHUP) return null; // tests that drive imports themselves
+  try { return await importSessions({}); } catch (e) { if (e instanceof NoHooks) return null; throw e; }
+}
+
 async function sync() {
   const quiet = has("quiet");
-  const { sent, chats, made } = await syncNow({ log: quiet ? () => {} : console.log });
+  let { sent, chats, made } = await syncNow({ log: quiet ? () => {} : console.log });
+  // Sent first, so catching up never holds up what was recorded; what it adds goes right after.
+  if ((await catchUp())?.imported.length) sent += (await syncNow({ log: quiet ? () => {} : console.log })).sent;
   if (quiet) return;
   console.log(sentLine(sent, chats));
   if (made) await showCode(made, process.stdin.isTTY && lines());
@@ -447,6 +457,7 @@ function byFolder() {
 
 async function importCmd() {
   if (has("by-folder")) return byFolder();
+  if (has("quiet")) return void (await catchUp());
   const since = flag("since"), agent = flag("agent"), dryRun = has("dry-run");
   if (agent !== undefined && !AGENTS.includes(agent)) fail(`--agent is ${AGENTS.join(" or ")}`);
   if (since !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(since) || isNaN(Date.parse(since)))) fail("--since takes a date like 2026-11-01");
@@ -456,7 +467,7 @@ async function importCmd() {
   catch (e) { if (e instanceof NoHooks) fail(e.message); throw e; }
   if (tty) process.stderr.write("\r\x1b[K");
   const { imported: got, skipped, failed } = r;
-  const why = [skipped.recorded && `${skipped.recorded} already recorded`, skipped.recent && `${skipped.recent} still in progress (run this again once ${skipped.recent === 1 ? "it's" : "they're"} done)`, skipped.before && `${skipped.before} before ${since}`, skipped.empty && `${skipped.empty} with no work in ${skipped.empty === 1 ? "it" : "them"}`].filter(Boolean);
+  const why = [skipped.recorded && `${skipped.recorded} already recorded`, skipped.before && `${skipped.before} before ${since}`, skipped.empty && `${skipped.empty} with no work in ${skipped.empty === 1 ? "it" : "them"}`].filter(Boolean);
   if (asJson) return console.log(JSON.stringify({ dryRun, imported: got.map(({ cwd, ...s }) => ({ ...s, active: Math.round((s.active / 36e5) * 100) / 100 })), skipped, failed: failed.length }, null, 2));
   if (got.length) {
     const by = AGENTS.map((a) => [a, got.filter((s) => s.agent === a).length]).filter(([, n]) => n).map(([a, n]) => `${a} ${n}`).join(", ");

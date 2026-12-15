@@ -66,3 +66,9 @@ test("changing a computer's answer moves only its unpinned sessions", () => {
   const merged = mergeAssignments({ mac: { client: "Radium", at }, pc: { several: true, at } }, { mac: { client: "Beta", at: later } });
   assert.deepEqual(merged, { mac: { client: "Beta", at: later }, pc: { several: true, at } });
 });
+
+test("an imported part of a session (lib/import.mjs) is for the session's client", () => {
+  const a = assign({}, "claude-code-s9", undefined, "Radium", "2026-12-15T00:00:00Z");
+  assert.equal(clientFor("claude-code-s9.import-2", null, a).client, "Radium");
+  assert.equal(clientFor("claude-code-s9x.import-2", null, a).client, null);
+});

@@ -138,11 +138,18 @@ case $event in *'"ev":"start"'*|*'"ev":"end"'*)
   fi ;;
 esac
 
-# Workstub Professional: when a session starts or ends, or at most once a minute while it
-# runs (at a stop, a minute after the last sync started: sync.log's time), new work is sent to the account in the background (workstub sync), so documents can be
-# made on schedule. Only for signed-in accounts with a plan; the agent never waits for it.
+# When a session starts or ends, or at most once a minute while it runs (at a stop, a minute after
+# the last one started: sync.log's time), in the background: what the transcripts have that the
+# records don't is added (a session whose hooks never ran or stopped), then, with Workstub
+# Professional, new work is sent to the account (workstub sync), so documents can be made on
+# schedule. Without a plan, the first part only (workstub import --quiet), once set up. The agent
+# never waits for it.
 case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
-  if grep -q '"plan"' "$home/account.json" 2>/dev/null; then
+  run=
+  if grep -q '"plan"' "$home/account.json" 2>/dev/null; then run=sync
+  elif [ -f "$home/setup-done" ] && [ -z "${WORKSTUB_NO_CATCHUP:-}" ]; then run=import
+  fi
+  if [ -n "$run" ]; then
     # In seconds (date -r: GNU, BSD and busybox alike; find -mmin rounds differently on BSD).
     case $event in *'"ev":"stop"'*)
       t=$(date -r "$home/sync.log" +%s 2>/dev/null) && n=$(date +%s) && [ $((n - t)) -lt 60 ] && exit 0 ;;
@@ -150,7 +157,7 @@ case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
     # Started in the Workstub folder, never the agent's: the project may hold files (bunfig.toml,
     # .env) that a program reads from the folder it starts in.
     cli=$(cd "$dir/../bin" 2>/dev/null && pwd)/workstub
-    (cd "$home" && nohup sh "$cli" sync --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
+    (cd "$home" && nohup sh "$cli" $run --quiet >> "$home/sync.log" 2>&1 &) 2>/dev/null
     touch "$home/sync.log" 2>/dev/null
   fi ;;
 esac

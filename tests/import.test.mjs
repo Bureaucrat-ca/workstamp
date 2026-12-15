@@ -2,7 +2,7 @@
 // (tests/blackbox/import.test.mjs): interrupted turns, compaction, local commands, Claude Code's
 // own notes, and older Codex rollouts.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,7 +25,9 @@ const old = (f) => utimesSync(f, new Date(T0), new Date(T0));
 function write(path, lines) {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
-  old(path);
+  // Last written when its last line was, as a transcript is.
+  const last = Math.max(T0, ...lines.map((l) => Date.parse(l.timestamp || 0) || 0));
+  utimesSync(path, new Date(last), new Date(last));
   return path;
 }
 const claude = (id, lines) => write(join(process.env.CLAUDE_CONFIG_DIR, "projects", "-w", `${id}.jsonl`), lines.map((l) => ({ sessionId: id, cwd: "/w", ...l })));
@@ -56,7 +58,7 @@ test("Claude Code: only real prompts count, interrupted turns have no stop, comp
   ]);
   const r = await importSessions({ now: T0 + 3600e3 });
   assert.equal(r.imported.length, 1);
-  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Edit", "stop", "prompt", "start:compact", "prompt", "stop", "end"]);
+  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Edit", "stop", "prompt", "start:compact", "prompt", "stop"]);
   const raw = JSON.stringify(readLines(sessions()[0].path));
   for (const leak of ["secret", "sk-ant", "SECRET", "summary of"]) assert.ok(!raw.includes(leak), leak);
 });
@@ -96,7 +98,7 @@ test("Codex: older rollouts (prompt events, shell with an argv, freeform apply_p
   const [s] = sessions();
   assert.equal(s.id, `codex-${id}`);
   assert.equal(s.cwd, "/w/api");
-  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Bash", "tool:apply_patch", "tool:Bash", "stop", "prompt", "end"]);
+  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Bash", "tool:apply_patch", "tool:Bash", "stop", "prompt"]);
   assert.deepEqual(s.cmds, ["npm test", "git status"]);
   assert.deepEqual(s.files, ["x.py"]);
   assert.equal(readLines(s.path).at(-1).cwd, "/w/api/sub");
@@ -106,17 +108,109 @@ test("Codex: older rollouts (prompt events, shell with an argv, freeform apply_p
   assert.ok(s.chain.ok);
 });
 
-test("sessions written to in the last half hour are left for later; unrecorded counts what's left to import", async () => {
-  const f = claude("c4", [user(0, "x"), said(2)]);
+// A session may still be going, or never end (closed, crashed, left open for days): what its
+// transcript holds is imported now, and a later import adds what came after, on the same chain.
+test("a session still going is imported now, without an end; the next import adds what came after", async () => {
+  const lines = [user(0, "x"), call(10, "t1", "Read", { file_path: "/w/a.ts" }), result(20, "t1"), said(30)];
+  const f = claude("c4", lines);
   utimesSync(f, new Date(), new Date());
-  assert.equal(unrecorded(), 0);
-  let r = await importSessions();
-  assert.equal(r.skipped.recent, 1);
-  old(f);
   assert.equal(unrecorded(), 1);
-  r = await importSessions();
+  let r = await importSessions();
   assert.equal(r.imported.length, 1);
   assert.equal(unrecorded(), 0);
+  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Read", "stop"], "no end it didn't have");
+  claude("c4", [...lines, user(600, "y"), call(610, "t2", "Edit", { file_path: "/w/b.ts" }), result(620, "t2"), said(630)]);
+  r = await importSessions();
+  assert.equal(r.imported.length, 1, "extended");
+  assert.deepEqual(evs(), ["start:startup", "prompt", "tool:Read", "stop", "prompt", "tool:Edit", "stop"]);
+  const s = sessions()[0];
+  assert.ok(s.chain.ok);
+  assert.ok(readLines(s.path).every((e) => e.src === "import"));
+  r = await importSessions();
+  assert.equal(r.imported.length, 0);
+  assert.equal(r.skipped.recorded, 1, "nothing new: left as is");
+});
+
+test("events the hooks recorded are never imported again, and their record is never changed", async () => {
+  claude("c5", [user(0, "x"), call(10, "t1", "Read", { file_path: "/w/a.ts" }), result(20, "t1"), said(30)]);
+  await importSessions();
+  const path = sessions()[0].path;
+  // The hooks took over (the agent restarted on the session): they record the next prompt, live,
+  // a second after the transcript has it.
+  const { appendFileSync, readFileSync } = await import("node:fs");
+  const { hashEvent } = await import("../lib/store.mjs");
+  const last = readLines(path).at(-1);
+  const { src, prev, h, ...base } = last;
+  const ev = { ...base, t: at(601), ev: "prompt" };
+  delete ev.tool; delete ev.files;
+  appendFileSync(path, JSON.stringify({ ...ev, prev: h, h: hashEvent(h, ev) }) + "\n");
+  const before = readFileSync(path, "utf8");
+  claude("c5", [user(0, "x"), call(10, "t1", "Read", { file_path: "/w/a.ts" }), result(20, "t1"), said(30), user(600, "y")]);
+  const r = await importSessions();
+  assert.equal(r.imported.length, 0, "the prompt is the hooks' already");
+  assert.equal(readFileSync(path, "utf8"), before);
+  assert.equal(sessions().length, 1);
+});
+
+// The recorder started partway (the plugin installed during the session, or its hooks down for a
+// while): what the transcript has that the record doesn't is imported, as the session's own
+// imported part; the record the hooks keep is never changed.
+test("events from before the recorder are imported as an imported part of the session", async () => {
+  const early = [user(0, "x"), call(10, "t1", "Read", { file_path: "/w/a.ts" }), result(20, "t1"), said(30)];
+  const late = [user(600, "y"), call(610, "t2", "Edit", { file_path: "/w/b.ts" }), result(620, "t2"), said(630)];
+  // The record the hooks made from 600 s on: the late events, recorded live (no src).
+  claude("c6", late);
+  await importSessions();
+  const live = sessions()[0].path;
+  const { readFileSync, writeFileSync: write2 } = await import("node:fs");
+  const { GENESIS, hashEvent } = await import("../lib/store.mjs");
+  let prev = GENESIS;
+  write2(live, readLines(live).map(({ src, prev: _p, h: _h, ...e }) => { const h = hashEvent(prev, e); const l = JSON.stringify({ ...e, prev, h }); prev = h; return l; }).join("\n") + "\n");
+  const before = readFileSync(live, "utf8");
+  // As on a computer where the plugin came during the session: the transcript, not compared yet.
+  rmSync(join(process.env.WORKSTUB_HOME, "import-seen.json"));
+  claude("c6", [...early, ...late]);
+  const r = await importSessions();
+  assert.equal(r.imported.length, 1);
+  assert.equal(readFileSync(live, "utf8"), before, "the live record is untouched");
+  const part = sessions().find((x) => x.path !== live);
+  assert.match(part.id, /^claude-code-c6\.import-1$/);
+  assert.deepEqual(readLines(part.path).map((e) => e.ev + (e.tool ? ":" + e.tool : "")), ["start", "prompt", "tool:Read", "stop"]);
+  assert.ok(part.chain.ok);
+  const again = await importSessions();
+  assert.equal(again.imported.length, 0, "nothing missing any more");
+  assert.equal(sessions().length, 2);
+});
+
+// Auto-import runs often (each background sync): a session whose hooks stopped grows one imported
+// part, events still on their way to the record are left for the next pass.
+test("a recorder that stopped: one imported part that grows, and nothing that may still be on its way", async () => {
+  const live = [user(0, "x"), call(10, "t1", "Read", { file_path: "/w/a.ts" }), result(20, "t1"), said(30)];
+  claude("c7", live);
+  await importSessions();
+  const main = sessions()[0].path;
+  const { readFileSync, writeFileSync: write2 } = await import("node:fs");
+  const { GENESIS, hashEvent } = await import("../lib/store.mjs");
+  let prev = GENESIS; // made live: the hooks recorded these
+  write2(main, readLines(main).map(({ src, prev: _p, h: _h, ...e }) => { const h = hashEvent(prev, e); const l = JSON.stringify({ ...e, prev, h }); prev = h; return l; }).join("\n") + "\n");
+  const before = readFileSync(main, "utf8");
+  const more1 = [user(900, "y"), call(910, "t2", "Edit", { file_path: "/w/b.ts" }), result(920, "t2"), said(930)];
+  claude("c7", [...live, ...more1]);
+  await importSessions();
+  const more2 = [user(1200, "z"), call(1210, "t3", "Edit", { file_path: "/w/c.ts" }), result(1220, "t3"), said(1230)];
+  claude("c7", [...live, ...more1, ...more2]);
+  // At 1325 s the prompt (1200) is settled; the tool call and the stop are under two minutes old.
+  let r = await importSessions({ now: T0 + 1325e3 });
+  const ids = () => sessions().map((x) => x.id).sort();
+  assert.deepEqual(ids(), ["claude-code-c7", "claude-code-c7.import-1"]);
+  const part = () => readLines(sessions().find((x) => x.id.endsWith(".import-1")).path).map((e) => e.ev + (e.tool ? ":" + e.tool : ""));
+  assert.deepEqual(part(), ["start", "prompt", "tool:Edit", "stop", "prompt"]);
+  r = await importSessions();
+  assert.equal(r.imported.length, 1, "looked at again: the rest");
+  assert.deepEqual(part(), ["start", "prompt", "tool:Edit", "stop", "prompt", "tool:Edit", "stop"]);
+  assert.deepEqual(ids(), ["claude-code-c7", "claude-code-c7.import-1"], "the same part grew");
+  assert.equal(readFileSync(main, "utf8"), before);
+  assert.ok(sessions().every((x) => x.chain.ok));
 });
 
 test("the hooks are found next to the launcher, never in a compiled binary's virtual folder", () => {

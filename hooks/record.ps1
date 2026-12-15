@@ -763,11 +763,16 @@ try {
     }
   }
 
-  # Workstub Professional: when a session starts or ends, or at most once a minute while it
-  # runs (sync.log's time: when the last sync started), new work is sent to the account in the background (workstub sync).
+  # When a session starts or ends, or at most once a minute while it runs (sync.log's time: when
+  # the last one started), in the background: what the transcripts have that the records don't is
+  # added, then, with Workstub Professional, new work is sent (workstub sync). Without a plan, the
+  # first part only (workstub import --quiet), once set up. As record.sh does.
   if ($evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"') -or $evline.Contains('"ev":"stop"')) {
     $account = ReadText (JoinP $home_ 'account.json')
-    if ($account -and $account.Contains('"plan"')) {
+    $run = $null
+    if ($account -and $account.Contains('"plan"')) { $run = 'sync' }
+    elseif ([IO.File]::Exists((JoinP $home_ 'setup-done')) -and -not $env:WORKSTUB_NO_CATCHUP) { $run = 'import' }
+    if ($run) {
       $log = JoinP $home_ 'sync.log'
       if ($evline.Contains('"ev":"stop"') -and [IO.File]::Exists($log) -and [IO.File]::GetLastWriteTimeUtc($log) -gt [DateTime]::UtcNow.AddMinutes(-1)) { return }
       $launcher = JoinP (JoinP ([IO.Path]::GetDirectoryName($here)) 'bin') 'workstub.ps1'
@@ -776,7 +781,7 @@ try {
       # The launcher hands the console to the binary, so its output is caught by redirecting the
       # process, then added to sync.log (UTF-8, as record.sh's >> leaves it).
       $cmdText = '$o = [IO.Path]::GetTempFileName(); $e = [IO.Path]::GetTempFileName(); ' +
-        'Start-Process -FilePath ' + (& $lit $self) + ' -ArgumentList ' + (& $lit ('-NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '" sync --quiet')) +
+        'Start-Process -FilePath ' + (& $lit $self) + ' -ArgumentList ' + (& $lit ('-NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '" ' + $run + ' --quiet')) +
         ' -WorkingDirectory ' + (& $lit $home_) + ' -RedirectStandardOutput $o -RedirectStandardError $e -Wait -NoNewWindow; ' +
         '[IO.File]::AppendAllText(' + (& $lit $log) + ', [IO.File]::ReadAllText($o) + [IO.File]::ReadAllText($e)); Remove-Item -LiteralPath $o, $e'
       $psi = [Diagnostics.ProcessStartInfo]::new()

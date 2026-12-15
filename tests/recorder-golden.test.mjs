@@ -161,7 +161,7 @@ for (const recorder of list) {
     const home = freshHome();
     mkdirSync(home, { recursive: true });
     writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", plan: "x" }));
-    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "", CLAUDE_CONFIG_DIR: join(home, "claude"), CODEX_HOME: join(home, "codex") };
     const t0 = Date.now();
     const r = recorder.run("codex", JSON.stringify({ session_id: "pro", hook_event_name: "Stop" }), env);
     assert.equal(r.status, 0, r.stderr);
@@ -180,7 +180,7 @@ for (const recorder of list) {
     writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", plan: "x" }));
     const log = join(home, "sync.log");
     writeFileSync(log, "");
-    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "", CLAUDE_CONFIG_DIR: join(home, "claude"), CODEX_HOME: join(home, "codex") };
     const stopAfter = (seconds) => {
       const was = new Date(Date.now() - seconds * 1000);
       utimesSync(log, was, was);
@@ -210,6 +210,20 @@ for (const recorder of list) {
     assert.ok(existsSync(join(home, "workstub-ran-here")), `ran in ${ran}`);
     assert.ok(!existsSync(join(repo, "workstub-ran-here")), "not in the agent's folder");
     assert.match(readFileSync(join(home, "workstub-ran-here"), "utf8").trim(), /^sync --quiet$/);
+  });
+
+  // Without a plan, once set up: the catch-up from the transcripts only (workstub import --quiet).
+  test(`${recorder.name}: without a plan, the background run is the import catch-up`, async () => {
+    const home = freshHome();
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com" }));
+    writeFileSync(join(home, "setup-done"), "");
+    const bin = fakeBinary(mkdtempSync(join(tmpdir(), "ws-bin-")));
+    const env = { WORKSTUB_HOME: home, WORKSTUB_BIN: bin.path, WORKSTUB_DEV: "", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" };
+    const r = recorder.run("codex", JSON.stringify({ session_id: "free", hook_event_name: "Stop" }), env);
+    assert.equal(r.status, 0, r.stderr);
+    for (let i = 0; i < 120 && !existsSync(join(home, "workstub-ran-here")); i++) await new Promise((ok) => setTimeout(ok, 250));
+    assert.match(readFileSync(join(home, "workstub-ran-here"), "utf8").trim(), /^import --quiet$/);
   });
 
   test(`${recorder.name}: the time and offset come from the computer when not given`, () => {

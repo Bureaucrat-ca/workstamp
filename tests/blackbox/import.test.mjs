@@ -43,7 +43,8 @@ test("a Claude Code transcript gives the events the live hooks recorded for the 
   assert.match(r.out, /Imported 1 session/);
 
   const got = recordOf(u, `claude-code-${CLAUDE_ID}.jsonl`);
-  const live = liveFixture("claude-live.jsonl");
+  // A transcript can't tell whether or how a session ended: the import has no end.
+  const live = liveFixture("claude-live.jsonl").filter((e) => e.ev !== "end");
   // Same events in the same order: the failed `false` command is left out like PostToolUse does,
   // the subagent's Read is the session's, and the task notification counts as a prompt.
   assert.deepEqual(got.map(kept), live.map(kept));
@@ -66,8 +67,9 @@ test("a Codex rollout gives the events the live hooks recorded for the same sess
   // Recorded live before record.awk kept apply_patch's files instead of its lines: its two
   // apply_patch events are as the recorder keeps them now (tests/recorder.test.mjs).
   // The session was resumed (codex exec resume): live, that ended it and started it again. A
-  // rollout doesn't tell a resume from the next prompt, so the import has one start and one end.
-  const live = liveFixture("codex-live.jsonl").filter((e, i, all) => !(e.ev === "end" && i < all.length - 1) && !(e.ev === "start" && e.source === "resume"));
+  // rollout doesn't tell a resume from the next prompt, or whether the session ended, so the import
+  // has one start and no end.
+  const live = liveFixture("codex-live.jsonl").filter((e) => e.ev !== "end" && !(e.ev === "start" && e.source === "resume"));
   assert.deepEqual(got.map(kept), live.map(kept));
   for (const [i, e] of got.entries()) assert.ok(near(e.t, live[i].t, 1000), `${e.ev} at ${e.t}, live at ${live[i].t}`);
   assert.ok(got.every((e) => e.src === "import"));
@@ -116,7 +118,7 @@ test("imported work has the same hours and documents as work recorded live, and 
   assert.match(raw, /"cmd":\["npm test"\]/);
 });
 
-test("imported sessions are marked imported; running it again, or for sessions already recorded or still going, adds nothing", () => {
+test("imported sessions are marked imported, still going or not; running it again, or for sessions already recorded, adds nothing", () => {
   const u = user();
   copyFixtures(u);
   // A session recorded live has the same id as its transcript: it is never imported over.
@@ -125,25 +127,23 @@ test("imported sessions are marked imported; running it again, or for sessions a
   liveSession(u, "claude-code", { id: "live-1", cwd, steps }, offsetAt);
   claudeSession(u, { id: "live-1", cwd, steps });
   age(u.env.CLAUDE_CONFIG_DIR);
-  // A session still being written (its transcript changed minutes ago) is left for later.
+  // A session still being written (its transcript changed minutes ago): what it has so far.
   claudeSession(u, { id: "now-1", cwd: "/w/now", steps: [{ at: Date.now() - 2 * MIN, prompt: "x" }] });
 
   const dry = u.ws("import", "--dry-run");
   assert.equal(dry.code, 0, dry.out);
-  assert.match(dry.out, /Would import 2 sessions/);
+  assert.match(dry.out, /Would import 3 sessions/);
   assert.match(dry.out, /1 already recorded/);
-  assert.match(dry.out, /1 still in progress/);
   assert.equal(records(u).length, 1, "a dry run writes nothing");
 
   const first = u.ws("import");
-  assert.match(first.out, /Imported 2 sessions \(claude-code 1, codex 1\)/);
-  assert.match(first.out, /1 still in progress/);
+  assert.match(first.out, /Imported 3 sessions \(claude-code 2, codex 1\)/);
   const again = u.ws("import");
   assert.match(again.out, /Nothing to import/);
-  assert.match(again.out, /3 already recorded/);
-  assert.equal(records(u).length, 3);
+  assert.match(again.out, /4 already recorded/);
+  assert.equal(records(u).length, 4);
 
-  assert.equal(importedIn(u), 2, "the live one isn't marked");
+  assert.equal(importedIn(u), 3, "the live one isn't marked");
   assert.ok(intact(u));
 });
 
@@ -251,4 +251,25 @@ test("the app shows imported work as imported", async () => {
     assert.deepEqual(await p.locator("#w-ask-rows tr .tags .badge").allTextContents(), [], "the live session isn't marked");
     assert.deepEqual(p.errors, []);
   } finally { await p.close(); }
+});
+
+// The recorder's hooks never ran in one session (the plugin came during it, or an update left it
+// pointing at a folder that's gone): the next hook to run anywhere on the computer catches it up
+// in the background, from its transcript, with nobody asking.
+test("a session the hooks missed is caught up by itself at the next session's stop", async () => {
+  const u = user();
+  delete u.env.WORKSTUB_NO_CATCHUP;
+  const at = Date.now() - 3 * 3600e3;
+  claudeSession(u, { id: "missed-1", cwd: "/w/missed", steps: [{ at, prompt: "x" }, { at: at + MIN, tool: "Read", input: { file_path: "/w/missed/a.ts" } }, { at: at + 2 * MIN, reply: true }] });
+  age(u.env.CLAUDE_CONFIG_DIR);
+  assert.equal(records(u).length, 0);
+  // Another session, recorded live, stops: the hook starts the catch-up and doesn't wait for it.
+  u.hookAt("claude-code", { session_id: "other-1", cwd: "/w/other", hook_event_name: "Stop" }, Date.now(), offsetAt(Date.now()));
+  const missed = () => records(u).find((f) => f.endsWith("claude-code-missed-1.jsonl"));
+  for (let i = 0; i < 120 && !missed(); i++) await new Promise((ok) => setTimeout(ok, 250));
+  assert.ok(missed(), "caught up");
+  const events = readFileSync(missed(), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(events.map((e) => e.ev), ["start", "prompt", "tool", "stop"]);
+  assert.ok(events.every((e) => e.src === "import"));
+  assert.ok(intact(u));
 });

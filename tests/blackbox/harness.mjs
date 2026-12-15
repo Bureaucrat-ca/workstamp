@@ -51,7 +51,7 @@ export async function startServer() {
 export function user(server) {
   const dir = mkdtempSync(join(tmpdir(), "ws-user-"));
   // The agents' own folders (their transcripts, for workstub import) are the user's too, never this computer's.
-  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex"), WORKSTUB_UPDATE_URL: `${server?.url ?? "http://127.0.0.1:9"}/fake/release` };
+  const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: server?.url ?? "http://127.0.0.1:9", WORKSTUB_PUBLIC_KEY: server?.pub ?? "", CLAUDE_CONFIG_DIR: join(dir, "claude"), CODEX_HOME: join(dir, "codex"), WORKSTUB_NO_CATCHUP: "1", WORKSTUB_UPDATE_URL: `${server?.url ?? "http://127.0.0.1:9"}/fake/release` };
   // Set up already (the setup skill has run): a session start asks who it is for.
   mkdirSync(env.WORKSTUB_HOME, { recursive: true });
   writeFileSync(join(env.WORKSTUB_HOME, "setup-done"), "2026-12-01T00:00:00.000Z\n");
