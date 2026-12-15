@@ -21,7 +21,10 @@ async function request(method, path, body, bearer) {
   const res = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: "Bearer " + bearer } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const out = await res.json().catch(() => ({}));
   if (out.signIn) { signInAgain(out.error); throw new Error(out.error || "Sign in again."); }
-  if (!res.ok) throw Object.assign(new Error(out.error || "Something went wrong."), { status: res.status });
+  if (!res.ok) {
+    dispatchEvent(new CustomEvent("ws-error", { detail: out.error || `${res.status}` })); // the last error, for a problem report (problem.js)
+    throw Object.assign(new Error(out.error || "Something went wrong."), { status: res.status });
+  }
   return out;
 }
 // /v1 (the account's book): the plan token with Professional, else the session.

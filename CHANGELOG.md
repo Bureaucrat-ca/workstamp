@@ -14,7 +14,10 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   downloads with the day's new accounts and computers. Publishing never fails or slows a
   request.
 - Report a problem: `POST /v1/problems` (signed in, 5 an hour) sends what happened, with the
-  account's email to reply to, to Workstub's team.
+  account's email to reply to, to Workstub's team. In the app, from the account menu (and the
+  site footer's link when signed in); "Include details" adds the app's version, the page, the
+  browser and the last error. The agent's `report_problem` tool adds the plugin's version, the
+  OS and the last sync error, which `workstub status --json` now shows.
 
 - A client's legal name (optional): printed as the invoice's Bill to name, the client's name when
   there is none. The name stays what the client is called everywhere else. In the client form,

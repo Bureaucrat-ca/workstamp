@@ -59,4 +59,6 @@
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   if (read("ws-session")) for (const a of document.querySelectorAll("[data-signin]")) { a.textContent = "Open workspace"; a.href = "/app"; }
   if (read("ws-session") && read("ws-plan") === "pro") document.documentElement.classList.add("pro");
+  // Signed in: the footer also offers the app's problem report (site/ws/problem.js), after Report a bug.
+  if (read("ws-session")) for (const bug of document.querySelectorAll('footer a[href$="/workstub/issues"]')) bug.after(Object.assign(document.createElement("a"), { href: "/app?report", textContent: "Report a problem" }));
 }
