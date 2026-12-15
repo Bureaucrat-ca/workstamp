@@ -56,7 +56,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          for f in package.json .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+          for f in package.json .claude-plugin/plugin.json .codex-plugin/plugin.json site/version.json; do
             sed -i -E "0,/\"version\": \"[^\"]+\"/s//\"version\": \"$VERSION\"/" "$f"
           done
           grep -q "^## \[Unreleased\]" CHANGELOG.md || { echo "CHANGELOG.md has no Unreleased section."; exit 1; }
@@ -77,7 +77,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json .claude-plugin/plugin.json .codex-plugin/plugin.json bin/SHA256SUMS CHANGELOG.md
+          git add package.json .claude-plugin/plugin.json .codex-plugin/plugin.json site/version.json bin/SHA256SUMS CHANGELOG.md
           git commit -q -m "Release $VERSION"
           git bundle create dist/release.bundle "$GITHUB_SHA..HEAD"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

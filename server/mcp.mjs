@@ -128,6 +128,15 @@ function tools(server, run) {
       return { confirm: `Nothing was deleted. Ask the user to confirm deleting all ${chats.length} chat backups (it can't be undone), then call delete_all_chats again with confirm: true.`, count: chats.length };
     });
 
+  // Report a problem to Workstub's team (POST /v1/problems): what the app's form sends, with this
+  // computer's plugin details instead of the browser's.
+  tool("report_problem", "Report a problem with Workstub to its team, only when the user asks to. They reply to the account's email. Before calling it, run the helper's status --json and pass helper.version, helper.os and sync.lastError.message (if any). At most 5 an hour.", { ...WRITE, openWorldHint: true }, {
+    what: z.string().min(1).max(5000).describe("What happened, in the user's words"),
+    pluginVersion: z.string().max(40).optional().describe("helper.version from status --json"),
+    os: z.string().max(40).optional().describe("helper.os from status --json"),
+    lastSyncError: z.string().max(500).optional().describe("sync.lastError.message from status --json, if any"),
+  }, ({ what, ...details }) => run("POST", "/v1/problems", {}, { what, details }));
+
   tool("list_documents", "Documents made, newest first, with their invoice number, total, when they were emailed (scheduled: by the billing cycle) and, for a reissued invoice, reissues: the document it remakes.", READ, null, () => run("GET", "/v1/documents"));
 
   server.registerTool("preview_documents", {

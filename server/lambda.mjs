@@ -1,7 +1,7 @@
 // The API on AWS Lambda (scripts/aws_setup.py), behind workstub.dev/api/* (a Vercel rewrite).
 // Same handler as the local server; storage in DynamoDB, mail through SES, real Stripe.
 import { api, isWeb, respond } from "./app.mjs";
-import { dynamoStore, kmsKeys, realStripe, s3Blobs, sesMail } from "./outside.mjs";
+import { dynamoStore, githubDownloads, kmsKeys, realStripe, s3Blobs, sesMail, snsPublisher } from "./outside.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { privateKeyObject } from "../lib/tokens.mjs";
 
@@ -40,7 +40,16 @@ export async function handler(event) {
   // Payment details' key (KMS, WORKSTUB_PAYMENT_KEY), made when first needed; until the variable is
   // set, payment details can't be kept (503).
   const paymentKeys = process.env.WORKSTUB_PAYMENT_KEY ? () => (kms ||= kmsKeys()) : null;
-  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE, paymentKeys });
+  handle ||= api({ store: await dynamoStore(), blobs: await s3Blobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), ...authKeys(), googleClientId: process.env.GOOGLE_CLIENT_ID, site: SITE, paymentKeys, ...(await pingDeps()) });
+  // Pings still being published (server/pings.mjs) are waited for, briefly, before the function
+  // returns: once it has, Lambda may freeze it with them half sent.
+  try { return await answer(event, headers, scheduled); } finally { await handle.flush(scheduled ? 10_000 : 1000); }
+}
+
+// The owner's pings: the alerts topic, the releases' download count, Stripe's webhook secret.
+const pingDeps = async () => ({ publish: await snsPublisher(), downloads: githubDownloads(), stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET });
+
+async function answer(event, headers, scheduled) {
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.
   if (scheduled) return handle.schedule();
   const path = event.rawPath ?? "/";

@@ -48,7 +48,9 @@ async function heldFor(email, h) {
   const s = await kept();
   const keyIds = s[`keys#${h}`]?.ids || [];
   return {
-    items: Object.keys(s).filter((k) => k.includes(h) && !k.startsWith("rate#") && !k.startsWith("deleted#")).sort(),
+    // Sign-in bookkeeping isn't the account's data: rate counters, the deletion's mark, and the
+    // first sign-in's mark (signup#, server/pings.mjs: a sign-in after deletion is a new signup).
+    items: Object.keys(s).filter((k) => k.includes(h) && !k.startsWith("rate#") && !k.startsWith("deleted#") && !k.startsWith("signup#")).sort(),
     apikeys: Object.entries(s).filter(([k, v]) => k.startsWith("apikey#") && (v.email === email || keyIds.includes(k.slice(7)))).map(([k]) => k),
     records: (await blobs()).filter((b) => b.key.startsWith(`records/${h}/`)).length,
     listed: (s.accounts?.set || []).includes(email),

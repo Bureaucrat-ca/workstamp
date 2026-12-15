@@ -22,3 +22,11 @@ test("the app links a manifest that makes it installable", () => {
   for (const size of ["192x192", "512x512"]) assert.ok(m.icons.some((i) => i.sizes === size && i.purpose === "any"), size);
   assert.ok(m.icons.some((i) => i.purpose === "maskable"));
 });
+
+// The app's version, in its problem reports (site/ws/problem.js), is the release's: the release
+// workflow sets it with package.json and the plugin's manifests.
+test("site/version.json has the version package.json and the plugin manifests have", () => {
+  const v = (p) => JSON.parse(readFileSync(join(import.meta.dirname, "..", p), "utf8")).version;
+  for (const p of ["site/version.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) assert.equal(v(p), v("package.json"), p);
+  assert.match(readFileSync(join(import.meta.dirname, "../.github/workflows/release.yml"), "utf8"), /for f in [^;\n]*site\/version\.json/);
+});

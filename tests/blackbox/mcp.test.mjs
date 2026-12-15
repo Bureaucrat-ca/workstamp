@@ -125,7 +125,7 @@ test("an MCP client signs in through the browser, refreshes its token, and uses 
   const mcp = new Client({ name: "test", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url + "/mcp"), { requestInit: { headers: { Authorization: "Bearer " + refreshed.body.access_token } } }));
   const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_entry", "add_payment_method", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "list_payment_methods", "make_documents", "preview_documents", "reissue_invoice", "remove_payment_method", "set_computer", "update_client", "update_entry", "update_payment_method", "update_settings"]);
+  assert.deepEqual(names, ["add_entry", "add_payment_method", "analytics", "delete_all_chats", "delete_chat", "delete_client", "delete_entry", "earnings", "get_settings", "list_chats", "list_clients", "list_documents", "list_entries", "list_payment_methods", "make_documents", "preview_documents", "reissue_invoice", "remove_payment_method", "report_problem", "set_computer", "update_client", "update_entry", "update_payment_method", "update_settings"]);
   const call = async (name, args = {}) => {
     const r = await mcp.callTool({ name, arguments: args });
     assert.ok(!r.isError, `${name}: ${r.content[0]?.text}`);
@@ -341,5 +341,14 @@ test("what the app does, the agent does: documents listed, a client deleted, amo
   const gone = await mcp.callTool({ name: "delete_client", arguments: { name: "acme" } });
   assert.ok(gone.isError);
   assert.match(gone.content[0].text, /no such client/);
+  await mcp.close();
+});
+
+test("report_problem: the agent's report reaches the owner with the plugin's details, on a free account", async () => {
+  const email = "mcp-report@example.com";
+  const { mcp, body } = await connect(email);
+  assert.deepEqual(await body("report_problem", { what: "Sync says the server answered 500.", pluginVersion: "0.6.15", os: "linux-x64", lastSyncError: "The server answered 500." }), { sent: true });
+  const [m] = (await (await server.fake("/fake/pings")).json()).filter((x) => x.subject === "Workstub: problem report" && x.message.includes(`Reply to: ${email}\n`));
+  for (const s of ["Sent from: the agent (MCP)", "Sync says the server answered 500.", "Plugin version: 0.6.15", "OS: linux-x64", "Last sync error: The server answered 500."]) assert.ok(m.message.includes(s), s);
   await mcp.close();
 });

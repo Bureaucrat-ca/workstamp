@@ -53,6 +53,11 @@
 //                             signed in within 5 minutes (else 401, reauth: true); other tokens
 //                             can read them (masked), not change them (403). The MCP server's
 //                             tools change them with its own sign-in.
+//   POST /v1/problems         {what, details?}   a problem report to the owner (server/pings.mjs), signed in,
+//                             5 an hour; the app, scripts and the agent's report_problem tool
+//   POST /api/stripe/webhook  Stripe's events, signed (server/stripe-events.mjs) -> {received}
+// The owner is pinged (server/pings.mjs) on a first sign-in, a new computer, Stripe's events and
+// once a day; handle.flush(ms) waits for pings still being published.
 // handle.web(Request) serves the remote MCP server: /mcp, /oauth/*, /.well-known/oauth-*.
 // handle.schedule() delivers what's due for every paying account (daily, from EventBridge), and
 // deletes what only Professional makes (documents' list, deliveries) 90 days after a plan ends. The records, entries and settings stay while the account exists.
@@ -67,6 +72,8 @@ import { oauth } from "./oauth.mjs";
 import { googleVerifier } from "./google.mjs";
 import { mcpResponse } from "./mcp.mjs";
 import { offer } from "./offer.mjs";
+import { pings } from "./pings.mjs";
+import { stripeWebhook } from "./stripe-events.mjs";
 
 const DAY = 864e5;
 const SESSION_DAYS = 90;
@@ -90,6 +97,14 @@ export const redact = (x) => String(x instanceof Error ? x.stack || x.message : 
 const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
+// The pings and the Stripe webhook, from deps: publish (the alerts topic's publisher; none: dropped),
+// metric (an EMF line out), downloads (the releases' download total), stripeWebhookSecret.
+function pingsOf(deps, { store, now, limit }) {
+  const p = pings({ publish: deps.publish || (async () => {}), metric: deps.metric, downloads: deps.downloads, store, now, limit, HttpError, log: logError });
+  const webhook = stripeWebhook({ secret: deps.stripeWebhookSecret, store, now, pings: p, log: logError });
+  return { ...p, webhook };
+}
+
 export function api(deps) {
   const { store, mail, stripe, blobs, now = () => Date.now(), key, authKey, authKid = "a1", authSince = 0, alertTo, site = "https://workstub.dev", timestampOf = (hash) => timestamp(hash), googleClientId, googleJwks, paymentKeys = null } = deps;
   // Two keys (docs/keys.md). key: documents' proofs and receipts (anyone checks them with the
@@ -110,6 +125,8 @@ export function api(deps) {
     return p;
   };
   const read = (t, kind) => readAt(t, kind, now());
+  // Pings to the owner (server/pings.mjs) and Stripe's webhook (server/stripe-events.mjs).
+  const ping = pingsOf(deps, { store, now, limit: (...a) => limit(...a) });
 
   // At most `limit` events per `windowMs` for one key; counts expire on their own.
   async function count(name, windowMs) {
@@ -205,6 +222,7 @@ export function api(deps) {
     if (!timingSafeEqual(given, Buffer.from(rec.code))) throw bad("That code isn't right.");
     const taken = await store.take(k);
     if (!taken || taken.code !== rec.code) throw bad("That code has expired. Ask for a new one.");
+    ping.signedIn(email, "emailed code");
     return { email, session: newSession(email, "site") };
   }
 
@@ -216,6 +234,7 @@ export function api(deps) {
     const email = await verifyGoogle(credential);
     if (!email || !EMAIL.test(email)) throw bad("Google sign-in didn't work. Try again, or sign in with your email.");
     await limit(`google#${sha(email)}`, 20, 3600e3);
+    ping.signedIn(email, "Google");
     return { email, session: newSession(email, "site") };
   }
 
@@ -311,7 +330,7 @@ export function api(deps) {
     return { sent: true, to: p.email };
   }
 
-  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site, paymentKeys });
+  const rec = records({ store, blobs, mail, now, sign, signProof, signBytes: (m) => edSign(null, m, key).toString("base64url"), stamp: timestampOf, bad, HttpError, site, paymentKeys, onComputer: ping.computer });
 
   // Any signed-in account, free or Professional: a session (site or device) or plan token.
   // Returns the token's payload.
@@ -389,6 +408,7 @@ export function api(deps) {
     for (const id of a.ids) await store.del(`apikey#${id}`);
     await store.del(`keys#${sha(email)}`);
     await dropConnections(email);
+    await store.del(`signup#${sha(email)}`);
     return { ...(await rec.forget(email)), keys: a.ids.length };
   }
 
@@ -484,8 +504,12 @@ export function api(deps) {
     await live(p);
     if (!(now() - (p.auth ?? p.iat) <= PAY_FRESH_MS)) throw new HttpError(401, "To be sure it's you, sign in again to change payment details.", { reauth: true });
   }
-  // via: who is asking ("app": the API; "agent": the MCP server), for the email about payment changes.
+  // A problem report says where it came from, in its own words.
+  const PROBLEM_VIA = { app: "the app or the API", agent: "the agent (MCP)" };
+  // via: who is asking ("app": the API; "agent": the MCP server), for the email about payment
+  // changes and a problem report's "Sent from".
   async function onBook(email, method, path, query = {}, body = {}, via = "app") {
+    if (method === "POST" && path === "/v1/problems") return ping.problem(email, body, PROBLEM_VIA[via]);
     const book = rec.book(email, { via });
     const tz = (await book.read()).settings.tz;
     const send = async (m) => { await limit(`send#${sha(email)}`, 50, DAY); return rec.sendDocuments(email, m); };
@@ -501,6 +525,12 @@ export function api(deps) {
 
   // The remote MCP server and its browser sign-in (server/oauth.mjs, server/mcp.mjs), on web
   // Requests and Responses: GET/POST /mcp, /oauth/*, /.well-known/oauth-*.
+  async function stripeEvent(raw, headers) {
+    const out = await ping.webhook(raw, headers);
+    if (out.status !== 200) throw new HttpError(out.status, out.body.error);
+    return out.body;
+  }
+
   const auth = oauth({ store, now, site, sign, read, login, verifyCode, googleLogin, googleClientId, revokedSince, limit });
   async function web(req, ip = "?") {
     try {
@@ -520,8 +550,9 @@ export function api(deps) {
     }
   }
 
-  async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?" }) {
+  async function handle({ method, path, query = {}, headers = {}, body = {}, ip = "?", raw = "" }) {
     if (path.startsWith("/v1/")) return v1(method, path, query, headers, body);
+    if (method === "POST" && path === "/api/stripe/webhook") return stripeEvent(raw, headers);
     const apikey = /^\/api\/apikeys\/([0-9a-f]{12})$/.exec(path);
     if (method === "GET" && path === "/api/apikeys") return { keys: (await keys(headers)).list };
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
@@ -582,9 +613,12 @@ export function api(deps) {
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
     if (failures.length && alertTo) await mail(alertTo, `Workstub daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstub-api logs.\n`);
+    await ping.daily();
     return { done, failed, deleted };
   };
   handle.web = web;
+  // Waits (at most ms) for pings still being published: the Lambda calls it before it returns.
+  handle.flush = ping.flush;
   return handle;
 }
 
@@ -599,7 +633,7 @@ export async function respond(handle, { method, url, headers, rawBody, ip }, sit
     if (rawBody && rawBody.length) body = JSON.parse(rawBody);
     if (rawBody && rawBody.length > 5_000_000) throw new HttpError(413, "Too large.");
     const u = new URL(url, "http://x");
-    const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip });
+    const out = await handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers, body, ip, raw: rawBody || "" });
     return { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(out) };
   } catch (e) {
     const status = statusOf(e);

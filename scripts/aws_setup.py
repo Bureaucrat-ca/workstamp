@@ -30,6 +30,18 @@
 - Alarms: the API's errors and the daily schedule's failed invocations, to the SNS topic
   "workstub-alerts", which emails ALERT_EMAIL (confirm the subscription email once). The daily
   run itself emails ALERT_EMAIL when an account fails.
+- Pings (server/pings.mjs): the API publishes to "workstub-alerts" (its role may sns:Publish to
+  that topic only; WORKSTUB_ALERTS_TOPIC is its ARN): new accounts, new computers, Stripe's
+  subscription events, problem reports and a daily count of release downloads. From .env:
+  STRIPE_WEBHOOK_SECRET (STRIPE_LIVE_WEBHOOK_SECRET with the live key; scripts/stripe_setup.mjs
+  writes it) for Stripe's webhook, and GITHUB_TOKEN (optional) for the download count.
+- More alarms, to the same topic (general_alarms; about $0.10 a month per metric watched, 13
+  metrics, about $1.30 a month, $1.50 with the two above): the API's throttles; its p99
+  duration over 80% of its timeout; the function URL's 5xx answers; the table's system errors
+  (GetItem, PutItem, UpdateItem, DeleteItem) and throttled reads and writes; SES's bounce rate
+  over 5% and complaint rate over 0.1% (the account's reputation); and two metrics the API logs
+  in Embedded Metric Format (namespace Workstub): StripeWebhookFailures (a bad signature or a
+  failure handling an event) and ProblemReportFailures (a report that couldn't be published).
 Writes aws/names.json (no secrets).
 """
 
@@ -50,6 +62,8 @@ session = boto3.Session(region_name=REGION)
 ACCOUNT = session.client("sts").get_caller_identity()["Account"]
 db, iam, lam, logs, ses, budgets, s3, events, sns, cw, kms = (session.client(s) for s in ("dynamodb", "iam", "lambda", "logs", "sesv2", "budgets", "s3", "events", "sns", "cloudwatch", "kms"))
 BUCKET = f"workstub-records-{ACCOUNT}"
+TOPIC = "workstub-alerts"
+TOPIC_ARN = f"arn:aws:sns:{REGION}:{ACCOUNT}:{TOPIC}"
 
 
 def env() -> dict:
@@ -193,6 +207,8 @@ def role() -> str:
         {"Effect": "Allow", "Resource": f"arn:aws:s3:::{BUCKET}", "Action": ["s3:ListBucket", "s3:ListBucketVersions"]},
         {"Effect": "Allow", "Resource": f"arn:aws:ses:{REGION}:{ACCOUNT}:identity/{DOMAIN}", "Action": ["ses:SendEmail"]},
         {"Effect": "Allow", "Resource": f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/aws/lambda/{NAME}:*", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"]},
+        # pings to the owner (server/pings.mjs), on the alerts topic only
+        {"Effect": "Allow", "Resource": TOPIC_ARN, "Action": ["sns:Publish"]},
     ]}
     iam.put_role_policy(RoleName=NAME, PolicyName="api", PolicyDocument=json.dumps(policy))
     return arn
@@ -213,7 +229,8 @@ def function(role_arn: str, code: bytes, payment_key_arn: str):
                  # Sign-in tokens' own key (docs/keys.md); empty: the proof key signs them, as before.
                  **{k: e.get(k, "") for k in ("WORKSTUB_AUTH_KEY", "WORKSTUB_AUTH_KID", "WORKSTUB_AUTH_KEY_SINCE")},
                  # The KMS key for payment details (payment_key); not a secret: only the role may use it.
-                 "WORKSTUB_PAYMENT_KEY": payment_key_arn}
+                 "WORKSTUB_PAYMENT_KEY": payment_key_arn,
+                 **pings_env(e, stripe_key)}
     if not variables["WORKSTUB_ORIGIN_SECRET"]:
         print("WARNING: WORKSTUB_ORIGIN_SECRET isn't in .env: the function URL answers anyone, and client addresses can be forged")
     group = f"/aws/lambda/{NAME}"
@@ -284,7 +301,7 @@ def budget():
 def alarms():
     """The API's errors and the schedule's failed invocations, emailed to ALERT_EMAIL through SNS."""
     tags = [{"Key": k, "Value": v} for k, v in TAGS.items()]
-    topic = sns.create_topic(Name="workstub-alerts", Tags=tags)["TopicArn"]  # returns the existing one
+    topic = sns.create_topic(Name=TOPIC, Tags=tags)["TopicArn"]  # returns the existing one
     to = env()["ALERT_EMAIL"]
     subs = sns.get_paginator("list_subscriptions_by_topic").paginate(TopicArn=topic)
     if not any(s["Protocol"] == "email" and s["Endpoint"] == to for page in subs for s in page["Subscriptions"]):
@@ -295,6 +312,44 @@ def alarms():
         cw.put_metric_alarm(AlarmName=name, Namespace=namespace, MetricName=metric, Dimensions=[dimension], Statistic="Sum", Period=300,
                             EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanOrEqualToThreshold", TreatMissingData="notBreaching",
                             AlarmActions=[topic], Tags=tags)
+
+
+def pings_env(e: dict, stripe_key: str) -> dict:
+    """The pings' settings (server/pings.mjs, server/stripe-events.mjs): the topic, Stripe's
+    webhook secret for the same Stripe account as the key, and an optional GitHub token."""
+    name = "STRIPE_LIVE_WEBHOOK_SECRET" if "_live_" in stripe_key else "STRIPE_WEBHOOK_SECRET"
+    if not e.get(name):
+        print(f"WARNING: {name} isn't in .env: Stripe's webhook is refused (run scripts/stripe_setup.mjs)")
+    return {"WORKSTUB_ALERTS_TOPIC": TOPIC_ARN, "STRIPE_WEBHOOK_SECRET": e.get(name, ""), "GITHUB_TOKEN": e.get("GITHUB_TOKEN", "")}
+
+
+def general_alarms():
+    """The API, its table and SES, watched, to the alerts topic (made by alarms()). Each metric an
+    alarm watches costs about $0.10 a month: 13 here."""
+    tags = [{"Key": k, "Value": v} for k, v in TAGS.items()]
+    fn = [{"Name": "FunctionName", "Value": NAME}]
+    timeout_ms = lam.get_function_configuration(FunctionName=NAME)["Timeout"] * 1000
+    common = dict(EvaluationPeriods=1, ComparisonOperator="GreaterThanOrEqualToThreshold", TreatMissingData="notBreaching", AlarmActions=[TOPIC_ARN], Tags=tags)
+    one = lambda name, namespace, metric, dims, threshold, period=300, stat="Sum": cw.put_metric_alarm(  # noqa: E731
+        AlarmName=name, Namespace=namespace, MetricName=metric, Dimensions=dims, Period=period, Threshold=threshold,
+        **({"ExtendedStatistic": stat} if stat.startswith("p") else {"Statistic": stat}), **common)
+    one("workstub-api-throttles", "AWS/Lambda", "Throttles", fn, 1)
+    one("workstub-api-slow", "AWS/Lambda", "Duration", fn, 0.8 * timeout_ms, stat="p99")
+    one("workstub-api-5xx", "AWS/Lambda", "Url5xxCount", fn, 1)
+    one("workstub-ses-bounces", "AWS/SES", "Reputation.BounceRate", [], 0.05, period=3600, stat="Maximum")
+    one("workstub-ses-complaints", "AWS/SES", "Reputation.ComplaintRate", [], 0.001, period=3600, stat="Maximum")
+    one("workstub-stripe-webhook", "Workstub", "StripeWebhookFailures", [], 1)
+    one("workstub-problem-reports", "Workstub", "ProblemReportFailures", [], 1)
+
+    # The table's metrics come per operation (system errors) or per kind (throttles): summed.
+    def summed(name, metrics):
+        queries = [{"Id": f"m{i}", "ReturnData": False, "MetricStat": {"Metric": {"Namespace": "AWS/DynamoDB", "MetricName": m, "Dimensions": d}, "Period": 300, "Stat": "Sum"}}
+                   for i, (m, d) in enumerate(metrics)]
+        expr = " + ".join(f"FILL(m{i}, 0)" for i in range(len(metrics)))
+        cw.put_metric_alarm(AlarmName=name, Metrics=[*queries, {"Id": "total", "Expression": expr, "ReturnData": True}], Threshold=1, **common)
+    table_dim = [{"Name": "TableName", "Value": TABLE}]
+    summed("workstub-table-errors", [("SystemErrors", table_dim + [{"Name": "Operation", "Value": op}]) for op in ("GetItem", "PutItem", "UpdateItem", "DeleteItem")])
+    summed("workstub-table-throttles", [(m, table_dim) for m in ("ReadThrottleEvents", "WriteThrottleEvents")])
 
 
 if __name__ == "__main__":
@@ -310,5 +365,6 @@ if __name__ == "__main__":
     api = url()
     budget()
     alarms()
+    general_alarms()
     (ROOT / "aws" / "names.json").write_text(json.dumps({"region": REGION, "account": ACCOUNT, "table": TABLE, "api": api}, indent=2) + "\n")
     print("api", api)

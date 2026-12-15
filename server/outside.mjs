@@ -237,3 +237,33 @@ export async function kmsKeys(keyId = process.env.WORKSTUB_PAYMENT_KEY, sdk = nu
     },
   };
 }
+
+// The alerts topic (SNS "workstub-alerts", WORKSTUB_ALERTS_TOPIC: scripts/aws_setup.py), as
+// server/pings.mjs publishes to it. Without a topic, nothing is sent.
+// An SNS subject is one line of printable ASCII, under 100 characters.
+export const snsSubject = (s) => String(s).replace(/[\r\n\t]+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, 99);
+export async function snsPublisher(topic = process.env.WORKSTUB_ALERTS_TOPIC) {
+  if (!topic) return async () => {};
+  const { SNSClient, PublishCommand } = await import("@aws-sdk/client-sns");
+  const sns = new SNSClient({ region: process.env.AWS_REGION || "ca-central-1" });
+  return async ({ subject, message }) => { await sns.send(new PublishCommand({ TopicArn: topic, Subject: snsSubject(subject), Message: String(message).slice(0, 200_000) })); };
+}
+
+// How many times the helper's binaries were downloaded from the GitHub releases (bin/workstub
+// fetches them), all releases together: public, so no token is needed; GITHUB_TOKEN raises the
+// rate limit. The checksums file isn't counted.
+export function githubDownloads({ fetchFn = fetch, token = process.env.GITHUB_TOKEN, repo = "bureaucrat-ca/workstub" } = {}) {
+  return async () => {
+    let total = 0;
+    for (let page = 1; ; page++) {
+      const res = await fetchFn(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "workstub-api", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error(`GitHub releases: ${res.status}`);
+      const list = await res.json();
+      for (const r of list) for (const a of r.assets || []) if (a.name.startsWith("workstub-")) total += a.download_count || 0;
+      if (list.length < 100) return total;
+    }
+  };
+}

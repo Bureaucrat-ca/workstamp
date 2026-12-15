@@ -432,6 +432,13 @@ body.ws{background:var(--canvas);font-size:15px;--field:#7d8f84}
   .brand{font-size:18px;gap:7px}
   .brand svg{width:24px;height:24px}
 }
+/* Report a problem (site/ws/problem.js) */
+dialog.report{width:min(520px,calc(100vw - 24px));max-width:none;padding:20px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+dialog.report::backdrop{background:rgb(0 0 0/.4)}
+dialog.report h2{margin:0 0 4px;font-size:18px}
+dialog.report .acts{justify-content:flex-end;margin-top:16px}
+dialog.report .err{margin:10px 0 0}
+dialog.report .sent{margin:12px 0 0;font-weight:600;color:var(--green)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 /* Payment (Settings, Business; a client's choice): methods as checkboxes, one per line. */
 .checks{display:grid;gap:10px}

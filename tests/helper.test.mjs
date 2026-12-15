@@ -7,6 +7,8 @@ import { beforeEach, test } from "node:test";
 import { recordSession } from "./sample.mjs";
 import { fakeBinary, hook as record, workstub } from "./recorders.mjs";
 import { realpathSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { rawPublicKey, signToken } from "../lib/tokens.mjs";
 
 let dir;
 // Set up already (the setup skill has run), so a session start asks who it is for.
@@ -240,4 +242,24 @@ test("assign waits for a sync running on this computer, so the sync can't write 
   (await import("node:fs")).rmSync(lock);
   assert.equal(await done, 0);
   assert.match(out, /This computer: Acme$/m);
+});
+
+// For a problem report (the agent's report_problem tool): the helper's version and OS, and the
+// last sync's error until a sync works again.
+test("status --json says the helper's version and OS, and the last sync error", () => {
+  const plugin = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8"));
+  assert.deepEqual(status().helper, { version: plugin.version, os: `${process.platform}-${process.arch}` });
+  // Signed in, with a session from a throwaway key the helper is told to trust.
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const before = process.env.WORKSTUB_PUBLIC_KEY;
+  process.env.WORKSTUB_PUBLIC_KEY = rawPublicKey(privateKey);
+  try {
+    const now = Date.now();
+    writeFileSync(join(process.env.WORKSTUB_HOME, "account.json"), JSON.stringify({ email: "maya@example.com", session: signToken({ kind: "session", scope: "device", email: "maya@example.com", iat: now, exp: now + 864e5 }, privateKey) }));
+    assert.equal(status().sync.lastError, null);
+    assert.equal(ws("sync", "--quiet").status, 1, "nothing listens at the API's address");
+    const { lastError } = status().sync;
+    assert.ok(lastError.message.length > 0 && lastError.message.length <= 500, lastError.message);
+    assert.ok(!isNaN(Date.parse(lastError.at)));
+  } finally { if (before === undefined) delete process.env.WORKSTUB_PUBLIC_KEY; else process.env.WORKSTUB_PUBLIC_KEY = before; }
 });

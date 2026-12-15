@@ -16,6 +16,7 @@ import * as docs from "/ws/docs.js";
 import * as clientsView from "/ws/clients.js";
 import * as settings from "/ws/settings.js";
 import * as home from "/ws/home.js";
+import * as problem from "/ws/problem.js";
 
 const PRO_ONLY = new Set(["overview", "analytics", "work", "entry", "documents", "make", "clients", "client"]);
 const SETTINGS = ["business", "account", "connections", "data", "preferences"];
@@ -128,5 +129,6 @@ async function start() {
   if (me.pro) work.fromLink();
   route();
   addEventListener("hashchange", route);
+  problem.fromLink();
 }
 start();

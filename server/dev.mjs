@@ -19,10 +19,11 @@ if (fake) {
   ({ deps, page, setBase } = (await import("./fakes.mjs")).installFakes());
 } else {
   const { realStripe, sesMail } = await import("./outside.mjs");
-  const { memoryStore, memoryBlobs } = await import("./fakes.mjs");
+  const { memoryStore, memoryBlobs, recordingPublisher } = await import("./fakes.mjs");
   const { localKeys } = await import("./payment.mjs");
-  // Payment details: the local key provider (no KMS on this computer).
-  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), googleClientId: process.env.GOOGLE_CLIENT_ID, paymentKeys: localKeys() };
+  // Pings are recorded, never published: no AWS from a local server. Payment details: the local
+  // key provider (no KMS on this computer).
+  deps = { store: memoryStore(), blobs: memoryBlobs(), stripe: realStripe(), mail: await sesMail(), publish: recordingPublisher().publish, stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET, alertTo: process.env.ALERT_EMAIL, key: privateKeyObject(process.env.WORKSTUB_SIGNING_KEY), googleClientId: process.env.GOOGLE_CLIENT_ID, paymentKeys: localKeys() };
 }
 const pub = rawPublicKey(deps.key);
 let handle, site; // set once the port is known (port 0 picks a free one)
