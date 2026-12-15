@@ -48,6 +48,7 @@ function run(recorder, c, home = freshHome()) {
   for (const [name, text] of Object.entries(c.files || {})) writeFileSync(join(home, name), text);
   const stdout = [];
   for (const s of c.steps) {
+    if (s.file) writeFileSync(join(home, s.file[0]), s.file[1]); // a file the helper writes meanwhile
     const input = typeof s.input === "string" ? s.input : JSON.stringify(s.input);
     const r = recorder.run(c.agent, input, { WORKSTUB_HOME: home, WORKSTUB_NOW: s.now, WORKSTUB_OFFSET: s.z });
     assert.equal(r.status, 0, `${recorder.name}: exit ${r.status} ${r.stderr}`);

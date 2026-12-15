@@ -289,6 +289,19 @@ export const cases = [
     steps: [step({ session_id: "d4", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" })],
   },
   {
+    // A session that never ends: a later prompt asks the agent to describe what is waiting, once;
+    // nothing else is said on a later prompt.
+    name: "earlier work to describe: a later prompt of a running session asks, once",
+    agent: "claude-code",
+    files: { "places.tsv": "computer\tAcme\n" },
+    steps: [
+      step({ session_id: "d5", cwd: "/w/new", hook_event_name: "SessionStart", source: "startup" }),
+      step({ session_id: "d5", cwd: "/w/new", hook_event_name: "UserPromptSubmit", prompt: "go" }),
+      step({ session_id: "d5", cwd: "/w/new", hook_event_name: "UserPromptSubmit", prompt: "more" }, { file: ["describe-due", "1\n"] }),
+      step({ session_id: "d5", cwd: "/w/new", hook_event_name: "UserPromptSubmit", prompt: "again" }),
+    ],
+  },
+  {
     // workstub task sends WorkstubTask with the agent's line for the client: kept as a task event,
     // secrets stripped like anything else; --update sends update, which renames the current task.
     // Payloads with no session or no line are ignored. Each session start (a compaction too)

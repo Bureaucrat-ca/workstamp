@@ -81,7 +81,10 @@ rm -f "$lock"
 # the session): the agent is told then, in that prompt's context.
 cwd=$(printf '%s\n' "$out" | sed -n 3p)
 hook=SessionStart
-case $event in *'"ev":"prompt"'*) hook=UserPromptSubmit; [ -n "$fresh" ] || cwd= ;; esac
+# Any later prompt says only one thing, when work is waiting for a description (describe-due): a
+# session that never ends is asked too.
+later=
+case $event in *'"ev":"prompt"'*) hook=UserPromptSubmit; [ -n "$fresh" ] || { cwd=; [ -f "$home/setup-done" ] && [ -s "$home/describe-due" ] && later=describe; } ;; esac
 export WS_HOOK=$hook
 # Every session start (a compaction too: the context starts over), and a session's first prompt
 # when no start was recorded, adds one line asking the agent to name each task for the client
@@ -125,11 +128,16 @@ if [ -n "$cwd" ]; then
   fi
 fi
 [ -z "$said" ] && [ -n "${WS_TASK:-}" ] && LC_ALL=C awk -v mode=task -f "$dir/record.awk" </dev/null 2>/dev/null
+if [ -n "$later" ]; then
+  rm -f "$home/describe-due"
+  WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=describe -f "$dir/record.awk" </dev/null 2>/dev/null
+fi
 
-# When a session starts or ends, at most once a minute, the helper checks in the background
-# whether sessions are waiting for a description (workstub describe --check keeps describe-due).
+# When a session starts, ends or is given a prompt (a session may never end), at most once a
+# minute, the helper checks in the background whether work is waiting for a description
+# (workstub describe --check keeps describe-due).
 # Only once set up, with the helper already on this computer: a hook never downloads it.
-case $event in *'"ev":"start"'*|*'"ev":"end"'*)
+case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"prompt"'*)
   if [ -f "$home/setup-done" ] && [ -z "$(find "$home/describe-checked" -mmin -1 2>/dev/null)" ] &&
     { [ -n "${WORKSTUB_DEV:-}${WORKSTUB_BIN:-}" ] || ls "$home"/bin/workstub-* >/dev/null 2>&1; }; then
     touch "$home/describe-checked" 2>/dev/null

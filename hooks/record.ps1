@@ -736,10 +736,17 @@ try {
     $b = $L1.GetBytes((Context '') + "`n")
     $stdout.Write($b, 0, $b.Length); $stdout.Flush()
   }
+  # Any later prompt says only one thing, when work is waiting for a description: a session that
+  # never ends is asked too. As record.sh does.
+  if ($isPrompt -and -not $fresh -and [IO.File]::Exists((JoinP $home_ 'setup-done')) -and $null -ne ($due = ReadText (JoinP $home_ 'describe-due')) -and $due.Length -gt 0) {
+    try { [IO.File]::Delete((JoinP $home_ 'describe-due')) } catch {}
+    $b = $L1.GetBytes((Describe (& $toL1 $cliHere)) + "`n")
+    $stdout.Write($b, 0, $b.Length); $stdout.Flush()
+  }
 
-  # When a session starts or ends, at most once a minute, the helper checks in the background
-  # whether sessions are waiting for a description (describe --check). As record.sh does.
-  if ($evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"')) {
+  # When a session starts, ends or is given a prompt, at most once a minute, the helper checks in
+  # the background whether work is waiting for a description (describe --check). As record.sh does.
+  if ($evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"') -or $evline.Contains('"ev":"prompt"')) {
     $stamp = JoinP $home_ 'describe-checked'
     $bins = JoinP $home_ 'bin'
     $have = ($env:WORKSTUB_DEV + $env:WORKSTUB_BIN) -cne '' -or ([IO.Directory]::Exists($bins) -and @([IO.Directory]::GetFiles($bins, 'workstub-*')).Count -gt 0)
