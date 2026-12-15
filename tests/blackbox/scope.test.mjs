@@ -29,7 +29,11 @@ async function twoComputers(email) {
   const a = user(server), b = user(server);
   await signIn(server, a, email);
   await signIn(server, b, email);
-  const now = server.now().getTime(), today = server.now().toISOString().slice(0, 10);
+  // Today as the recorder dates work: the local day, not UTC's (after 19:00 in Toronto, UTC is
+  // already tomorrow). The work is two hours before now: in the first hours of a day, the clock
+  // moves to 03:00 first, so it never crosses midnight.
+  if (server.now().getHours() < 3) await server.advance((3 - server.now().getHours()) * 60 * MIN);
+  const d = server.now(), now = d.getTime(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   ok(a.ws("assign", "--computer", "Alder"));
   ok(b.ws("assign", "--computer", "Birch"));
   a.record({ id: "a-1", cwd: a.work("site"), start: now - 120 * MIN, minutes: 30, files: ["a.ts"] });
