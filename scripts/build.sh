@@ -24,6 +24,8 @@ for t in $targets; do
     --outfile "$DIST/workstub-$t$ext"
 done
 cd "$DIST"
+# Each compressed too (about 40% of the size), for launchers that can decompress: bin/workstub.
+for f in workstub-*; do gzip -9 -n -c "$f" > "$f.gz"; done
 if command -v sha256sum >/dev/null 2>&1; then sha256sum workstub-* > SHA256SUMS
 else shasum -a 256 workstub-* > SHA256SUMS; fi
 cat SHA256SUMS

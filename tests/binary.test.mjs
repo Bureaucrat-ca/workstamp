@@ -142,3 +142,13 @@ test("the built helper trusts the system's certificate authorities, uses HTTPS_P
     assert.deepEqual(tunnels, [`127.0.0.1:${server.address().port}`]);
   } finally { server.close(); proxy.close(); }
 });
+
+// Launchers download the compressed copy when they can (bin/workstub): it is the binary, gzipped,
+// and both are in the sums.
+test("the build writes each binary compressed too, and the sums list both", { skip: !hasBun && "no bun" }, async () => {
+  const { readFileSync } = await import("node:fs");
+  const { gunzipSync } = await import("node:zlib");
+  assert.ok(gunzipSync(readFileSync(bin + ".gz")).equals(readFileSync(bin)));
+  const sums = readFileSync(join(dist, "SHA256SUMS"), "utf8");
+  for (const n of [bin, bin + ".gz"].map((p) => p.split(/[\\/]/).pop())) assert.match(sums, new RegExp(` [ *]?${n.replace(/\./g, "\\.")}$`, "m"));
+});

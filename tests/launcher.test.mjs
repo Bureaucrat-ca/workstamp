@@ -3,7 +3,8 @@
 // (a release's files can be replaced). The network is a fake curl on PATH that serves files from
 // a folder and logs how it was called.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ const target = () => `${process.platform === "darwin" ? "darwin" : "linux"}-${pr
 
 // A copy of the plugin (launcher, the folder rules it shares with the recorder, manifest, sums)
 // and a fake release.
-function setup({ sums }) {
+function setup({ sums, slow = 0 }) {
   const dir = mkdtempSync(join(tmpdir(), "ws-launch-"));
   const plugin = join(dir, "plugin");
   mkdirSync(join(plugin, "bin"), { recursive: true });
@@ -29,16 +30,18 @@ function setup({ sums }) {
   mkdirSync(release);
   const binary = `#!/bin/sh\necho "the downloaded helper ran: $*"\n`;
   writeFileSync(join(release, `workstub-${target()}`), binary);
+  writeFileSync(join(release, `workstub-${target()}.gz`), gzipSync(binary));
   // The release vouches for its own binary, as an attacker who replaced both would.
   writeFileSync(join(release, "SHA256SUMS"), `${sha(binary)}  workstub-${target()}\n`);
-  if (sums != null) writeFileSync(join(plugin, "bin", "SHA256SUMS"), sums(sha(binary), `workstub-${target()}`));
+  if (sums != null) writeFileSync(join(plugin, "bin", "SHA256SUMS"), sums(sha(binary), `workstub-${target()}`, sha(gzipSync(binary))));
   const fake = join(dir, "fakebin");
   mkdirSync(fake);
   // curl ... -o <file> <url>: copies release/<last part of url> to <file>; logs its arguments.
-  writeFileSync(join(fake, "curl"), `#!/bin/sh\necho "$*" >> '${join(dir, "curl.log")}'\nout=; url=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done\ncp '${release}'/"\${url##*/}" "$out"\n`);
+  writeFileSync(join(fake, "curl"), `#!/bin/sh\necho "$*" >> '${join(dir, "curl.log")}'\nout=; url=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done\n${slow ? `sleep ${slow}\n` : ""}cp '${release}'/"\${url##*/}" "$out"\n`);
   chmodSync(join(fake, "curl"), 0o755);
   const run = (...args) => spawnSync("sh", [join(plugin, "bin", "workstub"), ...args], { env: { ...process.env, PATH: `${fake}:${process.env.PATH}`, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_BIN: "", WORKSTUB_DEV: "" }, encoding: "utf8" });
-  return { dir, run, log: () => readFileSync(join(dir, "curl.log"), "utf8") };
+  const start = (...args) => spawn("sh", [join(plugin, "bin", "workstub"), ...args], { env: { ...process.env, PATH: `${fake}:${process.env.PATH}`, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_BIN: "", WORKSTUB_DEV: "" } });
+  return { dir, run, start, release, gz: sha(gzipSync(binary)), log: () => readFileSync(join(dir, "curl.log"), "utf8") };
 }
 
 test("the launcher runs a downloaded binary whose sha256 is in the plugin's SHA256SUMS", { skip: WIN }, () => {
@@ -62,7 +65,52 @@ test("the launcher refuses a binary the plugin's SHA256SUMS doesn't vouch for, w
   }
 });
 
-test("the plugin's SHA256SUMS lists every release binary", () => {
+test("the plugin's SHA256SUMS lists every release binary (and, from 0.6.23, each one compressed)", () => {
   const names = readFileSync(join(ROOT, "bin", "SHA256SUMS"), "utf8").trim().split("\n").map((l) => { const m = /^([0-9a-f]{64}) [ *](\S+)$/.exec(l); assert.ok(m, l); return m[2]; });
-  assert.deepEqual(names.sort(), ["workstub-darwin-arm64", "workstub-darwin-x64", "workstub-linux-arm64", "workstub-linux-x64", "workstub-windows-x64.exe"]);
+  const raw = ["workstub-darwin-arm64", "workstub-darwin-x64", "workstub-linux-arm64", "workstub-linux-x64", "workstub-windows-x64.exe"];
+  assert.deepEqual(names.filter((n) => !n.endsWith(".gz")).sort(), raw);
+  const gz = names.filter((n) => n.endsWith(".gz")).sort();
+  assert.ok(!gz.length || JSON.stringify(gz) === JSON.stringify(raw.map((n) => n + ".gz")), gz.join(" "));
+});
+
+// The compressed binary (about 40% of the size) when the plugin's sums vouch for it: its sum is
+// checked, then the binary's.
+test("the launcher downloads the compressed binary when the sums list it", { skip: WIN }, () => {
+  const { run, log } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n` });
+  const r = run("status");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /the downloaded helper ran: status/);
+  assert.match(log(), /\.gz$/m);
+  assert.equal(log().trim().split("\n").length, 1);
+});
+
+test("a compressed binary whose own sum is right but whose contents aren't is refused", { skip: WIN }, () => {
+  const { dir, run, release } = setup({ sums: (h, n) => `${"0".repeat(64)}  ${n}\n${sha(gzipSync("x"))}  ${n}.gz\n` });
+  writeFileSync(join(release, `workstub-${target()}.gz`), gzipSync("x"));
+  const r = run("status");
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /checksum/);
+  assert.ok(!existsSync(join(dir, "home", "bin", "workstub-9.9.9")));
+});
+
+// Every hook and command starts the launcher: while one downloads, the others wait for it.
+test("launches at the same time download the binary once", { skip: WIN }, async () => {
+  const { start, log } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n`, slow: 1 });
+  const outs = await Promise.all(Array.from({ length: 5 }, (_, i) => new Promise((done) => {
+    const p = start("status", String(i)); let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("close", (code) => done({ code, out }));
+  })));
+  for (const [i, o] of outs.entries()) { assert.equal(o.code, 0); assert.match(o.out, new RegExp(`helper ran: status ${i}`)); }
+  assert.equal(log().trim().split("\n").length, 1, log());
+});
+
+test("a download left by a launcher that died is taken over", { skip: WIN }, () => {
+  const { dir, run } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n` });
+  const lock = join(dir, "home", "bin", ".download-9.9.9");
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(lock, "pid"), "999999\n");
+  const r = run("status");
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(lock));
 });

@@ -81,26 +81,49 @@ if (-not (Test-Path -LiteralPath $bin)) {
   $base = "https://github.com/bureaucrat-ca/workstub/releases/download/v$version"
   # The sums ship with the plugin, for exactly the binaries of its version (docs/helper-design.md).
   $sumsFile = Join-Path $here 'SHA256SUMS'
-  $want = $null
-  if (Test-Path -LiteralPath $sumsFile) {
-    foreach ($line in [IO.File]::ReadAllText($sumsFile) -split "`n") {
-      $f = $line.Trim() -split '\s+'
-      if ($f.Count -ge 2 -and ($f[1] -ceq $name -or $f[1] -ceq "*$name")) { $want = $f[0].ToLowerInvariant(); break }
+  function SumOf($n) {
+    if (Test-Path -LiteralPath $sumsFile) {
+      foreach ($line in [IO.File]::ReadAllText($sumsFile) -split "`n") {
+        $f = $line.Trim() -split '\s+'
+        if ($f.Count -ge 2 -and ($f[1] -ceq $n -or $f[1] -ceq "*$n")) { return $f[0].ToLowerInvariant() }
+      }
     }
+    return $null
   }
+  function Sha256Of($path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $s = [IO.File]::OpenRead($path)
+    try { return [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '').ToLowerInvariant() } finally { $s.Close() }
+  }
+  $want = SumOf $name
   if (-not $want) { Die "no checksum for $name in $sumsFile" }
+  # The compressed binary (about 40% of the size), when the sums vouch for it.
+  $wantGz = SumOf "$name.gz"
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   [void](New-Item -ItemType Directory -Force -Path $dir)
   $tmp = Join-Path $dir ".$name.$PID"
+  # One download at a time: every hook and command starts this launcher, and all but the first
+  # wait for its download. A mutex is released by Windows when its holder dies (abandoned: ours).
+  $mutex = New-Object Threading.Mutex($false, "Local\workstub-download-$version")
+  try { [void]$mutex.WaitOne() } catch [Threading.AbandonedMutexException] {}
   try {
-    $web = New-Object System.Net.WebClient
-    try { $web.DownloadFile("$base/$name", $tmp) } catch { Die "couldn't download $base/$name" }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $s = [IO.File]::OpenRead($tmp)
-    try { $got = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '').ToLowerInvariant() } finally { $s.Close() }
-    if ($got -cne $want) { Die "checksum mismatch for $base/$name; not running it" }
-    Move-Item -Force -LiteralPath $tmp -Destination $bin
-  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -Force -LiteralPath $tmp } }
+    if (-not (Test-Path -LiteralPath $bin)) {
+      $web = New-Object System.Net.WebClient
+      if ($wantGz) {
+        try { $web.DownloadFile("$base/$name.gz", "$tmp.gz") } catch { Die "couldn't download $base/$name.gz" }
+        if ((Sha256Of "$tmp.gz") -cne $wantGz) { Die "checksum mismatch for $base/$name.gz; not running it" }
+        $in = [IO.File]::OpenRead("$tmp.gz"); $out = [IO.File]::Create($tmp)
+        try { $gz = New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress); $gz.CopyTo($out) } finally { $out.Close(); $in.Close() }
+      } else {
+        try { $web.DownloadFile("$base/$name", $tmp) } catch { Die "couldn't download $base/$name" }
+      }
+      if ((Sha256Of $tmp) -cne $want) { Die "checksum mismatch for $base/$name; not running it" }
+      Move-Item -Force -LiteralPath $tmp -Destination $bin
+    }
+  } finally {
+    foreach ($t in @($tmp, "$tmp.gz")) { if (Test-Path -LiteralPath $t) { Remove-Item -Force -LiteralPath $t } }
+    $mutex.ReleaseMutex(); $mutex.Dispose()
+  }
 }
 
 Run $bin @() $argv
