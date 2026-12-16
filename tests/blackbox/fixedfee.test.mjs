@@ -17,13 +17,13 @@ before(async () => {
   server = await startServer();
   u = user(server);
   u.record({ id: "alpha", cwd: u.work("radium"), start: day(1), minutes: 50, files: ["src/rank.py"] });
-  assert.equal(u.ws("assign", "claude-code-alpha", "Radium").code, 0);
+  assert.equal(u.ws("assign", "claude-code-alpha", "Northwind").code, 0);
   await signIn(server, u, "maya@example.com");
   api = accountApi(server, u);
   assert.equal((await api("PATCH", "/v1/settings", { name: "Maya Lindqvist", currency: "CAD" })).status, 200);
   // A second fixed-fee client with no work at all: its fee is still owed.
   assert.equal((await api("PUT", "/v1/clients/Northstar", { feePerYear: 120000, taxes: [{ name: "HST", rate: 13 }] })).status, 200);
-  assert.equal((await api("PUT", "/v1/clients/Radium", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], invoiceDescription: "Consulting services: backend and ML infrastructure engineering" })).status, 200);
+  assert.equal((await api("PUT", "/v1/clients/Northwind", { feePerYear: 400000, taxes: [{ name: "HST", rate: 13 }], invoiceDescription: "Consulting services: backend and ML infrastructure engineering" })).status, 200);
   await startPlan(server, u);
   assert.equal(u.ws("sync").code, 0);
   url = server.url + "/app";
@@ -51,14 +51,14 @@ for (const width of [390, 1280]) test(`${width} px: the Overview shows the fee a
   const { today } = await (await earned).json();
   await p.waitForSelector("#ready li.rb");
   const want = money(accrued(today)), both = money(cents(accrued(today) + accrued(today, 120000)));
-  assert.ok((await p.textContent("#o-amounts")).includes(both), `the summary's unbilled is ${both}: Radium's and Northstar's fees, both CAD`);
-  const row = p.locator("#ready li.rb", { hasText: "Radium" });
-  assert.ok((await row.textContent()).includes(want), "Radium's row too");
+  assert.ok((await p.textContent("#o-amounts")).includes(both), `the summary's unbilled is ${both}: Northwind's and Northstar's fees, both CAD`);
+  const row = p.locator("#ready li.rb", { hasText: "Northwind" });
+  assert.ok((await row.textContent()).includes(want), "Northwind's row too");
   assert.equal(await row.locator(".setrate").count(), 0, "a fixed fee is not a missing rate");
 
   // The invoice for the cycle (the whole month): its preview is its PDF.
   const shown = previewed(p);
-  await row.getByRole("link", { name: "Create Radium's invoice" }).click();
+  await row.getByRole("link", { name: "Create Northwind's invoice" }).click();
   const file = (await shown).files[0];
   await drawn(p, file);
   const pdfText = textOf(file);

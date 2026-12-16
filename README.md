@@ -17,7 +17,7 @@ Codex.
 [![Latest release](https://img.shields.io/github/v/release/bureaucrat-ca/workstub?color=20583d&label=release)](https://github.com/bureaucrat-ca/workstub/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-20583d)](LICENSE)
 
-<img src="brand/readme/statusline.png" alt="Claude Code's status line with Workstub: Radium · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled" width="100%">
+<img src="brand/readme/statusline.png" alt="Claude Code's status line with Workstub: Acme · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled" width="100%">
 
 ## Install for free
 

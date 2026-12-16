@@ -125,28 +125,27 @@
 <main id="main">
 <section class="wrap hero" id="product" aria-labelledby="hero-h">
   <div>
-    <p class="eyebrow">For Claude Code &amp; Codex</p>
+    <p class="eyebrow">Time tracking for Claude Code &amp; Codex</p>
     <h1 id="hero-h">Your work.<br>On the record.</h1>
-    <p class="lead">Track billable hours automatically. Keep auditable work records and turn them into verifiable invoices.</p>
+    <p class="lead">Workstub records the hours you work with your coding agent, client by client. No timer to start. Bill from the record, and your clients can check it.</p>
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="#install">Install for free</a>
       <a class="btn btn-lg" href="#demo">See how it works</a>
     </div>
-    <p class="fine">Open-source recorder · Free account · No card</p>
   </div>
   <div>
-    <div class="tw" role="img" aria-label="Example of Claude Code with Workstub. Asked how much was earned this month, the agent answers: December so far, Radium, 21 hours, $2,520.00 unbilled; today 2 hours, $240.00. Then it fixes tax rounding, and the status line reads: Radium · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled.">
+    <div class="tw" role="img" aria-label="Example of Claude Code with Workstub. The agent adds pagination to an orders API. Asked how many hours were worked this month, it answers: December so far, Acme, 21 hours, $2,520.00 unbilled; today 2 hours, $240.00. The status line reads: Acme · Orders pagination · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled.">
       <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Claude Code</span><span>Example</span></div>
       <div class="body" aria-hidden="true">
-        <p class="you">❯ How much have I earned this month?</p>
+        <p class="you">❯ Add pagination to the orders API</p>
+        <p><span class="dot">●</span> <b>Update</b>(src/api/orders.ts)</p>
+        <p class="dim">&nbsp; ⎿ 50 orders per page, with a link to the next</p>
+        <p class="you">❯ How many hours have I worked this month?</p>
         <p><span class="dot">●</span> December so far:</p>
-        <table class="earn"><tr><td>Radium</td><td>21 h</td><td>$2,520.00 unbilled</td></tr><tr><td>Today</td><td>2 h</td><td>$240.00</td></tr></table>
-        <p class="you">❯ Fix the tax rounding on invoice totals</p>
-        <p><span class="dot">●</span> <b>Update</b>(src/tax.ts)</p>
-        <p class="dim">&nbsp; ⎿ Rounds each tax once, on the subtotal</p>
+        <table class="earn"><tr><td>Acme</td><td>21 h</td><td>$2,520.00 unbilled</td></tr><tr><td>Today</td><td>2 h</td><td>$240.00</td></tr></table>
       </div>
       <div class="input" aria-hidden="true">❯ <i></i></div>
-      <div class="foot" aria-hidden="true"><span>Radium · Fix tax rounding · Today 2 h · $240.00</span> <span>│ Dec 21 h · $2,520.00 unbilled</span></div>
+      <div class="foot" aria-hidden="true"><span>Acme · Orders pagination · Today 2 h · $240.00</span> <span>│ Dec 21 h · $2,520.00 unbilled</span></div>
     </div>
   </div>
 </section>
@@ -157,7 +156,7 @@
 
 <section class="mk" id="install" aria-labelledby="install-h"><div class="wrap">
   <h2 id="install-h">Install in your coding agent.</h2>
-  <p class="intro">Recording starts with your next session. No card.</p>
+  <p class="intro">Recording starts with your next session.</p>
   <div class="setup">
     <div>
       <div class="tabs" role="tablist" aria-label="Coding agent">

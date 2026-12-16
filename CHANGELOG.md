@@ -302,7 +302,7 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 - Tasks: as your agent starts each task you give it, it names it in one line for the client
   (`workstub task "<line>"`, `--update` when the task changes). A session can hold several tasks;
   each is its own entry per day, with its own description, hours, invoice line and edits, and the
-  status line shows the current one ("Radium · Fix tax rounding · Today 2 h"). Sessions from
+  status line shows the current one ("Northwind · Fix tax rounding · Today 2 h"). Sessions from
   before keep their entries as they were. Only the task lines are new on the account.
 
 ### Changed
@@ -389,7 +389,7 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
   question. With several, each session asks. Folders no longer decide.
 - `assign --computer <client|several|none>` changes it; only sessions without their own choice move.
   Also on the API (`PUT /v1/computers/<id>`) and the MCP server (`set_computer`).
-- Claude Code's status line shows the current session's client: "Radium · Today 0.5 h │ Dec 8.8 h ·
+- Claude Code's status line shows the current session's client: "Northwind · Today 0.5 h │ Dec 8.8 h ·
   US$1,540.00 unbilled". Not client work: today's hours only. Unassigned: every client's, as before.
 - A rule for one folder only when you ask for one: `assign --folder <client>`, or `folder: true`
   on `update_entry`. Rules from before keep working.

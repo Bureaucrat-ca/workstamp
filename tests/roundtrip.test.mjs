@@ -135,11 +135,11 @@ for (const [where, open] of Object.entries(books)) {
 
     test("the invoice description's old name: feeDescription, sent or stored before the rename, is the invoiceDescription", async () => {
       const call = ok(await open());
-      assert.equal((await call("PUT", "/v1/clients/Radium", { feeDescription: "Retainer" })).invoiceDescription, "Retainer", "sent under its old name");
-      const got = await call("GET", "/v1/clients/Radium");
+      assert.equal((await call("PUT", "/v1/clients/Northwind", { feeDescription: "Retainer" })).invoiceDescription, "Retainer", "sent under its old name");
+      const got = await call("GET", "/v1/clients/Northwind");
       assert.deepEqual([got.invoiceDescription, "feeDescription" in got], ["Retainer", false], "read back under its new name only");
-      await call("PUT", "/v1/clients/Radium", { invoiceDescription: null });
-      assert.equal((await call("GET", "/v1/clients/Radium")).invoiceDescription, undefined, "cleared");
+      await call("PUT", "/v1/clients/Northwind", { invoiceDescription: null });
+      assert.equal((await call("GET", "/v1/clients/Northwind")).invoiceDescription, undefined, "cleared");
     });
 
     test("PATCH /v1/entries/<key> on recorded work: hours, description, billable and client are read back; null goes back to what was recorded", async () => {

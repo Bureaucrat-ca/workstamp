@@ -146,9 +146,9 @@ test("the homepage leads with its headline, Install for free, a Claude Code stat
   // The status line shown is the one the helper writes for a client with a task (lib/statusline.mjs).
   const shown = (await p.textContent(".tw .foot")).replace(/\s+/g, " ").trim();
   const cycle = { kind: "month", from: "2026-12-01", to: "2026-12-31" };
-  const e = { today: "2026-12-14", clients: [{ client: "Radium", currency: "CAD", rate: 120, today: { billable: 2, amount: 240 }, cycle: { ...cycle, billable: 21, unbilled: { amount: 2520 } } }] };
+  const e = { today: "2026-12-14", clients: [{ client: "Acme", currency: "CAD", rate: 120, today: { billable: 2, amount: 240 }, cycle: { ...cycle, billable: 21, unbilled: { amount: 2520 } } }] };
   const row = clientRows({ ...e, totals: [] }).split("\n")[0].split("\t")[1];
-  assert.equal(shown, row.replace("Radium · ", "Radium · Fix tax rounding · "));
+  assert.equal(shown, row.replace("Acme · ", "Acme · Orders pagination · "));
   // The invoice is the real sample, large on a phone.
   const img = await p.$eval(".papers .invoice img", (i) => ({ src: i.getAttribute("src"), w: i.getBoundingClientRect().width }));
   assert.equal(img.src, "/samples/preview/invoice.webp");

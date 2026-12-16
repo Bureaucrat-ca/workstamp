@@ -27,20 +27,20 @@ test("setup with one client: imported sessions, past and new, are that client's,
   age(u.env.CLAUDE_CONFIG_DIR);
   // Setup's order: the computer first, then import.
   assert.match(start(u, "now", u.work("x")), /Who is this computer's work for\?/);
-  assert.match(ok(u.ws("assign", "--computer", "Radium")), /Added client Radium[\s\S]*This computer: Radium/);
+  assert.match(ok(u.ws("assign", "--computer", "Northwind")), /Added client Northwind[\s\S]*This computer: Northwind/);
   const imported = ok(u.ws("import"));
   assert.match(imported, /Imported 2 sessions/);
   assert.doesNotMatch(imported, /aren't assigned/);
   assert.equal(JSON.parse(ok(u.ws("status", "--json"))).recording.unassigned, 0);
-  // A new session: nothing asked, and it is Radium's.
+  // A new session: nothing asked, and it is Northwind's.
   assert.equal(start(u, "later", u.work("y")), null);
   u.record({ id: "rec-1", cwd: u.work("y"), start: server.now().getTime() - 60 * MIN, minutes: 20, files: ["b.ts"] });
   ok(u.ws("sync"));
   const who = await byId(u);
-  for (const id of ["p-1", "p-2", "rec-1"]) assert.deepEqual(who[id], ["Radium", "computer"], id);
+  for (const id of ["p-1", "p-2", "rec-1"]) assert.deepEqual(who[id], ["Northwind", "computer"], id);
   // The account knows this computer's answer.
   const { computers } = (await accountApi(server, u)("GET", "/v1/computers")).body;
-  assert.deepEqual(computers.map((c) => c.client), ["Radium"]);
+  assert.deepEqual(computers.map((c) => c.client), ["Northwind"]);
 });
 
 test("several: each session asks for itself; changing the answer moves only sessions without their own choice", async () => {
@@ -73,7 +73,7 @@ test("two computers on one account, different answers; a folder rule overrides o
   const mac = user(server), pc = user(server);
   await signIn(server, mac, "two@example.com");
   await signIn(server, pc, "two@example.com");
-  ok(mac.ws("assign", "--computer", "Radium"));
+  ok(mac.ws("assign", "--computer", "Northwind"));
   ok(mac.ws("sync"));
   ok(pc.ws("sync"));
   ok(pc.ws("assign", "--computer", "none"));
@@ -84,10 +84,10 @@ test("two computers on one account, different answers; a folder rule overrides o
   ok(mac.run({ env: { WORKSTUB_CWD: mac.work("side") } }, "assign", "--folder", "Acme", "--cwd", mac.work("side")));
   ok(pc.ws("sync")); ok(mac.ws("sync")); ok(pc.ws("sync"));
   const who = await byId(mac);
-  assert.deepEqual(who["m-1"], ["Radium", "computer"]);
+  assert.deepEqual(who["m-1"], ["Northwind", "computer"]);
   assert.deepEqual(who["m-2"], ["Acme", "auto"], "the folder's rule");
   assert.deepEqual(who["p-1"], [false, "computer"], "the other computer's own answer");
   assert.match(ok(pc.ws("assign", "--computer")), /not client work/);
-  assert.match(ok(mac.ws("assign", "--computer")), /Radium/);
+  assert.match(ok(mac.ws("assign", "--computer")), /Northwind/);
   assert.equal((await accountApi(server, mac)("GET", "/v1/computers")).body.computers.length, 2);
 });

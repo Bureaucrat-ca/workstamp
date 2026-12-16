@@ -118,7 +118,7 @@ marked. Safe to run again: recorded and running sessions are skipped.
 Today's hours and this billing cycle's unbilled amount, for the current session's client:
 
 ```
-Radium · Today 0.5 h · US$75.00 │ Dec 8.8 h · US$1,540.00 unbilled
+Acme · Today 0.5 h · US$75.00 │ Dec 8.8 h · US$1,540.00 unbilled
 ```
 
 Not client work: today's hours only. Not assigned yet: every client's.

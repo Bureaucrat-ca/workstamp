@@ -84,7 +84,7 @@ const me = { from: "Lena Ortiz Consulting", email: "lena@example.com", currency:
 const periodOf = (from, to) => ({ from: new Date(`${from}T00:00:00`).toISOString(), until: new Date(new Date(`${to}T00:00:00`).getTime() + 864e5).toISOString(), first: from, last: to });
 // The invoice's words and figures as its PDF writes them (lib/documents.mjs: invoiceText).
 const words = (c, from, to, list = work) => invoiceText(invoice(c, from, to, list).invoice);
-const invoice = (c, from, to, list = work) => makeDoc({ name: "Radium", c, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf(from, to), list, number: "2027-0001", now: new Date("2027-01-04T12:00:00") });
+const invoice = (c, from, to, list = work) => makeDoc({ name: "Northwind", c, me: { ...me }, contractor: { name: me.from }, doc: "invoice", period: periodOf(from, to), list, number: "2027-0001", now: new Date("2027-01-04T12:00:00") });
 
 test("the invoice of a full month: the fee line with its share, monthly fee and amount; no work (the timesheet's); HST 13 %; the total", () => {
   const out = invoice({ ...RADIUM, invoiceDescription: "Consulting services: backend and ML infrastructure engineering" }, "2026-12-01", "2026-12-31");
@@ -133,7 +133,7 @@ test("in French: the fee's words and dates in the client's language", () => {
 // --- The timesheet ------------------------------------------------------------------
 
 test("the timesheet: hours on every row, no rate or amount column; the fee in its totals", () => {
-  const out = makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
+  const out = makeDoc({ name: "Northwind", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
   const sheet = unzipText(out.files[0][1], "xl/worksheets/sheet1.xml");
   const strings = sheet;
   assert.ok(!/>Rate</.test(strings) && !/>Amount</.test(strings), "no rate or amount heading");
@@ -146,12 +146,12 @@ test("the timesheet: hours on every row, no rate or amount column; the fee in it
 
 const rec = (key, client, date, hours, extra = {}) => ({ key, kind: "recorded", client, date, recorded: hours, hours, billable: true, ...extra });
 const NOW = new Date("2026-12-14T15:00:00");
-const entries = [rec("r1", "Radium", "2026-12-02", 3), rec("r2", "Radium", "2026-12-09", 2), rec("r3", "Radium", "2026-12-14", 1.5), rec("s1", "Spotnana", "2026-12-14", 2)];
-const clients = { Radium: RADIUM, Spotnana: { rate: 100, currency: "CAD" } };
+const entries = [rec("r1", "Northwind", "2026-12-02", 3), rec("r2", "Northwind", "2026-12-09", 2), rec("r3", "Northwind", "2026-12-14", 1.5), rec("s1", "Spotnana", "2026-12-14", 2)];
+const clients = { Northwind: RADIUM, Spotnana: { rate: 100, currency: "CAD" } };
 
 test("earnings: a fixed-fee client's unbilled amount is the fee accrued to today (14/31 on Dec 14); today is a day's fee; hours as ever", () => {
   const r = earnings({ entries, clients, settings: { currency: "CAD" }, documents: [], now: NOW });
-  const c = r.clients.find((x) => x.client === "Radium");
+  const c = r.clients.find((x) => x.client === "Northwind");
   assert.equal(c.billing, "fixed");
   assert.equal(c.rate, null);
   assert.deepEqual(c.today, { recorded: 1.5, billable: 1.5, amount: 1075.27 });
@@ -163,38 +163,38 @@ test("earnings: a fixed-fee client's unbilled amount is the fee accrued to today
 });
 
 test("earnings: days already invoiced are not unbilled again; an invoice made twice counts once", () => {
-  const inv = { client: "Radium", from: "2026-12-01", to: "2026-12-05", number: "2026-0007", entries: ["r1"], subtotal: 5376.34, total: 6075.26, currency: "CAD" };
+  const inv = { client: "Northwind", from: "2026-12-01", to: "2026-12-05", number: "2026-0007", entries: ["r1"], subtotal: 5376.34, total: 6075.26, currency: "CAD" };
   const r = earnings({ entries, clients, documents: [inv, { ...inv, made: "again" }], now: NOW });
-  const c = r.clients.find((x) => x.client === "Radium");
+  const c = r.clients.find((x) => x.client === "Northwind");
   assert.deepEqual(c.cycle.unbilled, { hours: 3.5, amount: 9677.42 }, "Dec 6 to 14: 9/31");
   assert.deepEqual(c.cycle.invoiced, { count: 1, amount: 5376.34 });
 });
 
 test("earnings: a fee starting mid-cycle accrues from its first day; hidden amounts stay hidden; currencies never added", () => {
-  const late = earnings({ entries, clients: { Radium: { ...RADIUM, feeFrom: "2026-12-10" } }, now: NOW }).clients[0];
+  const late = earnings({ entries, clients: { Northwind: { ...RADIUM, feeFrom: "2026-12-10" } }, now: NOW }).clients[0];
   assert.equal(late.cycle.unbilled.amount, 5376.34, "Dec 10 to 14: 5/31");
-  const hidden = earnings({ entries, clients, now: NOW, hide: true }).clients.find((x) => x.client === "Radium");
+  const hidden = earnings({ entries, clients, now: NOW, hide: true }).clients.find((x) => x.client === "Northwind");
   assert.deepEqual([hidden.today.amount, hidden.cycle.unbilled.amount], [null, null]);
   const usd = earnings({ entries, clients: { ...clients, Spotnana: { rate: 100, currency: "USD" } }, now: NOW });
   assert.deepEqual(usd.totals.map((t) => [t.currency, t.cycle.unbilled]), [["CAD", 15053.76], ["USD", 200]]);
 });
 
 test("earnings, the previous cycle: November's whole fee, less what is invoiced", () => {
-  const r = earnings({ entries, clients, now: NOW, period: "previous" }).clients.find((x) => x.client === "Radium");
+  const r = earnings({ entries, clients, now: NOW, period: "previous" }).clients.find((x) => x.client === "Northwind");
   assert.equal(r.cycle.unbilled.amount, 33333.33);
 });
 
 test("the status line: a fixed-fee client's accrued fee is its unbilled amount, beside its hours", () => {
-  const e = earnings({ entries, clients: { Radium: RADIUM }, now: NOW });
+  const e = earnings({ entries, clients: { Northwind: RADIUM }, now: NOW });
   assert.equal(lineOf(e), "Today 1.5 h · $1,075.27 │ Dec 6.5 h · $15,053.76 unbilled");
   assert.equal(lineOf(e, { hide: true }), "Today 1.5 h · •••• │ Dec 6.5 h · •••• unbilled");
 });
 
 test("analytics: a fixed-fee client's earnings are the fee accrued so far, its projection the cycle's whole fee", () => {
   const a = analytics({ entries, clients, from: "2026-12-01", to: "2026-12-31", now: NOW });
-  const c = a.cycle.find((x) => x.client === "Radium");
+  const c = a.cycle.find((x) => x.client === "Northwind");
   assert.deepEqual([c.amount, c.projected], [15053.76, 33333.33]);
-  assert.equal(a.clients.find((x) => x.client === "Radium").amount, 15053.76, "the range, up to today");
+  assert.equal(a.clients.find((x) => x.client === "Northwind").amount, 15053.76, "the range, up to today");
   assert.deepEqual(a.months[0].amounts, { CAD: 15253.76 });
 });
 
@@ -206,7 +206,7 @@ test("an invoice with no work: the fee line, no Work section, the totals; the ti
   for (const w of ["MONTHLY FEE", "31/31", "$33,333.33", "Subtotal $33,333.33", "HST (13%) $4,333.33", "Total due (CAD) $37,666.66"]) assert.ok(text.includes(w), `missing "${w}"\n${text}`);
   assert.ok(!text.includes("WORK") && !text.includes("HOURS"), `no Work section\n${text}`);
   assert.deepEqual([out.invoice.lines, out.invoice.total], [[], 37666.66]);
-  for (const doc of ["timesheet"]) assert.equal(makeDoc({ name: "Radium", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
+  for (const doc of ["timesheet"]) assert.equal(makeDoc({ name: "Northwind", c: RADIUM, me: { ...me }, contractor: { name: me.from }, doc, period: periodOf("2026-12-01", "2026-12-31"), list: [], now: new Date("2027-01-04T12:00:00") }).empty, true, doc);
   const v = words(RADIUM, "2026-12-01", "2026-12-31", []);
   assert.deepEqual([v.lines, v.fee.lines.length, v.total[1]], [[], 1, "$37,666.66"]);
   // A per-hour client with no work still has nothing to invoice.
@@ -214,9 +214,9 @@ test("an invoice with no work: the fee line, no Work section, the totals; the ti
 });
 
 test("earnings: a fixed-fee client with a fee earned and no work is ready to bill", () => {
-  const c = earnings({ entries: [], clients: { Radium: RADIUM }, now: NOW }).clients[0];
+  const c = earnings({ entries: [], clients: { Northwind: RADIUM }, now: NOW }).clients[0];
   assert.deepEqual([c.status, c.cycle.unbilled.hours, c.cycle.unbilled.amount], ["ready", 0, 15053.76]);
-  assert.equal(earnings({ entries: [], clients: { Radium: RADIUM }, now: NOW, hide: true }).clients[0].status, "ready", "hidden amounts: still ready");
+  assert.equal(earnings({ entries: [], clients: { Northwind: RADIUM }, now: NOW, hide: true }).clients[0].status, "ready", "hidden amounts: still ready");
 });
 
 // The API (on this computer's book; the account runs the same router) and scheduled delivery.
@@ -228,13 +228,13 @@ async function emptyBook() {
   const handle = api(localBook(), { now: () => new Date("2027-01-04T12:00:00") });
   const call = async (method, path, body, query = {}) => handle(method, path, query, body);
   assert.equal((await call("PATCH", "/v1/settings", { name: "Lena Ortiz Consulting" })).status, 200);
-  assert.equal((await call("PUT", "/v1/clients/Radium", RADIUM)).status, 200);
+  assert.equal((await call("PUT", "/v1/clients/Northwind", RADIUM)).status, 200);
   return call;
 }
 
 test("API: a month's fee is invoiced with no work; days already on an invoice are never billed again; made again, it keeps its number and fee", async () => {
   const call = await emptyBook();
-  const dec = { client: "Radium", from: "2026-12-01", to: "2026-12-31" };
+  const dec = { client: "Northwind", from: "2026-12-01", to: "2026-12-31" };
   const preview = await call("POST", "/v1/documents", { ...dec, preview: true });
   assert.equal(preview.status, 200, JSON.stringify(preview.body));
   assert.deepEqual([preview.body.subtotal, preview.body.total], [33333.33, 37666.66]);
@@ -246,11 +246,11 @@ test("API: a month's fee is invoiced with no work; days already on an invoice ar
   assert.deepEqual([made.body.document.subtotal, made.body.document.total, made.body.document.entries], [33333.33, 37666.66, []]);
   assert.match(made.body.document.number, /^\d{4}-\d{4}$/);
   // Days already invoiced: a second invoice over them bills nothing, so there is nothing to make.
-  const again = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-15", to: "2026-12-31" });
+  const again = await call("POST", "/v1/documents", { client: "Northwind", from: "2026-12-15", to: "2026-12-31" });
   assert.equal(again.status, 409, JSON.stringify(again.body));
-  const overlap = await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-16", to: "2027-01-31", preview: true });
+  const overlap = await call("POST", "/v1/documents", { client: "Northwind", from: "2026-12-16", to: "2027-01-31", preview: true });
   assert.equal(overlap.body.subtotal, 33333.33, "only January");
-  const jan = pdfText(Buffer.from((await call("POST", "/v1/documents", { client: "Radium", from: "2026-12-16", to: "2027-01-31", make: ["invoice"], preview: "files" })).body.files[0].data, "base64"));
+  const jan = pdfText(Buffer.from((await call("POST", "/v1/documents", { client: "Northwind", from: "2026-12-16", to: "2027-01-31", make: ["invoice"], preview: "files" })).body.files[0].data, "base64"));
   assert.ok(jan.includes("31/31") && !jan.includes("16/31"), `only January's fee line\n${jan}`);
   // The same invoice made again keeps its number and its own days' fee.
   const remade = await call("POST", "/v1/documents", dec);
@@ -267,12 +267,12 @@ test("scheduled delivery: a fixed-fee client's cycle is invoiced and emailed wit
   const store = memoryStore(), mails = [], clock = { now: 0 };
   const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject, text, attachments = []) => { mails.push({ to, subject, attachments }); }, now: () => clock.now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
   // Opened in December; Dec 1 to 15 already invoiced by hand.
-  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Radium: { opened: "2026-12-02T15:00:00Z", ...RADIUM, cycle: "month" } }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
-    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Radium", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
+  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Northwind: { opened: "2026-12-02T15:00:00Z", ...RADIUM, cycle: "month" } }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
+    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Northwind", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
   clock.now = Date.parse("2027-01-01T13:00:00Z");
   await rec.deliver("maya@example.com");
   assert.equal(mails.length, 1);
-  assert.equal(mails[0].subject, "Radium · December · $19,440.86", "Dec 16 to 31: 16/31 = 17,204.30, HST 2,236.56");
+  assert.equal(mails[0].subject, "Northwind · December · $19,440.86", "Dec 16 to 31: 16/31 = 17,204.30, HST 2,236.56");
   assert.deepEqual(mails[0].attachments.map((a) => a.name.split("-")[0]), ["invoice"]);
   const a = await store.get(`acct#${sha("maya@example.com")}`);
   assert.deepEqual(a.documents.at(-1).subtotal, 17204.3);
@@ -364,7 +364,7 @@ test("the invoice's unpaid lines in French and Spanish", () => {
 });
 
 test("the timesheet: the unpaid time under the fee, never among the work's hours", () => {
-  const out = makeDoc({ name: "Radium", c: RADIUM_OFF, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
+  const out = makeDoc({ name: "Northwind", c: RADIUM_OFF, me: { ...me }, contractor: { name: me.from }, doc: "timesheet", period: periodOf("2026-12-01", "2026-12-31"), list: work, now: new Date("2027-01-04T12:00:00") });
   const sheet = unzipText(out.files[0][1], "xl/worksheets/sheet1.xml");
   assert.match(sheet, /<v>33333\.33<\/v>/, "the fee");
   assert.match(sheet, />Unpaid time</);
@@ -374,73 +374,73 @@ test("the timesheet: the unpaid time under the fee, never among the work's hours
 
 const OFF_NOW = [{ date: "2026-12-12", hours: 4 }, { date: "2026-12-18", hours: 8 }];
 test("earnings: unbilled is the fee accrued to today less the unpaid time on or before today; never work hours", () => {
-  const r = earnings({ entries, clients: { ...clients, Radium: { ...RADIUM, unpaid: OFF_NOW } }, documents: [], now: NOW });
-  const c = r.clients.find((x) => x.client === "Radium");
+  const r = earnings({ entries, clients: { ...clients, Northwind: { ...RADIUM, unpaid: OFF_NOW } }, documents: [], now: NOW });
+  const c = r.clients.find((x) => x.client === "Northwind");
   assert.deepEqual(c.cycle.unbilled, { hours: 6.5, amount: 14284.53 }, "15,053.76 − 769.23; Dec 18 is still to come");
   assert.deepEqual([c.cycle.billable, c.today.billable], [6.5, 1.5], "unpaid time is never hours");
 });
 
 test("earnings and the status line: today is the day's fee less today's unpaid time, never below 0", () => {
-  const half = earnings({ entries, clients: { Radium: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 4 }] } }, now: NOW });
+  const half = earnings({ entries, clients: { Northwind: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 4 }] } }, now: NOW });
   assert.equal(half.clients[0].today.amount, 306.04);
   assert.equal(lineOf(half), "Today 1.5 h · $306.04 │ Dec 6.5 h · $14,284.53 unbilled");
-  const full = earnings({ entries: entries.filter((e) => e.date !== "2026-12-14"), clients: { Radium: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 8 }] } }, now: NOW });
+  const full = earnings({ entries: entries.filter((e) => e.date !== "2026-12-14"), clients: { Northwind: { ...RADIUM, unpaid: [{ date: "2026-12-14", hours: 8 }] } }, now: NOW });
   assert.equal(full.clients[0].today.amount, 0);
   assert.equal(lineOf(full), "Today 0 h │ Dec 5 h · $13,515.30 unbilled", "a day off: no money today, none taken away");
 });
 
 test("analytics: earned so far less the unpaid time to today; the projection less all the cycle's unpaid time", () => {
-  const a = analytics({ entries, clients: { ...clients, Radium: { ...RADIUM, unpaid: OFF_NOW } }, from: "2026-12-01", to: "2026-12-31", now: NOW });
-  const c = a.cycle.find((x) => x.client === "Radium");
+  const a = analytics({ entries, clients: { ...clients, Northwind: { ...RADIUM, unpaid: OFF_NOW } }, from: "2026-12-01", to: "2026-12-31", now: NOW });
+  const c = a.cycle.find((x) => x.client === "Northwind");
   assert.deepEqual([c.amount, c.projected, c.hours], [14284.53, 31025.64, 6.5]);
 });
 
 // --- Unpaid time through the API and the agent ------------------------------------------------------
 test("API: unpaid time is added, listed and removed for a client, one per date; outside the fee's dates or per hour, refused", async () => {
   const call = await emptyBook();
-  assert.equal((await call("PUT", "/v1/clients/Radium", { feeFrom: "2026-12-01", feeUntil: "2027-11-30" })).status, 200);
-  const add = await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 4, note: "Friday afternoon" });
+  assert.equal((await call("PUT", "/v1/clients/Northwind", { feeFrom: "2026-12-01", feeUntil: "2027-11-30" })).status, 200);
+  const add = await call("POST", "/v1/clients/Northwind/unpaid", { date: "2026-12-11", hours: 4, note: "Friday afternoon" });
   assert.equal(add.status, 200, JSON.stringify(add.body));
   assert.deepEqual(add.body, { date: "2026-12-11", hours: 4, note: "Friday afternoon", amount: 769.23, invoice: null, pending: false });
   // The same date again: its hours replaced, not added.
-  assert.equal((await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 8 })).body.amount, 1538.46);
-  await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-04", hours: 2 });
-  const list = await call("GET", "/v1/clients/Radium/unpaid");
+  assert.equal((await call("POST", "/v1/clients/Northwind/unpaid", { date: "2026-12-11", hours: 8 })).body.amount, 1538.46);
+  await call("POST", "/v1/clients/Northwind/unpaid", { date: "2026-12-04", hours: 2 });
+  const list = await call("GET", "/v1/clients/Northwind/unpaid");
   assert.deepEqual(list.body.unpaid.map((u) => [u.date, u.hours, u.note]), [["2026-12-04", 2, undefined], ["2026-12-11", 8, undefined]], "in date order; the note went with the hours it was given with");
   assert.deepEqual([list.body.hoursPerWeek, list.body.rate], [40, 192.31]);
-  assert.deepEqual((await call("GET", "/v1/clients/Radium")).body.unpaid, [{ date: "2026-12-04", hours: 2 }, { date: "2026-12-11", hours: 8 }], "kept on the client");
-  assert.deepEqual((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-04")).body, { deleted: "2026-12-04", invoice: null, pending: false });
-  assert.equal((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-04")).status, 404);
+  assert.deepEqual((await call("GET", "/v1/clients/Northwind")).body.unpaid, [{ date: "2026-12-04", hours: 2 }, { date: "2026-12-11", hours: 8 }], "kept on the client");
+  assert.deepEqual((await call("DELETE", "/v1/clients/Northwind/unpaid/2026-12-04")).body, { deleted: "2026-12-04", invoice: null, pending: false });
+  assert.equal((await call("DELETE", "/v1/clients/Northwind/unpaid/2026-12-04")).status, 404);
   // Refused at entry: outside the fee's dates, a per-hour client, a client that isn't there, bad hours.
   for (const [body, why] of [[{ date: "2026-11-30", hours: 4 }, /outside the fee's dates/], [{ date: "2027-12-01", hours: 4 }, /outside the fee's dates/], [{ date: "2026-12-11", hours: 0 }, /hours/], [{ date: "2026-12-11", hours: 4, extra: 1 }, /unknown field/]]) {
-    const r = await call("POST", "/v1/clients/Radium/unpaid", body);
+    const r = await call("POST", "/v1/clients/Northwind/unpaid", body);
     assert.deepEqual([r.status, why.test(r.body.error)], [400, true], JSON.stringify([body, r.body]));
   }
-  assert.equal((await call("PUT", "/v1/clients/Radium", { unpaid: [{ date: "2026-11-30", hours: 4 }] })).status, 400, "the whole list is checked the same way");
+  assert.equal((await call("PUT", "/v1/clients/Northwind", { unpaid: [{ date: "2026-11-30", hours: 4 }] })).status, 400, "the whole list is checked the same way");
   assert.equal((await call("PUT", "/v1/clients/Hourly", { rate: 100 })).status, 200);
   assert.match((await call("POST", "/v1/clients/Hourly/unpaid", { date: "2026-12-11", hours: 4 })).body.error, /fixed-fee/);
   assert.equal((await call("POST", "/v1/clients/Nobody/unpaid", { date: "2026-12-11", hours: 4 })).status, 404);
   // Never work: not an entry, not hours.
   assert.deepEqual((await call("GET", "/v1/entries", undefined, { from: "2026-12-01", to: "2026-12-31" })).body.entries, []);
   // hoursPerWeek sets the rate: 20 h a week makes an hour 384.62.
-  await call("PUT", "/v1/clients/Radium", { hoursPerWeek: 20 });
-  assert.equal((await call("GET", "/v1/clients/Radium/unpaid")).body.unpaid[0].amount, 3076.92, "8 h × 400000 / 1040");
-  assert.equal((await call("PUT", "/v1/clients/Radium", { hoursPerWeek: 81 })).status, 400);
+  await call("PUT", "/v1/clients/Northwind", { hoursPerWeek: 20 });
+  assert.equal((await call("GET", "/v1/clients/Northwind/unpaid")).body.unpaid[0].amount, 3076.92, "8 h × 400000 / 1040");
+  assert.equal((await call("PUT", "/v1/clients/Northwind", { hoursPerWeek: 81 })).status, 400);
 });
 
 test("API: an invoiced month keeps its invoice; unpaid time added to it is pending until the invoice is reissued", async () => {
   const call = await emptyBook();
-  const dec = { client: "Radium", from: "2026-12-01", to: "2026-12-31" };
-  await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-18", hours: 8 });
+  const dec = { client: "Northwind", from: "2026-12-01", to: "2026-12-31" };
+  await call("POST", "/v1/clients/Northwind/unpaid", { date: "2026-12-18", hours: 8 });
   const made = (await call("POST", "/v1/documents", dec)).body.document;
   assert.deepEqual([made.subtotal, made.unpaid], [31794.87, { "2026-12-18": 8 }], "33,333.33 − 1,538.46; what it deducted is kept with it");
   assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, undefined, "as made: nothing pending");
   // Friday afternoon off, after the invoice was made: the invoice doesn't change.
-  const late = await call("POST", "/v1/clients/Radium/unpaid", { date: "2026-12-11", hours: 4 });
+  const late = await call("POST", "/v1/clients/Northwind/unpaid", { date: "2026-12-11", hours: 4 });
   assert.deepEqual([late.body.invoice?.number, late.body.pending], [made.number, true]);
   const listed = (await call("GET", "/v1/documents")).body.documents;
   assert.deepEqual(listed.map((d) => [d.number, d.subtotal, d.pending]), [[made.number, 31794.87, true]], "the same invoice, pending");
-  assert.deepEqual((await call("GET", "/v1/clients/Radium/unpaid")).body.unpaid.map((u) => [u.date, u.pending]), [["2026-12-11", true], ["2026-12-18", false]]);
+  assert.deepEqual((await call("GET", "/v1/clients/Northwind/unpaid")).body.unpaid.map((u) => [u.date, u.pending]), [["2026-12-11", true], ["2026-12-18", false]]);
   assert.equal((await call("POST", "/v1/documents", { ...dec, preview: true })).body.subtotal, 31025.64, "made again (its number), it would deduct both");
   // Reissued: deducted, no longer pending.
   const again = await call("POST", `/v1/documents/${made.id}/reissue`);
@@ -448,7 +448,7 @@ test("API: an invoiced month keeps its invoice; unpaid time added to it is pendi
   assert.deepEqual([again.body.document.number, again.body.document.subtotal, again.body.document.total, again.body.document.unpaid], [made.number, 31025.64, 35058.97, { "2026-12-11": 4, "2026-12-18": 8 }]);
   assert.deepEqual((await call("GET", "/v1/documents")).body.documents.map((d) => d.pending), [undefined, undefined], "the reissue, and the issue it replaced");
   // Removed from an invoiced month: pending again, until reissued.
-  assert.deepEqual((await call("DELETE", "/v1/clients/Radium/unpaid/2026-12-11")).body, { deleted: "2026-12-11", invoice: { id: again.body.document.id, number: made.number }, pending: true });
+  assert.deepEqual((await call("DELETE", "/v1/clients/Northwind/unpaid/2026-12-11")).body, { deleted: "2026-12-11", invoice: { id: again.body.document.id, number: made.number }, pending: true });
   assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, true);
   assert.equal((await call("POST", `/v1/documents/${again.body.document.id}/reissue`)).body.document.subtotal, 31794.87);
   assert.equal((await call("GET", "/v1/documents")).body.documents[0].pending, undefined);
@@ -464,11 +464,11 @@ test("MCP: \"I took Friday afternoon off unpaid\": add_unpaid_time with the clie
     const { result, error } = await (await mcpResponse(req, run)).json();
     return error || result.isError ? { error: error?.message ?? result.content[0].text } : JSON.parse(result.content[0].text);
   };
-  assert.deepEqual(await tool("add_unpaid_time", { client: "Radium", date: "2026-12-11", hours: 4, note: "Friday afternoon" }), { date: "2026-12-11", hours: 4, note: "Friday afternoon", amount: 769.23, invoice: null, pending: false });
-  assert.deepEqual((await tool("list_unpaid_time", { client: "Radium" })).unpaid.map((u) => [u.date, u.hours, u.amount]), [["2026-12-11", 4, 769.23]]);
-  assert.equal((await tool("update_client", { name: "Radium", hoursPerWeek: 37.5 })).hoursPerWeek, 37.5);
-  assert.deepEqual(await tool("remove_unpaid_time", { client: "Radium", date: "2026-12-11" }), { deleted: "2026-12-11", invoice: null, pending: false });
-  assert.match((await tool("add_unpaid_time", { client: "Radium", date: "2026-12-11", hours: 25 })).error, /24|hours/);
+  assert.deepEqual(await tool("add_unpaid_time", { client: "Northwind", date: "2026-12-11", hours: 4, note: "Friday afternoon" }), { date: "2026-12-11", hours: 4, note: "Friday afternoon", amount: 769.23, invoice: null, pending: false });
+  assert.deepEqual((await tool("list_unpaid_time", { client: "Northwind" })).unpaid.map((u) => [u.date, u.hours, u.amount]), [["2026-12-11", 4, 769.23]]);
+  assert.equal((await tool("update_client", { name: "Northwind", hoursPerWeek: 37.5 })).hoursPerWeek, 37.5);
+  assert.deepEqual(await tool("remove_unpaid_time", { client: "Northwind", date: "2026-12-11" }), { deleted: "2026-12-11", invoice: null, pending: false });
+  assert.match((await tool("add_unpaid_time", { client: "Northwind", date: "2026-12-11", hours: 25 })).error, /24|hours/);
 });
 
 test("scheduled delivery: the cycle's invoice deducts its unpaid time and keeps what it deducted, so nothing shows as pending", async () => {
@@ -482,12 +482,12 @@ test("scheduled delivery: the cycle's invoice deducts its unpaid time and keeps 
   const store = memoryStore(), mails = [], clock = { now: 0 };
   const rec = records({ store, blobs: memoryBlobs(), mail: async (to, subject) => { mails.push(subject); }, now: () => clock.now, sign: () => "x", signBytes: () => "x".repeat(86), stamp: async () => null, bad: (m) => new Error(m) });
   const c = { opened: "2026-12-02T15:00:00Z", ...RADIUM, cycle: "month", unpaid: [{ date: "2026-12-18", hours: 8 }] };
-  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Radium: c }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
-    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Radium", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
+  await store.put(`acct#${sha("maya@example.com")}`, { email: "maya@example.com", devices: {}, ledger: {}, config: { clients: { Northwind: c }, profile: { from: "Maya Lindqvist", tz: "America/Toronto" }, adjustments: {}, manual: {}, assignments: {}, updated: "2026-12-01T00:00:00Z" },
+    documents: [{ id: "d1", made: "2026-12-16T12:00:00Z", client: "Northwind", from: "2026-12-01", to: "2026-12-15", number: "2026-0001", entries: [], subtotal: 16129.03, total: 18225.80, currency: "CAD" }] });
   clock.now = Date.parse("2027-01-01T13:00:00Z");
   await rec.deliver("maya@example.com");
-  assert.deepEqual(mails, ["Radium · December · $17,702.40"], "Dec 16 to 31: 17,204.30 − 1,538.46 = 15,665.84, HST 2,036.56");
+  assert.deepEqual(mails, ["Northwind · December · $17,702.40"], "Dec 16 to 31: 17,204.30 − 1,538.46 = 15,665.84, HST 2,036.56");
   const a = await store.get(`acct#${sha("maya@example.com")}`);
   assert.deepEqual([a.documents.at(-1).subtotal, a.documents.at(-1).unpaid], [15665.84, { "2026-12-18": 8 }]);
-  assert.equal(unpaidState(c, "Radium", a.documents).pending.size, 0);
+  assert.equal(unpaidState(c, "Northwind", a.documents).pending.size, 0);
 });

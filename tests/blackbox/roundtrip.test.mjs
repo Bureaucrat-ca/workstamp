@@ -412,7 +412,7 @@ for (const w of WIDTHS) {
   const unpaidOf = (w) => [{ date: "2026-12-12", hours: 4, note: `Friday afternoon ${w}` }, { date: "2026-12-18", hours: w === 390 ? 8 : 7.5 }];
   const UNPAID = "#cl-form [data-rows=unpaid]";
   test(`${w} px: a fixed-fee client: its fee, dates and description saved, in the account and after a reload; per hour again clears them`, async () => {
-    const name = `Radium ${w}`;
+    const name = `Northwind ${w}`;
     await api("PUT", `/v1/clients/${encodeURIComponent(name)}`, { rate: 90, currency: "CAD" });
     const p = await page(w);
     await at(p, `#clients/${encodeURIComponent(name)}`);

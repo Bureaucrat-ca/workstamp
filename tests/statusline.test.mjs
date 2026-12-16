@@ -213,13 +213,13 @@ test("the cached line holds no control characters, and only 3-letter currencies"
 });
 
 // Money beside hours only when it is what those hours come to: a client with billable hours and no
-// rate leaves the amount out (Spotnana's $1,540 beside 26.6 h of Spotnana's and Radium's work misled).
+// rate leaves the amount out (Spotnana's $1,540 beside 26.6 h of Spotnana's and Northwind's work misled).
 test("the line: no amount when some of the hours have no rate", async () => {
   const { lineOf } = await import("../lib/statusline.mjs");
   const month = new Date(day).toLocaleString("en", { month: "short" });
   const cycle = { kind: "month", from: day.slice(0, 8) + "01", to: day };
   const mixed = { today: day, hidden: false,
-    clients: [{ client: "Spotnana", currency: "USD", rate: 175, today: { billable: 1 }, cycle: { ...cycle, billable: 8.8 } }, { client: "Radium", currency: "USD", rate: null, today: { billable: 0 }, cycle: { ...cycle, billable: 17.8 } }],
+    clients: [{ client: "Spotnana", currency: "USD", rate: 175, today: { billable: 1 }, cycle: { ...cycle, billable: 8.8 } }, { client: "Northwind", currency: "USD", rate: null, today: { billable: 0 }, cycle: { ...cycle, billable: 17.8 } }],
     totals: [{ currency: "USD", today: { billable: 1, amount: 175 }, cycle: { billable: 26.6, unbilled: 1540 } }] };
   assert.equal(lineOf(mixed), `Today 1 h · US$175.00 │ ${month} 26.6 h`);
   const both = { ...mixed, clients: mixed.clients.map((c) => ({ ...c, today: { billable: 1 } })), totals: [{ ...mixed.totals[0], today: { billable: 2, amount: 175 } }] };
@@ -243,9 +243,9 @@ test("the current task shows after the client's name, from the session's record"
   const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CLAUDE_CONFIG_DIR: join(dir, "claude"), WORKSTUB_API: "http://127.0.0.1:9" };
   process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
   const { saveCache, scripts } = await import("../lib/statusline.mjs");
-  const c = { client: "Radium", currency: "CAD", rate: 100, today: { billable: 2, amount: 200 }, cycle: { kind: "month", from: day.slice(0, 8) + "01", to: day, billable: 2, unbilled: { amount: 200 } } };
+  const c = { client: "Northwind", currency: "CAD", rate: 100, today: { billable: 2, amount: 200 }, cycle: { kind: "month", from: day.slice(0, 8) + "01", to: day, billable: 2, unbilled: { amount: 200 } } };
   saveCache({ ...earnings, clients: [c], totals: [{ currency: "CAD", today: { billable: 2, amount: 200 }, cycle: { billable: 2, unbilled: 200 } }], unassigned: { today: 0.5, sessions: 1 } });
-  writeFileSync(join(env.WORKSTUB_HOME, "places.tsv"), "claude-code-t1\tRadium\nclaude-code-t2\tRadium\nclaude-code-nobody\t-none\n");
+  writeFileSync(join(env.WORKSTUB_HOME, "places.tsv"), "claude-code-t1\tNorthwind\nclaude-code-t2\tNorthwind\nclaude-code-nobody\t-none\n");
   mkdirSync(join(env.WORKSTUB_HOME, "records", "2026-12"), { recursive: true });
   const rec = (id, lines) => writeFileSync(join(env.WORKSTUB_HOME, "records", "2026-12", `claude-code-${id}.jsonl`), lines.map((l) => JSON.stringify({ agent: "claude-code", session: id, t: "2026-12-08T15:00:00.000Z", ...l, prev: "0", h: "0" })).join("\n") + "\n");
   rec("t1", [{ ev: "start", cwd: "/w" }, { ev: "task", task: "Fix rounding" }, { ev: "tool", tool: "Bash" }, { ev: "task", task: "Fix tax rounding", update: true }]);
@@ -264,8 +264,8 @@ test("the current task shows after the client's name, from the session's record"
     writeFileSync(join(env.WORKSTUB_HOME, "statusline.ps1"), "﻿" + s.ps1);
     const [cmd, args] = cmdOf(env.WORKSTUB_HOME);
     const show = (session) => spawnSync(cmd, args, { input: JSON.stringify({ session_id: session, cwd: "/w" }), encoding: "utf8", env }).stdout.trim();
-    assert.equal(show("t1"), `Radium · Fix tax rounding · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: the latest line, --update included`);
-    assert.equal(show("t2"), `Radium · Rename the "Pay" button \\ café, and… · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: cut at 40 characters`);
+    assert.equal(show("t1"), `Northwind · Fix tax rounding · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: the latest line, --update included`);
+    assert.equal(show("t2"), `Northwind · Rename the "Pay" button \\ café, and… · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: cut at 40 characters`);
     assert.equal(show("u1"), "Unassigned · Look into the build · Today 0.5 h", name);
     assert.equal(show("nobody"), "Not client work · Tidy notes", name);
     assert.equal(show("plain"), "Unassigned · Today 0.5 h", `${name}: no task, as before`);
@@ -346,7 +346,7 @@ test("a session whose client has no row shows no Workstub figures, only your own
     rmSync(join(home, "statusline-original.cmd"), { force: true });
     rmSync(join(home, "statusline-clients.tsv"), { force: true });
     assert.equal(show({ session_id: "spot", cwd: "/w" }), "", `${name}: no rows file`);
-    writeFileSync(join(home, "statusline-clients.tsv"), "Radium\tRadium · Today 2 h\tRadium · Today 2 h\tRadium · Today 0 h\tRadium · Today 0 h\n");
+    writeFileSync(join(home, "statusline-clients.tsv"), "Northwind\tNorthwind · Today 2 h\tNorthwind · Today 2 h\tNorthwind · Today 0 h\tNorthwind · Today 0 h\n");
     assert.equal(show({ session_id: "spot", cwd: "/w" }), "", `${name}: no row for its client`);
     assert.equal(show({ session_id: "other", cwd: "/w" }), "", `${name}: no unassigned row`);
     // Your own status line runs with sh, or cmd on Windows (not here, off Windows).

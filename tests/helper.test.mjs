@@ -97,15 +97,15 @@ test("several clients: each new session asks for itself, and folders don't decid
 });
 
 test("a folder rule, made on purpose, decides its folder over the computer's answer", () => {
-  ws("assign", "--computer", "Radium");
+  ws("assign", "--computer", "Northwind");
   session("in", "/work/acme/app", ["a.ts"]);
   session("out", "/work/other", ["b.ts"]);
   assert.match(ws("assign", "--folder", "Acme", "--cwd", "/work/acme/app").stdout, /This folder: Acme$/m);
   assert.match(ws("assign", "claude-code-in", "--clear").stdout, /: Acme \(folder\)$/m);
-  assert.match(ws("assign", "claude-code-out", "--clear").stdout, /: Radium$/m, "only in that folder");
+  assert.match(ws("assign", "claude-code-out", "--clear").stdout, /: Northwind$/m, "only in that folder");
   assert.equal(start("next", "/work/acme/app"), null);
   assert.match(ws("assign", "--folder", "--clear", "--cwd", "/work/acme/app").stdout, /This folder: no rule$/m);
-  assert.match(ws("assign", "claude-code-in", "--clear").stdout, /: Radium$/m);
+  assert.match(ws("assign", "claude-code-in", "--clear").stdout, /: Northwind$/m);
 });
 
 test("clients set up with folders by older versions keep their history", () => {

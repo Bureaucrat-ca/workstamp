@@ -9,17 +9,17 @@ const P = "aaaaaaaaaaaaaaaa", Q = "bbbbbbbbbbbbbbbb";
 const who = (r) => [r.client, r.clientHow];
 
 test("explicit session > folder rule > computer answer > ask", () => {
-  const computers = { mac: { client: "Radium", at } };
+  const computers = { mac: { client: "Northwind", at } };
   let a = {};
   assert.deepEqual(who(clientFor("s1", P, a, learned(a), undefined)), [null, null], "no answer: asked");
-  assert.deepEqual(who(clientFor("s1", P, a, learned(a), computers.mac)), ["Radium", "computer"]);
+  assert.deepEqual(who(clientFor("s1", P, a, learned(a), computers.mac)), ["Northwind", "computer"]);
   a = folderRule(a, P, "Acme", at);
   assert.deepEqual(who(clientFor("s1", P, a, learned(a), computers.mac)), ["Acme", "auto"], "the folder rule wins over the computer");
-  assert.deepEqual(who(clientFor("s2", Q, a, learned(a), computers.mac)), ["Radium", "computer"], "only in that folder");
+  assert.deepEqual(who(clientFor("s2", Q, a, learned(a), computers.mac)), ["Northwind", "computer"], "only in that folder");
   a = assign(a, "s1", undefined, "Beta", at);
   assert.deepEqual(who(clientFor("s1", P, a, learned(a), computers.mac)), ["Beta", "you"], "the session's own choice wins");
   assert.deepEqual(who(clientFor("s3", P, a, learned(a), computers.mac)), ["Acme", "auto"], "a session choice makes no folder rule");
-  assert.deepEqual(who(clientFor("s4", undefined, a, learned(a), computers.mac)), ["Radium", "computer"], "a session with no folder");
+  assert.deepEqual(who(clientFor("s4", undefined, a, learned(a), computers.mac)), ["Northwind", "computer"], "a session with no folder");
 });
 
 test("not client work and several", () => {
@@ -47,28 +47,28 @@ test("folder rules: existing ones keep working; a rule made by the user decides 
 });
 
 test("entries resolve by the computer that recorded them; two computers, two answers", () => {
-  const computers = { mac: { client: "Radium", at }, pc: { several: true, at } };
+  const computers = { mac: { client: "Northwind", at }, pc: { several: true, at } };
   const e = (session, device, place = P) => ({ kind: "recorded", session, device, place });
   const out = withClients([e("m1", "mac"), e("p1", "pc"), e("x1", "other")], { p2: { client: "Acme", at } }, computers);
-  assert.deepEqual(out.map(who), [["Radium", "computer"], [null, null], [null, null]]);
+  assert.deepEqual(out.map(who), [["Northwind", "computer"], [null, null], [null, null]]);
   const legacy = withClients([{ kind: "recorded", session: "old", device: "mac", client: "Northwind" }], {}, computers);
   assert.deepEqual(who(legacy[0]), ["Northwind", "you"], "a client an older version synced with the entry stays");
 });
 
 test("changing a computer's answer moves only its unpinned sessions", () => {
-  let computers = setComputer({}, "mac", parseComputer("Radium"), at);
+  let computers = setComputer({}, "mac", parseComputer("Northwind"), at);
   const a = assign({}, "pinned", undefined, "Acme", at);
   const list = [{ kind: "recorded", session: "pinned", device: "mac" }, { kind: "recorded", session: "free", device: "mac" }, { kind: "recorded", session: "pc1", device: "pc" }];
-  assert.deepEqual(withClients(list, a, computers).map((x) => x.client), ["Acme", "Radium", null]);
+  assert.deepEqual(withClients(list, a, computers).map((x) => x.client), ["Acme", "Northwind", null]);
   computers = setComputer(computers, "mac", parseComputer("Beta"), later);
   assert.deepEqual(withClients(list, a, computers).map((x) => x.client), ["Acme", "Beta", null]);
   // Answers merge between computers like choices: per computer, the newest wins.
-  const merged = mergeAssignments({ mac: { client: "Radium", at }, pc: { several: true, at } }, { mac: { client: "Beta", at: later } });
+  const merged = mergeAssignments({ mac: { client: "Northwind", at }, pc: { several: true, at } }, { mac: { client: "Beta", at: later } });
   assert.deepEqual(merged, { mac: { client: "Beta", at: later }, pc: { several: true, at } });
 });
 
 test("an imported part of a session (lib/import.mjs) is for the session's client", () => {
-  const a = assign({}, "claude-code-s9", undefined, "Radium", "2026-12-15T00:00:00Z");
-  assert.equal(clientFor("claude-code-s9.import-2", null, a).client, "Radium");
+  const a = assign({}, "claude-code-s9", undefined, "Northwind", "2026-12-15T00:00:00Z");
+  assert.equal(clientFor("claude-code-s9.import-2", null, a).client, "Northwind");
   assert.equal(clientFor("claude-code-s9x.import-2", null, a).client, null);
 });

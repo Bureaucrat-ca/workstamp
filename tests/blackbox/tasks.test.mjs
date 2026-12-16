@@ -37,13 +37,13 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   task(30, "Add French invoices");
   for (let m = 32; m <= 40; m += 4) tool(m);
 
-  assert.equal(u.ws("assign", "claude-code-tk1", "Radium").code, 0);
+  assert.equal(u.ws("assign", "claude-code-tk1", "Northwind").code, 0);
   await signIn(server, u, "tasks@example.com");
   const api = accountApi(server, u);
-  await ok(api("PUT", "/v1/clients/Radium", { rate: 100 }));
+  await ok(api("PUT", "/v1/clients/Northwind", { rate: 100 }));
   await ok(api("PATCH", "/v1/settings", { name: "Maya Lindqvist" }));
   assert.equal(u.ws("sync").code, 0);
-  const entries = async () => (await ok(api("GET", `/v1/entries?from=${today()}&to=${today()}&client=Radium`))).entries.map((e) => [e.key.replace("claude-code-tk1|", ""), e.description, e.hours]);
+  const entries = async () => (await ok(api("GET", `/v1/entries?from=${today()}&to=${today()}&client=Northwind`))).entries.map((e) => [e.key.replace("claude-code-tk1|", ""), e.description, e.hours]);
   assert.deepEqual(await entries(), [[`${today()}|1`, "Fix tax rounding", 0.58], [`${today()}|2`, "Add French invoices", 0.17]], "exact hours; the day, 0.75 h, is already a quarter hour");
 
   // The session goes on: the second task gets a better line and more work.
@@ -56,10 +56,10 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
 
   // One line per task in what the invoice bills and on the timesheet; the invoice prints the
   // period's one line. The total is the session's hour, counted once.
-  const p = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: true }));
+  const p = await ok(api("POST", "/v1/documents", { client: "Northwind", from: today(), to: today(), preview: true }));
   assert.deepEqual(p.lines.map((l) => [l.description, l.hours]), [["Fix tax rounding", 0.5], ["Add French invoices for Canada", 0.5]]);
   assert.equal(p.hours, 1);
-  const files = await ok(api("POST", "/v1/documents", { client: "Radium", from: today(), to: today(), preview: "files", make: ["invoice", "timesheet"] }));
+  const files = await ok(api("POST", "/v1/documents", { client: "Northwind", from: today(), to: today(), preview: "files", make: ["invoice", "timesheet"] }));
   // In drawing order: a preview's PREVIEW mark scrambles -layout's columns.
   const textOf = (f) => execFileSync("pdftotext", ["-raw", "-", "-"], { input: Buffer.from(f.data, "base64") }).toString();
   const [invoice, sheet] = ["invoice", "timesheet"].map((k) => files.files.find((f) => f.name.toLowerCase().includes(k)));
@@ -74,5 +74,5 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   assert.equal(u.run({ env }, "statusline", "--install").code, 0);
   const cmd = JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR, "settings.json"), "utf8")).statusLine.command;
   const shown = spawnSync(cmd, { shell: true, input: JSON.stringify({ session_id: "tk1", cwd }), encoding: "utf8", env }).stdout.trim();
-  assert.match(shown, /^Radium · Add French invoices for Canada · Today 1 h · \$100\.00 │ /, shown);
+  assert.match(shown, /^Northwind · Add French invoices for Canada · Today 1 h · \$100\.00 │ /, shown);
 });

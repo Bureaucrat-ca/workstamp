@@ -215,7 +215,7 @@ ${pre("That session was for Northwind.")}
     title: "Status line",
     lead: "Today's hours and this billing cycle's unbilled amount, always in view.",
     body: `
-<p class="statusline-demo" role="img" aria-label="A status line: Radium, Fix tax rounding, today 2 hours, $240.00, December 21 hours, $2,520.00 unbilled"><span aria-hidden="true">Radium · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled</span></p>
+<p class="statusline-demo" role="img" aria-label="A status line: Acme, Fix tax rounding, today 2 hours, $240.00, December 21 hours, $2,520.00 unbilled"><span aria-hidden="true">Acme · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled</span></p>
 ${pre("Add my hours to the status line.")}
 <h2 id="what">What it shows</h2>
 <ul>
@@ -256,7 +256,7 @@ ${pre("Make Northwind's November documents and email them to me.")}
 ${pre("Reissue Northwind's invoice 2026-0004.")}
 <h2 id="billed">Billed already</h2>
 <p>Invoiced a client without Workstub? Mark those dates billed: Billed in Create documents, or ask your agent. That work and a fixed fee's days count as invoiced and are locked. No document is made. Remove it in Documents to undo.</p>
-${pre("I already invoiced Radium for November, invoice 2026-11.")}
+${pre("I already invoiced Acme for November, invoice 2026-11.")}
 <h2 id="delivery">Delivery</h2>
 <p>At the end of each client's billing cycle (every week, two weeks or month, or up to 14 days before), one email to you with all three documents, the total and a few numbers, even with your computers off. Also whenever you ask. Workstub never emails your clients: check the documents, then forward them.</p>`,
   },
