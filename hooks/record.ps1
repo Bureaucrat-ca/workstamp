@@ -545,6 +545,35 @@ $script:Task = ''
 function TaskLine([string]$cli) { return 'On each new task for the user, first run: ' + $cli + ' task "<what, for the client>" (scope changed: task --update "<line>").' }
 
 $script:Hook = 'SessionStart'
+# A later prompt asks for task lines again when the session's last task (else its start) is an
+# hour old or on an earlier day; being asked counts as a task (task-asked/<session>). As record.sh does.
+function IsoSec([string]$t) {
+  $y = [long](Sub $t 1 4); $m = [long](Sub $t 6 2); if ($m -le 2) { $y--; $m += 12 }
+  return (365 * $y + [Math]::Floor($y / 4) - [Math]::Floor($y / 100) + [Math]::Floor($y / 400) + [Math]::Floor((153 * ($m - 3) + 2) / 5) + [long](Sub $t 9 2)) * 86400 + [long](Sub $t 12 2) * 3600 + [long](Sub $t 15 2) * 60 + [long](Sub $t 18 2)
+}
+function ZoneSec([string]$z, [string]$zone) {
+  if ($z -cnotmatch '^[+-][0-9]{4}$') { $z = $zone }
+  if ($z -cnotmatch '^[+-][0-9]{4}$') { return 0 }
+  return $(if ($z[0] -eq '-') { -1 } else { 1 }) * ([long](Sub $z 2 2) * 3600 + [long](Sub $z 4 2) * 60)
+}
+function TaskDue([string]$text, [string]$now, [string]$zone) {
+  $at = $null; $az = ''; $first = $null; $fz = ''
+  $get = { param($l, $k) $i = $l.IndexOf('"' + $k + '":"', $Ord); if ($i -lt 0) { return '' }; return Sub $l ($i + 1 + $k.Length + 4) $(if ($k -ceq 'z') { 5 } else { 24 }) }
+  $n = 0
+  foreach ($l in $text.Split([char]10)) {
+    if ($l -ceq '') { continue }
+    if ($n++ -eq 0) { $first = & $get $l 't'; $fz = & $get $l 'z' }
+    if ($l.Contains('"ev":"start"') -or $l.Contains('"ev":"task"')) {
+      $t = & $get $l 't'
+      if ($t -cne '' -and ($null -eq $at -or (IsoSec $t) -ge (IsoSec $at))) { $at = $t; $az = & $get $l 'z' }
+    }
+  }
+  if ($null -eq $at) { $at = $first; $az = $fz }
+  if (-not $at) { return $false }
+  $day = { param($t, $z) [Math]::Floor(((IsoSec $t) + (ZoneSec $z $zone)) / 86400) }
+  return ((IsoSec $now) - (IsoSec $at) -ge 3600) -or ((& $day $now $zone) -gt (& $day $at $az))
+}
+
 function Context([string]$t) {
   if ($script:Task -cne '') { if ($t -cne '') { $t += "`n" }; $t += TaskLine $script:Task }
   return '{"hookSpecificOutput":{"hookEventName":"' + $script:Hook + '","additionalContext":' + (Enc $t) + '}}'
@@ -680,6 +709,12 @@ try {
   $root = [IO.Path]::GetDirectoryName($here)
   $cliHere = if ($Win) { 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (JoinP (JoinP $root 'bin') 'workstub.ps1') + '"' } else { 'sh "' + $root + '/bin/workstub"' }
   if ($evline.Contains('"ev":"start"') -or ($isPrompt -and $fresh)) { $script:Task = & $toL1 $cliHere }
+  $askedDir = JoinP $home_ 'task-asked'; $asked = JoinP $askedDir $name
+  if ($isPrompt -and ($fresh -or (TaskDue ("" + $text + "`n" + (ReadText $asked)) $now $zone))) {
+    $script:Task = & $toL1 $cliHere
+    try { [void][IO.Directory]::CreateDirectory($askedDir); [IO.File]::WriteAllBytes($asked, $L1.GetBytes('{"ev":"task","t":"' + $now + '","z":"' + $zone + '"}' + "`n")) } catch {}
+  }
+  if ($evline.Contains('"ev":"end"')) { try { [IO.File]::Delete($asked) } catch {} }
   $said = $false
   if ($out.Count -ge 3 -and $out[2] -cne '' -and ($fresh -or -not $isPrompt)) {
     $id = $name.Substring(0, $name.Length - 6)
@@ -732,7 +767,8 @@ try {
       $said = $true
     }
   }
-  if (-not $said -and $script:Task -cne '') {
+  $describeLater = $isPrompt -and -not $fresh -and [IO.File]::Exists((JoinP $home_ 'setup-done')) -and $null -ne ($dd = ReadText (JoinP $home_ 'describe-due')) -and $dd.Length -gt 0
+  if (-not $said -and -not $describeLater -and $script:Task -cne '') {
     $b = $L1.GetBytes((Context '') + "`n")
     $stdout.Write($b, 0, $b.Length); $stdout.Flush()
   }

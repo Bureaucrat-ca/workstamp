@@ -83,6 +83,14 @@ for (const recorder of list) {
     });
   }
 
+  test(`${recorder.name}: a long session is asked for task lines again, at most once an hour`, () => {
+    const { stdout } = run(recorder, cases.find((c) => c.name === "a long session is asked again for task lines"));
+    const asked = stdout.map((o) => o.includes("On each new task for the user"));
+    // start; 30 min; an hour after the start; 59 min after being asked; task; 59 min after it;
+    // an hour after it; a task at 23:40; 00:10 the next day; 10 min after being asked; end.
+    assert.deepEqual(asked, [true, false, true, false, false, false, true, false, true, false, false]);
+  });
+
   // The Workstub folder (lib/home.mjs): the system's place for application data, moved there
   // from ~/.workstub (%USERPROFILE%\.workstub) by the first hook after an update.
   const userEnv = (user, more = {}) => ({ WORKSTUB_HOME: "", HOME: user, USERPROFILE: user, APPDATA: join(user, "AppData", "Roaming"), XDG_DATA_HOME: "", WORKSTUB_NOW: "2026-12-08T15:00:00.000Z", WORKSTUB_OFFSET: "-0500", ...more });

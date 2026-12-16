@@ -325,4 +325,24 @@ export const cases = [
       step({ session_id: "t3", cwd: "/w/late", hook_event_name: "UserPromptSubmit", prompt: "again" }),
     ],
   },
+  {
+    // A long session is asked for task lines again on a prompt when its last task (else its start)
+    // is an hour old or on an earlier day, at most once an hour: being asked counts as a task.
+    name: "a long session is asked again for task lines",
+    agent: "claude-code",
+    files: { "places.tsv": `${place("/w")}\tAcme\n` },
+    steps: [
+      step({ session_id: "long", cwd: "/w", hook_event_name: "SessionStart", source: "startup" }, { now: "2026-12-08T15:00:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "a" }, { now: "2026-12-08T15:30:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "b" }, { now: "2026-12-08T16:00:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "c" }, { now: "2026-12-08T16:59:00.000Z" }),
+      step({ session_id: "long", hook_event_name: "WorkstubTask", task: "Fix tax rounding" }, { now: "2026-12-08T17:10:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "d" }, { now: "2026-12-08T18:09:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "e" }, { now: "2026-12-08T18:10:00.000Z" }),
+      step({ session_id: "long", hook_event_name: "WorkstubTask", task: "Late fix" }, { now: "2026-12-09T04:40:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "f" }, { now: "2026-12-09T05:10:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "UserPromptSubmit", prompt: "g" }, { now: "2026-12-09T05:20:00.000Z" }),
+      step({ session_id: "long", cwd: "/w", hook_event_name: "SessionEnd", reason: "exit" }, { now: "2026-12-09T05:30:00.000Z" }),
+    ],
+  },
 ];

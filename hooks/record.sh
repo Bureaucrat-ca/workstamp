@@ -88,11 +88,30 @@ case $event in *'"ev":"prompt"'*) hook=UserPromptSubmit; [ -n "$fresh" ] || { cw
 export WS_HOOK=$hook
 # Every session start (a compaction too: the context starts over), and a session's first prompt
 # when no start was recorded, adds one line asking the agent to name each task for the client
-# (record.awk: task), whatever else is said; alone when nothing else is.
+# (record.awk: task), whatever else is said; alone when nothing else is. So does a later prompt
+# when the session's last task (else its start) is an hour old or on an earlier day: being asked
+# counts as a task (task-asked/<session>), so it is at most once an hour.
+asked=$home/task-asked/$name
+taskdue() {
+  cat "$file" "$asked" 2>/dev/null | LC_ALL=C awk -v now="$now" -v zone="$zone" '
+    function sec(t,  y, m) { y = substr(t, 1, 4) + 0; m = substr(t, 6, 2) + 0; if (m <= 2) { y--; m += 12 }
+      return (365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + substr(t, 9, 2)) * 86400 + substr(t, 12, 2) * 3600 + substr(t, 15, 2) * 60 + substr(t, 18, 2) }
+    function off(z) { if (z !~ /^[+-][0-9][0-9][0-9][0-9]$/) z = zone; if (z !~ /^[+-][0-9][0-9][0-9][0-9]$/) return 0
+      return (substr(z, 1, 1) == "-" ? -1 : 1) * (substr(z, 2, 2) * 3600 + substr(z, 4, 2) * 60) }
+    function day(t, z) { return int((sec(t) + off(z)) / 86400) }
+    function get(k,  i) { i = index($0, "\"" k "\":\""); return i ? substr($0, i + length(k) + 4, k == "z" ? 5 : 24) : "" }
+    NR == 1 { first = get("t"); fz = get("z") }
+    /"ev":"(start|task)"/ { t = get("t"); if (t != "" && (at == "" || sec(t) >= sec(at))) { at = t; az = get("z") } }
+    END { if (at == "") { at = first; az = fz }; if (at == "") exit 1; exit !(sec(now) - sec(at) >= 3600 || day(now, zone) > day(at, az)) }'
+}
 WS_TASK=
 case $event in
   *'"ev":"start"'*) WS_TASK=$(cd "$dir/.." && pwd)/bin/workstub ;;
-  *'"ev":"prompt"'*) [ -n "$fresh" ] && WS_TASK=$(cd "$dir/.." && pwd)/bin/workstub ;;
+  *'"ev":"prompt"'*) if [ -n "$fresh" ] || taskdue; then
+      WS_TASK=$(cd "$dir/.." && pwd)/bin/workstub
+      mkdir -p "$home/task-asked" 2>/dev/null && printf '{"ev":"task","t":"%s","z":"%s"}\n' "$now" "$zone" > "$asked" 2>/dev/null
+    fi ;;
+  *'"ev":"end"'*) rm -f "$asked" ;;
 esac
 export WS_TASK
 said=
@@ -127,7 +146,7 @@ if [ -n "$cwd" ]; then
     said=
   fi
 fi
-[ -z "$said" ] && [ -n "${WS_TASK:-}" ] && LC_ALL=C awk -v mode=task -f "$dir/record.awk" </dev/null 2>/dev/null
+[ -z "$said" ] && [ -z "$later" ] && [ -n "${WS_TASK:-}" ] && LC_ALL=C awk -v mode=task -f "$dir/record.awk" </dev/null 2>/dev/null
 if [ -n "$later" ]; then
   rm -f "$home/describe-due"
   WS_CLI=$(cd "$dir/.." && pwd)/bin/workstub LC_ALL=C awk -v mode=describe -f "$dir/record.awk" </dev/null 2>/dev/null
