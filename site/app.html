@@ -42,9 +42,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 @media (min-width:641px){#w-rows td,#w-ask-rows td{padding-top:9px;padding-bottom:9px}#w-rows td.c-work small{display:inline;margin-right:8px}#w-rows .tags{display:inline-flex;margin:0;vertical-align:middle}}
 /* Phones (cards from 640 px, site.css): grouped by day, the day and its billed hours over its first card */
 @media (max-width:640px){#w-rows td.c-date{display:none}#w-rows td.c-work{order:-2;flex:1 1 10em;min-width:0}#w-rows td.c-day{display:block;flex:1 1 100%;order:-3;margin:-9px -14px 4px;padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-weight:650;font-size:13.5px;font-variant-numeric:tabular-nums}#w-rows tr.go:hover td{background:none}#w-rows tr.go:hover td.c-day{background:var(--soft)}}
-.notime{margin:-8px 0 0;font-size:14px}
-.notime:has(button[hidden]){display:none}
-@media (max-width:860px){button.chip{min-height:32px}.notime .btn-link{min-height:44px}}
+@media (max-width:860px){button.chip{min-height:32px}}
 /* Entry */
 .facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:12px 0 0;font-size:14px}
 .facts dt{color:var(--muted)}
@@ -442,7 +440,6 @@ a.rb-link .rb-num{margin-left:auto}
   <div class="box" id="w-list">
     <table class="rows-t"><thead><tr><th>Date</th><th>Work</th><th class="n">Recorded</th><th class="n">Billed</th><th>Source</th><th><span class="vh">Actions</span></th></tr></thead><tbody id="w-rows"></tbody></table>
   </div>
-  <p class="notime"><button type="button" class="btn-link" id="w-notime" hidden></button></p>
   <div class="empty" id="w-none" hidden><b>No work in these dates.</b><div class="acts" style="margin-top:10px"><button type="button" id="w-none-add">Add work</button></div></div>
 </section>
 

@@ -44,8 +44,7 @@ export async function loadWork() {
     // Newest first: today's work at the top.
     const all = list.filter((e) => e.client !== null && (!status || STATUS[status]?.(e)))
       .sort((x, y) => (y.date + (y.start || "")).localeCompare(x.date + (x.start || "")));
-    // Entries of no time (0.00 h, left off documents) wait behind a toggle at the end.
-    const none = all.filter(noTime), rest = showNoTime ? all : all.filter((e) => !noTime(e));
+    const rest = all;
     const bySession = new Map();
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
     $("w-ask-rows").replaceChildren(...[...bySession.values()].map(askRow));
@@ -56,9 +55,6 @@ export async function loadWork() {
     for (const e of rest) dayTotal.set(e.date, (dayTotal.get(e.date) || 0) + (e.billable ? e.hours : 0));
     $("w-rows").replaceChildren(...rest.map((e, i) => workRow(e, i === 0 || rest[i - 1].date !== e.date ? dayTotal.get(e.date) : null)));
     $("w-list").hidden = !rest.length;
-    $("w-notime").hidden = !none.length;
-    $("w-notime").textContent = `${showNoTime ? "Hide" : "Show"} ${number(none.length)} with no time`;
-    $("w-notime").setAttribute("aria-expanded", String(showNoTime));
     $("w-none").hidden = list.length > 0;
     summary(list, rest);
   } catch (e) { showErr($("w-err"), e); }
@@ -68,9 +64,6 @@ export async function loadWork() {
 const onDocuments = (e) => e.billable && e.hours > 0;
 const STATUS = { billable: (e) => onDocuments(e) && !e.invoice, invoiced: (e) => !!e.invoice, "not-billable": (e) => !onDocuments(e) };
 
-let showNoTime = false;
-const noTime = (e) => Math.round((e.hours || 0) * 100) === 0;
-$("w-notime").addEventListener("click", () => { showNoTime = !showNoTime; loadWork(); });
 
 // The dates' totals: recorded time beside what will be billed.
 function summary(all, shown) {

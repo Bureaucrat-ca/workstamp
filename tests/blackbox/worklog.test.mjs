@@ -24,7 +24,7 @@ before(async () => {
 });
 after(async () => { server.stop(); await closeBrowser(); });
 
-test("work log: Overlaps N sessions leads to them; no session ids or auto chips; no-time entries behind a toggle", async () => {
+test("work log: Overlaps N sessions leads to them; no session ids or auto chips; entries of 0 h not listed", async () => {
   const p = await newPage({ width: 390 });
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
@@ -39,14 +39,9 @@ test("work log: Overlaps N sessions leads to them; no session ids or auto chips;
   assert.equal(await chips.count(), 2);
   await p.locator("#w-rows tr", { hasText: "Fernhill" }).getByRole("button", { name: "Overlaps 1 session" }).click();
   assert.deepEqual(await p.$$eval("#w-rows tr.hl small", (s) => s.map((x) => x.textContent)), ["Alderbrook"]);
-  // The 0 h entry: not in the list until asked for.
+  // An entry of 0 h isn't listed, and there's no toggle to show it.
   assert.equal(await p.locator("#w-rows tr", { hasText: "Quick check-in" }).count(), 0);
-  const toggle = p.locator("#w-notime");
-  assert.equal(await toggle.textContent(), "Show 1 with no time");
-  await toggle.click();
-  await p.locator("#w-rows tr", { hasText: "Quick check-in" }).waitFor();
-  assert.equal(await toggle.textContent(), "Hide 1 with no time");
-  assert.ok((await toggle.boundingBox()).height >= 43.5, "44 px to touch on a phone");
+  assert.equal(await p.locator("#w-notime").count(), 0);
   // The entry's own screen: how many, not which ids.
   await p.locator("#w-rows tr", { hasText: "Alderbrook" }).filter({ has: p.getByRole("button", { name: /^Overlaps/ }) }).getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-facts").textContent);

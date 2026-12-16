@@ -225,8 +225,8 @@ test("imported sessions sync like any other, marked imported, without folders", 
 test("the app shows imported work as imported", async () => {
   const u = user(server);
   const t = server.now().getTime() - 40 * MIN;
-  claudeSession(u, { id: "app-1", cwd: "/w/app", steps: [{ at: t, prompt: "x" }, { at: t + 5 * MIN, tool: "Edit", input: { file_path: "/w/app/a.ts" } }, { at: t + 6 * MIN, reply: true }] });
-  age(u.env.CLAUDE_CONFIG_DIR, t + 9 * MIN);
+  claudeSession(u, { id: "app-1", cwd: "/w/app", steps: [{ at: t, prompt: "x" }, ...[5, 10, 15].map((m) => ({ at: t + m * MIN, tool: "Edit", input: { file_path: "/w/app/a.ts" } })), { at: t + 16 * MIN, reply: true }] });
+  age(u.env.CLAUDE_CONFIG_DIR, t + 19 * MIN);
   u.record({ id: "live-2", cwd: u.work("live"), start: t, minutes: 20, files: ["b.ts"] });
   assert.match(u.ws("import").out, /Imported 1 session/);
   await signIn(server, u, "app@example.com");
@@ -244,8 +244,6 @@ test("the app shows imported work as imported", async () => {
     assert.equal(u.ws("assign", "claude-code-app-1", "Acme").code, 0);
     assert.equal(u.ws("sync").code, 0);
     await p.reload();
-    // Six minutes bill as 0.00 h: shown on asking, at the end of the list.
-    await p.click("#w-notime:text('Show 1 with no time')");
     await p.locator("#w-rows tr").first().waitFor();
     assert.ok((await p.locator("#w-rows tr .c-src").allTextContents()).includes("Imported"));
     assert.deepEqual(await p.locator("#w-ask-rows tr .tags .badge").allTextContents(), [], "the live session isn't marked");

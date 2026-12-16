@@ -207,6 +207,27 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal((await preview(call, "Alder", "2026-12-01", "2026-12-31")).hours, 3.5);
     });
 
+    test("1e. entries of no time are not listed: none recorded, or all of it billed by another session; not billable ones are", async () => {
+      fresh();
+      // blip: 30 minutes on the 10th, then one prompt on the 11th, hours later: nothing recorded that day.
+      recordPayloads("claude-code", [
+        ...samplePayloads({ id: "blip", cwd: "/work/a", start: "2026-12-10T10:00:00-05:00", minutes: 30 }),
+        ...samplePayloads({ id: "blip", cwd: "/work/a", start: "2026-12-11T09:00:00-05:00", minutes: 0 }).slice(0, 1),
+      ]);
+      // inner runs while outer works, for the same client: all its time is outer's.
+      recordSession({ id: "outer", cwd: "/work/a", start: "2026-12-10T14:00:00-05:00", minutes: 60 });
+      recordSession({ id: "inner", cwd: "/work/a2", start: "2026-12-10T14:20:00-05:00", minutes: 20 });
+      recordSession({ id: "aside", cwd: "/work/a3", start: "2026-12-10T17:00:00-05:00", minutes: 30 });
+      const call = await open();
+      await forClient(call, "Alder", ["blip", "outer", "inner", "aside"]);
+      const aside = (await entries(call, "2026-12-10", "2026-12-10")).find((e) => e.session.endsWith("aside"));
+      await call("PATCH", `/v1/entries/${key(aside)}`, {}, { billable: false });
+      const list = await entries(call, "2026-12-10", "2026-12-11");
+      const ids = list.map((e) => `${e.session.split("-").pop()} ${e.date}`).sort();
+      assert.deepEqual(ids, ["aside 2026-12-10", "blip 2026-12-10", "outer 2026-12-10"]);
+      assert.equal(list.find((e) => e.session.endsWith("aside")).billable, false);
+    });
+
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.

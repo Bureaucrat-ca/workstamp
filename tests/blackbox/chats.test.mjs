@@ -198,6 +198,9 @@ async function keeping(email) {
   await startPlan(server, u);
   assert.equal((await accountApi(server, u)("PATCH", "/v1/settings", { keepChats: true })).status, 200);
   u.ws("sync");
+  // These sessions are a minute long, billed 0.00 h and so not listed: an hour set by hand is.
+  const w1 = `claude-code-w1|${server.now().toLocaleDateString("en-CA")}`;
+  assert.equal((await accountApi(server, u)("PATCH", `/v1/entries/${encodeURIComponent(w1)}`, { hours: 1 })).status, 200);
   const kept = async () => (await blobs()).filter((b) => b.key.startsWith(`records/${h}/chats/`)).map((b) => b.key.slice(`records/${h}/chats/`.length)).sort();
   assert.equal((await kept()).length, 3);
   const p = await page();
@@ -211,8 +214,6 @@ const answer = (p, yes) => new Promise((ok) => p.once("dialog", async (d) => { c
 test("the app: a session with a chat backup has Delete chat, confirmed; Settings lists every chat with Delete and Delete all", async () => {
   const { p, kept } = await keeping("app-chats@example.com");
   await p.goto(server.url + "/app#work");
-  // These sessions are minutes long: 0.00 h, shown on asking.
-  await p.click("#w-notime:text-matches('^Show')");
   const row = p.locator("#w-rows tr", { hasText: "Acme" }).first();
   await row.waitFor();
   // Sessions waiting for a client show it in the list.

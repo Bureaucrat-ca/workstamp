@@ -243,7 +243,7 @@ async function uploader(t, email) {
   const ds = (await t.call("POST", "/api/login/oauth", null, dev.access_token)).body.session;
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const device = { id: "dev-00000001", public: publicKey.export({ format: "jwk" }).x };
-  const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
+  const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date, recorded: 36e5 }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
   const up = (id, size, dates, meta = {}) => t.call("POST", "/api/sync/session", { device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64), ...meta }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
   const counted = async () => (await t.store.get("acct#" + createHash("sha256").update(email).digest("hex"))).bytes;
   return { s, ds, device, up, counted };
