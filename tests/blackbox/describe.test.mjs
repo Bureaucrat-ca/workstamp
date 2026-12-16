@@ -15,7 +15,9 @@ before(async () => { server = await startServer(); });
 after(async () => { server.stop(); await closeBrowser(); });
 
 // A Claude Code transcript of 40 minutes of work (billable), before Workstub was installed.
+// Its 40 minutes on one day, whatever time the test runs: days are described one by one.
 function past(u, id, cwd, t, prompt, reply) {
+  if (new Date(t).getDate() !== new Date(t + 40 * MIN).getDate()) t -= 60 * MIN;
   const steps = [{ at: t, prompt }];
   for (let m = 4; m < 40; m += 4) steps.push({ at: t + m * MIN, tool: "Bash", input: { command: "npm test" } });
   steps.push({ at: t + 40 * MIN, reply: true, text: reply });

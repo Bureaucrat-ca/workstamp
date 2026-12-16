@@ -93,7 +93,9 @@ test("Claude Code names each task it starts with workstub task", { skip: !real &
 test("Claude Code describes an imported session with the describe skill", { skip: !real && "set WORKSTUB_REAL_AGENTS=1" }, (tc) => {
   const u = user();
   const cwd = u.work("acme");
-  const t = Date.now() - 26 * 3600e3, MIN = 60e3;
+  const MIN = 60e3;
+  let t = Date.now() - 26 * 3600e3;
+  if (new Date(t).getDate() !== new Date(t + 40 * MIN).getDate()) t -= 60 * MIN; // one day's work, whatever the time
   const steps = [{ at: t, prompt: "The deploy script fails its TLS check against the new staging host. Fix it." }];
   for (let m = 4; m < 40; m += 4) steps.push({ at: t + m * MIN, tool: "Bash", input: { command: "sh deploy.sh --check" } });
   steps.push({ at: t + 40 * MIN, reply: true, text: "Fixed: deploy.sh now trusts the staging host's new certificate authority, and the TLS check passes." });
