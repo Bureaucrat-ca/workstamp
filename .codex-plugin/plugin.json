@@ -1,6 +1,6 @@
 {
   "name": "workstub",
-  "version": "0.6.22",
+  "version": "0.6.23",
   "description": "Records coding sessions locally and syncs them to your Workstub account: hours, clients and earnings through your agent, and timesheets and invoices backed by verifiable records.",
   "author": {
     "name": "Bureaucrat Inc.",
