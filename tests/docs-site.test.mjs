@@ -44,3 +44,15 @@ test("the old anchors each go to a section that exists, and docs.js knows the sa
   const OLD = Function(`${/const OLD = (\{[\s\S]*?\});/.exec(js)[0]} return OLD;`)();
   assert.deepEqual(OLD, OLD_ANCHORS);
 });
+
+test("search engines: robots.txt names the sitemap, which lists every public page, each with its canonical link", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const robots = readFileSync("site/robots.txt", "utf8");
+  assert.match(robots, /^Sitemap: https:\/\/workstub\.dev\/sitemap\.xml$/m);
+  const { PUBLIC } = await import("../scripts/docs-site.mjs");
+  for (const p of PUBLIC) {
+    const file = `site/${p || "index"}.html`;
+    assert.ok(existsSync(file), file);
+    assert.ok(readFileSync(file, "utf8").includes(`<link rel="canonical" href="https://workstub.dev/${p}">`), `${file} has its canonical link`);
+  }
+});

@@ -475,6 +475,7 @@ function shell({ slug, title, description, article }) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">
+<link rel="canonical" href="https://workstub.dev/${slug ? `docs/${slug}` : "docs"}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 </head>
@@ -540,8 +541,16 @@ ${GROUPS.map(([name, slugs]) => `<h2>${name}</h2>\n<ul class="docs-cards">${slug
   });
 }
 
+// Every public page, for search engines (robots.txt points to it). The app and account are not.
+export const PUBLIC = ["", "docs", ...ORDER.map((s) => `docs/${s}`), "verify", "contact", "privacy", "terms"];
+const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${PUBLIC.map((p) => `<url><loc>https://workstub.dev/${p}</loc></url>`).join("\n")}
+</urlset>
+`;
+
 export function render() {
-  return { "docs.html": index(), ...Object.fromEntries(ORDER.map((s) => [`docs/${s}.html`, page(s)])) };
+  return { "docs.html": index(), ...Object.fromEntries(ORDER.map((s) => [`docs/${s}.html`, page(s)])), "sitemap.xml": sitemap() };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
