@@ -68,7 +68,7 @@ function rechain(file) {
 const ids = (list) => list.map((x) => x.id).sort();
 const write = (name, value) => writeFileSync(join(process.env.WORKSTUB_HOME, name), JSON.stringify(value));
 
-test("sessions that did billable work, ended, and have no description are the ones to describe", async () => {
+test("sessions that did work (billable or not), ended, and have no description are the ones to describe", async () => {
   const done = session("done");
   const summarized = session("summarized");
   mkdirSync(join(process.env.WORKSTUB_HOME, "summaries"));
@@ -79,22 +79,22 @@ test("sessions that did billable work, ended, and have no description are the on
   const running = session("running", { open: true, start: new Date(NOW - 20 * MIN).toISOString(), minutes: 16 });
   const idle = session("idle", { open: true }); // no SessionEnd, but quiet for hours: ended
   const personal = session("personal");
-  const unbilled = session("unbilled");
+  const unbilled = session("unbilled"); // not billable: still listed in the Work log, so described
   const imported = session("imported", { imported: true });
   const gone = session("gone", { transcript: false });
   write("adjustments.json", { [`${edited}|2026-12-10`]: { description: "Reviewed the release" }, [`${unbilled}|2026-12-10`]: { billable: false } });
   write("assignments.json", { [personal]: { client: null, at: T(0) }, [done]: { client: "Acme", at: T(0) } });
 
   const all = await undescribed({ now: NOW });
-  assert.deepEqual(ids(all), [done, gone, idle, imported, short].sort());
+  assert.deepEqual(ids(all), [done, gone, idle, imported, short, unbilled].sort());
   const d = all.find((x) => x.id === done);
   assert.equal(d.short, d.short.match(/^s_[0-9a-f]{6}$/)[0]);
   assert.equal(d.client, "Acme");
   assert.equal(d.hours, 1);
-  assert.ok(!all.some((x) => [summarized, edited, talk, running, personal, unbilled].includes(x.id)));
+  assert.ok(!all.some((x) => [summarized, edited, talk, running, personal].includes(x.id)));
   assert.deepEqual(ids(await undescribed({ now: NOW, imported: true })), [imported]);
   // Only those with a chat on this computer can be described here.
-  assert.deepEqual(ids(await undescribed({ now: NOW, chat: true })), [done, idle, imported, short].sort());
+  assert.deepEqual(ids(await undescribed({ now: NOW, chat: true })), [done, idle, imported, short, unbilled].sort());
 });
 
 test("a batch: each session with its chat in short; listed sessions are left to that agent for a while", async () => {
