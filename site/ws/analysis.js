@@ -114,9 +114,24 @@ function earnings(d) {
     if (!d.months.some((m) => amount(m) > 0)) continue;
     const list = d.clients.filter((c) => c.currency === currency && c.amount > 0).sort((a, b) => b.amount - a.amount);
     if (list.length > 1) figs.push(shareFig(list, currency, colour, span(d.from, d.to)));
+    // With several clients, each month's bar is split by client: the pie's order and colours
+    // (clients past the four colours are one grey part).
+    const split = list.length > 1 && d.months.every((m) => m.byClient), parts = split ? splitParts(list, colour) : [];
+    const partOf = (m, p) => p.clients.reduce((a, n) => a + (m.byClient[n] || 0), 0);
     figs.push(chartFig(`Earnings · ${currency}`, (w) => [
-      columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))), fmt: (n) => moneyShort(n, currency) }),
-      table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)])),
+      columns(d.months.map((m, i) => {
+        const month = monthShort(m.month, true), tip = `${month}: ${money(amount(m), currency)}`;
+        if (!split) return { parts: [amount(m)], label: mLabel(m, i), tip };
+        return { parts: parts.map((p) => partOf(m, p)), kinds: parts.map((p) => ({ cls: p.cls, client: p.client, tip: `${p.label}, ${month}: ${money(partOf(m, p), currency)}` })), label: mLabel(m, i), tip };
+      }), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}${split ? ", by client" : ""}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))), fmt: (n) => moneyShort(n, currency) }),
+      split
+        // A row per client a month earned from, then the month's total when there are several (three
+        // columns, so it fits a phone).
+        ? table(["Month", "Client", "Earned"], d.months.flatMap((m) => {
+          const month = monthShort(m.month, true), rows = parts.filter((p) => partOf(m, p) > 0).map((p) => [month, p.label, money(partOf(m, p), currency)]);
+          return rows.length > 1 ? [...rows, [month, "Total", money(amount(m), currency)]] : rows.length ? rows : [[month, "", money(0, currency)]];
+        }))
+        : table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)])),
       ...(list.length > 1 ? [el("p", { className: "fig-sub", textContent: "By client" }), hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency), cls: colour(c.client), client: c.client })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })] : [])]));
   }
   const unrated = d.clients.filter((c) => c.amount == null && c.hours > 0);
@@ -125,12 +140,19 @@ function earnings(d) {
     ...(unrated.length ? [el("ul", { className: "todo" }, ...unrated.map((c) => el("li", {}, el("span", { textContent: `${c.client}: ${hours(c.hours)} without a rate` }), setRate(c.client))))] : [])];
 }
 
+// The parts of a currency's bars, as its pie has them: each client with a colour, largest first,
+// then the rest as one grey part.
+function splitParts(list, colour) {
+  const named = list.filter((c) => colour(c.client) !== "k0"), rest = list.filter((c) => colour(c.client) === "k0");
+  return [...named.map((c) => ({ label: c.client, clients: [c.client], cls: colour(c.client), client: c.client })),
+    ...(rest.length ? [{ label: rest.length === 1 ? rest[0].client : `${rest.length} others`, clients: rest.map((c) => c.client), cls: "k0", client: rest.length === 1 ? rest[0].client : "" }] : [])];
+}
+
 // Each client's share of one currency's earnings: a ring, and beside it each client's name, amount
 // and share (clients past the palette's four colours are one grey "Other" slice).
 function shareFig(list, currency, colour, dates) {
-  const named = list.filter((c) => colour(c.client) !== "k0"), rest = list.filter((c) => colour(c.client) === "k0");
-  const slices = [...named.map((c) => ({ label: c.client, value: c.amount, cls: colour(c.client), client: c.client })),
-    ...(rest.length ? [{ label: rest.length === 1 ? rest[0].client : `${rest.length} others`, value: rest.reduce((a, c) => a + c.amount, 0), cls: "k0", client: rest.length === 1 ? rest[0].client : "" }] : [])];
+  const amountOf = Object.fromEntries(list.map((c) => [c.client, c.amount]));
+  const slices = splitParts(list, colour).map((p) => ({ ...p, value: p.clients.reduce((a, n) => a + amountOf[n], 0) }));
   const pct = percents(slices.map((s) => s.value));
   slices.forEach((s, i) => { s.tip = `${s.label}: ${money(s.value, currency)} · ${pct[i]}%`; });
   const f = figure(`By client · ${currency}`,

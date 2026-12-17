@@ -296,6 +296,30 @@ test("Earnings: a pie per currency of each client's share, each client its own c
   // The same client, the same colour, in the bars by client.
   const bars = await p.$$eval("#n-body svg.chart path.bar[data-client]", (ps) => Object.fromEntries(ps.map((b) => [b.dataset.client, getComputedStyle(b).fill])));
   assert.deepEqual(bars, pie.slices);
+  // Each month's earnings are split by client, in the same colours, each part sized by its amount;
+  // the table has a column per client and the total.
+  const earn = await p.$$eval("#n-body .figs > figure", (fs) => {
+    const f = fs.find((x) => x.querySelector("figcaption")?.textContent === "Earnings · CAD");
+    const svg = f.querySelector("svg.chart");
+    return {
+      months: [...svg.querySelectorAll(":scope > g")].map((g) => [...g.querySelectorAll("path[data-client]")].map((s) => ({ client: s.dataset.client, fill: getComputedStyle(s).fill, h: s.getBBox().height }))),
+      head: [...f.querySelectorAll("details thead th")].map((t) => t.textContent),
+      rows: [...f.querySelectorAll("details tbody tr")].map((r) => [...r.cells].map((c) => c.textContent)),
+    };
+  });
+  assert.deepEqual(earn.head, ["Month", "Client", "Earned"]);
+  const num = (t) => Number(String(t).replace(/[^\d.]/g, "")) || 0;
+  // The table: a row per client a month earned from, then that month's total.
+  const monthsOf = [...new Set(earn.rows.map((r) => r[0]))];
+  const both = monthsOf.findIndex((m) => ["Alderbrook Market", "Fernhill Dental"].every((c) => earn.rows.some((r) => r[0] === m && r[1] === c && num(r[2]) > 0)));
+  assert.ok(both >= 0, "a month where both clients earned");
+  const amt = Object.fromEntries(earn.rows.filter((r) => r[0] === monthsOf[both]).map((r) => [r[1], num(r[2])]));
+  assert.equal(amt.Total, Math.round((amt["Alderbrook Market"] + amt["Fernhill Dental"]) * 100) / 100, "the month's total");
+  const parts = earn.months[both];
+  assert.equal(parts.length, 2, "that month's bar has a part per client");
+  for (const s of parts) assert.equal(s.fill, pie.slices[s.client], `${s.client}: its own colour`);
+  const all = parts.reduce((a, s) => a + s.h, 0) + 2;
+  for (const s of parts) assert.ok(Math.abs(s.h - (all * amt[s.client]) / (amt["Alderbrook Market"] + amt["Fernhill Dental"])) <= 3, `${s.client}: sized by its amount`);
   // Hidden amounts: no shares either.
   const h = await signedIn("hidden", { width: 390 });
   await ready(h, "overview");

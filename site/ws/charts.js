@@ -21,8 +21,9 @@ function barPath(x, y, w, h, r = 4) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-// Columns from a baseline. values: [{ label, parts: [n, n?], tip }] (parts stacked from the
-// baseline: classes bar, bar2); labels every `every`th; fmt writes the axis and the peak.
+// Columns from a baseline. values: [{ label, parts: [n, n?], tip, kinds? }] (parts stacked from
+// the baseline: classes bar, bar2; or, with kinds, each part's own { cls, client, tip }, as for a
+// client's colour); labels every `every`th; fmt writes the axis and the peak.
 export function columns(values, { label, width, height = 150, fmt = hoursShort, every = 1, peak = true }) {
   width = Math.max(120, Math.floor(width));
   const totals = values.map((v) => v.parts.reduce((a, b) => a + finite(b), 0));
@@ -47,7 +48,8 @@ export function columns(values, { label, width, height = 150, fmt = hoursShort, 
     parts.forEach((p, j) => {
       if (!(p > 0)) return;
       const h = (p / top) * plotH, gap = j > 0 && h > 3 ? 2 : 0; // a 2px surface gap between stacked parts
-      g.append(svgEl("path", { d: barPath(x, y - h + gap, bw, h - gap, j === last ? 4 : 0), class: j ? "bar2" : "bar" }));
+      const k = v.kinds?.[j];
+      g.append(svgEl("path", { d: barPath(x, y - h + gap, bw, h - gap, j === last ? 4 : 0), class: k ? `bar ${k.cls}` : j ? "bar2" : "bar", ...(k?.client ? { "data-client": k.client } : {}) }, k?.tip ? title(k.tip) : null));
       y -= h;
     });
     svg.append(g);

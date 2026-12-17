@@ -85,8 +85,8 @@ test("analytics by hand: the range per client, month and weekday; this cycle wit
   assert.deepEqual(a.clients.map((c) => [c.client, c.hours, c.manual, c.recorded, c.amount]), [["Alder", 9, 1, 8.5, 1080], ["Birch", 0.33, 0, 0.4, 31.52], ["Cedar", 0, 0, 0, null]]);
   assert.deepEqual(a.currencies.map((c) => [c.currency, c.hours, c.amount]), [["CAD", 9, 1080], ["USD", 0.33, 31.52]]);
   assert.deepEqual(a.months, [
-    { month: "2026-11", hours: 3, manual: 0, recorded: 3.2, amounts: { CAD: 360 } },
-    { month: "2026-12", hours: 6.33, manual: 1, recorded: 5.7, amounts: { CAD: 720, USD: 31.52 } },
+    { month: "2026-11", hours: 3, manual: 0, recorded: 3.2, amounts: { CAD: 360 }, byClient: { Alder: 360 } },
+    { month: "2026-12", hours: 6.33, manual: 1, recorded: 5.7, amounts: { CAD: 720, USD: 31.52 }, byClient: { Alder: 720, Birch: 31.52 } },
   ]);
   // Mon 1 + 0.33, Tue 1, Wed 2, Thu 1.5, Fri 3 + 0.5.
   assert.deepEqual(a.byWeekday, [1.33, 1, 2, 1.5, 3.5, 0, 0]);
@@ -136,7 +136,7 @@ test("GET /v1/analytics on known work: the range per client, currency, month and
   // Alder 4 h × 120 = 480; Birch (2 + 1.5) × 95.5 = 334.25; Cedar 2 h, no rate.
   assert.deepEqual(a.clients.map((c) => [c.client, c.hours, c.manual, c.recorded, c.amount]), [["Alder", 4, 4, 0, 480], ["Birch", 3.5, 3.5, 0, 334.25], ["Cedar", 2, 2, 0, null]]);
   assert.deepEqual(a.currencies.map((c) => [c.currency, c.hours, c.amount]), [["CAD", 6, 480], ["USD", 3.5, 334.25]]);
-  assert.deepEqual(a.months, [{ month: "2026-12", hours: 9.5, manual: 9.5, recorded: 0, amounts: { CAD: 480, USD: 334.25 } }]);
+  assert.deepEqual(a.months, [{ month: "2026-12", hours: 9.5, manual: 9.5, recorded: 0, amounts: { CAD: 480, USD: 334.25 }, byClient: { Alder: 480, Birch: 334.25 } }]);
   // Mon 1.5 (Dec 14), Wed 1.25 + 2 (Dec 2, 9), Thu 0.75 + 2 (Dec 10, 3), Fri 2 (Dec 11).
   assert.deepEqual(a.byWeekday, [1.5, 0, 3.25, 2.75, 2, 0, 0]);
   // 6 days worked, 9.5 h: 1.58 h a day.
