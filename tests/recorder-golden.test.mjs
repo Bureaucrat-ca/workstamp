@@ -201,6 +201,27 @@ for (const recorder of list) {
     assert.equal(stopAfter(75), true, "75 s after: a sync");
   });
 
+  // A long turn has no stop for a while: its prompts and tool calls sync too, at most once a minute,
+  // so the status line keeps up during the turn.
+  test(`${recorder.name}: during a turn, a prompt or tool call over a minute after the last sync starts one`, () => {
+    const home = freshHome();
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "account.json"), JSON.stringify({ email: "a@example.com", plan: "x" }));
+    const log = join(home, "sync.log");
+    writeFileSync(log, "");
+    const env = { WORKSTUB_HOME: home, WORKSTUB_DEV: "1", WORKSTUB_API: "http://127.0.0.1:9", WORKSTUB_NOW: "", WORKSTUB_OFFSET: "", CLAUDE_CONFIG_DIR: join(home, "claude"), CODEX_HOME: join(home, "codex") };
+    const after = (hook, seconds) => {
+      const was = new Date(Date.now() - seconds * 1000);
+      utimesSync(log, was, was);
+      const r = recorder.run("codex", JSON.stringify({ session_id: "turn", hook_event_name: hook, prompt: "go", tool_name: "Bash" }), env);
+      assert.equal(r.status, 0, r.stderr);
+      return statSync(log).mtimeMs - was.getTime() > 5000;
+    };
+    assert.equal(after("PostToolUse", 40), false, "tool call 40 s after: no sync");
+    assert.equal(after("PostToolUse", 75), true, "tool call 75 s after: a sync");
+    assert.equal(after("UserPromptSubmit", 75), true, "prompt 75 s after: a sync");
+  });
+
   // The agent's folder is a repository someone else may have written: the helper must never
   // start there, where a bunfig.toml or .env could change what it runs or where it connects.
   test(`${recorder.name}: background sync starts in the Workstub folder, not the agent's`, async () => {

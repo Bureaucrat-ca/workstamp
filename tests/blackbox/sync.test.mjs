@@ -45,10 +45,12 @@ test("a partial copy of a session sent after the full one changes nothing on the
   assert.match(laptop.ws("sync").out, /up to date/, "not sent again");
   assert.match(laptop.ws("status").out, /up to date/);
 
-  // More events on the desk still go.
+  // More events on the desk still go: the prompt's own background sync may send them first.
   desk.hook("claude-code", { session_id: "s1", cwd, hook_event_name: "UserPromptSubmit", prompt: "more" });
-  assert.match(desk.ws("sync").out, /Sent 1 session/);
-  assert.notEqual((await blobs()).find((b) => b.key === key).data, kept.data);
+  assert.match(desk.ws("sync").out, /Sent 1 session|up to date/);
+  let now;
+  for (let i = 0; i < 80 && (now = (await blobs()).find((b) => b.key === key).data) === kept.data; i++) await new Promise((ok) => setTimeout(ok, 250));
+  assert.notEqual(now, kept.data);
 });
 
 test("two syncs at once on one computer run one after the other; a lock left by a dead sync doesn't block", async () => {

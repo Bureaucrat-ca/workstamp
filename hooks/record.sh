@@ -165,20 +165,21 @@ case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"prompt"'*)
   fi ;;
 esac
 
-# When a session starts or ends, or at most once a minute while it runs (at a stop, a minute after
-# the last one started: sync.log's time), in the background: what the transcripts have that the
+# When a session starts or ends, or at most once a minute while it runs (at a prompt, tool call or
+# stop, a minute after the last one started: sync.log's time, so a long turn keeps the status line
+# up to date too), in the background: what the transcripts have that the
 # records don't is added (a session whose hooks never ran or stopped), then, with Workstub
 # Professional, new work is sent to the account (workstub sync), so documents can be made on
 # schedule. Without a plan, the first part only (workstub import --quiet), once set up. The agent
 # never waits for it.
-case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*)
+case $event in *'"ev":"start"'*|*'"ev":"end"'*|*'"ev":"stop"'*|*'"ev":"prompt"'*|*'"ev":"tool"'*)
   run=
   if grep -q '"plan"' "$home/account.json" 2>/dev/null; then run=sync
   elif [ -f "$home/setup-done" ] && [ -z "${WORKSTUB_NO_CATCHUP:-}" ]; then run=import
   fi
   if [ -n "$run" ]; then
     # In seconds (date -r: GNU, BSD and busybox alike; find -mmin rounds differently on BSD).
-    case $event in *'"ev":"stop"'*)
+    case $event in *'"ev":"stop"'*|*'"ev":"prompt"'*|*'"ev":"tool"'*)
       t=$(date -r "$home/sync.log" +%s 2>/dev/null) && n=$(date +%s) && [ $((n - t)) -lt 60 ] && exit 0 ;;
     esac
     # Started in the Workstub folder, never the agent's: the project may hold files (bunfig.toml,

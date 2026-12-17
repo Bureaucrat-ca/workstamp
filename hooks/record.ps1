@@ -806,18 +806,20 @@ try {
     }
   }
 
-  # When a session starts or ends, or at most once a minute while it runs (sync.log's time: when
+  # When a session starts or ends, or at most once a minute while it runs (at a prompt, tool call or
+  # stop; sync.log's time: when
   # the last one started), in the background: what the transcripts have that the records don't is
   # added, then, with Workstub Professional, new work is sent (workstub sync). Without a plan, the
   # first part only (workstub import --quiet), once set up. As record.sh does.
-  if ($evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"') -or $evline.Contains('"ev":"stop"')) {
+  $often = $evline.Contains('"ev":"stop"') -or $evline.Contains('"ev":"prompt"') -or $evline.Contains('"ev":"tool"')
+  if ($often -or $evline.Contains('"ev":"start"') -or $evline.Contains('"ev":"end"')) {
     $account = ReadText (JoinP $home_ 'account.json')
     $run = $null
     if ($account -and $account.Contains('"plan"')) { $run = 'sync' }
     elseif ([IO.File]::Exists((JoinP $home_ 'setup-done')) -and -not $env:WORKSTUB_NO_CATCHUP) { $run = 'import' }
     if ($run) {
       $log = JoinP $home_ 'sync.log'
-      if ($evline.Contains('"ev":"stop"') -and [IO.File]::Exists($log) -and [IO.File]::GetLastWriteTimeUtc($log) -gt [DateTime]::UtcNow.AddMinutes(-1)) { return }
+      if ($often -and [IO.File]::Exists($log) -and [IO.File]::GetLastWriteTimeUtc($log) -gt [DateTime]::UtcNow.AddMinutes(-1)) { return }
       $launcher = JoinP (JoinP ([IO.Path]::GetDirectoryName($here)) 'bin') 'workstub.ps1'
       $lit = { param($s) "'" + ([string]$s).Replace("'", "''") + "'" }
       $self = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
