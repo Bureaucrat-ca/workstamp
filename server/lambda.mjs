@@ -1,7 +1,7 @@
 // The API on AWS Lambda (scripts/aws_setup.py), behind workstub.dev/api/* (a Vercel rewrite).
 // Same handler as the local server; storage in DynamoDB, mail through SES, real Stripe.
 import { api, isWeb, respond } from "./app.mjs";
-import { dynamoStore, githubDownloads, kmsKeys, realStripe, s3Blobs, sesMail, snsPublisher } from "./outside.mjs";
+import { dynamoStore, kmsKeys, realStripe, s3Blobs, sesMail, snsPublisher } from "./outside.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { privateKeyObject } from "../lib/tokens.mjs";
 
@@ -46,8 +46,8 @@ export async function handler(event) {
   try { return await answer(event, headers, scheduled); } finally { await handle.flush(scheduled ? 10_000 : 1000); }
 }
 
-// The owner's pings: the alerts topic, the releases' download count, Stripe's webhook secret.
-const pingDeps = async () => ({ publish: await snsPublisher(), downloads: githubDownloads(), stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET });
+// The owner's pings: the alerts topic and Stripe's webhook secret.
+const pingDeps = async () => ({ publish: await snsPublisher(), stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET });
 
 async function answer(event, headers, scheduled) {
   // The daily delivery run (an EventBridge schedule) arrives as an event, not a request.

@@ -16,7 +16,6 @@
 //                           tests), v0.0.1 until set
 //   /fake/fail?email=[&off=1]  makes Stripe fail for that account (or not any more)
 //   /fake/pings             every ping published to the alerts topic: [{ subject, message }]
-//   /fake/downloads?set=N   the releases' download total the daily run reads (0 until set)
 //   /fake/google-token?email=[&aud=&iss=&expired=1&unverified=1&kid=&key=other]
 //                           a Google ID token for that email, signed by the fake Google key
 //                           (or, with key=other, by a key Google never published)
@@ -145,9 +144,8 @@ export function installFakes() {
   const stripe = fakeStripe(() => base, now);
   const google = fakeGoogle(now);
   const pings = recordingPublisher();
-  let downloads = 0;
   const deps = {
-    publish: pings.publish, downloads: async () => downloads, metric: () => {},
+    publish: pings.publish, metric: () => {},
     store, stripe, now, googleClientId: google.clientId, googleJwks: google.jwks, key: privateKey, alertTo: "owner@workstub.test", blobs: memoryBlobs(), paymentKeys: localKeys(), timestampOf: async () => null, // no timestamp authority offline
     mail: async (to, subject, text, attachments = [], { cc, replyTo, html } = {}) => {
       recipients(to, cc); // what SES would be asked: refused the same way (server/outside.mjs)
@@ -191,7 +189,6 @@ export function installFakes() {
       return json({ keyfp: r.value.keyfp });
     }
     if (u.pathname === "/fake/pings") return json(pings.sent);
-    if (u.pathname === "/fake/downloads") { if (u.searchParams.has("set")) downloads = Number(u.searchParams.get("set")); return json({ downloads }); }
     if (u.pathname === "/fake/store") return json(Object.fromEntries([...store.m].map(([k, r]) => [k, r.value])));
     if (u.pathname === "/fake/blobs") return json([...deps.blobs.m].filter(([k]) => u.searchParams.has("heads") === k.includes("/heads/")).map(([k, v]) => ({ key: k, bytes: v.length, data: v.toString("base64") })));
     if (u.pathname === "/fake/fail") { const e = u.searchParams.get("email"); u.searchParams.get("off") ? stripe.failing.delete(e) : stripe.failing.add(e); return json({ failing: [...stripe.failing].length }); }

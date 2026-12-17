@@ -98,9 +98,9 @@ const logError = (...a) => console.error(...a.map(redact));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 // The pings and the Stripe webhook, from deps: publish (the alerts topic's publisher; none: dropped),
-// metric (an EMF line out), downloads (the releases' download total), stripeWebhookSecret.
+// metric (an EMF line out), stripeWebhookSecret.
 function pingsOf(deps, { store, now, limit }) {
-  const p = pings({ publish: deps.publish || (async () => {}), metric: deps.metric, downloads: deps.downloads, store, now, limit, HttpError, log: logError });
+  const p = pings({ publish: deps.publish || (async () => {}), metric: deps.metric, store, now, limit, HttpError, log: logError });
   const webhook = stripeWebhook({ secret: deps.stripeWebhookSecret, store, now, pings: p, log: logError });
   return { ...p, webhook };
 }
@@ -613,7 +613,6 @@ export function api(deps) {
     }
     // Not caught: if the alert can't be sent, the run fails and the Lambda's error alarm fires.
     if (failures.length && alertTo) await mail(alertTo, `Workstub daily run: ${failed} account${failed === 1 ? "" : "s"} failed`, `${done} delivered, ${deleted} deleted, ${failed} failed:\n\n${failures.join("\n")}\n\nThe failed accounts are tried again on the next run. Details are in the workstub-api logs.\n`);
-    await ping.daily();
     return { done, failed, deleted };
   };
   handle.web = web;

@@ -22,8 +22,7 @@ function make(extra = {}) {
   const rec = recordingPublisher();
   const metrics = [], errors = [];
   const store = memoryStore(now);
-  const downloads = { total: 100, fail: false };
-  const deps = { ...d0, store, now, googleJwks: google.jwks, publish: rec.publish, metric: (line) => metrics.push(JSON.parse(line)), stripeWebhookSecret: WHSEC, downloads: async () => { if (downloads.fail) throw new Error("GitHub said no"); return downloads.total; }, ...extra };
+  const deps = { ...d0, store, now, googleJwks: google.jwks, publish: rec.publish, metric: (line) => metrics.push(JSON.parse(line)), stripeWebhookSecret: WHSEC, ...extra };
   const mails = [];
   const mail0 = deps.mail;
   deps.mail = async (...a) => { mails.push(a); return mail0(...a); };
@@ -41,7 +40,7 @@ function make(extra = {}) {
   const computer = (id, about = {}) => ({ id, public: generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" }).x, ...about });
   const syncConfig = (token, device) => call("POST", "/api/sync/config", { device, keyfp: "a".repeat(16), config: { updated: new Date(now()).toISOString() } }, token);
   const sent = async () => { await h.flush(); return rec.sent; };
-  return { h, deps, rec, sent, metrics, errors, store, clock, call, session, googleToken, deviceSession, computer, syncConfig, downloads };
+  return { h, deps, rec, sent, metrics, errors, store, clock, call, session, googleToken, deviceSession, computer, syncConfig };
 }
 
 describe("new account", () => {
@@ -185,43 +184,18 @@ describe("Stripe webhook", () => {
 });
 
 describe("daily run", () => {
-  const day = 864e5;
-  test("new downloads since yesterday's total, with the day's new accounts and computers", async () => {
+  // The owner found the daily count email worthless: new accounts and computers have their own
+  // emails, and the download count was mostly our own.
+  test("sends no daily email", async () => {
     const t = make();
-    await t.h.schedule(() => {}); // the first run keeps the total it starts from
-    assert.deepEqual((await t.sent()).filter((m) => m.subject === "Workstub: daily"), []);
-    t.clock.t += day;
+    await t.h.schedule(() => {});
+    t.clock.t += 864e5;
     await t.session("maya@example.com");
-    await t.session("noor@example.com");
     await t.syncConfig(t.deviceSession("maya@example.com"), t.computer("desk-00001", { os: "linux-x64", version: "0.6.15" }));
-    t.clock.t += day;
-    t.downloads.total = 112;
+    t.clock.t += 864e5;
     t.rec.sent.length = 0;
-    await t.h.schedule(() => {});
-    const [m, ...more] = await t.sent();
-    assert.deepEqual(more, []);
-    assert.equal(m.subject, "Workstub: daily");
-    assert.match(m.message, /12 new downloads \(total 112\)/);
-    assert.match(m.message, /2030-03-11: 2 new accounts, 1 new computer\b/);
-    t.rec.sent.length = 0;
-    await t.h.schedule(() => {});
-    assert.deepEqual(await t.sent(), [], "run again the same day: nothing again");
-  });
-  test("a quiet day sends nothing; GitHub failing doesn't fail the run or lose the total", async (ctx) => {
-    ctx.mock.method(console, "error", () => {});
-    const t = make();
-    await t.h.schedule(() => {});
-    t.clock.t += day;
     await t.h.schedule(() => {});
     assert.deepEqual(await t.sent(), []);
-    t.clock.t += day;
-    t.downloads.fail = true;
-    t.downloads.total = 150;
-    assert.deepEqual(await t.h.schedule(() => {}), { done: 0, failed: 0, deleted: 0 });
-    t.clock.t += day;
-    t.downloads.fail = false;
-    await t.h.schedule(() => {});
-    assert.match((await t.sent())[0].message, /50 new downloads \(total 150\)/);
   });
 });
 
@@ -281,20 +255,6 @@ test("EMF: one metric in the Workstub namespace, no dimensions, the time given",
 });
 
 describe("production pieces (server/outside.mjs), without the network", () => {
-  test("downloads: every release's binaries summed across pages; checksums not counted; the token if there is one", async () => {
-    const { githubDownloads } = await import("../server/outside.mjs");
-    const asked = [];
-    const page = (n, count) => Array.from({ length: n }, (_, i) => ({ tag_name: `v0.${i}`, assets: [{ name: "workstub-linux-x64", download_count: count }, { name: "SHA256SUMS", download_count: 999 }] }));
-    const fetchFn = async (url, opts) => { asked.push([url, opts.headers]); const p = Number(new URL(url).searchParams.get("page")); return { ok: true, json: async () => (p === 1 ? page(100, 2) : page(3, 1)) }; };
-    assert.equal(await githubDownloads({ fetchFn, token: "ghp_fake" })(), 203);
-    assert.equal(asked.length, 2);
-    assert.match(asked[0][0], /^https:\/\/api\.github\.com\/repos\/bureaucrat-ca\/workstub\/releases\?per_page=100&page=1$/);
-    assert.equal(asked[0][1].Authorization, "Bearer ghp_fake");
-    const anon = [];
-    await githubDownloads({ fetchFn: async (u, o) => { anon.push(o.headers); return { ok: true, json: async () => [] }; } })();
-    assert.equal(anon[0].Authorization, undefined);
-    await assert.rejects(githubDownloads({ fetchFn: async () => ({ ok: false, status: 403, json: async () => ({}) }) })(), /403/);
-  });
   test("an SNS subject: one printable ASCII line under 100 characters", async () => {
     const { snsSubject } = await import("../server/outside.mjs");
     assert.equal(snsSubject("Workstub: new account"), "Workstub: new account");

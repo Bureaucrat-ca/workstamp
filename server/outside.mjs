@@ -251,21 +251,3 @@ export async function snsPublisher(topic = process.env.WORKSTUB_ALERTS_TOPIC) {
   return async ({ subject, message }) => { await sns.send(new PublishCommand({ TopicArn: topic, Subject: snsSubject(subject), Message: String(message).slice(0, 200_000) })); };
 }
 
-// How many times the helper's binaries were downloaded from the GitHub releases (bin/workstub
-// fetches them), all releases together: public, so no token is needed; GITHUB_TOKEN raises the
-// rate limit. The checksums file isn't counted.
-export function githubDownloads({ fetchFn = fetch, token = process.env.GITHUB_TOKEN, repo = "bureaucrat-ca/workstub" } = {}) {
-  return async () => {
-    let total = 0;
-    for (let page = 1; ; page++) {
-      const res = await fetchFn(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "workstub-api", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) throw new Error(`GitHub releases: ${res.status}`);
-      const list = await res.json();
-      for (const r of list) for (const a of r.assets || []) if (a.name.startsWith("workstub-")) total += a.download_count || 0;
-      if (list.length < 100) return total;
-    }
-  };
-}

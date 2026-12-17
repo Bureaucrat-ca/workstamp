@@ -32,9 +32,9 @@
   run itself emails ALERT_EMAIL when an account fails.
 - Pings (server/pings.mjs): the API publishes to "workstub-alerts" (its role may sns:Publish to
   that topic only; WORKSTUB_ALERTS_TOPIC is its ARN): new accounts, new computers, Stripe's
-  subscription events, problem reports and a daily count of release downloads. From .env:
+  subscription events, problem reports. From .env:
   STRIPE_WEBHOOK_SECRET (STRIPE_LIVE_WEBHOOK_SECRET with the live key; scripts/stripe_setup.mjs
-  writes it) for Stripe's webhook, and GITHUB_TOKEN (optional) for the download count.
+  writes it) for Stripe's webhook.
 - More alarms, to the same topic (general_alarms; about $0.10 a month per metric watched, 13
   metrics, about $1.30 a month, $1.50 with the two above): the API's throttles; its p99
   duration over 80% of its timeout; the function URL's 5xx answers; the table's system errors
@@ -320,7 +320,7 @@ def pings_env(e: dict, stripe_key: str) -> dict:
     name = "STRIPE_LIVE_WEBHOOK_SECRET" if "_live_" in stripe_key else "STRIPE_WEBHOOK_SECRET"
     if not e.get(name):
         print(f"WARNING: {name} isn't in .env: Stripe's webhook is refused (run scripts/stripe_setup.mjs)")
-    return {"WORKSTUB_ALERTS_TOPIC": TOPIC_ARN, "STRIPE_WEBHOOK_SECRET": e.get(name, ""), "GITHUB_TOKEN": e.get("GITHUB_TOKEN", "")}
+    return {"WORKSTUB_ALERTS_TOPIC": TOPIC_ARN, "STRIPE_WEBHOOK_SECRET": e.get(name, "")}
 
 
 def general_alarms():
