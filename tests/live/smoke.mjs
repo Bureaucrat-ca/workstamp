@@ -5,7 +5,7 @@
 // --keep leaves the test subscription; by default it's cancelled at the end.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -61,6 +61,7 @@ step(`plan solo active until ${new Date(plan.until).toISOString().slice(0, 10)}`
 
 // The CLI, signed in with this session, makes a stamped invoice and a link.
 const dir = mkdtempSync(join(tmpdir(), "ws-smoke-"));
+process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
 const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), WORKSTUB_API: SITE, WORKSTUB_PUBLIC_KEY: "" };
 writeFileSync(join(dir, "dummy"), "");
 spawnSync("mkdir", ["-p", join(env.WORKSTUB_HOME), join(dir, "work/acme")]);

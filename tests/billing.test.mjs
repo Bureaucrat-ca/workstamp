@@ -2,6 +2,7 @@
 // documents through the API, on this computer's book and on the account's. Concurrent sessions,
 // idle time, work added by hand, midnight and period boundaries, time zones and rounding.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";

@@ -3,6 +3,7 @@
 // like any event. The session: the agent's own id in the environment (Claude Code
 // CLAUDE_CODE_SESSION_ID, Codex CODEX_THREAD_ID) when it has a record here, else the latest
 // session still open in the folder the command runs in.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";

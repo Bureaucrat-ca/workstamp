@@ -2,6 +2,7 @@
 // entries, then GET /v1/earnings and GET /v1/analytics (lib/api.mjs, on this computer's book) on
 // work added through the API. Every expected number below is worked out by hand in the comments.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

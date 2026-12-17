@@ -1,5 +1,6 @@
 // The sync lock (lib/lock.mjs): two syncs on one computer never run at once, and a lock left by
 // a sync that crashed or was killed doesn't stop the next one.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";

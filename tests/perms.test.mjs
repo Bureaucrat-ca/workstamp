@@ -1,5 +1,6 @@
 // ~/.workstub holds the record key, the device's signing key and the sign-in session: only its
 // owner may read it. (POSIX modes; Windows keeps the user profile's own access rules.)
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

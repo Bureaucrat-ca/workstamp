@@ -2,6 +2,7 @@
 // sha256 is in the plugin's own bin/SHA256SUMS, never one vouched for by the release it came from
 // (a release's files can be replaced). The network is a fake curl on PATH that serves files from
 // a folder and logs how it was called.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { gzipSync } from "node:zlib";

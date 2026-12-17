@@ -1,5 +1,6 @@
 // workstub chat: a session's conversation, read back from the agent's transcript (Claude Code or
 // Codex), compact and redacted, for the agent to check what was done (lib/chat.mjs).
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { win32 } from "node:path";
 import { test } from "node:test";

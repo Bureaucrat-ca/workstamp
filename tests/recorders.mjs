@@ -62,16 +62,17 @@ export function recorders() {
   return list.filter((r) => kept(r.name));
 }
 
-// The recorder the other tests use: the one this system's agents run.
+// The recorder the other tests use: the one this system's agents run. No catch-up here either: it
+// downloaded the released helper (109 MB) into the folder of every test that had set one up.
 const main = () => (WIN ? ["powershell.exe", [...PS, "-File", RECORD_PS1]] : ["sh", [RECORD_SH]]);
 export function hook(agent, payload, env = process.env) {
   const [cmd, args] = main();
-  return spawnSync(cmd, [...args, agent], { input: typeof payload === "string" ? payload : JSON.stringify(payload), env, encoding: "utf8" });
+  return spawnSync(cmd, [...args, agent], { input: typeof payload === "string" ? payload : JSON.stringify(payload), env: { WORKSTUB_NO_CATCHUP: "1", ...env }, encoding: "utf8" });
 }
 export function hookAsync(agent, payload, env = process.env) {
   const [cmd, args] = main();
   return new Promise((done) => {
-    const p = spawn(cmd, [...args, agent], { env });
+    const p = spawn(cmd, [...args, agent], { env: { WORKSTUB_NO_CATCHUP: "1", ...env } });
     p.on("close", done);
     p.stdin.end(typeof payload === "string" ? payload : JSON.stringify(payload));
   });

@@ -6,6 +6,7 @@
 // Time: server.advance(ms) moves the server's clock and, through tests/blackbox/clock.mjs loaded
 // into every CLI run, the clock of every user of that server, so schedules come due and plans
 // and sign-ins lapse the way they would days later.
+import "../tmp.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

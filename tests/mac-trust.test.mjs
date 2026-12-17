@@ -2,6 +2,7 @@
 // trusted in the System keychain, as a VPN like Cloudflare WARP installs one, and a server whose
 // certificate it signed. The helper's fetch (bun, --use-system-ca, lib/net.mjs) must reach it.
 // Changes the System keychain, so it never runs elsewhere; the authority is removed after.
+import "./tmp.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";

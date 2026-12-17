@@ -2,6 +2,7 @@
 // cycle, on the billing day less "send N days before", with the three documents attached. Never
 // to the client. The numbers in it come from lib/stats.mjs, the same as the app's Analytics.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";

@@ -1,6 +1,7 @@
 // The documents and the client's email in English, French and Spanish (lib/i18n.mjs), read
 // back the way a client would: pdftotext for the PDFs, the XML inside the .xlsx.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

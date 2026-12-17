@@ -1,4 +1,5 @@
 // An imported part of a session (<id>.import-N) is described by the session's summary.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

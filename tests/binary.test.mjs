@@ -1,6 +1,7 @@
 // The helper as users get it: the standalone binary scripts/build.sh makes with bun, for this
 // computer. Skipped without bun (BUN=/path/to/bun or bun on PATH), unless WORKSTUB_REQUIRE_BUN=1;
 // CI's Linux job and the release workflow run it, the release before anything is uploaded.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

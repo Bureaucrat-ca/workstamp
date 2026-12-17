@@ -1,4 +1,5 @@
 // Tests for lib/pdf.mjs. Text checks go through pdftotext, so the file must parse for real.
+import "./tmp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

@@ -3,6 +3,7 @@
 // that isn't JSON is left alone). Codex (no plugin auto-update): `workstub update-check` keeps the
 // latest release's version in the Workstub folder, asking GitHub at most once a day; the
 // recorder only reads that file (tests/recorder-golden.test.mjs).
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";

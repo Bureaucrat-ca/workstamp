@@ -1,5 +1,6 @@
 // Descriptions for sessions nobody described (lib/describe.mjs, skills/describe): which sessions
 // need one, their chats in short within a budget, and the lines the agent writes for them.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

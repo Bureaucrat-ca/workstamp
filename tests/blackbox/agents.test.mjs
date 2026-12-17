@@ -2,6 +2,7 @@
 // so they only run with WORKSTUB_REAL_AGENTS=1:
 //   WORKSTUB_REAL_AGENTS=1 node --test tests/blackbox/agents.test.mjs
 // Claude Code uses the signed-in account; Codex uses OpenRouter (OPENROUTER_API_KEY).
+import "../tmp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";

@@ -6,6 +6,7 @@
 //   WORKSTUB_TEST_EXE=<the built workstub-windows-x64.exe>  the release's real helper (the release
 //   workflow); else small console programs compiled here stand in for it.
 // Windows only, under Windows PowerShell 5.1; run by the release workflow (not on every push).
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

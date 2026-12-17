@@ -1,5 +1,6 @@
 // Independent timestamps (RFC 3161): tokens DigiCert and Sectigo really issued are checked the
 // way workstub.dev/verify checks them. The tokens in tests/fixtures stamp sha256("hello workstub").
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";

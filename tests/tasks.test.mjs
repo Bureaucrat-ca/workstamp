@@ -3,6 +3,7 @@
 // before the first task is an unnamed stretch with the old key; tasks add keys only when task
 // events exist. Records go through the real recorder (tests/sample.mjs: recordPayloads).
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

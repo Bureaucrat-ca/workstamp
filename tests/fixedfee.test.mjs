@@ -3,6 +3,7 @@
 // what earnings, the status line, the Overview and analytics count as unbilled (the fee accrued by
 // day, less what is invoiced). Fixed clocks only.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

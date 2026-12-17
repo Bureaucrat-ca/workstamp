@@ -4,6 +4,7 @@
 // fixed fee's lines only): the timesheet has the details. Read back with pdftotext, in English,
 // French and Spanish, per hour and with a fixed fee. Fixed clocks only.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

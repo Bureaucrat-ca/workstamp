@@ -1,6 +1,7 @@
 // Transcript formats workstub import reads, in the shapes not covered by the real fixtures
 // (tests/blackbox/import.test.mjs): interrupted turns, compaction, local commands, Claude Code's
 // own notes, and older Codex rollouts.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

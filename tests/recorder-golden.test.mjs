@@ -3,6 +3,7 @@
 // hooks/claude-hooks.json and hooks/codex-hooks.json, against tests/fixtures/recorder/golden.json.
 // WORKSTUB_GOLDEN=update node --test tests/recorder-golden.test.mjs rewrites golden.json from
 // record.sh after an intended change; review its diff.
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";

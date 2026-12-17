@@ -6,6 +6,7 @@
 // fails here. The same round trip through the MCP tools (server/mcp.mjs): whatever the app can set
 // in Settings and on a client, the agent can set and read back too.
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";

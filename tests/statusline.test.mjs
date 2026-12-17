@@ -1,6 +1,7 @@
 // The status line on this computer, through the helper: --install wraps the user's own status
 // line and --uninstall puts it back; the script Claude Code runs reads only the local cache. Runs
 // on every system the plugin does (sh on macOS and Linux, Windows PowerShell on Windows).
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";

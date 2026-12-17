@@ -1,6 +1,7 @@
 // The Workstub folder (lib/home.mjs) as a user meets it after updating from a version that kept
 // it in ~/.workstub: moved by the first hook or helper run, merged when both exist, with hooks
 // firing together; the setup offer; the MCP sign-in headers; near-duplicate client names.
+import "../tmp.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";

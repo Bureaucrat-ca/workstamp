@@ -1,5 +1,6 @@
 // lib/net.mjs: behind a VPN or proxy that inspects secure connections, the helper tries again with
 // the certificate authorities the Mac's keychains trust, and only those macOS itself trusts.
+import "./tmp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

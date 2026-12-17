@@ -1,6 +1,7 @@
 // The API (lib/api.mjs), run the same way against both books: this computer's files (free) and
 // an account on the server (Professional). Sessions are recorded as the real hook records them (tests/sample.mjs).
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

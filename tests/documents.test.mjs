@@ -1,6 +1,7 @@
 // The two documents as a client reads them (pdftotext, the xlsx's XML) and as they are built: a
 // standard invoice and a styled timesheet with formulas (and the timesheet's free preview, a PDF).
 process.env.TZ = "America/Toronto";
+import "./tmp.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
