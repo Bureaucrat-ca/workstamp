@@ -75,6 +75,13 @@ if ($cpu -ne 'AMD64' -and $cpu -ne 'ARM64') { Die "only 64-bit Windows is suppor
 
 $dir = Join-Path $root 'bin'
 $bin = Join-Path $dir "workstub-$version.exe"
+# The versions of the binaries here, oldest first.
+function Versions {
+  @(Get-ChildItem -ErrorAction SilentlyContinue -LiteralPath $dir -Filter 'workstub-*.exe' | ForEach-Object {
+    $m = [regex]::Match($_.Name, '^workstub-(\d+(\.\d+){1,3})\.exe$')
+    if ($m.Success) { [version]$m.Groups[1].Value }
+  } | Sort-Object)
+}
 
 if (-not (Test-Path -LiteralPath $bin)) {
   $name = 'workstub-windows-x64.exe'
@@ -99,13 +106,33 @@ if (-not (Test-Path -LiteralPath $bin)) {
   if (-not $want) { Die "no checksum for $name in $sumsFile" }
   # The compressed binary (about 40% of the size), when the sums vouch for it.
   $wantGz = SumOf "$name.gz"
+  # After an update, the newest binary already here (another version's) runs at once, and this
+  # version's downloads in the background (this launcher again, WORKSTUB_FETCH_ONLY=1, in its own
+  # hidden process): on a slow link the download can take many minutes, and no hook's sync should
+  # wait for it.
+  $fetchOnly = [bool]$env:WORKSTUB_FETCH_ONLY
+  if (-not $fetchOnly) {
+    $have = Versions | Select-Object -Last 1
+    if ($have) {
+      $env:WORKSTUB_FETCH_ONLY = '1'
+      try {
+        $self = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        Start-Process -FilePath $self -WindowStyle Hidden -WorkingDirectory $root -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $here 'workstub.ps1'))) | Out-Null
+      } catch {}
+      Remove-Item Env:WORKSTUB_FETCH_ONLY -ErrorAction SilentlyContinue
+      Run (Join-Path $dir "workstub-$have.exe") @() $argv
+    }
+  }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   [void](New-Item -ItemType Directory -Force -Path $dir)
   $tmp = Join-Path $dir ".$name.$PID"
   # One download at a time: every hook and command starts this launcher, and all but the first
-  # wait for its download. A mutex is released by Windows when its holder dies (abandoned: ours).
+  # wait for its download; a background download leaves it to the one already going. A mutex is
+  # released by Windows when its holder dies (abandoned: ours).
   $mutex = New-Object Threading.Mutex($false, "Local\workstub-download-$version")
-  try { [void]$mutex.WaitOne() } catch [Threading.AbandonedMutexException] {}
+  $got = $true
+  try { $got = $mutex.WaitOne($(if ($fetchOnly) { 0 } else { -1 })) } catch [Threading.AbandonedMutexException] {}
+  if (-not $got) { $mutex.Dispose(); exit 0 }
   try {
     if (-not (Test-Path -LiteralPath $bin)) {
       $web = New-Object System.Net.WebClient
@@ -119,11 +146,18 @@ if (-not (Test-Path -LiteralPath $bin)) {
       }
       if ((Sha256Of $tmp) -cne $want) { Die "checksum mismatch for $base/$name; not running it" }
       Move-Item -Force -LiteralPath $tmp -Destination $bin
+      # This version's is in place: older versions' binaries go (never a newer one, which another
+      # plugin on this computer may be using; one still running stays until the next update).
+      foreach ($v in Versions) {
+        if ($v -ge [version]$version) { break }
+        try { Remove-Item -Force -LiteralPath (Join-Path $dir "workstub-$v.exe") } catch {}
+      }
     }
   } finally {
     foreach ($t in @($tmp, "$tmp.gz")) { if (Test-Path -LiteralPath $t) { Remove-Item -Force -LiteralPath $t } }
     $mutex.ReleaseMutex(); $mutex.Dispose()
   }
+  if ($fetchOnly) { exit 0 }
 }
 
 Run $bin @() $argv

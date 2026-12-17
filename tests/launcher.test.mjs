@@ -114,3 +114,52 @@ test("a download left by a launcher that died is taken over", { skip: WIN }, () 
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!existsSync(lock));
 });
+
+// After a plugin update the new version's binary isn't here yet. On a slow link its download can
+// take many minutes, and every hook's sync would wait for it: instead the newest binary already
+// here runs at once, the new one downloads in the background, and once it's in place the older
+// ones are removed.
+const oldHelper = (dir, version, text = `the ${version} helper ran`) => {
+  const path = join(dir, "home", "bin", `workstub-${version}`);
+  mkdirSync(join(dir, "home", "bin"), { recursive: true });
+  writeFileSync(path, `#!/bin/sh\necho "${text}: $*"\n`);
+  chmodSync(path, 0o755);
+  return path;
+};
+const until = async (ok, ms = 15_000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (ok()) return true; return ok(); };
+
+test("after an update, the binary already here runs at once while the new one downloads in the background", { skip: WIN }, async () => {
+  const { dir, run, log } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n`, slow: 3 });
+  const older = oldHelper(dir, "9.9.7");
+  const old = oldHelper(dir, "9.9.8");
+  const t0 = Date.now();
+  const r = run("sync", "--quiet");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /the 9\.9\.8 helper ran: sync --quiet/, "the newest one here");
+  assert.ok(Date.now() - t0 < 2500, `didn't wait for the download (${Date.now() - t0} ms)`);
+  const fresh = join(dir, "home", "bin", "workstub-9.9.9");
+  assert.ok(await until(() => existsSync(fresh) && !existsSync(old)), "the new binary arrives, then the older ones go");
+  assert.ok(!existsSync(older));
+  assert.equal(log().trim().split("\n").length, 1, "downloaded once");
+  assert.match(run("status").stdout, /the downloaded helper ran: status/);
+});
+
+test("while the new binary downloads, more launches run the one here and start no second download", { skip: WIN }, async () => {
+  const { dir, run, log } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n`, slow: 3 });
+  oldHelper(dir, "9.9.8");
+  for (let i = 0; i < 4; i++) assert.match(run("status", String(i)).stdout, new RegExp(`9\\.9\\.8 helper ran: status ${i}`));
+  assert.ok(await until(() => existsSync(join(dir, "home", "bin", "workstub-9.9.9"))));
+  assert.equal(log().trim().split("\n").length, 1, log());
+});
+
+test("a newer binary here is kept: only older ones are removed once this version's is in place", { skip: WIN }, async () => {
+  const { dir, run } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n` });
+  const newer = oldHelper(dir, "9.10.0");
+  const alsoNewer = oldHelper(dir, "9.9.10");
+  const older = oldHelper(dir, "9.9.1");
+  // 9.10.0 is the newest here, so it runs at once (another plugin on this computer may be newer).
+  assert.match(run("status").stdout, /9\.10\.0 helper ran/);
+  assert.ok(await until(() => existsSync(join(dir, "home", "bin", "workstub-9.9.9")) && !existsSync(older)), "9.9.9 arrives, 9.9.1 goes");
+  assert.ok(existsSync(newer), "the newer one stays");
+  assert.ok(existsSync(alsoNewer), "9.9.10 is newer than 9.9.9: it stays too");
+});

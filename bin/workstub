@@ -62,6 +62,15 @@ fi
 
 dir=$root/bin
 bin=$dir/workstub-$version$ext
+# The versions of the binaries here, oldest first (x.y.z compared as numbers).
+versions() {
+  for f in "$dir"/workstub-*"$ext"; do
+    [ -x "$f" ] || continue
+    v=${f##*/workstub-}; v=${v%"$ext"}
+    case $v in *[!0-9.]* | "") continue ;; esac
+    echo "$v"
+  done | sort -t . -k 1,1n -k 2,2n -k 3,3n
+}
 
 if [ ! -x "$bin" ]; then
   name=workstub-$os-$arch$ext
@@ -92,19 +101,34 @@ if [ ! -x "$bin" ]; then
   command -v gzip >/dev/null 2>&1 && wantgz=$(sumof "$name.gz") || wantgz=
   mkdir -p "$dir" || die "can't create $dir"
 
+  # After an update, the newest binary already here (another version's) runs at once, and this
+  # version's downloads in the background (this launcher again, WORKSTUB_FETCH_ONLY=1): on a slow
+  # link the download can take many minutes, and no hook's sync should wait for it.
+  fetchonly=${WORKSTUB_FETCH_ONLY:-}
+  if [ -z "$fetchonly" ]; then
+    have=$(versions | tail -n 1)
+    if [ -n "$have" ]; then
+      (WORKSTUB_FETCH_ONLY=1 nohup sh "$here/workstub" </dev/null >/dev/null 2>&1 &) 2>/dev/null || :
+      exec "$dir/workstub-$have$ext" "$@"
+    fi
+  fi
+
   # One download at a time: every hook and command starts this launcher, and all but the first
-  # wait for its download (a lock folder holding its pid). A lock whose process is gone, or that
-  # still has no pid after a minute, is from a launcher that died: taken over.
+  # wait for its download (a lock folder holding its pid); a background download leaves it to the
+  # one already going. A lock whose process is gone, or that still has no pid after a minute, is
+  # from a launcher that died: taken over.
   lock=$dir/.download-$version
   tmp=$dir/.$name.$$
   trap 'rm -f "$tmp" "$tmp.gz"; [ -n "${mine:-}" ] && rm -rf "$lock"' EXIT
   trap 'exit 1' INT TERM HUP
   mine=
   while ! mkdir "$lock" 2>/dev/null; do
-    [ -x "$bin" ] && exec "$bin" "$@"
+    if [ -x "$bin" ]; then if [ -n "$fetchonly" ]; then exit 0; fi; exec "$bin" "$@"; fi
     pid=$(cat "$lock/pid" 2>/dev/null) || pid=
-    if [ -n "$pid" ]; then kill -0 "$pid" 2>/dev/null || rm -rf "$lock"
+    if [ -n "$pid" ]; then
+      if kill -0 "$pid" 2>/dev/null; then if [ -n "$fetchonly" ]; then exit 0; fi; else rm -rf "$lock"; fi
     elif [ -z "$(find "$lock" -maxdepth 0 -mmin -1 2>/dev/null)" ]; then rm -rf "$lock"
+    elif [ -n "$fetchonly" ]; then exit 0
     fi
     sleep 1
   done
@@ -121,9 +145,16 @@ if [ ! -x "$bin" ]; then
     [ "$(sha256 "$tmp")" = "$want" ] || die "checksum mismatch for $base/$name; not running it"
     chmod +x "$tmp"
     mv -f "$tmp" "$bin"
+    # This version's is in place: older versions' binaries go (never a newer one, which another
+    # plugin on this computer, Claude Code's or Codex's, may be using).
+    for v in $(versions); do
+      [ "$v" = "$version" ] && break
+      rm -f "$dir/workstub-$v$ext"
+    done
   fi
   rm -f "$tmp.gz"; rm -rf "$lock"; mine=
   trap - EXIT INT TERM HUP
+  if [ -n "$fetchonly" ]; then exit 0; fi
 fi
 
 exec "$bin" "$@"
