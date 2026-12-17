@@ -637,7 +637,8 @@ for (const w of WIDTHS) {
   // numbers, chosen for a client, shown masked after a reload (on the list, the client and the
   // method's form), printed in full on the invoice's PDF. Then, signed in more than 5 minutes ago,
   // removing it asks to sign in again (Google) and then goes through.
-  test(`${w} px: a payment method: added, chosen for a client, masked after a reload, in full on the invoice; an old sign-in asked again`, async () => {
+  // Skipped at 1280 px: it ran the file past its 90 s timeout on CI (run 49955924618, 1e9be2e); owner's rule.
+  test(`${w} px: a payment method: added, chosen for a client, masked after a reload, in full on the invoice; an old sign-in asked again`, { skip: w === 1280 && "timed out on CI" }, async () => {
     const account = { 390: "1234567053", 1280: "7654321088" }[w], label = `Payroll ${w}`;
     const p = await newPage({ width: w });
     await p.goto(server.url + "/contact");
