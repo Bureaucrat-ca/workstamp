@@ -1,5 +1,5 @@
 // Charts for the app, drawn as inline SVG: columns (one series, or two stacked: recorded work and
-// work added by hand) and horizontal bars. Every chart has an aria-label, a native tooltip on each
+// work added by hand), horizontal bars and a ring of shares. Every chart has an aria-label, a native tooltip on each
 // mark (the hover target is the whole slot), and a table under "Table". Colours come from CSS
 // variables (app.html), so the charts follow the light or dark theme. Sizes are in CSS pixels of
 // the box they are drawn for; a resize draws them again (never scaled text).
@@ -63,7 +63,41 @@ export function columns(values, { label, width, height = 150, fmt = hoursShort, 
   return svg;
 }
 
-// Horizontal bars, a label over each and its value after it: [{ label, value, text }].
+// A client's colour: its place among every client by name (k1 to k4, in the order the palette was
+// checked in for colour blindness), the same in every chart and never by rank; past four, k0
+// (grey), never a made-up hue.
+export const CLIENT_COLOURS = 4;
+export const clientColour = (name, order) => { const i = order.indexOf(name); return i >= 0 && i < CLIENT_COLOURS ? `k${i + 1}` : "k0"; };
+
+// A ring of shares: [{ label, value, cls, tip }], largest first as given, from twelve o'clock,
+// a 2px surface gap between slices.
+export function donut(items, { label, size = 160 }) {
+  const total = items.reduce((a, i) => a + finite(i.value), 0) || 1, c = size / 2, R = c - 2, r = R * 0.6;
+  const svg = svgEl("svg", { role: "img", "aria-label": label, width: size, height: size, viewBox: `0 0 ${size} ${size}`, class: "chart donut" });
+  const at = (f, rad) => [c + rad * Math.sin(f * 2 * Math.PI), c - rad * Math.cos(f * 2 * Math.PI)];
+  let from = 0;
+  for (const it of items) {
+    const share = finite(it.value) / total;
+    if (!(share > 0)) continue;
+    const to = Math.min(from + share, 0.99999), big = to - from > 0.5 ? 1 : 0;
+    const [x1, y1] = at(from, R), [x2, y2] = at(to, R), [x3, y3] = at(to, r), [x4, y4] = at(from, r);
+    svg.append(svgEl("path", { d: `M${x1},${y1}A${R},${R} 0 ${big} 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 ${big} 0 ${x4},${y4}Z`, class: `slice ${it.cls || ""}`.trim(), ...(it.client ? { "data-client": it.client } : {}) }, title(it.tip)));
+    from += share;
+  }
+  return svg;
+}
+
+// Whole percentages that add up to 100 (the largest remainders get the rounding).
+export function percents(values) {
+  const total = values.reduce((a, v) => a + finite(v), 0);
+  if (!(total > 0)) return values.map(() => 0);
+  const raw = values.map((v) => (finite(v) / total) * 100), out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  for (const i of raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i)) { if (left-- <= 0) break; out[i]++; }
+  return out;
+}
+
+// Horizontal bars, a label over each and its value after it: [{ label, value, text, cls?, client? }].
 export function hbars(items, { label, width }) {
   width = Math.max(160, Math.floor(width));
   const top = Math.max(0, ...items.map((i) => finite(i.value))) || 1, rowH = 38;
@@ -75,7 +109,7 @@ export function hbars(items, { label, width }) {
     const name = it.label.length > maxChars ? it.label.slice(0, maxChars - 1) + "…" : it.label;
     svg.append(svgEl("text", { x: 0, y: y + 12, class: "name" }, name, title(it.label)));
     const r = Math.min(4, bw / 2);
-    if (bw > 0) svg.append(svgEl("path", { d: `M0,${y + 18}H${bw - r}Q${bw},${y + 18} ${bw},${y + 18 + r}V${y + 30 - r}Q${bw},${y + 30} ${bw - r},${y + 30}H0Z`, class: "bar" }, title(`${it.label}: ${it.text}`)));
+    if (bw > 0) svg.append(svgEl("path", { d: `M0,${y + 18}H${bw - r}Q${bw},${y + 18} ${bw},${y + 18 + r}V${y + 30 - r}Q${bw},${y + 30} ${bw - r},${y + 30}H0Z`, class: `bar ${it.cls || ""}`.trim(), ...(it.client ? { "data-client": it.client } : {}) }, title(`${it.label}: ${it.text}`)));
     svg.append(svgEl("text", { x: bw + 6, y: y + 28, class: "peak" }, it.text));
   });
   return svg;

@@ -8,9 +8,9 @@
 //             (with where it ends at this pace once lib/stats.mjs gives it: five days worked)
 // Only the shown view is drawn. Billable hours, the part added by hand and recorded time are never
 // divided by one another. Money per currency, never added across currencies; •••• when hidden.
-import { $, el, call, enc, iso, today, showErr } from "/ws/core.js";
+import { $, el, call, enc, iso, today, showErr, clients as allClients } from "/ws/core.js";
 import { money, moneyShort, hours, day, span, monthShort, weekdays, number, DASH } from "/ws/format.js";
-import { columns, hbars, legend, table } from "/ws/charts.js";
+import { columns, hbars, legend, table, donut, percents, clientColour } from "/ws/charts.js";
 
 const HIDDEN = "••••";
 const CYCLE = { week: "This week", "2weeks": "These two weeks", month: "This month", off: "This month" };
@@ -104,21 +104,42 @@ function earnings(d) {
   const one = curs.length === 1;
   const stats = el("dl", { className: "stats wide" }, ...curs.flatMap((c) => [
     stat("Earned", money(c.amount, c.currency), one ? "before taxes" : null, one), stat("This cycle so far", money(cycleSoFar(c.currency), c.currency))]));
-  // A figure per currency: per month, then by client when there are several.
+  // Per currency: each client's share when there are several, then per month and by client.
+  // A client's colour comes from every client by name, so it never changes with the dates or rank.
+  const order = (allClients.length ? allClients.map((c) => c.name) : d.clients.map((c) => c.client)).slice().sort((a, b) => a.localeCompare(b));
+  const colour = (n) => clientColour(n, order);
   const figs = [];
   for (const { currency } of curs) {
     const amount = (m) => m.amounts?.[currency] ?? 0;
     if (!d.months.some((m) => amount(m) > 0)) continue;
     const list = d.clients.filter((c) => c.currency === currency && c.amount > 0).sort((a, b) => b.amount - a.amount);
+    if (list.length > 1) figs.push(shareFig(list, currency, colour, span(d.from, d.to)));
     figs.push(chartFig(`Earnings · ${currency}`, (w) => [
       columns(d.months.map((m, i) => ({ parts: [amount(m)], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${money(amount(m), currency)}` })), { label: `Earnings per month in ${currency}, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))), fmt: (n) => moneyShort(n, currency) }),
       table(["Month", "Earned"], d.months.map((m) => [monthShort(m.month, true), money(amount(m), currency)])),
-      ...(list.length > 1 ? [el("p", { className: "fig-sub", textContent: "By client" }), hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency) })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })] : [])]));
+      ...(list.length > 1 ? [el("p", { className: "fig-sub", textContent: "By client" }), hbars(list.map((c) => ({ label: c.client, value: c.amount, text: money(c.amount, currency), cls: colour(c.client), client: c.client })), { label: `Earnings by client in ${currency}, ${span(d.from, d.to)}`, width: w })] : [])]));
   }
   const unrated = d.clients.filter((c) => c.amount == null && c.hours > 0);
   return [stats,
     ...(figs.length ? [el("div", { className: "figs" }, ...figs)] : [el("p", { className: "muted", textContent: "No earnings in these dates." })]),
     ...(unrated.length ? [el("ul", { className: "todo" }, ...unrated.map((c) => el("li", {}, el("span", { textContent: `${c.client}: ${hours(c.hours)} without a rate` }), setRate(c.client))))] : [])];
+}
+
+// Each client's share of one currency's earnings: a ring, and beside it each client's name, amount
+// and share (clients past the palette's four colours are one grey "Other" slice).
+function shareFig(list, currency, colour, dates) {
+  const named = list.filter((c) => colour(c.client) !== "k0"), rest = list.filter((c) => colour(c.client) === "k0");
+  const slices = [...named.map((c) => ({ label: c.client, value: c.amount, cls: colour(c.client), client: c.client })),
+    ...(rest.length ? [{ label: rest.length === 1 ? rest[0].client : `${rest.length} others`, value: rest.reduce((a, c) => a + c.amount, 0), cls: "k0", client: rest.length === 1 ? rest[0].client : "" }] : [])];
+  const pct = percents(slices.map((s) => s.value));
+  slices.forEach((s, i) => { s.tip = `${s.label}: ${money(s.value, currency)} · ${pct[i]}%`; });
+  const f = figure(`By client · ${currency}`,
+    el("div", { className: "share" },
+      donut(slices, { label: `Share of earnings by client in ${currency}, ${dates}` }),
+      el("ul", { className: "legend share-list" }, ...slices.map((s, i) => el("li", {}, el("span", { className: `key ${s.cls}` }), el("b", { textContent: s.label }), el("span", { textContent: `${money(s.value, currency)} · ${pct[i]}%` }))))),
+    table(["Client", "Earned", "Share"], slices.map((s, i) => [s.label, money(s.value, currency), `${pct[i]}%`])));
+  f.dataset.share = currency;
+  return f;
 }
 
 // --- Time: billable hours lead; recorded time and work added by hand beside them ----------------

@@ -229,6 +229,24 @@ a.rb-link .rb-num{margin-left:auto}
 .chart text{font:11px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
 .chart .peak{font-weight:600;fill:var(--ink)}
 .chart .name{font-size:13px;fill:var(--ink)}
+/* Clients' colours (site/ws/charts.js: clientColour): checked for colour blindness side by side on
+   both surfaces; k0 is every client past the fourth */
+:root{--k1:#2a7d4f;--k2:#257de0;--k3:#b7791f;--k4:#6a4ce2;--k0:#7d8a82}
+html.app.dark{--k1:#3fa66c;--k2:#338ced;--k3:#d28e05;--k4:#9887ef;--k0:#7f8f84}
+@media (prefers-color-scheme:dark){html.app:not(.light){--k1:#3fa66c;--k2:#338ced;--k3:#d28e05;--k4:#9887ef;--k0:#7f8f84}}
+.chart .k1,.legend .key.k1{fill:var(--k1);background:var(--k1)}
+.chart .k2,.legend .key.k2{fill:var(--k2);background:var(--k2)}
+.chart .k3,.legend .key.k3{fill:var(--k3);background:var(--k3)}
+.chart .k4,.legend .key.k4{fill:var(--k4);background:var(--k4)}
+.chart .k0,.legend .key.k0{fill:var(--k0);background:var(--k0)}
+.donut .slice{stroke:var(--surface);stroke-width:2}
+.donut g:hover .slice,.donut .slice:hover{opacity:.85}
+.share{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.share .donut{flex:none}
+.share-list{flex-direction:column;flex-wrap:nowrap;gap:8px;margin:0;font-size:13.5px;color:var(--muted);min-width:0;flex:1 1 180px}
+.share-list li{display:grid;grid-template-columns:10px 1fr;column-gap:8px;align-items:center}
+.share-list b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.share-list span:not(.key){grid-column:2;font-variant-numeric:tabular-nums}
 @media (forced-colors:active){.chart .bar{fill:CanvasText}.chart .bar2{fill:GrayText}.legend .key{forced-color-adjust:none;background:CanvasText}.legend .key.bar2{background:GrayText}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
 /* Settings: on a phone, #settings alone is the index of the sections; a section stands alone,

@@ -102,7 +102,10 @@ const layoutProblems = (p) => p.evaluate(() => {
     for (const t of svg.querySelectorAll("text")) { const r = t.getBoundingClientRect(); if (r.width && (r.left < b.left - 1 || r.right > b.right + 1)) out.push(`chart label outside: "${t.textContent}"`); }
   }
   const text = view.innerText;
-  for (const bad of [/NaN/, /Infinity/, /undefined/, /null\b/, /\d\s?%/, /per recorded hour/i]) if (bad.test(text)) out.push(`reads ${bad}`);
+  // A client's share of the earnings (the pie's legend and table) is the one percentage allowed: of money, never of time.
+  const plain = [...view.querySelectorAll("[data-share] li, [data-share] table")].reduce((t, e) => t.replace(e.innerText, ""), text);
+  for (const bad of [/NaN/, /Infinity/, /undefined/, /null\b/]) if (bad.test(text)) out.push(`reads ${bad}`);
+  for (const bad of [/\d\s?%/, /per recorded hour/i]) if (bad.test(plain)) out.push(`reads ${bad}`);
   // One format per kind (site/ws/format.js), outside the charts' axes: money is symbol, amount and
   // code; time is decimal hours, never "1h 08m".
   // (A large figure sets its code in its own span: read as one.)
@@ -261,6 +264,45 @@ test("phones: the tab bar stays at the bottom with the safe area under it, and t
     assert.equal(m.sideways, 0);
   }
   await p.close();
+});
+
+// Each client keeps its own colour on Earnings (never one by rank): its slice and its bar match.
+// Before each currency's earnings, a pie of each client's share in that currency only.
+test("Earnings: a pie per currency of each client's share, each client its own colour, the same in every chart", T, async () => {
+  const p = await signedIn("multi-client", { width: 390 });
+  await ready(p, "overview");
+  await go(p, "overview/analytics");
+  await p.waitForSelector("#n-body figure[data-share] svg.chart path[data-client]");
+  const pies = await p.$$eval("#n-body figure[data-share]", (fs) => fs.map((f) => ({
+    caption: f.querySelector("figcaption").textContent, label: f.querySelector("svg").getAttribute("aria-label"),
+    slices: Object.fromEntries([...f.querySelectorAll("svg path[data-client]")].map((s) => [s.dataset.client, getComputedStyle(s).fill])),
+    legend: [...f.querySelectorAll("[data-share] li, li[data-share]")].map((li) => li.textContent),
+    table: !!f.querySelector("details table"),
+  })));
+  assert.equal(pies.length, 1, "one currency with two clients earning: one pie");
+  const [pie] = pies;
+  assert.match(pie.caption, /CAD/);
+  assert.match(pie.label, /CAD/);
+  assert.deepEqual(Object.keys(pie.slices).sort(), ["Alderbrook Market", "Fernhill Dental"], "only that currency's clients");
+  assert.notEqual(pie.slices["Alderbrook Market"], pie.slices["Fernhill Dental"], "two clients, two colours");
+  assert.equal(pie.legend.length, 2);
+  for (const t of pie.legend) assert.match(t, /^(Alderbrook Market|Fernhill Dental).*\$[\d,.]+ CAD.*\d+ ?%/);
+  const shares = pie.legend.map((t) => Number(/(\d+) ?%/.exec(t)[1]));
+  assert.ok(Math.abs(shares[0] + shares[1] - 100) <= 1, `shares add up: ${shares}`);
+  assert.ok(pie.table, "the pie can be read as a table");
+  // The pie comes before the earnings it splits.
+  const order = await p.$$eval("#n-body .figs > figure", (fs) => fs.map((f) => (f.hasAttribute("data-share") ? "share" : f.querySelector("figcaption").textContent)));
+  assert.deepEqual(order.slice(0, 2), ["share", "Earnings · CAD"]);
+  // The same client, the same colour, in the bars by client.
+  const bars = await p.$$eval("#n-body svg.chart path.bar[data-client]", (ps) => Object.fromEntries(ps.map((b) => [b.dataset.client, getComputedStyle(b).fill])));
+  assert.deepEqual(bars, pie.slices);
+  // Hidden amounts: no shares either.
+  const h = await signedIn("hidden", { width: 390 });
+  await ready(h, "overview");
+  await go(h, "overview/analytics");
+  assert.equal(await h.locator("#n-body figure[data-share]").count(), 0);
+  assert.deepEqual(p.errors, []);
+  await h.close(); await p.close();
 });
 
 for (const colorScheme of ["light", "dark"]) test(`${colorScheme}: every word on the Overview and Analytics' three views has AA contrast`, T, async () => {
