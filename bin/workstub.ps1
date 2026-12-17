@@ -5,6 +5,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File workstub.ps1 <command> [options]
 #   WORKSTUB_BIN=C:\path\to\binary   run that binary instead (tests, dev)
 #   WORKSTUB_DEV=1                   run bin/workstub.mjs with node, if node is installed
+#   WORKSTUB_RELEASES_URL=http://127.0.0.1:<port>   tests only: the releases from this computer
+#                                    (tests/launcher-windows.test.mjs); the sums are checked the same
 # Keep this file ASCII: Windows PowerShell reads scripts without a BOM as the ANSI code page.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -86,6 +88,7 @@ function Versions {
 if (-not (Test-Path -LiteralPath $bin)) {
   $name = 'workstub-windows-x64.exe'
   $base = "https://github.com/bureaucrat-ca/workstub/releases/download/v$version"
+  if ($env:WORKSTUB_RELEASES_URL -match '^http://127\.0\.0\.1:\d+$') { $base = "$($env:WORKSTUB_RELEASES_URL)/v$version" }
   # The sums ship with the plugin, for exactly the binaries of its version (docs/helper-design.md).
   $sumsFile = Join-Path $here 'SHA256SUMS'
   function SumOf($n) {

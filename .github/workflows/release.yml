@@ -8,7 +8,8 @@
 # 1. build: refuses unless the Test workflow passed on this exact commit; sets the version, moves
 #    the changelog's Unreleased section under it, builds the helper with the pinned bun
 #    (reproducible), tests the binary, and makes the release commit (version, sums, changelog).
-# 2. publish: tags that commit, publishes the release with the binaries, then puts the commit on
+# 2. windows: runs the Windows helper and has bin/workstub.ps1 download it, as a user's would.
+# 3. publish (after both): tags that commit, publishes the release with the binaries, then puts the commit on
 #    main (a merge if main moved meanwhile). Only this job can write to the repository.
 # Actions are pinned by commit. Releases are immutable: a version is never reused.
 name: Release
@@ -90,8 +91,34 @@ jobs:
             dist/release.bundle
           if-no-files-found: error
           retention-days: 3
-  publish:
+  # The Windows helper as a Windows user gets it: run, and downloaded by bin/workstub.ps1 (first
+  # install, after an update, two launches at once) under Windows PowerShell 5.1.
+  windows:
     needs: build
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+      - name: Smoke test
+        run: dist/workstub-windows-x64.exe help
+      - name: The launcher downloads and runs it
+        shell: bash
+        run: node --test tests/launcher-windows.test.mjs
+        env:
+          WORKSTUB_TEST_EXE: ${{ github.workspace }}\dist\workstub-windows-x64.exe
+  publish:
+    needs: [build, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
