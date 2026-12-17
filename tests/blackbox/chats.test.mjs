@@ -105,9 +105,11 @@ test("without Professional, keeping chats is a setting that sends nothing", asyn
 // A session with a chat: the hook names its transcript.
 function chatSession(u, id, cwd, path, text) {
   writeFileSync(path, JSON.stringify({ type: "user", message: text }) + "\n");
-  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionStart", source: "startup" });
-  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `${id}.ts` } });
-  u.hook("claude-code", { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionEnd", reason: "exit" });
+  u.hooks("claude-code", [
+    { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionStart", source: "startup" },
+    { session_id: id, cwd, transcript_path: path, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: `${id}.ts` } },
+    { session_id: id, cwd, transcript_path: path, hook_event_name: "SessionEnd", reason: "exit" },
+  ]);
 }
 const grow = (path) => writeFileSync(path, readFileSync(path, "utf8") + JSON.stringify({ type: "assistant", message: "more" }) + "\n");
 

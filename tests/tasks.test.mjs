@@ -80,9 +80,14 @@ test("a task across midnight is split there, keeping its number on both days", (
   assert.deepEqual(brief(dayEntries(s)), [["2026-12-08|1", "Migrate the database", 30], ["2026-12-09|1", "Migrate the database", 28]]);
 });
 
-test("a short session with a task still counts its minute, on the task", () => {
+test("a session with no time recorded makes no entry, even with a task: nothing is added", () => {
   const s = record("blip", [[0, "start"], [0, "task", "Bump a version"]]);
-  assert.deepEqual(brief(dayEntries(s)), [["2026-12-08|1", "Bump a version", 1]]);
+  assert.deepEqual(brief(dayEntries(s)), []);
+});
+
+test("a session of a few seconds makes an entry of those seconds: nothing is added, nothing dropped", () => {
+  const s = record("tick", [[0, "start"], [0, "prompt"], [0.25, "stop"]]);
+  assert.deepEqual(dayEntries(s).map((e) => e.recorded), [15_000]);
 });
 
 // The owner's rule: the same time is never billed twice. Within one session a task "started

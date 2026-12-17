@@ -33,3 +33,9 @@ test("busy time is capped at two hours, in case a session hangs", () => {
 test("events without kinds keep the ten-minute rule", () => {
   assert.equal(activeMs([{ t: ev(0).t }, { t: ev(25).t }, { t: ev(26).t }]), 60_000);
 });
+
+test("a short session counts only its recorded time, with no minimum", () => {
+  const events = [ev(0, "prompt"), { t: new Date(T0 + 20_000).toISOString(), ev: "stop" }];
+  assert.equal(activeMs(events), 20_000);
+  assert.equal(byDay(events), 20_000);
+});

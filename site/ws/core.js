@@ -105,6 +105,11 @@ import { money, hours } from "/ws/format.js";
 // --- Hours and money ------------------------------------------------------------------------------
 // Hours, recorded or billed, as site/ws/format.js writes them (1.25 h); blank for none.
 export const hrs = (h) => (h == null ? "" : hours(h));
+// An entry's hours, where a few seconds (ms > 0, under 0.005 h) read "< 0.01 h", not "0.00 h".
+export const hrsOf = (h, ms) => (h == null ? "" : ms > 0 && Math.round(h * 100) === 0 ? `< ${hours(0.01)}` : hours(h));
+// An entry's recorded ms, and what it bills of them: none when not billable or hours you set.
+export const recMs = (e) => e.recordedMs ?? 0;
+export const billMs = (e) => (!e.billable || e.edited?.includes("hours") ? 0 : recMs(e) - (e.sharedMs ?? 0));
 // An amount, or •••• when amounts are hidden, or null when there is none (no rate).
 export const amount = (n, cur, hidden) => (hidden ? "••••" : n == null ? null : money(n, cur));
 export const blankNull = (v) => (v === "" ? null : v);

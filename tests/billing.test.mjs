@@ -228,6 +228,22 @@ for (const [where, open] of Object.entries(books)) {
       assert.equal(list.find((e) => e.session.endsWith("aside")).billable, false);
     });
 
+    test("1g. a few seconds of work: listed, and counted in the client's day, never dropped for rounding to 0.00 h", async () => {
+      fresh();
+      // long: 7 min 22.8 s (0.123 h, 0.12 to 2 decimals); blip: 10 s (0.00 to 2 decimals).
+      const T = Date.parse("2026-12-15T10:00:00-05:00"), T2 = Date.parse("2026-12-15T11:00:00-05:00");
+      recordAt("long", "/work/a", [T, T + 442_800]);
+      recordAt("blip", "/work/a2", [T2, T2 + 10_000]);
+      const call = await open();
+      await forClient(call, "Alder", ["long", "blip"]);
+      const list = await entries(call, "2026-12-15", "2026-12-15");
+      const blip = list.find((e) => e.session.endsWith("blip"));
+      assert.ok(blip, "the 10 seconds are listed");
+      assert.equal(blip.recordedMs, 10_000);
+      // Exactly 0.126 h together: the day rounds to 0.25 h, not to 0 from 0.12 + 0.00.
+      assert.equal((await preview(call, "Alder", "2026-12-15", "2026-12-15")).hours, 0.25);
+    });
+
     test("2. idle time: a pause of the person's over ten minutes is left out entirely, however long the session stays open", async () => {
       fresh();
       // 28 minutes of work, 3.5 hours with nothing, 20 minutes, then an 11-minute pause and 8 more.
@@ -327,6 +343,8 @@ describe("time zones between this computer and the account", () => {
     const home = fresh();
     hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "SessionStart" }, { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" });
     hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "UserPromptSubmit", prompt: "x" }, { ...process.env, WORKSTUB_NOW: "", WORKSTUB_OFFSET: "" });
+    // Five minutes of work, so the day has time recorded and makes an entry.
+    hook("claude-code", { session_id: "z", cwd: "/work/a", hook_event_name: "Stop" }, { ...process.env, WORKSTUB_NOW: new Date(Date.now() + 5 * 60_000).toISOString(), WORKSTUB_OFFSET: "" });
     const [s] = sessions();
     const line = JSON.parse(readFileSync(s.path, "utf8").split("\n")[0]);
     assert.equal(line.z, systemOffset());

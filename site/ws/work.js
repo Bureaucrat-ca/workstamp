@@ -2,7 +2,7 @@
 // who they are for, then every entry with its recorded and billed time and an Edit link to its
 // own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
 // /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
-import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, showErr, say, resendButton, time, watch, saved as kept } from "/ws/core.js";
+import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, hrsOf, recMs, billMs, showErr, say, resendButton, time, watch, saved as kept } from "/ws/core.js";
 import { number } from "/ws/format.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
@@ -172,8 +172,8 @@ function workRow(e, dayHours) {
         // Past the client's max hours for the cycle (lib/book.mjs: capHours): recorded, not billed.
         e.over > 0 ? el("span", { className: "badge warn", textContent: `${hrs(e.over)} over the limit` }) : null,
         e.billable ? null : el("span", { className: "badge warn", textContent: "not billed" }))),
-    el("td", { className: "n c-rec" + (hrs(e.recorded) === hrs(e.billable ? e.hours : 0) ? " same" : ""), textContent: e.kind === "manual" ? "" : hrs(e.recorded), dataset: { label: "Recorded" } }),
-    el("td", { className: "n c-billed c-end", textContent: hrs(e.billable ? e.hours : 0) }),
+    el("td", { className: "n c-rec" + (hrsOf(e.recorded, recMs(e)) === hrsOf(e.billable ? e.hours : 0, billMs(e)) ? " same" : ""), textContent: e.kind === "manual" ? "" : hrsOf(e.recorded, recMs(e)), dataset: { label: "Recorded" } }),
+    el("td", { className: "n c-billed c-end", textContent: hrsOf(e.billable ? e.hours : 0, billMs(e)) }),
     el("td", { className: "c-src" }, source(e) ? el("span", { className: "badge" + (e.edited.length || e.kind === "manual" ? " good" : ""), textContent: source(e) }) : null),
     el("td", { className: "c-act c-push" }, e.invoice ? null : edit));
   // The whole row opens the entry (View stays, for the keyboard); invoiced work is locked.
@@ -214,7 +214,7 @@ export async function showEntry(key) {
 
   $("e-facts").replaceChildren(
     ...fact("Date", day(e.date)),
-    ...fact("Recorded", manual ? "Added by hand" : hrs(e.recorded)),
+    ...fact("Recorded", manual ? "Added by hand" : hrsOf(e.recorded, recMs(e))),
     ...fact("Time", manual || !e.end ? null : `${time(e.start)} – ${time(e.end)}`),
     ...fact("Source", source(e)),
     ...fact("Overlaps", e.overlaps?.length ? `${number(e.overlaps.length)} ${e.overlaps.length === 1 ? "session" : "sessions"}` : null),

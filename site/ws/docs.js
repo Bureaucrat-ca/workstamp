@@ -2,7 +2,7 @@
 // you, Reissue (an invoice) and Resend; each client's delivery schedule. Create: a client's dates, the entries to
 // leave out, which documents, the invoice's PDF as Make will produce it (POST /v1/documents,
 // preview: "files"), then Make (downloads them) and Email to me. Documents go to you only.
-import { $, el, call, me, enc, iso, monthStart, monthEnd, clients, money, hrs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
+import { $, el, call, me, enc, iso, monthStart, monthEnd, clients, money, hrs, hrsOf, billMs, day, span, showErr, say, download, resendButton } from "/ws/core.js";
 import { setWork } from "/ws/work.js";
 
 const CYCLE = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", off: "Off" };
@@ -118,7 +118,7 @@ async function loadMake() {
       box.addEventListener("change", () => { box.checked ? excluded.delete(e.key) : excluded.add(e.key); preview(); });
       if (!none) boxes.set(e.key, box);
       return el("tr", {}, el("td", { className: "c-first" }, box), el("td", { className: "nw c-date", textContent: day(e.date), title: e.date }),
-        el("td", { className: "c-wide", textContent: e.description + (none ? (e.billable ? " (0 h, not on documents)" : " (not billed, not on documents)") : "") }), el("td", { className: "n c-end", textContent: hrs(e.hours) }));
+        el("td", { className: "c-wide", textContent: e.description + (none ? (e.billable ? (billMs(e) > 0 ? " (not on documents)" : " (0 h, not on documents)") : " (not billed, not on documents)") : "") }), el("td", { className: "n c-end", textContent: hrsOf(e.hours, billMs(e)) }));
     }));
     $("m-none").hidden = entries.length > 0;
     $("m-none-work").onclick = () => setWork({ client: r.client, from: r.from, to: r.to });

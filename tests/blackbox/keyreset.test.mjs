@@ -43,9 +43,11 @@ test("two computers, a key each: the second syncs without a prompt; key --new on
   writeFileSync(chat, JSON.stringify({ type: "user", message: "fix the export" }) + "\n");
   desk.record({ id: "d1", cwd: desk.work("acme"), start: t, minutes: 40, files: ["a.ts"] });
   const cwd = desk.work("acme");
-  desk.hook("claude-code", { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionStart", source: "startup" });
-  desk.hook("claude-code", { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "b.ts" } });
-  desk.hook("claude-code", { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" });
+  desk.hooks("claude-code", [
+    { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionStart", source: "startup" },
+    { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "b.ts" } },
+    { session_id: "d2", cwd, transcript_path: chat, hook_event_name: "SessionEnd", reason: "exit" },
+  ]);
   const first = await signIn(server, desk, email);
   assert.equal(first.code, 0, first.out);
   const codeFile = desk.codeFile;

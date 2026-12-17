@@ -80,15 +80,24 @@ export function user(server) {
   const hook = (agent, payload) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env, encoding: "utf8" });
   // The hook at a given time, with the computer's UTC offset then (z).
   const hookAt = (agent, payload, ms, z) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(payload), env: { ...env, WORKSTUB_NOW: new Date(ms).toISOString(), WORKSTUB_OFFSET: z }, encoding: "utf8" });
-  // A whole session as a coding agent would report it, at real times spaced by `gapMin` minutes.
+  // A whole session as a coding agent would report it, its events a minute apart and ending now,
+  // so it has time recorded (a session of no time makes no entry).
   const session = (agent, id, cwd, files) => {
-    hook(agent, { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" });
-    hook(agent, { session_id: id, cwd, hook_event_name: "UserPromptSubmit", prompt: "do the thing" });
-    for (const f of files) hook(agent, { session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: f } });
-    hook(agent, { session_id: id, cwd, hook_event_name: "Stop" });
-    hook(agent, { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" });
+    const events = [
+      { session_id: id, cwd, hook_event_name: "SessionStart", source: "startup" },
+      { session_id: id, cwd, hook_event_name: "UserPromptSubmit", prompt: "do the thing" },
+      ...files.map((f) => ({ session_id: id, cwd, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: f } })),
+      { session_id: id, cwd, hook_event_name: "Stop" },
+      { session_id: id, cwd, hook_event_name: "SessionEnd", reason: "exit" },
+    ];
+    hooks(agent, events);
   };
-  return { dir, env, clocked, codeFile: join(dir, "home", "recovery-code.txt"), ws, run, crashAfter, typed, hook, hookAt, session, record, work };
+  // Hook events a minute apart, the last one now, so the session has time recorded.
+  const hooks = (agent, events) => {
+    const t0 = Date.now() - events.length * 60e3;
+    events.forEach((p, i) => spawnSync("sh", [join(ROOT, "hooks/record.sh"), agent], { input: JSON.stringify(p), env: { ...env, WORKSTUB_NOW: new Date(t0 + (i + 1) * 60e3).toISOString() }, encoding: "utf8" }));
+  };
+  return { dir, env, clocked, codeFile: join(dir, "home", "recovery-code.txt"), ws, run, crashAfter, typed, hook, hookAt, hooks, session, record, work };
 }
 
 // Signs a user's computer in the way the helper does it: `workstub login` prints the browser
