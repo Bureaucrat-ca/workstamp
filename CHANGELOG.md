@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org/). The product was called Workst
 
 ## [Unreleased]
 
+## [0.6.27] - 2026-12-17
+
 ## [0.6.26] - 2026-12-17
 
 ## [0.6.25] - 2026-12-17
