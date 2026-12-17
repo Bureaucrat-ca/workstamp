@@ -17,6 +17,11 @@ const ROOT = new URL("../../", import.meta.url).pathname;
 const CLOCK = join(ROOT, "tests/blackbox/clock.mjs");
 const CRASH = join(ROOT, "tests/blackbox/crash.mjs");
 
+// A server doesn't keep its test file running, and stops with it: with a --test-name-pattern that
+// matches nothing in a file, its after() never stopped the server and the run hung for hours.
+const running = new Set();
+process.on("exit", () => { for (const proc of running) proc.kill(); });
+
 export async function startServer() {
   const proc = spawn("node", [join(ROOT, "server/dev.mjs"), "0", "--fake"], { stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -31,6 +36,8 @@ export async function startServer() {
     proc.stderr.on("data", (d) => (log += d));
     proc.on("exit", (c) => reject(new Error(`server exited ${c}:\n${log}`)));
   });
+  running.add(proc);
+  for (const handle of [proc, proc.stdout, proc.stderr]) handle.unref();
   let offset = 0;
   return {
     ...ready,
