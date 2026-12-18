@@ -125,7 +125,7 @@ function tools(server, run) {
   // Deleting can't be undone, so it happens only with confirm: true, after the user said yes.
   const DELETE = { ...WRITE, destructiveHint: true, idempotentHint: true };
   const confirm = z.boolean().optional().describe("true only after the user confirmed this deletion; without it nothing is deleted and the answer says what would be");
-  tool("list_chats", "The user's chat backups: each session's chat kept on the account, encrypted (the keepChats setting), with its client (or null), first day and size in bytes, newest first.", READ, null, () => run("GET", "/v1/chats"));
+  tool("list_chats", "The user's chat backups: each session's chat kept on the account, encrypted (the keepChats setting), with its client (or null), first day with work (null for a session of no time), last event's time and size in bytes, newest first.", READ, null, () => run("GET", "/v1/chats"));
   tool("delete_chat", "Delete one chat backup from the account, now and for good; no computer sends it again. Call it first without confirm to see the chat, ask the user, then again with confirm: true.", DELETE,
     { session: z.string().describe("The chat's session, from list_chats"), confirm }, async ({ session, confirm: yes }) => {
       if (yes) return run("DELETE", `/v1/chats/${encodeURIComponent(session)}`);

@@ -32,7 +32,7 @@ import { DOCS, daysOf, localDate } from "../lib/deliver.mjs";
 import { due, listFor, makeDoc, numberOf, summaryMail } from "../lib/paperwork.mjs";
 import { leaveOutInvoiced, undescribedLines } from "../lib/invoiced.mjs";
 import { verifyEntry } from "../lib/keys.mjs";
-import { CLIENT, CYCLES, Invalid, capFrom, SETTINGS, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
+import { CLIENT, CYCLES, Invalid, capFrom, SETTINGS, clientFor, clientName, mergeAssignments, parseClient, parseEdit, parseManual, parseSettings, unpaidOf, withClients } from "../lib/book.mjs";
 import { PARTS, mergeHeld } from "../lib/scope.mjs";
 import { seal } from "../site/seal.js";
 import { rowOf, stats } from "../lib/stats.mjs";
@@ -402,8 +402,16 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
       const seen = bySession.get(e.session);
       if (!seen || e.date < seen.date) bySession.set(e.session, { date: e.date, client: typeof e.client === "string" ? e.client : null });
     }
-    return stored.map((b) => { const session = b.key.slice(prefix.length); return { session, client: bySession.get(session)?.client ?? null, date: bySession.get(session)?.date ?? null, bytes: b.bytes }; })
-      .sort((x, y) => (y.date || "").localeCompare(x.date || "") || x.session.localeCompare(y.session));
+    // A session of no time has no entry: its client is the one chosen for it, and its last event's
+    // time (from its record's head) says when it was, for the app to show as a day in its own time.
+    const assignments = a.config?.assignments || {};
+    const lastOf = async (session) => { try { return JSON.parse((await blobs.get(`records/${sha(email)}/heads/${session}`))?.toString() || "null")?.last ?? null; } catch { return null; } };
+    const list = await Promise.all(stored.map(async (b) => {
+      const session = b.key.slice(prefix.length), seen = bySession.get(session);
+      const own = seen ? null : clientFor(session, undefined, assignments).client;
+      return { session, client: seen ? seen.client : typeof own === "string" ? own : null, date: seen?.date ?? null, last: await lastOf(session), bytes: b.bytes };
+    }));
+    return list.sort((x, y) => (y.date || y.last || "").localeCompare(x.date || x.last || "") || x.session.localeCompare(y.session));
   }
   async function deleteChat(email, session) {
     const key = `records/${sha(email)}/chats/${session}`;

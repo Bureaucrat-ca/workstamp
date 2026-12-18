@@ -707,7 +707,7 @@ without a plan.
 
 | Method and path | Response |
 |---|---|
-| `GET /v1/chats` | `{ "chats": [ { "session", "client", "date", "bytes" } ] }`, newest first; `client` is a name or `null`, `date` the session's first day |
+| `GET /v1/chats` | `{ "chats": [ { "session", "client", "date", "last", "bytes" } ] }`, newest first; `client` is a name or `null`, `date` the session's first day with work (`null` for a session of no time recorded), `last` its last event's time (ISO) |
 | `DELETE /v1/chats/<session>` | `{ "deleted": "<session>" }`, or `404` "No such chat." |
 | `DELETE /v1/chats` | `{ "deleted": <count> }` |
 

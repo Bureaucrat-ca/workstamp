@@ -135,7 +135,7 @@ test("chats are listed and deleted one by one or all, through /v1, for any accou
   assert.equal(listed.status, 200, JSON.stringify(listed.body));
   const today = server.now().toLocaleDateString("en-CA");
   const d1 = listed.body.chats.find((c) => c.session === "claude-code-d1");
-  assert.deepEqual({ ...d1, bytes: typeof d1.bytes }, { session: "claude-code-d1", client: "Acme", date: today, bytes: "number" });
+  assert.deepEqual({ ...d1, bytes: typeof d1.bytes, last: typeof d1.last }, { session: "claude-code-d1", client: "Acme", date: today, last: "string", bytes: "number" });
   assert.ok(d1.bytes > 0);
   assert.equal(listed.body.chats.find((c) => c.session === "claude-code-d2").client, "Acme", "chosen for its folder");
   assert.equal(listed.body.chats.find((c) => c.session === "claude-code-d3").client, null);
@@ -286,6 +286,45 @@ test("Settings lists and deletes chat backups after Professional ends, when the 
   await asked;
   await list.getByText("No chat backups").waitFor();
   assert.deepEqual(await kept(), []);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a session of no time (no entry, nothing billed) is still listed: in workstub sessions, and its kept chat with its client and day", async () => {
+  const email = "zed@example.com", u = user(server), cwd = u.work("zero");
+  const chat = join(u.dir, "chat-z.jsonl");
+  writeFileSync(chat, JSON.stringify({ type: "user", message: "look at the build" }) + "\n");
+  // Every event at the same moment: prompts, no time recorded, so no entry.
+  const when = new Date(Date.now() - 26 * 3600e3), pad = (n) => String(n).padStart(2, "0");
+  const localDay = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`;
+  for (const p of [{ hook_event_name: "SessionStart", source: "startup" }, { hook_event_name: "UserPromptSubmit", prompt: "look at the build" }, { hook_event_name: "SessionEnd", reason: "exit" }])
+    u.hookAt("claude-code", { session_id: "z1", cwd, transcript_path: chat, ...p }, when.getTime(), "+00:00");
+  await signIn(server, u, email);
+  const api = accountApi(server, u);
+  assert.equal((await api("PUT", "/v1/clients/Acme", { rate: 100 })).status, 200);
+  await startPlan(server, u);
+  assert.equal(u.ws("assign", "claude-code-z1", "Acme").code, 0);
+  assert.equal((await api("PATCH", "/v1/settings", { keepChats: true })).status, 200);
+  assert.equal(u.ws("sync").code, 0);
+  // Nothing billed: no entry.
+  const { entries } = (await api("GET", `/v1/entries?from=${localDay}&to=${localDay}`)).body;
+  assert.equal(entries.filter((e) => e.session === "claude-code-z1").length, 0);
+  // workstub sessions lists it, at no time, with its client.
+  const out = u.ws("sessions").out;
+  assert.match(out, /s_\w+\s+\w{3} \d+\s+claude-code\s+Acme\s+0\.00 h/, out);
+  // Its kept chat: its client, and when it was last worked.
+  const listed = (await api("GET", "/v1/chats")).body.chats.find((c) => c.session === "claude-code-z1");
+  assert.equal(listed.client, "Acme");
+  assert.ok(Math.abs(Date.parse(listed.last) - when.getTime()) < 1000, listed.last);
+  // The app shows its day, in the browser's time.
+  const p = await page({ width: 1280 });
+  await p.goto(server.url + "/contact");
+  await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
+  await p.goto(server.url + "/app#settings/data");
+  await p.waitForFunction(() => document.querySelectorAll("#chat-list tbody tr").length === 1);
+  const row = await p.textContent("#chat-list tbody tr");
+  assert.match(row, /Acme/);
+  assert.ok(row.includes(localDay), row);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
