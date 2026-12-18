@@ -1,6 +1,6 @@
 // Tasks, as a user meets them: a session where the agent names two tasks (workstub task, the
 // second renamed with --update), synced to the account. Each task is its own entry with its own
-// line, on the invoice too; the status line shows the current one; a rename reaches the account
+// line, on the invoice too; the status line shows the client, not the task; a rename reaches the account
 // at the next sync.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ const ok = async (r) => { const x = await r; assert.equal(x.status, 200, JSON.st
 const today = () => new Date().toLocaleDateString("en-CA");
 const zone = (ms) => { const m = -new Date(ms).getTimezoneOffset(), a = Math.abs(m); return `${m < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}${String(a % 60).padStart(2, "0")}`; };
 
-test("two tasks in a session: two entries on the account, two invoice lines, the current task in the status line", async () => {
+test("two tasks in a session: two entries on the account, two invoice lines, a status line without the task", async () => {
   const u = user(server);
   const cwd = u.work("radium");
   // Today, early enough that the hour ends before now (or before midnight).
@@ -69,10 +69,10 @@ test("two tasks in a session: two entries on the account, two invoice lines, the
   assert.match(tasks, /Fix tax rounding/);
   assert.match(tasks, /Add French invoices for Canada/);
 
-  // The status line: the client, the current task, today's hours.
+  // The status line: the client and today's hours, not the task.
   const env = { ...u.env, CLAUDE_CONFIG_DIR: u.env.CLAUDE_CONFIG_DIR };
   assert.equal(u.run({ env }, "statusline", "--install").code, 0);
   const cmd = JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR, "settings.json"), "utf8")).statusLine.command;
   const shown = spawnSync(cmd, { shell: true, input: JSON.stringify({ session_id: "tk1", cwd }), encoding: "utf8", env }).stdout.trim();
-  assert.match(shown, /^Northwind · Add French invoices for Canada · Today 1 h · \$100\.00 │ /, shown);
+  assert.match(shown, /^Northwind · Today 1 h · \$100\.00 │ /, shown);
 });

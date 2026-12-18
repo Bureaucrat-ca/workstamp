@@ -237,9 +237,9 @@ test("per-client rows: an unassigned session gets its own row, hours only", asyn
   assert.deepEqual(rows["-unassigned"], ["Unassigned · Today 1.3 h", "Unassigned · Today 1.3 h", "Unassigned · Today 0 h", "Unassigned · Today 0 h"]);
 });
 
-// The current task (workstub task) after the client's name: the latest line in the session's
-// record, read by the script itself, so the line follows the task with no sync.
-test("the current task shows after the client's name, from the session's record", async () => {
+// The session's task (workstub task) is not on the status line: people know what they're working
+// on, and it took the line's room. The client and the figures only, task lines or not.
+test("the status line shows the client and its figures, never the session's task", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ws-line-task-"));
   const env = { ...process.env, WORKSTUB_HOME: join(dir, "home"), CLAUDE_CONFIG_DIR: join(dir, "claude"), WORKSTUB_API: "http://127.0.0.1:9" };
   process.env.WORKSTUB_HOME = env.WORKSTUB_HOME;
@@ -265,11 +265,10 @@ test("the current task shows after the client's name, from the session's record"
     writeFileSync(join(env.WORKSTUB_HOME, "statusline.ps1"), "﻿" + s.ps1);
     const [cmd, args] = cmdOf(env.WORKSTUB_HOME);
     const show = (session) => spawnSync(cmd, args, { input: JSON.stringify({ session_id: session, cwd: "/w" }), encoding: "utf8", env }).stdout.trim();
-    assert.equal(show("t1"), `Northwind · Fix tax rounding · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: the latest line, --update included`);
-    assert.equal(show("t2"), `Northwind · Rename the "Pay" button \\ café, and… · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name}: cut at 40 characters`);
-    assert.equal(show("u1"), "Unassigned · Look into the build · Today 0.5 h", name);
-    assert.equal(show("nobody"), "Not client work · Tidy notes", name);
-    assert.equal(show("plain"), "Unassigned · Today 0.5 h", `${name}: no task, as before`);
+    for (const id of ["t1", "t2"]) assert.equal(show(id), `Northwind · Today 2 h · $200.00 │ ${month} 2 h · $200.00 unbilled`, `${name} ${id}`);
+    assert.equal(show("u1"), "Unassigned · Today 0.5 h", name);
+    assert.equal(show("nobody"), "Not client work", name);
+    assert.equal(show("plain"), "Unassigned · Today 0.5 h", name);
   }
 });
 

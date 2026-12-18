@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tasks · Workstub docs</title>
-<meta name="description" content="One line per task, for the client: on the timesheet and the status line.">
+<meta name="description" content="One line per task, for the client, on the timesheet.">
 <link rel="canonical" href="https://workstub.dev/docs/tasks">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
@@ -25,11 +25,11 @@
 <details class="docs-menu"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Docs</span><b>Tasks</b></summary><nav aria-label="Documentation, phone"><ul class="docs-top"><li><a href="/docs">Overview</a></li></ul><p class="docs-h">Get started</p><ul><li><a href="/docs/install">Installation</a></li><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/codex">Codex</a></li><li><a href="/docs/first-session">Your first session</a></li></ul><p class="docs-h">Using Workstub</p><ul><li><a href="/docs/recording">Recording</a></li><li><a href="/docs/tasks" aria-current="page">Tasks</a></li><li><a href="/docs/clients">Clients</a></li><li><a href="/docs/status-line">Status line</a></li><li><a href="/docs/documents">Documents and delivery</a></li></ul><p class="docs-h">Reference</p><ul><li><a href="/docs/cli">CLI</a></li><li><a href="/docs/mcp-api">MCP and API</a></li></ul><p class="docs-h">Your data</p><ul><li><a href="/docs/sync">Sync</a></li><li><a href="/docs/integrity">Integrity and verification</a></li><li><a href="/docs/encryption">Encrypted records</a></li><li><a href="/docs/account">Account and recovery</a></li></ul><p class="docs-h">Help</p><ul><li><a href="/docs/troubleshooting">Troubleshooting</a></li><li><a href="/docs/uninstall">Uninstall</a></li></ul></nav></details>
 <p class="docs-crumb"><a href="/docs">Docs</a> / Using Workstub</p>
 <h1>Tasks</h1>
-<p class="lead">One line per task, for the client: on the timesheet and the status line.</p>
+<p class="lead">One line per task, for the client, on the timesheet.</p>
 <h2 id="task">Tasks</h2>
 <p>As your agent starts each task you give it, it names it in one line for the client:</p>
 <pre><code>workstub task "Fix tax rounding"</code></pre>
-<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, timesheet line and edits. <code>--update</code> gives the current task a better line when it changes. The status line shows the current one.</p>
+<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, timesheet line and edits. <code>--update</code> gives the current task a better line when it changes.</p>
 <h2 id="descriptions">Sessions without a task</h2>
 <p>Each session that did billable work says what it did in one line ("Fixed the deploy script's TLS check"). Work before a session's first task is described this way too.</p>
 <ul>

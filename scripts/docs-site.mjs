@@ -173,12 +173,12 @@ ${pre("Import my sessions from before I installed Workstub.")}
   },
   tasks: {
     title: "Tasks",
-    lead: "One line per task, for the client: on the timesheet and the status line.",
+    lead: "One line per task, for the client, on the timesheet.",
     body: `
 <h2 id="task">Tasks</h2>
 <p>As your agent starts each task you give it, it names it in one line for the client:</p>
 ${pre('workstub task "Fix tax rounding"')}
-<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, timesheet line and edits. <code>--update</code> gives the current task a better line when it changes. The status line shows the current one.</p>
+<p>A session can hold several tasks. Each is its own entry per day, with its own line, hours, timesheet line and edits. <code>--update</code> gives the current task a better line when it changes.</p>
 <h2 id="descriptions">Sessions without a task</h2>
 <p>Each session that did billable work says what it did in one line ("Fixed the deploy script's TLS check"). Work before a session's first task is described this way too.</p>
 <ul>
@@ -215,7 +215,7 @@ ${pre("That session was for Northwind.")}
     title: "Status line",
     lead: "Today's hours and this billing cycle's unbilled amount, always in view.",
     body: `
-<p class="statusline-demo" role="img" aria-label="A status line: Acme, Fix tax rounding, today 2 hours, $240.00, December 21 hours, $2,520.00 unbilled"><span aria-hidden="true">Acme · Fix tax rounding · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled</span></p>
+<p class="statusline-demo" role="img" aria-label="A status line: Acme, today 2 hours, $240.00, December 21 hours, $2,520.00 unbilled"><span aria-hidden="true">Acme · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled</span></p>
 ${pre("Add my hours to the status line.")}
 <h2 id="what">What it shows</h2>
 <ul>

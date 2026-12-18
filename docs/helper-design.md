@@ -110,7 +110,6 @@ line for the client, and the line is its entries' description from then on.
   is for is its session's (assignments stay per session). Edits, billable and the invoiced lock
   are per entry, so per task.
 - The describe skill only describes the unnamed stretch, from the chat said before the first task.
-- The status line reads the session's last task line from its record and puts it after the client.
 
 ## Record keys: one per computer
 
