@@ -291,3 +291,18 @@ test("timesheets signed before, with the proof as the zip's comment, still check
   assert.equal(zipCheck(Buffer.from(signed)).tail > 12288, true, "the proof is the comment");
   assert.equal((await checkSeal(signed, pub)).status, "valid");
 });
+
+test("spreadsheets are in Arial: the contractor's document, familiar in every accounting tool", () => {
+  const buf = xlsx([{ name: "Timesheet", rows: [["Date", "Hours"], ["2026-11-02", 2.5]], widths: [12, 8] }]);
+  let end = buf.length - 22;
+  while (buf.readUInt32LE(end) !== 0x06054b50) end--;
+  let styles = null;
+  for (let at = buf.readUInt32LE(end + 16), i = 0; i < buf.readUInt16LE(end + 10); i++) {
+    const size = buf.readUInt32LE(at + 20), nameLen = buf.readUInt16LE(at + 28), local = buf.readUInt32LE(at + 42), name = buf.toString("utf8", at + 46, at + 46 + nameLen);
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    if (name === "xl/styles.xml") styles = inflateRawSync(buf.subarray(start, start + size)).toString("utf8");
+    at += 46 + nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  const names = [...new Set([...styles.matchAll(/<name val="([^"]+)"\/>/g)].map((m) => m[1]))];
+  assert.deepEqual(names, ["Arial"], `fonts: ${names}`);
+});
