@@ -63,6 +63,7 @@ test("the Work log is the month: today picked, days with work show their hours, 
   const stats = await p.textContent("#w-day-stats");
   assert.match(stats, /Recorded\s*1\.00 h/, "the sessions ran at the same time: one hour");
   assert.match(stats, /10:00[^–]*–\s*11:00/);
+  assert.doesNotMatch(stats, /Added by hand/, "none that day");
   assert.equal(await p.locator("#w-day-strip i").count(), 1);
   // Side by side on a desktop.
   const [c, d] = [await p.locator("#w-cal-box").boundingBox(), await p.locator("#w-day").boundingBox()];
@@ -72,7 +73,8 @@ test("the Work log is the month: today picked, days with work show their hours, 
   await p.waitForFunction(() => document.querySelectorAll("#w-day-rows tr").length === 1);
   assert.match(await p.textContent("#w-day-rows"), /Planning call[\s\S]*Added by hand/);
   assert.equal(await p.locator("#w-day-strip i").count(), 0);
-  assert.match(await p.textContent("#w-day-stats"), /Billed\s*2\.00 h/);
+  // Billed shows what makes it up: work added by hand is billed, never recorded.
+  assert.match(await p.textContent("#w-day-stats"), /Billed\s*2\.00 h[\s\S]*Added by hand\s*2\.00 h/);
   // Back: the day before.
   await p.goBack();
   await p.waitForFunction((d) => document.querySelector("#w-cal [aria-pressed=true]")?.dataset.date === d, day(2));

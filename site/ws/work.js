@@ -141,7 +141,9 @@ function drawDay(list) {
   const s = daySummary(picked, list), recorded = list.some((e) => e.kind !== "manual");
   $("w-day-title").textContent = longDay.format(dateOf(picked));
   const fact = (k, v) => [el("div", {}, el("dt", { textContent: k }), el("dd", { className: "num", textContent: v }))];
-  $("w-day-stats").replaceChildren(...fact("Billed", hours(s.billed)), ...(recorded ? fact("Recorded", hours(s.recorded)) : []), ...(s.first ? fact("Time", `${time(s.first)} – ${time(s.last)}`) : []));
+  // Billed is recorded time (each client's day to the quarter hour) plus work added by hand: both shown.
+  const hand = list.filter((e) => e.kind === "manual" && e.billable).reduce((a, e) => a + e.hours, 0);
+  $("w-day-stats").replaceChildren(...fact("Billed", hours(s.billed)), ...(recorded ? fact("Recorded", hours(s.recorded)) : []), ...(hand ? fact("Added by hand", hours(hand)) : []), ...(s.first ? fact("Time", `${time(s.first)} – ${time(s.last)}`) : []));
   $("w-day-strip").replaceChildren(...bars(picked, s.spans));
   $("w-day-rows").replaceChildren(...list.map((e) => workRow(e, null, [when(e), AGENT[e.agent]].filter(Boolean).join(" · "))));
   $("w-day-list").hidden = $("w-day").querySelector(".sec").hidden = !list.length;
