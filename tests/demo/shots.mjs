@@ -1,6 +1,7 @@
 // The site's pictures of the app, taken from the real app on the demo workspace (tests/demo):
-// the Work log on a picked day, on a desktop and a phone, and the Overview's week and clients, as
-// PNGs at twice their size, for scripts/site-images.py to make the site's AVIF and WebP. Also, with --all, the screens for a review:
+// the hero's parts (the Overview's unbilled amount, the Work log's month and a picked day) on a
+// desktop and a phone, and the Overview's week and clients, as PNGs at twice their size, for
+// scripts/site-images.py to put together and make the site's AVIF and WebP. Also, with --all, the screens for a review:
 // the Overview (desktop, phone, dark), an empty Overview and the Work log.
 //   WORKSTUB_DEV=1 sh scripts/with-tmp.sh node tests/demo/shots.mjs <out dir> [--all]
 // Always the same month (November 2026), day and time zone, so the pictures only change when the
@@ -10,7 +11,7 @@ import { join } from "node:path";
 import { accountApi, signIn, siteSessionOf, startPlan, startServer, user } from "../blackbox/harness.mjs";
 import { seedDemo } from "./seed.mjs";
 
-const MONTH = "2026-11", DAY = "2026-11-09", ZONE = "America/Toronto";
+const MONTH = "2026-11", DAY = "2026-11-06", ZONE = "America/Toronto";
 const [out, all] = [process.argv[2], process.argv.includes("--all")];
 if (!out) throw new Error("usage: node tests/demo/shots.mjs <out dir> [--all]");
 mkdirSync(out, { recursive: true });
@@ -41,38 +42,30 @@ async function shot(who, { width, height = 900, hash, theme = "light", name, cli
   await ctx.close();
   console.log(name);
 }
-// From the Month and List tabs to the end of the day's work, the app's own margins kept.
-const workArea = (pad = 16) => async (p) => {
-  const top = await p.locator("[data-view=work] .subtabs").boundingBox(), cal = await p.locator("#w-cal-box").boundingBox(), dayBox = await p.locator("#w-day").boundingBox();
-  const x = Math.min(top.x, cal.x) - pad, y = top.y - pad, right = Math.max(cal.x + cal.width, dayBox.x + dayBox.width) + pad;
-  const bottom = Math.max(cal.y + cal.height, dayBox.y + dayBox.height) + pad;
-  return { x, y, width: right - x, height: bottom - y };
+// A box around some of the page's parts, with the app's own margin around them.
+const around = (sels, pad = 12) => async (p) => {
+  const bs = await Promise.all(sels.map((q) => p.locator(q).first().boundingBox()));
+  const x = Math.min(...bs.map((b) => b.x)) - pad, y = Math.min(...bs.map((b) => b.y)) - pad;
+  return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x + pad, height: Math.max(...bs.map((b) => b.y + b.height)) - y + pad };
 };
-// A phone: the month's calendar and the picked day, down to its time strip.
-const phoneArea = async (p) => {
-  const cal = await p.locator("#w-cal-box").boundingBox(), ticks = await p.locator("#w-day .ticks").boundingBox();
-  return { x: 0, y: cal.y - 12, width: 390, height: ticks.y + ticks.height - cal.y + 28 };
-};
-
-// "Today" in the pictures: the day after the picked one, late afternoon.
-const now = "2026-11-10T17:30:00-05:00";
-await shot(u, { width: 1440, height: 1000, hash: `#work/${DAY}`, name: "worklog-desktop", clip: workArea(), now });
-await shot(u, { width: 390, height: 1600, hash: `#work/${DAY}`, name: "worklog-phone", clip: phoneArea, now });
-// The Overview's week and clients, on the month's third Friday evening: a full week behind it.
-// The server on the same evening, so the billing cycle the Overview counts is November's.
-const friday = "2026-11-20T17:30:00-05:00";
-await server.advance(Date.parse(friday) - server.now().getTime());
-await shot(u, { width: 1280, height: 1400, hash: "#overview", name: "overview-week", now: friday, clip: async (p) => {
-  const a = await p.locator("#o-week").boundingBox(), b = await p.locator("#o-clients").boundingBox(), pad = 16;
-  return { x: a.x - pad, y: Math.min(a.y, b.y) - pad, width: b.x + b.width - a.x + 2 * pad, height: Math.max(a.y + a.height, b.y + b.height) - Math.min(a.y, b.y) + 2 * pad };
-} });
+// The hero's parts, put together by scripts/site-images.py: the Overview's unbilled amount, then
+// the Work log's month and a picked day. "Today" is the month's last Friday, late afternoon; the
+// server's clock is moved to the same evening so the billing cycle counted is November's.
+const now = "2026-11-27T17:30:00-05:00";
+await server.advance(Date.parse(now) - server.now().getTime());
+await shot(u, { width: 1100, height: 1000, hash: "#overview", name: "hero-sum-desktop", clip: around(["[data-view=overview] .hero"]), now });
+await shot(u, { width: 1100, height: 2000, hash: `#work/${DAY}`, name: "hero-cal-desktop", clip: around(["#w-cal-box", "#w-day"]), now });
+await shot(u, { width: 390, height: 1000, hash: "#overview", name: "hero-sum-phone", clip: around(["[data-view=overview] .hero"]), now });
+await shot(u, { width: 390, height: 1400, hash: `#work/${DAY}`, name: "hero-cal-phone", clip: around(["#w-cal-box"]), now });
+// The Overview's week and clients, for the work log section.
+await shot(u, { width: 1280, height: 1400, hash: "#overview", name: "overview-week", now, clip: around(["#o-week", "#o-clients"], 16) });
 if (all) {
   const empty = user(server);
   await signIn(server, empty, "new@example.com");
   await startPlan(server, empty);
-  await shot(u, { width: 1440, hash: "#overview", name: "overview-desktop", now: friday });
-  await shot(u, { width: 390, hash: "#overview", name: "overview-phone", now: friday });
-  await shot(u, { width: 1440, hash: "#overview", theme: "dark", name: "overview-desktop-dark", now: friday });
+  await shot(u, { width: 1440, hash: "#overview", name: "overview-desktop", now });
+  await shot(u, { width: 390, hash: "#overview", name: "overview-phone", now });
+  await shot(u, { width: 1440, hash: "#overview", theme: "dark", name: "overview-desktop-dark", now });
   await shot(empty, { width: 1440, hash: "#overview", name: "overview-empty", now });
   await shot(u, { width: 1440, hash: `#work/${DAY}`, name: "worklog-day", now });
 }

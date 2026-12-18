@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workstub: your work, on the record</title>
+<title>Workstub: automatic time tracking, from session to invoice</title>
 <link rel="canonical" href="https://workstub.dev/">
-<meta name="description" content="Open-source plugin for Claude Code and Codex that records your coding sessions, with a free account for your hours and earnings, and Workstub Professional to make and send your timesheets and invoices.">
+<meta name="description" content="Workstub records your Claude Code and Codex sessions, organizes your work by client, and makes your timesheets and invoices. An open-source recorder, a free account for your hours and earnings, and Workstub Professional for your documents.">
 <meta property="og:title" content="Workstub">
-<meta property="og:description" content="Timesheets and invoices from your coding sessions.">
+<meta property="og:description" content="Automatic time tracking, from session to invoice.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <style>
@@ -77,7 +77,7 @@
 @media (max-width:640px){
   .hero h1{font-size:34px}
   .hero .actions .btn{flex:1 1 auto}
-  .hero .shot{max-width:390px;margin:0 auto;width:100%}
+  .hero .shot{max-width:400px;margin:0 auto;width:calc(100% + 20px);border:0;border-radius:0;box-shadow:none;margin-inline:-10px}
   .papers{grid-template-columns:minmax(0,1fr)}
   .papers .invoice{padding:12px 12px 0;max-height:none}
   .mk{padding:40px 0}
@@ -110,22 +110,22 @@
 <main id="main">
 <section class="wrap hero" id="product" aria-labelledby="hero-h">
   <div>
-    <p class="eyebrow">Time tracking for Claude Code &amp; Codex</p>
-    <h1 id="hero-h">Your coding sessions, automatically recorded.</h1>
-    <p class="lead">Workstub records your Claude Code and Codex sessions and turns them into organized work logs, timesheets and invoices.</p>
+    <p class="eyebrow">For independent professionals</p>
+    <h1 id="hero-h">Automatic time tracking, from session to invoice.</h1>
+    <p class="lead">Workstub records your Claude Code and Codex sessions, organizes your work by client, and makes professional timesheets and invoices.</p>
     <div class="actions">
-      <a class="btn btn-primary btn-lg" href="#install">Get started</a>
+      <a class="btn btn-primary btn-lg" href="#install">Get started for free</a>
       <a class="btn btn-lg" href="#log">See the work log</a>
     </div>
     <p class="fine">No timers to start. Meetings and calls, added by hand.</p>
   </div>
   <div class="shot">
     <picture>
-      <source media="(max-width:640px)" type="image/avif" srcset="/img/worklog-phone-600.avif 600w, /img/worklog-phone-780.avif 780w" sizes="min(390px, 100vw - 40px)" width="780" height="1414">
-      <source media="(max-width:640px)" type="image/webp" srcset="/img/worklog-phone-600.webp 600w, /img/worklog-phone-780.webp 780w" sizes="min(390px, 100vw - 40px)" width="780" height="1414">
-      <source type="image/avif" srcset="/img/worklog-desktop-1200.avif 1200w, /img/worklog-desktop-1800.avif 1800w, /img/worklog-desktop-2350.avif 2350w" sizes="(max-width:960px) calc(100vw - 48px), 720px">
-      <source type="image/webp" srcset="/img/worklog-desktop-1200.webp 1200w, /img/worklog-desktop-1800.webp 1800w, /img/worklog-desktop-2350.webp 2350w" sizes="(max-width:960px) calc(100vw - 48px), 720px">
-      <img src="/img/worklog-desktop-1200.webp" width="2350" height="1728" fetchpriority="high" alt="Workstub's Work log for November: a calendar of the month with the hours of each day, and Monday, November 9 picked: 4.75 h billed and 3.67 h recorded, from 9:00 AM to 3:30 PM, two Claude Code sessions for Acme Systems and weekly planning added by hand.">
+      <source media="(max-width:640px)" type="image/avif" srcset="/img/hero-phone-600.avif 600w, /img/hero-phone-764.avif 764w" sizes="min(390px, 100vw - 40px)" width="764" height="1696">
+      <source media="(max-width:640px)" type="image/webp" srcset="/img/hero-phone-600.webp 600w, /img/hero-phone-764.webp 764w" sizes="min(390px, 100vw - 40px)" width="764" height="1696">
+      <source type="image/avif" srcset="/img/hero-desktop-1000.avif 1000w, /img/hero-desktop-1500.avif 1500w, /img/hero-desktop-1656.avif 1656w" sizes="(max-width:960px) calc(100vw - 48px), 700px">
+      <source type="image/webp" srcset="/img/hero-desktop-1000.webp 1000w, /img/hero-desktop-1500.webp 1500w, /img/hero-desktop-1656.webp 1656w" sizes="(max-width:960px) calc(100vw - 48px), 700px">
+      <img src="/img/hero-desktop-1000.webp" width="1656" height="1860" fetchpriority="high" alt="Workstub: $17,975.00 CAD unbilled before taxes in November, 119.50 h billable, 109.40 h recorded and 13.75 h added by hand; under it, the Work log's calendar of the month with the hours of each day, and Friday, November 6 picked: a Claude Code session for Acme Systems, a Codex session for Globex Partners, and a client architecture review added by hand.">
     </picture>
   </div>
 </section>
@@ -138,8 +138,9 @@
   <h2 id="install-h">How it works</h2>
   <ol class="steps">
     <li>
-      <h3>Install in your coding agent</h3>
-      <div class="tabs" role="tablist" aria-label="Coding agent">
+      <h3>Record</h3>
+      <p>Install in Claude Code or Codex, then sign in with your agent.</p>
+      <div class="tabs" role="tablist" aria-label="Agent">
         <button type="button" role="tab" id="tab-claude" aria-controls="in-claude" aria-selected="true">Claude Code</button>
         <button type="button" role="tab" id="tab-codex" aria-controls="in-codex" aria-selected="false">Codex</button>
       </div>
@@ -152,19 +153,20 @@
         <div class="cmd"><code>codex plugin add workstub@workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
         <p class="small muted">In a terminal. Then open Codex, type <code>/hooks</code> and trust Workstub's hooks.</p>
       </div>
-    </li>
-    <li>
-      <h3>Sign in with your agent</h3>
       <div class="cmd"><code>Sign Workstub in on this computer.</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
       <p class="small muted">Google or an emailed code. <a href="/docs/install">Install guide</a></p>
     </li>
     <li>
-      <h3>Work as usual</h3>
-      <p>Each session is recorded on your computer, under its client. Sessions from before: <code>Import my past sessions into Workstub.</code></p>
+      <h3>Organize</h3>
+      <p>Each session goes to its client, by folder. Add meetings and calls by hand. Sessions from before: <code>Import my past sessions into Workstub.</code></p>
     </li>
     <li>
-      <h3>Review and bill</h3>
-      <p>Check the month, add meetings by hand, then make the timesheet and invoice.</p>
+      <h3>Review</h3>
+      <p>Recorded hours, billable hours and unbilled amounts, by day and by client.</p>
+    </li>
+    <li>
+      <h3>Invoice</h3>
+      <p>The timesheet and invoice for each billing cycle, emailed to you to send.</p>
     </li>
   </ol>
 </div></section>
@@ -180,7 +182,7 @@
     <picture>
       <source type="image/avif" srcset="/img/overview-week-1200.avif 1200w, /img/overview-week-2030.avif 2030w" sizes="(max-width:1180px) calc(100vw - 48px), 1100px">
       <source type="image/webp" srcset="/img/overview-week-1200.webp 1200w, /img/overview-week-2030.webp 2030w" sizes="(max-width:1180px) calc(100vw - 48px), 1100px">
-      <img src="/img/overview-week-1200.webp" width="2030" height="632" loading="lazy" alt="Workstub's Overview: this week's recorded hours per day, Monday to Friday, with work added by hand on top; and work by client: Acme Systems 20.75 h, Northwind Labs 18.41 h, Personal projects 3.41 h, with the hours billable and the amounts unbilled.">
+      <img src="/img/overview-week-1200.webp" width="2030" height="632" loading="lazy" alt="Workstub's Overview: this week's recorded hours per day, with work added by hand on top; and work by client for Acme Systems, Northwind Labs, Globex Partners and Personal projects, with the hours billable and the amounts unbilled.">
     </picture>
   </div>
 </div></section>
@@ -231,7 +233,7 @@
 <section class="mk" id="faq" aria-labelledby="faq-h"><div class="wrap">
   <h2 id="faq-h">Questions</h2>
   <div class="faq">
-    <details><summary>Which coding agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows.</p></details>
+    <details><summary>Which agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows.</p></details>
     <details><summary>What does it record?</summary><p>When each event happened, which tool ran, the paths of files touched, program names (like <code>npm test</code>) and the session's folder. Never your prompts, replies, code, file contents or command output. <a href="/docs/recording#recorded">What's recorded</a></p></details>
     <details><summary>What does a free account keep on your server?</summary><p>Each session's record, encrypted with a key only you hold, and one entry per task and day (its times, hours, task line, client and a hash of the folder) so your account can count your hours. Never code, prompts or chats. Up to 1 GB, kept while the account exists; export or delete it any time. <a href="/privacy">Privacy</a></p></details>
     <details><summary>How do I cancel Professional?</summary><p>Any time, from your <a href="/app#settings/account">account settings</a>. Your plan runs to the end of the period you paid for. Recording, sync, your hours and earnings, the MCP server, the API, export and delete stay free. Documents kept on our server are deleted 90 days after the plan ends; the ones you downloaded are yours.</p></details>
@@ -242,7 +244,7 @@
 
 <section class="mk start" id="start" aria-labelledby="start-h" style="border-bottom:0"><div class="wrap">
   <h2 id="start-h">Start with your next session.</h2>
-  <div class="actions"><a class="btn btn-primary btn-lg" href="#install">Get started</a><a class="btn btn-lg" href="/account" data-signin>Sign in</a></div>
+  <div class="actions"><a class="btn btn-primary btn-lg" href="#install">Get started for free</a><a class="btn btn-lg" href="/account" data-signin>Sign in</a></div>
 </div></section>
 </main>
 

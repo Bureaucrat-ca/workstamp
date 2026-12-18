@@ -1,8 +1,8 @@
 # /// script
 # dependencies = ["pillow>=11.3"]
 # ///
-"""The site's pictures of the app, from the PNGs tests/demo/shots.mjs takes: AVIF and WebP at
-each width the page asks for, in site/img/<name>-<width>.<ext>.
+"""The site's pictures of the app, from the PNGs tests/demo/shots.mjs takes: the hero's parts
+put together, then AVIF and WebP at each width the page asks for, in site/img/<name>-<width>.<ext>.
 
     uv run scripts/site-images.py <dir of PNGs>
 """
@@ -11,14 +11,29 @@ from pathlib import Path
 
 from PIL import Image
 
-WIDTHS = {"worklog-desktop": [1200, 1800, None], "worklog-phone": [600, None], "overview-week": [1200, None]}
+WIDTHS = {"hero-desktop": [1000, 1500, None], "hero-phone": [600, None], "overview-week": [1200, None]}
+# The hero: the app's parts one under the other, as on the page they come from.
+STACKS = {"hero-desktop": ["hero-sum-desktop", "hero-cal-desktop"], "hero-phone": ["hero-sum-phone", "hero-cal-phone"]}
 OUT = Path(__file__).resolve().parent.parent / "site" / "img"
+
+
+def stack(src: Path, parts: list[str]) -> Image.Image:
+    ims = [Image.open(src / f"{p}.png").convert("RGB") for p in parts]
+    bg = ims[0].getpixel((1, 1))  # the app's background, around each part
+    out = Image.new("RGB", (max(i.width for i in ims), sum(i.height for i in ims)), bg)
+    y = 0
+    for im in ims:
+        out.paste(im, ((out.width - im.width) // 2, y))
+        y += im.height
+    return out
 
 
 def main(src: Path) -> None:
     OUT.mkdir(exist_ok=True)
+    for old in OUT.glob("*"):
+        old.unlink()
     for name, widths in WIDTHS.items():
-        im = Image.open(src / f"{name}.png").convert("RGB")
+        im = stack(src, STACKS[name]) if name in STACKS else Image.open(src / f"{name}.png").convert("RGB")
         for w in widths:
             w = w or im.width
             x = im if w >= im.width else im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
