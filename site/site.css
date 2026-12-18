@@ -483,3 +483,4 @@ dialog.reauth{border:1px solid var(--line);border-radius:var(--r-lg);background:
 dialog.reauth::backdrop{background:rgba(0,0,0,.4)}
 dialog.reauth h2{font-size:19px;margin:0 0 4px}
 dialog.reauth .acts{display:flex;justify-content:flex-end;margin-top:12px}
+.consent-row a{display:inline-flex;align-items:center;min-height:44px}

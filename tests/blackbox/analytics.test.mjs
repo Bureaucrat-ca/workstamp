@@ -77,15 +77,15 @@ test("Global Privacy Control: never asked, never loaded", async () => {
   await p.waitForTimeout(300);
   assert.equal(await p.$("#ws-consent"), null);
   await p.goto(server.url + "/privacy");
-  // Nothing to switch: the browser has said no, so it reads off and isn't a link.
-  assert.deepEqual(await p.$eval("[data-consent]", (e) => [e.tagName, e.textContent]), ["SPAN", "Analytics: off"]);
+  await p.waitForTimeout(200);
+  assert.equal(await p.isVisible("[data-consent]"), false, "nothing to switch");
   assert.deepEqual(p.google, []);
   await p.close();
 });
 
 // Where the visitor is (Vercel's geolocation headers, which only Vercel can set): asked in the
 // EU/EEA, the UK, Switzerland and Québec, and when the country is unknown; elsewhere Google
-// Analytics loads at once and the privacy page's switch turns it off for good.
+// Analytics loads at once; only GPC or Do Not Track keeps it off.
 const geo = async (headers) => (await fetch(server.url + "/api/geo", { headers })).json();
 test("the banner is only for the EU/EEA, the UK, Switzerland, Québec and unknown places", async () => {
   assert.deepEqual(await geo({}), { banner: true }, "no country: ask");
@@ -95,7 +95,7 @@ test("the banner is only for the EU/EEA, the UK, Switzerland, Québec and unknow
   for (const [c, r] of [["US", "CA"], ["CA", "ON"], ["CA", "BC"], ["JP", ""], ["BR", "SP"]]) assert.equal((await geo({ "x-vercel-ip-country": c, "x-vercel-ip-country-region": r })).banner, false, `${c}-${r}`);
 });
 
-test("outside those places: analytics loads without a banner; the privacy page's switch turns it off and on, and the off stays", async () => {
+test("outside those places: analytics loads without a banner and the privacy page has no switch", async () => {
   const p = await watched();
   await p.setExtraHTTPHeaders({ "x-vercel-ip-country": "CA", "x-vercel-ip-country-region": "ON" });
   await p.goto(server.url + "/?utm_source=reddit");
@@ -104,18 +104,30 @@ test("outside those places: analytics loads without a banner; the privacy page's
   assert.equal(p.google.length, 1);
   assert.match((await layer(p)).find((a) => a[0] === "config")[2].page_location, /utm_source=reddit/);
   await p.goto(server.url + "/privacy");
+  await p.waitForFunction(() => typeof window.gtag === "function");
+  assert.equal(await p.isVisible("[data-consent]"), false);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("where it asks: before an answer no switch; after one, the privacy page's switch turns it on and off", async () => {
+  const p = await watched();
+  await p.setExtraHTTPHeaders({ "x-vercel-ip-country": "FR" });
+  await p.goto(server.url + "/privacy");
+  await p.waitForSelector("#ws-consent");
+  assert.equal(await p.isVisible("[data-consent]"), false, "the bar asks; no switch beside it");
+  await p.getByRole("button", { name: "No" }).click();
+  await p.waitForSelector("[data-consent]", { state: "visible" });
+  assert.equal(await p.textContent("[data-consent]"), "Analytics: off");
+  await p.click("[data-consent]");
   await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
+  assert.equal(p.google.length, 1);
   await p.click("[data-consent]");
   await p.waitForLoadState();
   await p.goto(server.url + "/docs");
   await p.waitForTimeout(200);
-  assert.equal(p.google.length, 2, "nothing loads once turned off (the two loads: the homepage, the privacy page)");
+  assert.equal(p.google.length, 1, "nothing loads once turned off");
   assert.equal(await p.$("#ws-consent"), null);
-  await p.goto(server.url + "/privacy");
-  assert.equal(await p.textContent("[data-consent]"), "Analytics: off");
-  await p.click("[data-consent]");
-  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
-  assert.equal(p.google.length, 3, "turned back on, it loads");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
