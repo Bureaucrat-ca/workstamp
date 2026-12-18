@@ -143,10 +143,46 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .theme-seg{display:flex;margin:4px 4px 6px}.theme-seg button{flex:1 1 0;padding:6px 10px}
 #s-theme label{display:inline-flex;align-items:center;gap:6px;margin:6px 20px 0 0;font-weight:500}
 .ov,.ov-body{display:grid;gap:28px;min-width:0}
-.ov-body>section,.ov-pair>section{min-width:0}
-/* Wide screens: the day chart and the documents side by side, so neither runs the full width */
-.ov-pair{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);align-items:start}
-@media (min-width:1180px){.ov-pair{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.ov-body>section{min-width:0}
+/* The overview's grid: the week and the clients, then recent work and billing; on a phone the
+   week, recent work, billing, then the clients */
+.ov-grid{display:grid;gap:24px 28px;grid-template-columns:minmax(0,1fr);grid-template-areas:"week" "recent" "billing" "clients";align-items:start}
+.ov-grid>*{min-width:0}
+.ov-week{grid-area:week}.ov-clients{grid-area:clients}.ov-recent{grid-area:recent}.ov-billing{grid-area:billing;display:grid;gap:24px}
+@media (min-width:1100px){.ov-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"week clients" "recent billing"}}
+.wk-nav{display:flex;align-items:center;gap:6px}
+.wk-nav .btn-sm{min-width:36px;min-height:36px;padding:0 10px}
+@media (max-width:860px),(pointer:coarse){.wk-nav .btn-sm{min-width:44px;min-height:44px}}
+.chart .tick.now{font-weight:700;fill:var(--ink)}
+.chart a.go:focus-visible{outline:2px solid var(--green)}
+.cl-rows{list-style:none;margin:0;padding:0}
+.cl-rows li+li{border-top:1px solid var(--line)}
+.cl-rows a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 16px;color:var(--ink);text-decoration:none}
+.cl-rows a:hover{background:var(--soft)}
+.cl-rows b{font-weight:600;overflow-wrap:anywhere}
+.cl-rows .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.cl-rows small{grid-column:1/-1;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.cl-rows .meter{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.cl-rows .meter i{display:block;height:100%;background:var(--green)}
+.cl-rows .ask b{color:var(--ink)}.cl-rows .ask .meter i{background:var(--gold)}
+.recent h3{margin:0;padding:8px 16px;font-size:12.5px;font-weight:650;background:var(--soft);border-bottom:1px solid var(--line)}
+.recent h3 a{color:var(--muted);text-decoration:none}.recent h3 a:hover{color:var(--ink);text-decoration:underline}
+.recent ul{list-style:none;margin:0;padding:0}
+.recent li+li{border-top:1px solid var(--line)}
+.recent ul+h3{border-top:1px solid var(--line)}
+.recent a.e{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 16px;color:var(--ink);text-decoration:none}
+.recent a.e:hover{background:var(--soft)}
+.recent .d{font-weight:550;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.recent .h{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.recent small{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.recent small.r{text-align:right;white-space:nowrap}
+.recent .none{padding:14px 16px}
+.start-steps{margin:8px 0 12px;padding-left:20px;display:grid;gap:6px}.start-steps code{overflow-wrap:anywhere}
+.hero a.hero-link{color:inherit;text-decoration:none;border-radius:4px}
+.hero a.hero-link:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.hero a.hero-link:focus-visible{outline:2px solid var(--h-ink,#fff);outline-offset:2px}
+.ov-status{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 16px}
+.ov-status a{color:inherit}
 .ov-loading{display:grid;gap:12px}
 .sk{border-radius:var(--r-lg);background:linear-gradient(90deg,var(--soft),var(--canvas),var(--soft));background-size:200% 100%;animation:sk 1.4s ease-in-out infinite}
 .sk-hero{height:150px}.sk-row{height:64px}
@@ -423,7 +459,14 @@ html.app.dark{--k1:#3fa66c;--k2:#338ced;--k3:#d28e05;--k4:#9887ef;--k0:#7f8f84}
   <div id="overview-main" class="ov" aria-live="polite" aria-busy="true">
     <div id="o-loading" class="ov-loading" aria-label="Loading"><div class="sk sk-hero"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div>
     <div class="box" id="o-failed" hidden><div class="sec"><h2>Couldn't load your numbers</h2><p class="err" id="o-err" role="alert"></p><div class="acts"><button type="button" id="o-retry">Try again</button></div></div></div>
-    <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2><div class="acts"><a class="btn btn-primary" href="/docs#install">Install the plugin</a><a class="btn" href="#clients">Add a client</a></div></div></div>
+    <div class="box" id="o-start" hidden><div class="sec"><h2>Nothing recorded yet</h2>
+      <ol class="start-steps">
+        <li>Install the plugin in Claude Code or Codex.</li>
+        <li>Ask your agent: <code>Sign Workstub in on this computer.</code></li>
+        <li>Sessions from before: <code>Import my past sessions into Workstub.</code></li>
+      </ol>
+      <p class="small muted" id="o-start-status"></p>
+      <div class="acts"><a class="btn btn-primary" href="/docs/install">Install the plugin</a><a class="btn" href="#work" id="o-start-add">Add work by hand</a><a class="btn" href="#clients">Add a client</a></div></div></div>
     <div id="o-body" class="ov-body" hidden>
       <section class="hero" aria-labelledby="o-unbilled-h">
         <div class="hero-main">
@@ -441,25 +484,36 @@ html.app.dark{--k1:#3fa66c;--k2:#338ced;--k3:#d28e05;--k4:#9887ef;--k0:#7f8f84}
         </div>
       </section>
       <ul class="todo" id="o-todo" hidden></ul>
-      <section aria-labelledby="o-ready-h">
-        <div class="shead"><h2 id="o-ready-h">Ready to bill</h2><a href="#make" class="small arrow">Create documents</a></div>
-        <div class="box"><ul class="rbs" id="ready"></ul></div>
-        <p class="small muted" id="o-idle" hidden></p>
-      </section>
-      <section aria-labelledby="o-inv-h" id="o-invoiced" hidden>
-        <div class="shead"><h2 id="o-inv-h">Invoiced</h2></div>
-        <div class="box"><ul class="rbs" id="invoiced"></ul></div>
-      </section>
-      <div class="ov-pair">
-        <section aria-labelledby="o-act-h" id="o-activity">
-          <div class="shead"><h2 id="o-act-h">Billable hours per day</h2><a href="#overview/analytics" class="small arrow" id="o-analytics">Analytics</a></div>
-          <div class="box"><div class="sec"><div id="o-chart" class="chartbox"></div></div></div>
+      <div class="ov-grid">
+        <section aria-labelledby="o-week-h" id="o-week" class="ov-week">
+          <div class="shead"><h2 id="o-week-h">This week</h2><span class="wk-nav"><span class="num small muted" id="o-week-total"></span><button type="button" class="btn-sm" id="o-week-prev" aria-label="Previous week">‹</button><button type="button" class="btn-sm" id="o-week-next" aria-label="Next week">›</button></span></div>
+          <div class="box"><div class="sec"><div id="o-week-chart" class="chartbox"></div></div></div>
         </section>
-        <section aria-labelledby="o-docs-h">
-          <div class="shead"><h2 id="o-docs-h">Recent documents</h2><a href="#documents" class="small arrow" id="o-docs-all">All documents</a></div>
-          <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+        <section aria-labelledby="o-cl-h" id="o-clients" class="ov-clients">
+          <div class="shead"><h2 id="o-cl-h">Work by client</h2><a href="#overview/analytics/clients" class="small arrow">Analytics</a></div>
+          <div class="box"><ul class="cl-rows" id="o-cl-rows"></ul></div>
         </section>
+        <section aria-labelledby="o-recent-h" id="o-recent" class="ov-recent">
+          <div class="shead"><h2 id="o-recent-h">Recent work</h2><a href="#work" class="small arrow">Work log</a></div>
+          <div class="box"><div id="o-recent-rows" class="recent"></div></div>
+        </section>
+        <div class="ov-billing">
+          <section aria-labelledby="o-ready-h">
+            <div class="shead"><h2 id="o-ready-h">Ready to bill</h2><a href="#make" class="small arrow">Create documents</a></div>
+            <div class="box"><ul class="rbs" id="ready"></ul></div>
+            <p class="small muted" id="o-idle" hidden></p>
+          </section>
+          <section aria-labelledby="o-inv-h" id="o-invoiced" hidden>
+            <div class="shead"><h2 id="o-inv-h">Invoiced</h2></div>
+            <div class="box"><ul class="rbs" id="invoiced"></ul></div>
+          </section>
+          <section aria-labelledby="o-docs-h">
+            <div class="shead"><h2 id="o-docs-h">Recent documents</h2><a href="#documents" class="small arrow" id="o-docs-all">All documents</a></div>
+            <div class="box"><ul class="docrows" id="o-docs"></ul></div>
+          </section>
+        </div>
       </div>
+      <p class="ov-status small muted" id="o-status" aria-label="Recording"></p>
     </div>
   </div>
 </section>

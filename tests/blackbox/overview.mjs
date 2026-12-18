@@ -173,7 +173,7 @@ for (const name of fits) test(`${name} (${STATES[name]}): the Overview and Analy
   if (name === "no-work") {
     // An empty account: the way to start, wherever it looks.
     await go(p, "overview");
-    assert.deepEqual(await p.$$eval("#o-start a", (as) => as.map((a) => a.textContent)), ["Install the plugin", "Add a client"]);
+    assert.deepEqual(await p.$$eval("#o-start a", (as) => as.map((a) => a.textContent)), ["Install the plugin", "Add work by hand", "Add a client"]);
     for (const v of ["overview/analytics", "overview/analytics/clients"]) { await go(p, v); assert.equal(await p.textContent("#n-body .empty a"), "Add a client"); }
   }
   assert.deepEqual(p.errors, []);
@@ -181,11 +181,12 @@ for (const name of fits) test(`${name} (${STATES[name]}): the Overview and Analy
 });
 
 if (part === "rest-a") {
-test("the Overview answers in order: the summary, what to do, ready to bill, invoiced, activity and documents", T, async () => {
+test("the Overview answers in order: the summary, what to do, then the week, clients, recent work and billing, then the recording", T, async () => {
   const p = await signedIn("multi-client");
   await ready(p, "overview");
   const order = await p.$$eval("#o-body > *", (es) => es.map((e) => e.id || e.getAttribute("aria-labelledby") || e.className));
-  assert.deepEqual(order, ["o-unbilled-h", "o-todo", "o-ready-h", "o-invoiced", "ov-pair"]);
+  assert.deepEqual(order, ["o-unbilled-h", "o-todo", "ov-grid", "o-status"]);
+  assert.deepEqual(await p.$$eval(".ov-grid > *", (es) => es.map((e) => e.id || e.className)), ["o-week", "o-clients", "o-recent", "ov-billing"]);
   // Unbilled leads, the largest thing on the page, with its own hours under it; the cycle's
   // totals (billable hours, invoiced per currency) apart from it; recorded and by hand under them.
   const big = await p.$$eval("#o-body .big", (es) => es.map((e) => parseFloat(getComputedStyle(e).fontSize)));
@@ -196,10 +197,10 @@ test("the Overview answers in order: the summary, what to do, ready to bill, inv
   const cycle = await p.$$eval("#o-totals > div", (ds) => ds.map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent]));
   assert.deepEqual(cycle, [["Billable", "6.75 h"], ["Invoiced", "$137.50 CAD"]]);
   assert.equal(await p.textContent("#o-billable"), "6.75 h");
-  assert.deepEqual(await p.$$eval("#o-facts dt", (ds) => ds.map((d) => d.textContent)), ["Recorded", "Added by hand", "Today"]);
+  assert.deepEqual(await p.$$eval("#o-facts dt", (ds) => ds.map((d) => d.textContent)), ["Recorded", "Added by hand", "Days worked", "Today"]);
   assert.doesNotMatch(await p.textContent(".hero-main"), /CAD.*CAD/s, "the currency once");
-  // Analytics from the activity chart's heading; recent documents open the document.
-  assert.equal(await p.getAttribute("#o-analytics", "href"), "#overview/analytics");
+  // Analytics from the clients' heading; recent documents open the document.
+  assert.equal(await p.getAttribute("#o-clients .shead a", "href"), "#overview/analytics/clients");
   const doc = p.locator("#o-docs li a").first();
   assert.match(await doc.textContent(), /Invoice 2026-0001[\s\S]*Fernhill Dental[\s\S]*\$137\.50 CAD/);
   await doc.click();
@@ -348,7 +349,7 @@ test("work added by hand is never recorded time; no projection or ratio from it"
   await ready(p, "overview");
   const facts = await p.$$eval("#o-facts > div", (ds) => Object.fromEntries(ds.map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
   assert.deepEqual([await p.textContent("#o-billable"), facts.Recorded, facts["Added by hand"]], ["9.50 h", "0.00 h", "9.50 h"]);
-  assert.match(await p.textContent(".legend") ?? "", /Added by hand/);
+  assert.match(await p.textContent("#o-cl-rows"), /0\.00 h9\.50 h billable · 9\.50 h by hand/, "by client: none recorded, all by hand");
   await go(p, "overview/analytics/clients");
   const card = await p.textContent("#n-cycle article");
   assert.doesNotMatch(card, /By the end/, "two days worked: no projection");

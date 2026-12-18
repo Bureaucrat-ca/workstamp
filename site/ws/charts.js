@@ -24,8 +24,8 @@ function barPath(x, y, w, h, r = 4) {
 // Columns from a baseline. values: [{ label, parts: [n, n?], tip, kinds?, href? }] (parts stacked
 // from the baseline: classes bar, bar2; or, with kinds, each part's own { cls, client, tip }, as
 // for a client's colour; href: the column is a link, named by its tip); labels every `every`th;
-// fmt writes the axis and the peak.
-export function columns(values, { label, width, height = 150, fmt = hoursShort, every = 1, peak = true }) {
+// fmt writes the axis and the peak; current: the index of today's column, its label marked.
+export function columns(values, { label, width, height = 150, fmt = hoursShort, every = 1, peak = true, current = -1 }) {
   width = Math.max(120, Math.floor(width));
   const totals = values.map((v) => v.parts.reduce((a, b) => a + finite(b), 0));
   const top = niceMax(Math.max(0, ...totals));
@@ -56,7 +56,7 @@ export function columns(values, { label, width, height = 150, fmt = hoursShort, 
     svg.append(v.href ? svgEl("a", { href: v.href, class: "go" }, g) : g);
     if (v.label && i % every === 0) {
       const cx = Math.min(Math.max(x + bw / 2, left + textW(v.label) / 2), left + plotW - textW(v.label) / 2);
-      svg.append(svgEl("text", { x: cx, y: base + 14, "text-anchor": "middle", class: "tick" }, v.label));
+      svg.append(svgEl("text", { x: cx, y: base + 14, "text-anchor": "middle", class: i === current ? "tick now" : "tick" }, v.label));
     }
     if (peak && i === best) {
       const t = fmt(totals[i]);

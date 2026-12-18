@@ -25,13 +25,13 @@ $("w-filter").addEventListener("change", () => { remember(); loadWork(); });
 $("w-filter").addEventListener("submit", (e) => e.preventDefault());
 
 // Opens the log on a client (from a client's screen), or on a client's dates in the List (from
-// Overview's Review, Create documents, and the delivery email's link).
-export function setWork({ client, from, to }) {
+// Overview's Review, Create documents, and the delivery email's link); status: the List's filter.
+export function setWork({ client, from, to, status = "" }) {
   if (from) $("w-from").value = from;
   if (to) $("w-to").value = to;
   if (from || to) view = "list";
   if (client !== undefined) $("w-client").value = client;
-  $("w-status").value = "";
+  $("w-status").value = status;
   saved.client = $("w-client").value;
   remember();
 }
@@ -126,6 +126,8 @@ function drawMonth() {
   focusDay = reveal = false;
 }
 
+// The agent a session was recorded in.
+const AGENT = { "claude-code": "Claude Code", codex: "Codex" };
 // When an entry was worked, in a few words: its recorded stretches, else first to last event.
 function when(e) {
   if (e.kind === "manual") return "";
@@ -141,7 +143,7 @@ function drawDay(list) {
   const fact = (k, v) => [el("div", {}, el("dt", { textContent: k }), el("dd", { className: "num", textContent: v }))];
   $("w-day-stats").replaceChildren(...fact("Billed", hours(s.billed)), ...(recorded ? fact("Recorded", hours(s.recorded)) : []), ...(s.first ? fact("Time", `${time(s.first)} – ${time(s.last)}`) : []));
   $("w-day-strip").replaceChildren(...bars(picked, s.spans));
-  $("w-day-rows").replaceChildren(...list.map((e) => workRow(e, null, when(e))));
+  $("w-day-rows").replaceChildren(...list.map((e) => workRow(e, null, [when(e), AGENT[e.agent]].filter(Boolean).join(" · "))));
   $("w-day-list").hidden = $("w-day").querySelector(".sec").hidden = !list.length;
   $("w-day-none").hidden = !!list.length;
 }
@@ -304,6 +306,8 @@ $("w-add").addEventListener("submit", async (ev) => {
 $("w-make").addEventListener("click", () => { const c = $("w-client").value; const [from, to] = range(); setMake({ client: c && c !== "none" ? c : undefined, from, to }); });
 
 // --- One entry (#entry/<key>) ----------------------------------------------------------------------
+// An entry listed elsewhere (the Overview's recent work): its screen opens without the log's dates.
+export const knowEntry = (e) => entries.set(e.key, e);
 let current = null, pickedClient;
 export async function showEntry(key) {
   showErr($("e-err"));

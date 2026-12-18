@@ -8,7 +8,7 @@ export const enc = encodeURIComponent;
 
 // The signed-in account: its site session (for /api: plan, keys, export, delete), its plan token
 // when it has Workstub Professional (for /v1, as the app always used), and who it is.
-export const me = { session: null, token: null, plan: null, email: null, until: null, name: null, pro: false };
+export const me = { session: null, token: null, plan: null, email: null, until: null, name: null, pro: false, computers: 0 };
 
 // Back to the sign-in page, which returns here (next) once signed in again.
 export function signInAgain(message) {
