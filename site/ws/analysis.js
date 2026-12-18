@@ -9,8 +9,9 @@
 // Only the shown view is drawn. Billable hours, the part added by hand and recorded time are never
 // divided by one another. Money per currency, never added across currencies; •••• when hidden.
 import { $, el, call, enc, iso, today, showErr, clients as allClients } from "/ws/core.js";
-import { money, moneyShort, hours, day, span, monthShort, weekdays, number, DASH } from "/ws/format.js";
+import { money, moneyShort, hours, day, span, monthShort, weekdays, number, time as clock, DASH, LOCALE } from "/ws/format.js";
 import { columns, hbars, legend, table, donut, percents, clientColour } from "/ws/charts.js";
+import { byHour, busiest } from "/ws/days.js";
 
 const HIDDEN = "••••";
 const CYCLE = { week: "This week", "2weeks": "These two weeks", month: "This month", off: "This month" };
@@ -171,7 +172,16 @@ function time(d) {
     stat("Days worked", number(d.daysWorked)), stat("Per day worked", d.daysWorked ? hours(d.avgPerDay) : DASH));
   const hand = d.months.some((m) => m.manual > 0);
   const wd = weekdays();
-  return [stats, el("div", { className: "figs" },
+  // Per day and per hour need the entries themselves (their days and recorded stretches): fetched
+  // after the figures above are shown.
+  const more = el("div", { className: "figs" });
+  const mine = ticket;
+  entriesFor(d).then((list) => {
+    if (mine !== ticket || view !== "time") return;
+    more.replaceChildren(...[daysFig(d, list), hoursFig(list)].filter(Boolean));
+    requestAnimationFrame(() => more.querySelectorAll("[data-chart]").forEach((f) => f.draw()));
+  }, (e) => showErr($("n-err"), e));
+  return [stats, more, el("div", { className: "figs" },
     chartFig("Billable hours per month", (w) => [
       ...(hand ? [legend([["bar", "Recorded work"], ["bar2", "Added by hand"]])] : []),
       columns(d.months.map((m, i) => ({ parts: [m.hours - (m.manual || 0), m.manual || 0], label: mLabel(m, i), tip: `${monthShort(m.month, true)}: ${hours(m.hours)}${m.manual ? ` (${hours(m.manual)} added by hand)` : ""}` })), { label: `Billable hours per month, ${span(d.from, d.to)}`, width: w, every: Math.ceil(d.months.length / Math.max(2, Math.floor(w / 70))) }),
@@ -179,6 +189,48 @@ function time(d) {
     chartFig("Billable hours by weekday", (w) => [
       columns(d.byWeekday.map((v, i) => ({ parts: [v], label: wd[i], tip: `${wd[i]}: ${hours(v)}` })), { label: "Billable hours by day of the week", width: Math.min(w, 460) }),
       table(["Weekday", "Billable"], d.byWeekday.map((v, i) => [wd[i], hours(v)]))]))];
+}
+
+// The client work of the dates, as the Work log shows it (GET /v1/entries): fetched once per dates
+// and client. Only client work counts, as in every other number here.
+let fetched = null;
+async function entriesFor(d) {
+  const client = $("n-client").value, key = [d.from, d.to, client].join("|");
+  if (fetched?.key !== key) {
+    const { entries } = await call("GET", `/v1/entries?from=${d.from}&to=${d.to}${client ? "&client=" + enc(client) : ""}`);
+    fetched = { key, list: entries.filter((e) => typeof e.client === "string") };
+  }
+  return fetched.list;
+}
+addEventListener("hashchange", (ev) => { if (!new URL(ev.oldURL).hash.startsWith("#overview/analytics")) fetched = null; });
+
+// Billable hours per day, each day a link to its work in the Work log. Up to three months: past
+// that a day is too thin to read or to pick.
+const DAYS_MAX = 92;
+function daysFig(d, list) {
+  const dates = [];
+  for (let t = new Date(`${d.from}T12:00`); iso(t) <= d.to && dates.length <= DAYS_MAX; t.setDate(t.getDate() + 1)) dates.push(iso(t));
+  if (dates.length > DAYS_MAX) return null;
+  const billed = new Map();
+  for (const e of list) if (e.billable && e.hours > 0) billed.set(e.date, (billed.get(e.date) || 0) + e.hours);
+  const at = (x) => Math.round((billed.get(x) || 0) * 100) / 100;
+  return chartFig("Hours per day", (w) => [
+    columns(dates.map((x, i) => ({ parts: [at(x)], label: i === 0 || x.endsWith("-01") || +x.slice(8) % 5 === 0 ? String(+x.slice(8)) : "", tip: `${day(x)}: ${hours(at(x))}`, href: `#work/${x}` })),
+      { label: `Billable hours per day, ${span(d.from, d.to)}`, width: w }),
+    table(["Day", "Billable"], dates.filter((x) => at(x) > 0).map((x) => [day(x), hours(at(x))]))]);
+}
+
+// Recorded hours in each hour of the day (overlapping sessions once), and the busiest stretch when
+// most of the work falls in one (site/ws/days.js: busiest).
+const hourName = (h) => clock(new Date(2000, 0, 1, h));
+const hourShort = (h) => new Intl.DateTimeFormat(LOCALE, { hour: "numeric" }).format(new Date(2000, 0, 1, h));
+function hoursFig(list) {
+  const h = byHour(list), top = busiest(h);
+  if (!h.some((x) => x > 0)) return null;
+  return chartFig("Time of day", (w) => [
+    ...(top ? [el("p", { className: "fig-sub" }, "Busiest ", el("b", { textContent: `${hourName(top.from)} – ${hourName(top.to % 24)}` }))] : []),
+    columns(h.map((x, i) => ({ parts: [x], label: i % 6 === 0 ? hourShort(i) : "", tip: `${hourName(i)}: ${hours(x)}` })), { label: "Recorded hours by hour of the day", width: w }),
+    table(["Hour", "Recorded"], h.map((x, i) => [hourName(i), hours(x)]))]);
 }
 
 // --- Clients: the dates per client, then this billing cycle per client ----------------------------

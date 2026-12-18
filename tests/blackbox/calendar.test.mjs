@@ -148,3 +148,29 @@ test("List: every entry in some dates, as before; a link with dates opens it", a
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("Analytics › Time: hours per day, each day to its work, and when in the day the work was recorded", async () => {
+  const p = await open(1280, "#overview/analytics/time");
+  await p.selectOption("#n-preset", "month");
+  const days = p.locator("figure", { has: p.locator("figcaption", { hasText: /^Hours per day$/ }) });
+  await days.waitFor();
+  const hours = p.locator("figure", { has: p.locator("figcaption", { hasText: /^Time of day$/ }) });
+  await hours.locator("svg.chart").waitFor();
+  // The hour the two sessions ran in: one hour, not an hour and a half.
+  const row = await hours.locator("tbody tr").nth(10).locator("td").allTextContents();
+  assert.match(row[1], /^1\.00 h$/, row.join(" | "));
+  assert.match(await hours.textContent(), /Busiest\s*10:00[^–]*–\s*11:00/);
+  // A day leads to its work.
+  await days.locator(`a[href="#work/${day(2)}"]`).click();
+  await p.waitForFunction((d) => location.hash === `#work/${d}` && document.querySelectorAll("#w-day-rows tr").length === 2, day(2));
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("Analytics › Time over more than three months: no hours per day", async () => {
+  const p = await open(1280, "#overview/analytics/time");
+  await p.locator("figure", { has: p.locator("figcaption", { hasText: /^Time of day$/ }) }).locator("svg.chart").waitFor();
+  assert.equal(await p.locator("figcaption", { hasText: /^Hours per day$/ }).count(), 0);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

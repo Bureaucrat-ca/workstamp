@@ -21,9 +21,10 @@ function barPath(x, y, w, h, r = 4) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-// Columns from a baseline. values: [{ label, parts: [n, n?], tip, kinds? }] (parts stacked from
-// the baseline: classes bar, bar2; or, with kinds, each part's own { cls, client, tip }, as for a
-// client's colour); labels every `every`th; fmt writes the axis and the peak.
+// Columns from a baseline. values: [{ label, parts: [n, n?], tip, kinds?, href? }] (parts stacked
+// from the baseline: classes bar, bar2; or, with kinds, each part's own { cls, client, tip }, as
+// for a client's colour; href: the column is a link, named by its tip); labels every `every`th;
+// fmt writes the axis and the peak.
 export function columns(values, { label, width, height = 150, fmt = hoursShort, every = 1, peak = true }) {
   width = Math.max(120, Math.floor(width));
   const totals = values.map((v) => v.parts.reduce((a, b) => a + finite(b), 0));
@@ -52,7 +53,7 @@ export function columns(values, { label, width, height = 150, fmt = hoursShort, 
       g.append(svgEl("path", { d: barPath(x, y - h + gap, bw, h - gap, j === last ? 4 : 0), class: k ? `bar ${k.cls}` : j ? "bar2" : "bar", ...(k?.client ? { "data-client": k.client } : {}) }, k?.tip ? title(k.tip) : null));
       y -= h;
     });
-    svg.append(g);
+    svg.append(v.href ? svgEl("a", { href: v.href, class: "go" }, g) : g);
     if (v.label && i % every === 0) {
       const cx = Math.min(Math.max(x + bw / 2, left + textW(v.label) / 2), left + plotW - textW(v.label) / 2);
       svg.append(svgEl("text", { x: cx, y: base + 14, "text-anchor": "middle", class: "tick" }, v.label));

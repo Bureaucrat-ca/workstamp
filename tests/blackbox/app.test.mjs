@@ -330,13 +330,14 @@ test("analytics, from the Overview: Earnings, Time and Clients over one date ran
   assert.equal(await p.getAttribute("[data-nview=earnings]", "aria-current"), "page");
   await p.waitForSelector("#n-body svg.chart");
   assert.match(await p.textContent("#n-body"), /Earned\$[\d,.]+ CAD/);
-  // Time: billable hours, recorded and by hand, per month and weekday.
+  // Time: billable hours, recorded and by hand, per month and weekday, and recorded time by hour of
+  // the day (twelve months: too many days for hours per day).
   await p.click("[data-nview=time]");
   await shown("time");
-  await p.waitForFunction(() => document.querySelectorAll("#n-body svg[role=img]").length === 2);
+  await p.waitForFunction(() => document.querySelectorAll("#n-body svg[role=img]").length === 3);
   for (const svg of await p.locator("#n-body svg[role=img]").all()) assert.ok((await svg.getAttribute("aria-label")).length > 10);
   assert.ok(await p.locator("#n-body svg g title").count() > 0, "every mark tells its value on hover");
-  assert.equal(await p.locator("#n-body details table").count(), 2, "each chart can be read as a table");
+  assert.equal(await p.locator("#n-body details table").count(), 3, "each chart can be read as a table");
   assert.match(await p.textContent("#n-body"), /Billable[\d.]+ h/);
   // Clients: every client over the dates, and this cycle per client.
   await p.click("[data-nview=clients]");
