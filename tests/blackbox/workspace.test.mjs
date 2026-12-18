@@ -243,3 +243,24 @@ test("with tax rows on the form, a client's rate and your business name are save
   await p.close();
   assert.equal((await api("PUT", "/v1/clients/Alderbrook", { rate: 100, taxes: null })).status, 200);
 });
+
+test("the theme from the account menu: Auto, Light or Dark, kept on this device and the same as in Settings", async () => {
+  const p = await page(free, { width: 390 });
+  await at(p, "/app#settings/preferences");
+  const dark = () => p.evaluate(() => getComputedStyle(document.body).getPropertyValue("--canvas").trim() === "#131b17");
+  await p.click(".usermenu summary");
+  const menu = p.getByRole("group", { name: "Theme" });
+  assert.equal(await menu.getByRole("button", { name: "Auto" }).getAttribute("aria-pressed"), "true");
+  await menu.getByRole("button", { name: "Dark" }).click();
+  assert.equal(await dark(), true);
+  assert.equal(await menu.getByRole("button", { name: "Dark" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await p.isChecked("#s-theme input[value=dark]"), true, "Settings says so too");
+  await p.reload(); await p.waitForFunction(() => document.querySelector("[data-view]:not([hidden])"));
+  assert.equal(await dark(), true, "kept after a reload");
+  await p.check("#s-theme input[value=light]");
+  assert.equal(await dark(), false);
+  await p.click(".usermenu summary");
+  assert.equal(await p.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" }).getAttribute("aria-pressed"), "true", "the menu follows Settings");
+  assert.deepEqual(p.errors ?? [], []);
+  await p.close();
+});

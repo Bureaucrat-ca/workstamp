@@ -57,11 +57,17 @@ saving($("s-biz"), (f) => {
   return body;
 });
 saving($("s-prefs"), () => ({ hideAmounts: $("s-hide").checked }));
-// Theme: this device only, applied as soon as it's picked (site/theme.js).
-for (const r of document.querySelectorAll("#s-theme input")) {
-  r.checked = r.value === window.wsTheme.get();
-  r.addEventListener("change", () => window.wsTheme.set(r.value));
+// Theme: this device only, applied as soon as it's picked (site/theme.js), from Settings or the
+// account menu; each shows what the other picked.
+function showTheme() {
+  const t = window.wsTheme.get();
+  for (const r of document.querySelectorAll("#s-theme input")) r.checked = r.value === t;
+  for (const b of document.querySelectorAll("[data-theme]")) b.setAttribute("aria-pressed", String(b.dataset.theme === t));
 }
+const pickTheme = (t) => { window.wsTheme.set(t); showTheme(); };
+for (const r of document.querySelectorAll("#s-theme input")) r.addEventListener("change", () => pickTheme(r.value));
+for (const b of document.querySelectorAll("[data-theme]")) b.addEventListener("click", () => pickTheme(b.dataset.theme));
+showTheme();
 saving($("s-keep"), () => ({ keepChats: $("s-keepchats").checked }));
 
 // --- Account & plan ---------------------------------------------------------------------------------

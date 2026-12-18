@@ -140,6 +140,7 @@ a.chip{text-decoration:underline;text-underline-offset:2px}
 .seg button{min-height:38px;padding:6px 14px;border:0;border-radius:6px;background:none;color:var(--muted);font-weight:600;font-size:14px}
 .seg button:hover{background:var(--soft);color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--soft);color:var(--green)}
+.theme-seg{display:flex;margin:4px 4px 6px}.theme-seg button{flex:1 1 0;padding:6px 10px}
 #s-theme label{display:inline-flex;align-items:center;gap:6px;margin:6px 20px 0 0;font-weight:500}
 .ov,.ov-body{display:grid;gap:28px;min-width:0}
 .ov-body>section,.ov-pair>section{min-width:0}
@@ -366,6 +367,7 @@ html.app.dark{--k1:#3fa66c;--k2:#338ced;--k3:#d28e05;--k4:#9887ef;--k0:#7f8f84}
         <summary aria-label="Your account"><span class="avatar" data-initials aria-hidden="true"></span></summary>
         <div class="more-menu">
           <b data-name></b><small data-plan-name></small>
+          <div class="seg theme-seg" role="group" aria-label="Theme"><button type="button" data-theme="">Auto</button><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div>
           <a href="#settings/account">Account &amp; plan</a>
           <a href="/docs">Help &amp; docs</a>
           <button type="button" data-report>Report a problem</button>
