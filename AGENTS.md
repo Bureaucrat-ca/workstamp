@@ -25,9 +25,9 @@ the status line, and document previews (`preview: "files"`: PDFs marked PREVIEW,
 number, not kept). 1 GB of records per account; 2000 requests a day.
 
 Workstub Professional, US$19/month, charged at once, no trial (Stripe lookup key `pro_month`):
-documents made on the account (timesheet .xlsx, report and invoice PDFs, en/fr/es, taxes and
+documents made on the account (timesheet .xlsx and invoice PDF, en/fr/es, taxes and
 per-client terms) with a hidden proof (Workstub signature + RFC 3161 timestamp, checked at
-/verify); one email to the contractor per client billing cycle (all three documents, the total,
+/verify); one email to the contractor per client billing cycle (both documents, the total,
 a few numbers; up to 14 days early), documents emailed on demand (50 a day), never to clients;
 the app at workstub.dev/app with its Overview and Analytics (lib/earnings.mjs, lib/stats.mjs); opt-in
 encrypted chat backup. Without it, making documents answers 402 with the conversion message
