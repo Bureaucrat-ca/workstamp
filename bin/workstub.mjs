@@ -378,7 +378,7 @@ async function status() {
   const last = list.at(-1);
   const broken = list.filter((s) => !s.chain.ok).length;
   const st = syncState();
-  const waiting = list.filter((s) => s.chain.ok && !st.sessions[s.id]).length;
+  const waiting = list.filter((s) => s.chain.ok && !(st.sent ?? st.sessions)[s.id]).length;
   const who = whoFor();
   const unassigned = list.filter((s) => who(s).client === null).length;
   const a = account();
