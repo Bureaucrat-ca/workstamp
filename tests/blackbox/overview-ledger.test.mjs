@@ -92,6 +92,21 @@ test("the figures lead to their work: unbilled to billable work on no invoice, t
   await p.close();
 });
 
+test("on a phone, the period's figures that share a line share its baseline, links or not", async () => {
+  for (const width of [360, 390, 430]) {
+    const p = await open(u, width);
+    await ready(p);
+    const items = await p.$$eval("#o-facts > div", (ds) => ds.map((d) => {
+      const r = document.createRange(); r.selectNodeContents(d.querySelector("dt"));
+      const t = r.getBoundingClientRect(), box = d.getBoundingClientRect();
+      return { name: d.querySelector("dt").textContent, top: box.top, bottom: box.bottom, text: Math.round(t.bottom) };
+    }));
+    for (const a of items) for (const b of items) if (a !== b && a.top < b.bottom - 4 && b.top < a.bottom - 4)
+      assert.ok(Math.abs(a.text - b.text) <= 1, `${width}px: ${a.name} ${a.text} vs ${b.name} ${b.text}`);
+    await p.close();
+  }
+});
+
 test("the recording: computers connected and the latest session received, nothing claimed beyond", async () => {
   const p = await open(u, 1280);
   await ready(p);
