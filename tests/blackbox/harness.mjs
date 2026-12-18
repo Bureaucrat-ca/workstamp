@@ -170,29 +170,15 @@ export const planTokenOf = async (server, u) => (await server.api("GET", "/api/p
 
 let browser;
 // locale and colorScheme: the browser's (en-US and light unless given); timezoneId too.
-// One font on every machine. The site's --sans starts with Inter and falls back to the system's
-// fonts, so a layout measured here (Inter installed or not, other fallbacks) isn't the one CI
-// measures. Every test page gets Inter and JetBrains Mono (OFL, from @fontsource-variable, latin
-// and latin-ext), served from the page's own origin by the browser (the site's CSP allows only
-// 'self'), and --sans/--mono point at them first.
-// A character outside those ranges would fall back to a system font: testFontGaps() finds any.
-const FONTS = [["inter", "Workstub Test Sans"], ["jetbrains-mono", "Workstub Test Mono"]];
+// One font on every machine: the site's own (site/fonts, served by the site, Latin subsets), so a
+// layout measured here is the one CI measures. The characters those subsets lack fall back to the
+// test symbols below, never to a system font; testFontGaps() finds any other.
+const SITE_CSS = readFileSync(join(ROOT, "site/site.css"), "utf8");
 const FONT_RANGES = [];
+for (const [, range] of SITE_CSS.matchAll(/@font-face\{[^}]*unicode-range:([^;}]+)/g)) for (const r of range.split(",")) { const [a, b = a] = r.trim().slice(2).split("-"); FONT_RANGES.push([parseInt(a, 16), parseInt(b, 16)]); }
 const FONT_FILES = new Map();
-const FONT_CSS = FONTS.map(([pkg, family]) => {
-  const dir = join(ROOT, "node_modules/@fontsource-variable", pkg);
-  return readFileSync(join(dir, "wght.css"), "utf8").split("@font-face").slice(1)
-    .filter((face) => /files\/[\w-]*-latin(-ext)?-wght-normal\.woff2/.test(face))
-    .map((face) => {
-      const file = /url\(\.\/(files\/[^)]+)\)/.exec(face)[1];
-      const range = /unicode-range:\s*([^;]+);/.exec(face)[1];
-      for (const r of range.split(",")) { const [a, b = a] = r.trim().slice(2).split("-"); FONT_RANGES.push([parseInt(a, 16), parseInt(b, 16)]); }
-      const name = file.slice("files/".length);
-      FONT_FILES.set(name, readFileSync(join(dir, file)));
-      return `@font-face{font-family:"${family}";font-style:normal;font-display:block;font-weight:100 900;src:url(/__test-fonts/${name}) format("woff2");unicode-range:${range}}`;
-    }).join("");
-}).join("") + symbols() + `*{--sans:"Workstub Test Sans","Workstub Test Symbols",sans-serif !important;--mono:"Workstub Test Mono","Workstub Test Symbols",monospace !important}` +
-  `#ws-consent,#ws-consent button{font-family:"Workstub Test Sans","Workstub Test Symbols",sans-serif !important}.stamp text{font-family:"Workstub Test Mono",monospace !important}`;
+const FONT_CSS = symbols() + `*{--font-sans:Aileron,"Workstub Test Symbols",sans-serif !important;--font-mono:"Sometype Mono","Workstub Test Symbols",monospace !important;--font-display:Literata,"Workstub Test Symbols",serif !important}` +
+  `#ws-consent,#ws-consent button{font-family:Aileron,"Workstub Test Symbols",sans-serif !important}.stamp text{font-family:"Sometype Mono",monospace !important}`;
 // The arrows, ticks and box lines the site uses that those subsets lack: a subset of DejaVu Sans
 // (tests/fixtures/fonts, its licence beside it). Add a character there if testFontGaps names one.
 function symbols() {
@@ -239,7 +225,7 @@ export async function page({ width = 1280, height = 900, locale, colorScheme, ti
   const goto = p.goto.bind(p);
   p.goto = async (...args) => {
     const r = await goto(...args);
-    await p.evaluate(() => Promise.all([...document.fonts].filter((f) => f.family.startsWith('"Workstub Test') || f.family.startsWith("Workstub Test")).map((f) => f.load())).then(() => document.fonts.ready)).catch(() => {});
+    await p.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())).then(() => document.fonts.ready)).catch(() => {});
     return r;
   };
   // WORKSTUB_SLOW_CPU=20: the page runs 20 times slower, to find waits that only hold on a fast

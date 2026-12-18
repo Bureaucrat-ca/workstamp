@@ -222,3 +222,23 @@ test("on a phone, the homepage shows the app as on a phone, its amount first, un
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("typography: Literata for the site's headlines, Aileron for text, Sometype Mono for figures; self-hosted, none in the app's headings", async () => {
+  const p = await page({ width: 1280 });
+  const outside = [];
+  p.on("request", (r) => { if (/font|\.woff2?$/.test(r.url()) && !r.url().startsWith(server.url)) outside.push(r.url()); });
+  await p.goto(server.url + "/");
+  await p.evaluate(() => document.fonts.ready);
+  const fam = (q) => p.$eval(q, (e) => getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g, "").trim());
+  assert.equal(await fam("h1"), "Literata");
+  assert.equal(await p.$eval("h1", (e) => getComputedStyle(e).fontWeight), "600");
+  assert.equal(await fam("#install-h"), "Literata");
+  assert.equal(await fam(".hero .lead"), "Aileron");
+  assert.equal(await fam(".btn-primary"), "Aileron");
+  assert.ok(await p.evaluate(() => document.fonts.check("600 48px Literata") && document.fonts.check("16px Aileron")), "the fonts loaded");
+  const srcs = await p.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).filter((r) => r instanceof CSSFontFaceRule).map((r) => r.style.getPropertyValue("src")).filter((s) => !s.includes("__test-fonts")));
+  assert.ok(srcs.length >= 5 && srcs.every((s) => /url\("?\/fonts\/[\w-]+\.woff2"?\) format\("woff2"\)/.test(s)), srcs.join("\n"));
+  for (const f of ["fonts/LICENSE-Literata.txt", "fonts/LICENSE-SometypeMono.txt", "fonts/LICENSE-Aileron.txt"]) assert.equal((await fetch(`${server.url}/${f}`)).status, 200, f);
+  assert.deepEqual(outside, []);
+  await p.close();
+});

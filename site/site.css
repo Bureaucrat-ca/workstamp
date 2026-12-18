@@ -1,6 +1,15 @@
 /* Workstub site: one design system for every page (public pages, the app, the account sign-in and
    the MCP sign-in page). Tokens first; every colour below comes from them. Forest green for
    actions and brand, gold only as decoration or behind dark text, status colour never alone. */
+/* Typefaces, self-hosted (site/fonts, licences beside them), Latin: Literata for the site's
+   headlines, Aileron for text and the app, Sometype Mono for figures. Documents use their own
+   (--font-document; the PDFs and spreadsheets themselves: Helvetica and Arial). */
+@font-face{font-family:"Aileron";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/aileron-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Aileron";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/aileron-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Aileron";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/aileron-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Literata";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/literata-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Sometype Mono";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/sometype-mono-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Sometype Mono";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/sometype-mono-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --canvas:#f7f8f5; --surface:#fff; --soft:#eef2ed; --ink:#182b23; --muted:#5b6b62; --line:#dce3dc; --field:#c9d4cb;
   --green:#20583d; --green-2:#16442e; --on-green:#fff; --chart-2:#b7791f; --gold:#f5c542; --neg:#a43a34; --neg-bg:#fff0ee; --pos-bg:#e6f2e8; --warn-bg:#fff8e6; --warn:#6b5314;
@@ -9,8 +18,11 @@
   --bg:var(--surface); --fg:var(--ink); --border:var(--line); --subtle:var(--soft); --mint:var(--pos-bg); --accent:var(--green); --dark:var(--green-2);
   --yellow:var(--gold); --hover:var(--soft); --danger:var(--neg); --ok:var(--green);
   --term-bg:#132a22; --term-fg:#d8e8dc; --term-cmd:#f5c542; --term-dim:#9dbfad;
-  --sans:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --font-display:Literata,Georgia,"Times New Roman",serif;
+  --font-sans:Aileron,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;
+  --font-mono:"Sometype Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --font-document:Arial,Helvetica,sans-serif;
+  --sans:var(--font-sans);--mono:var(--font-mono);
   --r:8px; --r-lg:10px; --w:1144px; --pad:28px;
   color-scheme:light;
 }
@@ -47,6 +59,8 @@ code,pre,kbd{font-family:var(--mono)}
 h1{font-size:34px;line-height:1.15;font-weight:700;margin:0 0 14px;letter-spacing:-.025em;color:var(--ink)}
 h2{font-size:28px;line-height:1.2;font-weight:700;margin:0 0 12px;letter-spacing:-.02em;color:var(--ink)}
 h3{font-size:17px;line-height:1.35;font-weight:650;margin:24px 0 8px;color:var(--ink)}
+/* The site's headlines in Literata (never the app's: html.app keeps Aileron) */
+html:not(.app) h1,html:not(.app) h2{font-family:var(--font-display);font-weight:600;letter-spacing:-.012em}
 p{margin:0 0 16px}
 .lead{font-size:18px;color:var(--muted)}
 .eyebrow{font:600 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--green);margin:0 0 12px}

@@ -224,7 +224,9 @@ html.app.dark .hero{--h-bg:#1d4a32;--h-ink:#f2f7f3;--h-muted:#bcd5c4}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .todo li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 12px 10px 16px;border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));border-radius:var(--r-lg);background:var(--warn-bg);color:var(--ink);font-weight:600;font-size:14.5px}
 .setrate{font-weight:650;white-space:nowrap;display:inline-flex;align-items:center;min-height:32px}
-.num,.rbs b,.docrows .num{font-variant-numeric:tabular-nums}
+/* Figures (amounts, hours, times) in Sometype Mono, aligned */
+.num,.rbs b,.docrows .num,.big,td.n,.recent .h,.cal .h{font-variant-numeric:tabular-nums}
+.num,.docrows .num,.big,td.n,.recent .h,.cal .h{font-family:var(--font-mono);word-spacing:-.3em}
 .shead>div p{margin:2px 0 0}
 .rbs{list-style:none;margin:0;padding:0}
 /* A row wraps rather than squeezes: the name keeps 14em, the amount moves under it when both
