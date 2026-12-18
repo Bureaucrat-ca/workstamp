@@ -23,20 +23,18 @@
     return out;
   }
   const signedIn = (session) => { local.set("ws-session", session); window.wsTrack?.("sign_in"); go(); };
-  // Sign in with Google: Google's script and button.
-  api("GET", "/api/config").then(({ googleClientId }) => {
-    if (!googleClientId) return;
-    const s = Object.assign(document.createElement("script"), { src: "https://accounts.google.com/gsi/client", async: true, onload: () => {
-      window.google.accounts.id.initialize({ client_id: googleClientId, callback: async (r) => {
-        err();
-        try { signedIn((await api("POST", "/api/login/google", { credential: r.credential })).session); } catch (x) { err(x.message); }
-      } });
-      // Shown first, so the button is as wide as the space it has (a hidden box measures 0).
-      $("google-in").hidden = false;
-      window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", text: "signin_with", width: Math.min(400, $("google").clientWidth || 400) });
+  // Sign in with Google: its place is held from the start (the email form doesn't move when the
+  // button comes); its script loads beside the config; the place goes only if there is no Google.
+  const gsi = new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"), { src: "https://accounts.google.com/gsi/client", async: true, onload: ok, onerror: fail })));
+  api("GET", "/api/config").then(async ({ googleClientId }) => {
+    if (!googleClientId) throw new Error("no Google");
+    await gsi;
+    window.google.accounts.id.initialize({ client_id: googleClientId, callback: async (r) => {
+      err();
+      try { signedIn((await api("POST", "/api/login/google", { credential: r.credential })).session); } catch (x) { err(x.message); }
     } });
-    document.head.append(s);
-  }).catch(() => {});
+    window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", text: "signin_with", width: Math.min(400, $("google").clientWidth || 400) });
+  }).catch(() => { $("google-in").hidden = true; });
   // Checks a field before sending: marks it and says what's wrong, next to it.
   const valid = (input, message) => { const ok = input.checkValidity(); input.setAttribute("aria-invalid", !ok); if (!ok) { err(message); input.focus(); } return ok; };
   async function sendCode() {

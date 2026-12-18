@@ -135,3 +135,16 @@ test("Google sign-ins are rate-limited per address, like emailed codes", async (
   for (let i = 0; i < 25 && status !== 429; i++) status = (await google({ email: `r${i}@example.com` })).status;
   assert.equal(status, 429);
 });
+
+test("the account page holds the Google button's place from the start: the email form doesn't move when it appears", async () => {
+  const p = await page({ width: 390, height: 844 });
+  // Google's script comes late (a slow connection); the page is drawn before it.
+  await p.route("https://accounts.google.com/**", async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.fallback(); });
+  await p.goto(server.url + "/account", { waitUntil: "domcontentloaded" });
+  await p.waitForSelector("#email", { state: "visible" });
+  const top = () => p.$eval("#email", (e) => Math.round(e.getBoundingClientRect().top));
+  const before = await top();
+  await p.waitForSelector("#google > *");
+  assert.equal(await top(), before, "the email field stays where it was drawn");
+  await p.close();
+});
