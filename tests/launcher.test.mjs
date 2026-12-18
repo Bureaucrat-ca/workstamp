@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -155,12 +155,26 @@ test("while the new binary downloads, more launches run the one here and start n
 
 test("a newer binary here is kept: only older ones are removed once this version's is in place", { skip: WIN }, async () => {
   const { dir, run } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n` });
+  const older = oldHelper(dir, "9.9.1");
+  run("status");
+  assert.ok(await until(() => existsSync(join(dir, "home", "bin", "workstub-9.9.9")) && !existsSync(older)), "9.9.9 arrives, 9.9.1 goes");
+  // A newer one (another plugin on this computer, Claude Code's or Codex's) runs, and stays.
   const newer = oldHelper(dir, "9.10.0");
   const alsoNewer = oldHelper(dir, "9.9.10");
-  const older = oldHelper(dir, "9.9.1");
-  // 9.10.0 is the newest here, so it runs at once (another plugin on this computer may be newer).
   assert.match(run("status").stdout, /9\.10\.0 helper ran/);
-  assert.ok(await until(() => existsSync(join(dir, "home", "bin", "workstub-9.9.9")) && !existsSync(older)), "9.9.9 arrives, 9.9.1 goes");
-  assert.ok(existsSync(newer), "the newer one stays");
-  assert.ok(existsSync(alsoNewer), "9.9.10 is newer than 9.9.9: it stays too");
+  await new Promise((r) => setTimeout(r, 500));
+  assert.ok(existsSync(newer) && existsSync(alsoNewer), "9.10.0 and 9.9.10, newer than 9.9.9, stay");
+});
+
+// Agent sessions keep the plugin they started with, and its launcher. A session started before an
+// update would go on running its own, older helper, which counts hours its own way: with a newer
+// helper here (the update's, downloaded by a newer launcher), every launcher runs that one.
+test("a newer helper here runs, even when this version's own is here too", { skip: WIN }, async () => {
+  const { dir, run, log } = setup({ sums: (h, n, gz) => `${h}  ${n}\n${gz}  ${n}.gz\n` });
+  oldHelper(dir, "9.9.9", "this version's helper ran");
+  oldHelper(dir, "9.10.0");
+  assert.match(run("sync", "--quiet").stdout, /the 9\.10\.0 helper ran: sync --quiet/);
+  assert.ok(!existsSync(join(dir, "curl.log")) || log().trim() === "", "nothing downloaded");
+  rmSync(join(dir, "home", "bin", "workstub-9.10.0"));
+  assert.match(run("status").stdout, /this version's helper ran: status/, "without it, its own");
 });

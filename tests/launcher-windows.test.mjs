@@ -131,6 +131,20 @@ describe("the Windows launcher downloading the helper", { skip: !WIN && "Windows
       } finally { await t.close(); }
     });
 
+    // A session started before an update keeps its plugin's launcher: a newer helper here runs.
+    test(`${label}: a newer helper here runs, even when this version's own is here too`, async () => {
+      const t = await setup(fresh);
+      try {
+        mkdirSync(t.bin, { recursive: true });
+        writeFileSync(join(t.bin, "workstub-9.9.9.exe"), older);
+        writeFileSync(join(t.bin, "workstub-9.10.0.exe"), newer);
+        const r = await t.launch(ps, "status");
+        assert.equal(r.code, 0, r.stderr + r.stdout);
+        assert.match(r.stdout, /the new helper ran: status/);
+        assert.deepEqual(t.asked, []);
+      } finally { await t.close(); }
+    });
+
     test(`${label}: two launches at once download once, and both run the helper`, async () => {
       const t = await setup(newer, { slow: 3000 });
       try {

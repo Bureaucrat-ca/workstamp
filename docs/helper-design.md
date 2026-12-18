@@ -224,7 +224,9 @@ Options considered:
    binary on first use, check it against the plugin's own `bin/SHA256SUMS` and keep it in
    `<Workstub folder>/bin`. After an update, the newest binary already there runs until the new
    one has downloaded in the background (nothing waits for it on a slow link); then the older
-   versions' binaries are removed, never a newer one. This is what the CLI already did, and what the Windows branch reuses, so
+   versions' binaries are removed, never a newer one. A newer binary there always runs instead of
+   the launcher's own: agent sessions keep the plugin they started with, so after an update an open
+   session's older launcher runs the update's helper, and one count of hours reaches the account. This is what the CLI already did, and what the Windows branch reuses, so
    the encryption design stays as it is (no change needed to what leaves the computer).
 
 The helper runs in folders other people wrote: the agent's project, where the skills and the

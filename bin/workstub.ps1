@@ -85,6 +85,14 @@ function Versions {
   } | Sort-Object)
 }
 
+# A newer helper here (an update's, which a newer launcher downloaded) runs instead of this
+# version's: an agent session keeps the plugin it started with, and two helpers count hours their
+# own ways. Nothing of this version's is downloaded then.
+if (-not $env:WORKSTUB_FETCH_ONLY) {
+  $newest = Versions | Select-Object -Last 1
+  if ($newest -and $newest -gt [version]$version) { Run (Join-Path $dir "workstub-$newest.exe") @() $argv }
+}
+
 if (-not (Test-Path -LiteralPath $bin)) {
   $name = 'workstub-windows-x64.exe'
   $base = "https://github.com/bureaucrat-ca/workstub/releases/download/v$version"

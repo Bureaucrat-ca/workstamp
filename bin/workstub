@@ -72,6 +72,16 @@ versions() {
   done | sort -t . -k 1,1n -k 2,2n -k 3,3n
 }
 
+# A newer helper here (an update's, which a newer launcher downloaded) runs instead of this
+# version's: an agent session keeps the plugin it started with, and two helpers count hours their
+# own ways. Nothing of this version's is downloaded then.
+if [ -z "${WORKSTUB_FETCH_ONLY:-}" ]; then
+  newest=$(versions | tail -n 1)
+  if [ -n "$newest" ] && [ "$newest" != "$version" ] && [ "$(printf '%s\n%s\n' "$version" "$newest" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)" = "$newest" ]; then
+    exec "$dir/workstub-$newest$ext" "$@"
+  fi
+fi
+
 if [ ! -x "$bin" ]; then
   name=workstub-$os-$arch$ext
   base=https://github.com/bureaucrat-ca/workstub/releases/download/v$version
