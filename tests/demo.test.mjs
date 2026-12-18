@@ -22,10 +22,13 @@ test("weekdays are workdays: on weekends only the contractor's own projects, in 
   }
 });
 
-test("about three weeks of work: days off, a weekend or two, uneven days", () => {
+test("a full month of work: about 120 billable hours over four weeks, a weekend or two, uneven days", () => {
   const d = demo("2026-11");
   const days = new Set([...d.sessions.map((s) => new Date(s.start).getDate()), ...d.manual.map((m) => +m.date.slice(8))]);
-  assert.ok(days.size >= 15 && days.size <= 22, `${days.size} days`);
+  assert.ok(days.size >= 20 && days.size <= 24, `${days.size} days`);
+  const billable = d.sessions.filter((s) => CLIENTS[s.client]?.billable).reduce((a, s) => a + s.minutes / 60, 0) + d.manual.reduce((a, m) => a + m.hours, 0);
+  assert.ok(billable > 110 && billable < 130, `${billable} h`);
+  assert.ok(new Set(d.sessions.map((s) => s.client).filter(Boolean)).size === 4, "three clients and one's own projects");
   const perDay = new Map();
   for (const s of d.sessions) { const k = new Date(s.start).getDate(); perDay.set(k, (perDay.get(k) || 0) + s.minutes); }
   assert.ok(new Set(perDay.values()).size > 8, "days differ");
