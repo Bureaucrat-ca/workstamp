@@ -332,7 +332,7 @@ ${table(["Endpoint", "What it does"], [
   ["<code>POST /v1/documents</code>, <code>GET /v1/documents</code>", "Preview (free) or make documents (Professional); what was made and sent."],
   ["<code>GET /v1/chats</code>, <code>DELETE /v1/chats[/&lt;session&gt;]</code>", "Your chat backups."],
 ])}
-<p>Errors are <code>{ "error": "…" }</code>; <code>402</code> when making documents needs Professional. Limit: 2,000 requests a day per account, shared with the MCP server and sync. Full reference: <a href="${GH}/blob/main/docs/api.md">docs/api.md</a>.</p>`,
+<p>Errors are <code>{ "error": "…" }</code>; <code>402</code> when making documents needs Professional. Limit: 2,000 requests a day per account, shared with the MCP server, until 00:00 UTC; sync counts apart. Full reference: <a href="${GH}/blob/main/docs/api.md">docs/api.md</a>.</p>`,
   },
   sync: {
     title: "Sync",

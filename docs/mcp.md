@@ -102,7 +102,7 @@ are refused (`invalid_grant`).
 
 ## Limits
 
-- 2000 requests a day per account, shared with the /v1 API and sync. The day starts at 00:00 UTC.
+- 2000 requests a day per account, shared with the /v1 API (sync counts apart). The day starts at 00:00 UTC.
   Each tool call counts once per /v1 call it makes. `initialize` and `tools/list` don't count.
 - Over the limit, the tool call returns an error: "Too many attempts. Try again later."
 - `make_documents` with `send`: at most 50 emails a day per account.

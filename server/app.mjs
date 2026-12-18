@@ -133,8 +133,9 @@ export function api(deps) {
     const slot = Math.floor(now() / windowMs);
     return store.incr(`rate#${name}#${slot}`, Math.ceil(((slot + 1) * windowMs) / 1000) + 60);
   }
+  // A day's limit says when it ends (days are UTC); others say to try later.
   async function limit(name, max, windowMs) {
-    if ((await count(name, windowMs)) > max) throw new HttpError(429, "Too many attempts. Try again later.");
+    if ((await count(name, windowMs)) > max) throw new HttpError(429, windowMs === DAY ? "Your account's requests for today are used up until 00:00 UTC." : "Too many attempts. Try again later.");
   }
   // The network an address is in (IPv4 /24, IPv6 /48): one machine rarely has only one address.
   const netOf = (ip) => (ip.includes(":") ? ip.split(":").slice(0, 3).join(":") + "::/48" : ip.split(".").slice(0, 3).join(".") + ".0/24");
@@ -334,23 +335,27 @@ export function api(deps) {
 
   // Any signed-in account, free or Professional: a session (site or device) or plan token.
   // Returns the token's payload.
-  const member = async (headers) => {
+  // Sync (the helper's /api/sync calls) counts apart, with room for every session sent again (a
+  // new record key, an import, two helper versions on one computer): it never locks the app, the
+  // MCP server or the API for the day, nor they it.
+  const SYNC_PER_DAY = 20_000;
+  const member = async (headers, { sync = false } = {}) => {
     const tok = tokenOf(headers);
     const p = read(tok, "session") || read(tok, "plan");
     if (!p) throw new HttpError(401, SIGN_IN);
-    await limit(`records#${sha(p.email)}`, 2000, DAY);
+    await (sync ? limit(`sync#${sha(p.email)}`, SYNC_PER_DAY, DAY) : limit(`records#${sha(p.email)}`, 2000, DAY));
     return live(p);
   };
   // Professional only (keeping chats): a plan token, or any account token with a live plan.
   const pro = async (headers) => {
-    const p = await member(headers);
+    const p = await member(headers, { sync: true });
     if (p.kind !== "plan" && !(await subscriptionOf(p.email))) throw new HttpError(402, "Keeping chats comes with Workstub Professional.");
     return p.email;
   };
   // A computer's own token: a device session or a plan token (not a site session), the only ones
   // that may register a new computer's key on the account (server/records.mjs: checkDevice).
   const isDevice = (p) => p.kind === "plan" || (p.kind === "session" && p.scope !== "site");
-  const syncer = async (headers) => { const p = await member(headers); return { email: p.email, device: isDevice(p) }; };
+  const syncer = async (headers) => { const p = await member(headers, { sync: true }); return { email: p.email, device: isDevice(p) }; };
   // Whether an account was deleted since `at` (a token's or a grant's time), or signed out everywhere.
   async function revokedSince(email, at) {
     try { await live({ email, iat: at }); return false; } catch (e) { if (e instanceof HttpError) return true; throw e; }
@@ -558,14 +563,14 @@ export function api(deps) {
     if (method === "POST" && path === "/api/apikeys") return makeKey(headers, body);
     if (method === "DELETE" && apikey) return dropKey(headers, apikey[1]);
     if (method === "POST" && path === "/api/sync/config") { const { email, device } = await syncer(headers); return rec.saveConfig(email, body, { register: device }); }
-    if (method === "GET" && path === "/api/sync/config") return rec.getConfig((await member(headers)).email);
+    if (method === "GET" && path === "/api/sync/config") return rec.getConfig((await member(headers, { sync: true })).email);
     if (method === "POST" && path === "/api/sync/key") return resetKey(headers, body);
     if (method === "POST" && path === "/api/sync/session") { const { email, device } = await syncer(headers); return rec.saveSession(email, body, { register: device }); }
     if (method === "GET" && path === "/api/status") return rec.status((await member(headers)).email);
     const blob = method === "GET" && /^\/api\/sync\/(session|chat)\/([^/]+)$/.exec(path);
     if (blob) return rec.getBlob((await member(headers)).email, blob[1], blob[2]);
     if (method === "POST" && path === "/api/sync/chat") return rec.saveChat(await pro(headers), body);
-    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats((await member(headers)).email);
+    if (method === "DELETE" && path === "/api/sync/chats") return rec.deleteChats((await member(headers, { sync: true })).email);
     if (method === "POST" && path === "/api/logout") return logout(headers, body);
     if (method === "GET" && path === "/api/connections") return connections(headers);
     const conn = /^\/api\/connections\/([\w-]{16,64})$/.exec(path);

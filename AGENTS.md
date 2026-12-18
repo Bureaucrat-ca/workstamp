@@ -22,7 +22,7 @@ the agents' transcripts, marked as imported), secret stripping, hash chains, sum
 assignments; sign-in (Google or emailed code), sync from every computer, the MCP server at
 workstub.dev/mcp (OAuth browser sign-in) and the /v1 API (`lib/api.mjs`) with API keys, earnings,
 the status line, and document previews (`preview: "files"`: PDFs marked PREVIEW, no proof, no
-number, not kept). 1 GB of records per account; 2000 requests a day.
+number, not kept). 1 GB of records per account; 2000 requests a day (sync apart: 20,000).
 
 Workstub Professional, US$19/month, charged at once, no trial (Stripe lookup key `pro_month`):
 documents made on the account (timesheet .xlsx and invoice PDF, en/fr/es, taxes and

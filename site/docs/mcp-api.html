@@ -63,7 +63,7 @@ curl -s https://workstub.dev/v1/earnings -H "Authorization: Bearer $KEY"</code><
 <tr><td><code>POST /v1/documents</code>, <code>GET /v1/documents</code></td><td>Preview (free) or make documents (Professional); what was made and sent.</td></tr>
 <tr><td><code>GET /v1/chats</code>, <code>DELETE /v1/chats[/&lt;session&gt;]</code></td><td>Your chat backups.</td></tr>
 </table></div>
-<p>Errors are <code>{ "error": "…" }</code>; <code>402</code> when making documents needs Professional. Limit: 2,000 requests a day per account, shared with the MCP server and sync. Full reference: <a href="https://github.com/bureaucrat-ca/workstub/blob/main/docs/api.md">docs/api.md</a>.</p>
+<p>Errors are <code>{ "error": "…" }</code>; <code>402</code> when making documents needs Professional. Limit: 2,000 requests a day per account, shared with the MCP server, until 00:00 UTC; sync counts apart. Full reference: <a href="https://github.com/bureaucrat-ca/workstub/blob/main/docs/api.md">docs/api.md</a>.</p>
 <nav class="docs-pager" aria-label="Previous and next"><a class="prev" href="/docs/cli"><small>Previous</small>CLI</a><a class="next" href="/docs/sync"><small>Next</small>Sync</a></nav>
 </main>
 </div>

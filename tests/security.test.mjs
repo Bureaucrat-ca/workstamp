@@ -597,3 +597,24 @@ describe("Sync race: a late upload of an older copy of a session never replaces 
     for (const count of [-1, 1.5, "7", 1e12]) assert.equal((await up("S", 10, ["2026-03-01"], { head: H("b"), count })).status, 400, String(count));
   });
 });
+
+// Sync has its own day's budget: sending many sessions again (a new record key, an import, two
+// helper versions on one computer) must not lock the app, the MCP server and the API for the day.
+describe("Daily limits: sync has its own budget; a refusal says when it ends", () => {
+  test("sync goes on when the day's 2000 other requests are used, and they when sync's are; each refusal names the time", async () => {
+    const t = make();
+    const email = "budget@example.com";
+    const { ds, up } = await uploader(t, email);
+    const slot = Math.floor(t.deps.now() / 864e5);
+    const fill = async (name, n) => { for (let i = 0; i < n; i++) await t.store.incr(`rate#${name}#${createHash("sha256").update(email).digest("hex")}#${slot}`, 0); };
+    await fill("records", 2000);
+    assert.ok((await up("S", 100, ["2026-03-01"], { count: 1 })).body.receipt, "sync still goes");
+    const api = await t.call("GET", "/v1/entries?from=2026-01-01&to=2026-12-31", null, ds);
+    assert.equal(api.status, 429);
+    assert.match(api.body.error, /until 00:00 UTC/);
+    await fill("sync", 20_000);
+    const s = await up("S", 100, ["2026-03-01"], { count: 2 });
+    assert.equal(s.status, 429);
+    assert.match(s.body.error, /until 00:00 UTC/);
+  });
+});
