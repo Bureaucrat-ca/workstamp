@@ -491,7 +491,7 @@ for (const w of WIDTHS) {
     const [id, k] = UNASSIGNED[w], date = iso(day(k)), name = `Oak ${w}`;
     const read = async () => (await api("GET", `/v1/entries?from=${date}&to=${date}`)).entries.find((e) => e.session?.endsWith(id));
     const p = await page(w);
-    await at(p, "#work");
+    await at(p, "#work/list");
     const ask = p.getByRole("combobox", { name: `Who is this for, ${date}` });
     await ask.selectOption({ label: "New client…" });
     await p.getByRole("textbox", { name: `New client, ${date}` }).fill(name);
@@ -560,7 +560,7 @@ for (const w of WIDTHS) {
     await api("PUT", "/v1/clients/Cedar%20Bookkeeping", { rate: 80 });
     const desc = `Planning call ${w}`, date = iso(day(4));
     const p = await page(w);
-    await at(p, "#work");
+    await at(p, "#work/list");
     await p.click("#w-add-open");
     await p.selectOption("#a-client", "Alderbrook");
     await p.fill("#a-date", date);
@@ -604,7 +604,7 @@ for (const w of WIDTHS) {
 
   test(`${w} px: the work log's filters and an API key's name stay after a reload`, async () => {
     const p = await page(w);
-    await at(p, "#work");
+    await at(p, "#work/list");
     await p.fill("#w-from", iso(day(2)));
     await p.fill("#w-to", iso(day(20)));
     await p.selectOption("#w-client", "Alderbrook");

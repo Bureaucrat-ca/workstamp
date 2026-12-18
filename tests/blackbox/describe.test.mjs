@@ -71,7 +71,7 @@ test("after an import: list the sessions to describe, save one line each, and th
   try {
     await p.goto(server.url + "/account");
     await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
-    await p.goto(server.url + "/app#work");
+    await p.goto(server.url + "/app#work/list");
     await p.getByText("Fixed the deploy script's TLS check").first().waitFor();
     await p.getByText("Fixed invoice totals rounding to the cent").first().waitFor();
     assert.deepEqual(p.errors, []);

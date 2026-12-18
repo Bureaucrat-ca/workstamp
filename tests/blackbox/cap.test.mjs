@@ -24,7 +24,7 @@ test("work past a client's max hours: billed up to it, the rest marked over the 
   try {
     await p.goto(server.url + "/account");
     await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
-    await p.goto(server.url + "/app#work");
+    await p.goto(server.url + "/app#work/list");
     await p.getByText("0.50 h over the limit").waitFor();
     assert.deepEqual(p.errors, []);
   } finally { await p.close(); }

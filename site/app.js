@@ -71,8 +71,8 @@ function route() {
   const title = name === "settings" ? SET_TITLE[arg] : TITLE[name];
   $("crumb").textContent = title;
   document.title = `${title} · Workstub`;
-  // A new screen starts at the top; Analytics' views keep the place (their tabs are near the top).
-  if (shown !== location.hash && !(name === "analytics" && shown?.startsWith("#overview/analytics"))) scrollTo(0, 0);
+  // A new screen starts at the top; Analytics' views and the Work log's days keep the place.
+  if (shown !== location.hash && !(name === "analytics" && shown?.startsWith("#overview/analytics")) && !(name === "work" && /^#work(\/|$)/.test(shown || ""))) scrollTo(0, 0);
   shown = location.hash;
   SHOW[name](arg, at);
 }

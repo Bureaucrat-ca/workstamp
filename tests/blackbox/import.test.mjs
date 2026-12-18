@@ -235,7 +235,7 @@ test("the app shows imported work as imported", async () => {
   try {
     await p.goto(server.url + "/account");
     await p.evaluate((s) => localStorage.setItem("ws-session", s), sessionOf(u));
-    await p.goto(server.url + "/app#work");
+    await p.goto(server.url + "/app#work/list");
     // Both unassigned: they wait in "who is this for" first.
     await p.locator("#w-ask-rows tr").nth(1).waitFor();
     const tags = () => p.locator("#w-ask-rows tr, #w-rows tr").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".tags .badge")].map((t) => t.textContent).join("|")));

@@ -215,7 +215,7 @@ const answer = (p, yes) => new Promise((ok) => p.once("dialog", async (d) => { c
 
 test("the app: a session with a chat backup has Delete chat, confirmed; Settings lists every chat with Delete and Delete all", async () => {
   const { p, kept } = await keeping("app-chats@example.com");
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   const row = p.locator("#w-rows tr", { hasText: "Acme" }).first();
   await row.waitFor();
   // Sessions waiting for a client show it in the list.

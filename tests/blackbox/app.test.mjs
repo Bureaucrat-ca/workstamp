@@ -44,7 +44,7 @@ const workShown = (p) => p.waitForFunction(() => location.hash === "#work" && !d
 
 test("work: change a description and billed hours on the entry's screen, they stay after reload; add work by hand", async () => {
   const p = await page();
-  await p.goto(url + "#work");
+  await p.goto(url + "#work/list");
   const first = p.locator("#w-rows tr").last(); // the older entry: newest come first
   await first.waitFor();
   assert.equal(await p.locator("#w-rows tr").count(), 2);
@@ -76,7 +76,7 @@ test("work: change a description and billed hours on the entry's screen, they st
   await p.getByRole("button", { name: "Back to recorded hours" }).click();
   await back;
   await p.waitForFunction(() => document.querySelector("#e-hours").value === "0.75");
-  await p.goto(url + "#work");
+  await p.goto(url + "#work/list");
   await p.click("#w-add-open");
   await p.selectOption("#a-client", "Alderbrook");
   await p.fill("#a-hours", "0.5");
@@ -90,7 +90,7 @@ test("work: change a description and billed hours on the entry's screen, they st
 
 // Billable on or off for the first entry in Work, on its screen.
 async function billable(p, on) {
-  await p.goto(url + "#work");
+  await p.goto(url + "#work/list");
   await p.locator("#w-rows tr").first().getByRole("link", { name: /^View/ }).click();
   await p.waitForFunction(() => !document.querySelector("[data-view=entry]").hidden && document.querySelector("#e-hours").value);
   await p.setChecked("#e-billable", on);
@@ -259,7 +259,7 @@ test("settings: change the business name; keep each session's chat", async () =>
 
 test("who is this for: unassigned work comes first; a new client is named there; any entry's client can change", async () => {
   const p = await page();
-  await p.goto(url + "#work");
+  await p.goto(url + "#work/list");
   const ask = p.locator("#w-ask-rows tr");
   await ask.first().waitFor();
   assert.equal(await ask.count(), 1, "only the session from a folder with no choice yet");

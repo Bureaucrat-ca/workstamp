@@ -1,40 +1,69 @@
-// Work log (Professional): the dates' entries (GET /v1/entries), unassigned sessions first with
-// who they are for, then every entry with its recorded and billed time and an Edit link to its
-// own screen (#entry/<key>), where billed hours, description, billable and client change (PATCH
-// /v1/entries/<key>). Recorded time and its source never change; work added by hand can be deleted.
+// Work log (Professional): the work of some dates (GET /v1/entries), unassigned sessions first
+// with who they are for, then either
+//   Month (#work, #work/<YYYY-MM-DD>)  a calendar of the month, each day's billed hours, how many
+//                                       entries and when they were recorded; the picked day's
+//                                       work beside it (under it on a phone)
+//   List (#work/list)                   every entry in a From and To, newest first
+// Each entry opens its own screen (#entry/<key>), where billed hours, description, billable and
+// client change (PATCH /v1/entries/<key>). Recorded time and its source never change; work added
+// by hand can be deleted. Days and times are this browser's (site/ws/days.js).
 import { $, el, call, enc, iso, today, monthStart, monthEnd, session, clients, loadClients, day, hrs, hrsOf, recMs, billMs, showErr, say, resendButton, time, watch, saved as kept } from "/ws/core.js";
-import { number } from "/ws/format.js";
+import { number, hours, hoursShort, weekdays, LOCALE } from "/ws/format.js";
+import { dayBounds, monthWeeks, stretches, daySummary } from "/ws/days.js";
 import { deleteChat, listChats } from "/chats.js";
 import { setMake } from "/ws/docs.js";
 
-// The filters stay for the tab (back, refresh, another screen and back).
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+const section = document.querySelector("[data-view=work]");
+// The filters, the view and the picked day stay for the tab (back, refresh, another screen and back).
 const saved = (() => { try { return JSON.parse(session.get("ws-work")) || {}; } catch { return {}; } })();
 $("w-from").value = saved.from || monthStart; $("w-to").value = saved.to || monthEnd; $("w-status").value = saved.status === "off" ? "not-billable" : saved.status || "";
 $("a-date").value = iso(today);
-const remember = () => session.set("ws-work", JSON.stringify({ from: $("w-from").value, to: $("w-to").value, client: $("w-client").value, status: $("w-status").value }));
+let view = saved.view === "list" ? "list" : "month", picked = isDay(saved.day) ? saved.day : iso(today);
+const remember = () => session.set("ws-work", JSON.stringify({ from: $("w-from").value, to: $("w-to").value, client: $("w-client").value, status: $("w-status").value, view, day: picked }));
 $("w-filter").addEventListener("change", () => { remember(); loadWork(); });
 $("w-filter").addEventListener("submit", (e) => e.preventDefault());
 
-// Opens the log on a client's dates (from Overview's Review, and the delivery email's link).
+// Opens the log on a client (from a client's screen), or on a client's dates in the List (from
+// Overview's Review, Create documents, and the delivery email's link).
 export function setWork({ client, from, to }) {
   if (from) $("w-from").value = from;
   if (to) $("w-to").value = to;
+  if (from || to) view = "list";
   if (client !== undefined) $("w-client").value = client;
   $("w-status").value = "";
   saved.client = $("w-client").value;
   remember();
 }
-// #work/assign: at the sessions to assign, the first one's client list focused.
-export async function show(at) {
+
+// The dates shown: the picked day's month, or the List's.
+const range = () => (view === "list" ? [$("w-from").value, $("w-to").value] : [`${picked.slice(0, 7)}-01`, iso(new Date(+picked.slice(0, 4), +picked.slice(5, 7), 0))]);
+
+// Between the days of a month already shown nothing is fetched again; from another screen (an
+// entry changed, say) it is.
+let stale = true, shownKey = "";
+addEventListener("hashchange", (ev) => { if (!/^#work(\/|$)/.test(new URL(ev.oldURL).hash)) stale = true; });
+
+// #work: the view last used; #work/list; #work/<day>: that day in its month; #work/assign: at the
+// sessions to assign, the first one's client list focused.
+export async function show(arg) {
+  if (arg === "list") view = "list";
+  else if (isDay(arg)) { view = "month"; picked = arg; }
   if (saved.client && !$("w-client").value && [...$("w-client").options].some((o) => o.value === saved.client)) $("w-client").value = saved.client;
-  await loadWork();
-  if (at === "assign" && !$("w-ask").hidden) { $("w-ask").scrollIntoView({ block: "start" }); $("w-ask-rows").querySelector("select")?.focus({ preventScroll: true }); }
+  section.dataset.wview = view;
+  for (const a of section.querySelectorAll("[data-wview]")) a.dataset.wview === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  section.querySelector("[data-wview=month]").href = `#work/${picked}`;
+  remember();
+  const key = [view, ...range(), $("w-client").value, $("w-status").value].join("|");
+  if (!stale && key === shownKey) drawMonth();
+  else await loadWork();
+  if (arg === "assign" && !$("w-ask").hidden) { $("w-ask").scrollIntoView({ block: "start" }); $("w-ask-rows").querySelector("select")?.focus({ preventScroll: true }); }
 }
 
-let entries = new Map(), chatOf = new Map();
+let entries = new Map(), chatOf = new Map(), shown = [];
 export async function loadWork() {
   showErr($("w-err"));
-  const [from, to, client, status] = [$("w-from").value, $("w-to").value, $("w-client").value, $("w-status").value];
+  const [from, to] = range(), [client, status] = [$("w-client").value, $("w-status").value];
   if (!from || !to) return;
   try {
     const [{ entries: list }, chats] = await Promise.all([call("GET", `/v1/entries?from=${from}&to=${to}${client ? "&client=" + enc(client) : ""}`), listChats(call).catch(() => [])]);
@@ -42,23 +71,96 @@ export async function loadWork() {
     entries = new Map(list.map((e) => [e.key, e]));
     const ask = list.filter((e) => e.client === null);
     // Newest first: today's work at the top.
-    const all = list.filter((e) => e.client !== null && (!status || STATUS[status]?.(e)))
+    const rest = list.filter((e) => e.client !== null && (!status || STATUS[status]?.(e)))
       .sort((x, y) => (y.date + (y.start || "")).localeCompare(x.date + (x.start || "")));
-    const rest = all;
+    shown = rest;
+    stale = false; shownKey = [view, from, to, client, status].join("|");
     const bySession = new Map();
     for (const e of ask) bySession.set(e.session, [...(bySession.get(e.session) || []), e]);
     $("w-ask-rows").replaceChildren(...[...bySession.values()].map(askRow));
     $("w-ask").hidden = !bySession.size;
-    // Grouped by day: the first row of a day carries the day and its billed hours (shown on
-    // phones, where the rows are cards; a desktop's table has the date in its own column).
-    const dayTotal = new Map();
-    for (const e of rest) dayTotal.set(e.date, (dayTotal.get(e.date) || 0) + (e.billable ? e.hours : 0));
-    $("w-rows").replaceChildren(...rest.map((e, i) => workRow(e, i === 0 || rest[i - 1].date !== e.date ? dayTotal.get(e.date) : null)));
-    $("w-list").hidden = !rest.length;
-    $("w-none").hidden = list.length > 0;
+    if (view === "list") {
+      // Grouped by day: the first row of a day carries the day and its billed hours (shown on
+      // phones, where the rows are cards; a desktop's table has the date in its own column).
+      const dayTotal = new Map();
+      for (const e of rest) dayTotal.set(e.date, (dayTotal.get(e.date) || 0) + (e.billable ? e.hours : 0));
+      $("w-rows").replaceChildren(...rest.map((e, i) => workRow(e, i === 0 || rest[i - 1].date !== e.date ? dayTotal.get(e.date) : null)));
+      $("w-list").hidden = !rest.length;
+      $("w-none").hidden = list.length > 0;
+    } else drawMonth();
     summary(list, rest);
   } catch (e) { showErr($("w-err"), e); }
 }
+
+// --- Month ---------------------------------------------------------------------------------------
+const longDay = new Intl.DateTimeFormat(LOCALE, { weekday: "long", month: "long", day: "numeric" });
+const monthYear = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }), monthYearShort = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
+const dateOf = (d) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const plusDays = (d, n) => { const x = dateOf(d); x.setDate(x.getDate() + n); return iso(x); };
+const entriesWord = (n) => `${number(n)} ${n === 1 ? "entry" : "entries"}`;
+// Stretches as parts of a day's bar: [{ left, width }] in %.
+const bars = (date, spans) => { const [a, b] = dayBounds(date); return spans.map(([s, t]) => el("i", { style: `left:${((s - a) / (b - a)) * 100}%;width:${((t - s) / (b - a)) * 100}%` })); };
+$("w-cal-head").replaceChildren(...weekdays().map((w) => el("span", { textContent: w })));
+
+let focusDay = false, reveal = false;
+function drawMonth() {
+  const month = picked.slice(0, 7), now = iso(new Date()), byDay = new Map();
+  for (const e of shown) byDay.set(e.date, [...(byDay.get(e.date) || []), e]);
+  // The month's short name on the narrowest phones.
+  $("w-month").replaceChildren(el("span", { className: "long", textContent: monthYear.format(dateOf(picked)) }), el("span", { className: "short", textContent: monthYearShort.format(dateOf(picked)) }));
+  $("w-cal").replaceChildren(...monthWeeks(month).flat().map((d, i) => {
+    const n = el("b", { textContent: String(+d.slice(8)) });
+    if (!d.startsWith(month)) return el("span", { ariaHidden: "true" }, n);
+    const list = byDay.get(d) || [], s = daySummary(d, list);
+    const b = el("button", { type: "button", className: [i % 7 > 4 ? "we" : "", list.length ? "has" : ""].join(" ").trim(), dataset: { date: d } }, n,
+      list.length ? [el("span", { className: "h" }, hoursShort(s.billed), el("span", { className: "u", textContent: " h" })), el("span", { className: "c", textContent: entriesWord(list.length) })] : null,
+      el("span", { className: "strip" }, bars(d, s.spans)));
+    b.setAttribute("aria-label", `${longDay.format(dateOf(d))}${list.length ? `: ${hours(s.billed)}, ${entriesWord(list.length)}` : ""}`);
+    b.setAttribute("aria-pressed", String(d === picked));
+    if (d === now) b.setAttribute("aria-current", "date");
+    return b;
+  }));
+  drawDay(byDay.get(picked) || []);
+  if (focusDay) $("w-cal").querySelector("[aria-pressed=true]")?.focus();
+  if (reveal && matchMedia("(max-width:1060px)").matches) $("w-day").scrollIntoView({ block: "start" });
+  focusDay = reveal = false;
+}
+
+// When an entry was worked, in a few words: its recorded stretches, else first to last event.
+function when(e) {
+  if (e.kind === "manual") return "";
+  const s = stretches(e);
+  return s.length ? `${time(s[0][0])} – ${time(s.at(-1)[1])}` : e.start && e.end ? `${time(e.start)} – ${time(e.end)}` : "";
+}
+const startOf = (e) => stretches(e)[0]?.[0] ?? (e.kind === "manual" ? Infinity : Date.parse(e.start) || Infinity);
+
+function drawDay(list) {
+  list = [...list].sort((x, y) => startOf(x) - startOf(y));
+  const s = daySummary(picked, list), recorded = list.some((e) => e.kind !== "manual");
+  $("w-day-title").textContent = longDay.format(dateOf(picked));
+  const fact = (k, v) => [el("div", {}, el("dt", { textContent: k }), el("dd", { className: "num", textContent: v }))];
+  $("w-day-stats").replaceChildren(...fact("Billed", hours(s.billed)), ...(recorded ? fact("Recorded", hours(s.recorded)) : []), ...(s.first ? fact("Time", `${time(s.first)} – ${time(s.last)}`) : []));
+  $("w-day-strip").replaceChildren(...bars(picked, s.spans));
+  $("w-day-rows").replaceChildren(...list.map((e) => workRow(e, null, when(e))));
+  $("w-day-list").hidden = $("w-day").querySelector(".sec").hidden = !list.length;
+  $("w-day-none").hidden = !!list.length;
+}
+
+const go = (d) => { if (d !== picked || view !== "month") location.hash = `#work/${d}`; };
+$("w-cal").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-date]"); if (b) { reveal = true; go(b.dataset.date); } });
+// Arrows move between days (across months too), the day picked as it is reached.
+const STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+$("w-cal").addEventListener("keydown", (ev) => {
+  const b = ev.target.closest("button[data-date]");
+  if (!b || !(ev.key in STEP)) return;
+  ev.preventDefault();
+  focusDay = true;
+  go(plusDays(b.dataset.date, STEP[ev.key]));
+});
+const monthStep = (n) => { const x = dateOf(picked), last = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); go(iso(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), last)))); };
+$("w-prev").addEventListener("click", () => monthStep(-1));
+$("w-next").addEventListener("click", () => monthStep(1));
+$("w-today").addEventListener("click", () => go(iso(new Date())));
 
 // The status filter: the API's (lib/api.mjs: GET /v1/entries status), from each entry's invoice.
 const onDocuments = (e) => e.billable && e.hours > 0;
@@ -142,8 +244,9 @@ function overlapChip(e) {
   if (!n) return null;
   const b = el("button", { type: "button", className: "badge chip", textContent: `Overlaps ${number(n)} ${n === 1 ? "session" : "sessions"}` });
   b.addEventListener("click", () => {
-    const rows = [...$("w-rows").querySelectorAll("tr")].filter((tr) => { const x = entries.get(tr.dataset.key); return x && x.date === e.date && e.overlaps.includes(x.short); });
-    for (const tr of $("w-rows").querySelectorAll("tr.hl")) tr.classList.remove("hl");
+    const body = b.closest("tbody");
+    const rows = [...body.querySelectorAll("tr")].filter((tr) => { const x = entries.get(tr.dataset.key); return x && x.date === e.date && e.overlaps.includes(x.short); });
+    for (const tr of body.querySelectorAll("tr.hl")) tr.classList.remove("hl");
     rows.forEach((tr) => tr.classList.add("hl"));
     rows[0]?.scrollIntoView({ block: "center" });
   });
@@ -157,14 +260,15 @@ const invoiceChip = (e) => (e.invoice ? el("a", { className: "badge chip", href:
 // Recorded is the usual case: no word.
 const source = (e) => (e.kind === "manual" ? "Added by hand" : e.imported ? "Imported" : e.edited.length ? "Edited" : null);
 
-// dayHours: the day's billed hours on its first row, else null.
-function workRow(e, dayHours) {
+// dayHours: the day's billed hours on its first row, else null. at: the time, in a day's rows
+// (in place of the date).
+function workRow(e, dayHours, at) {
   const client = e.client === false ? "Not client work" : e.client;
   const edit = el("a", { className: "btn btn-sm view", href: `#entry/${enc(e.key)}`, textContent: "View" });
   edit.setAttribute("aria-label", `View ${e.date}: ${e.description || "work"}`);
   const tr = el("tr", { dataset: { key: e.key }, className: e.invoice ? "" : "go" },
     dayHours == null ? null : el("td", { className: "c-day", textContent: `${day(e.date)} · ${hrs(dayHours)}` }),
-    el("td", { className: "nw c-first c-date", textContent: day(e.date), title: e.date }),
+    el("td", { className: "nw c-first c-date", textContent: at ?? day(e.date), title: e.date }),
     el("td", { className: "c-work c-wide" }, el("b", { className: "desc", textContent: e.description || "(no description)" }), el("small", { textContent: client }),
       el("div", { className: "tags" },
         invoiceChip(e),
@@ -182,10 +286,11 @@ function workRow(e, dayHours) {
 }
 
 // --- Add work by hand ----------------------------------------------------------------------------
-const addBox = (open) => { $("w-add-box").hidden = !open; if (open) { if ($("w-client").value && $("w-client").value !== "none") $("a-client").value = $("w-client").value; $("a-client").focus(); } };
+const addBox = (open) => { $("w-add-box").hidden = !open; if (open) { if (view === "month") $("a-date").value = picked; if ($("w-client").value && $("w-client").value !== "none") $("a-client").value = $("w-client").value; $("a-client").focus(); } };
 $("w-add-open").addEventListener("click", () => addBox($("w-add-box").hidden));
 $("w-add-cancel").addEventListener("click", () => addBox(false));
 $("w-none-add").addEventListener("click", () => addBox(true));
+$("w-day-add").addEventListener("click", () => addBox(true));
 $("w-add").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   showErr($("w-err"));
@@ -196,7 +301,7 @@ $("w-add").addEventListener("submit", async (ev) => {
     loadWork();
   } catch (e) { showErr($("w-err"), e); }
 });
-$("w-make").addEventListener("click", () => { const c = $("w-client").value; setMake({ client: c && c !== "none" ? c : undefined, from: $("w-from").value, to: $("w-to").value }); });
+$("w-make").addEventListener("click", () => { const c = $("w-client").value; const [from, to] = range(); setMake({ client: c && c !== "none" ? c : undefined, from, to }); });
 
 // --- One entry (#entry/<key>) ----------------------------------------------------------------------
 let current = null, pickedClient;

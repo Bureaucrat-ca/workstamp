@@ -104,7 +104,7 @@ test("390 px: unpaid time is no work; the Overview's unbilled is the fee less it
   const text = await row.textContent();
   assert.ok(text.includes(money(cents(accrued(today) - 769.23))), `the fee to today less 4 h (769.23)\n${text}`);
   assert.match(text, /0\.00 h unbilled/, "no hours: unpaid time isn't work");
-  await p.goto(url + "#work");
+  await p.goto(url + "#work/list");
   await p.waitForSelector("#w-rows tr");
   assert.equal(await p.locator("#w-rows tr", { hasText: "Boreal" }).count(), 0, "not in the Work log");
   assert.equal(await p.locator("#w-rows", { hasText: "Dentist" }).count(), 0);

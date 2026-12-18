@@ -108,7 +108,7 @@ const inView = (p, sel) => p.$$eval(sel, (es) => es.map((e) => { const r = e.get
 // Every screen at every width: nothing sticks out, nothing scrolls the page sideways, dates whole,
 // and on a phone the columns that matter (hours, Resend, Open) in view.
 const SCREENS = [
-  ["/app#overview", "#ready li"], ["/app#overview/analytics", "#n-body svg.chart"], ["/app#overview/analytics/time", "#n-body svg.chart"], ["/app#overview/analytics/clients", "#n-cycle article"], ["/app#work", "#w-rows tr"], ["/app#documents", "#d-rows tr"], ["/app#make", "#m-rows tr"], ["/app#clients", "#c-rows tr"],
+  ["/app#overview", "#ready li"], ["/app#overview/analytics", "#n-body svg.chart"], ["/app#overview/analytics/time", "#n-body svg.chart"], ["/app#overview/analytics/clients", "#n-cycle article"], ["/app#work", "#w-cal button"], ["/app#work/list", "#w-rows tr"], ["/app#documents", "#d-rows tr"], ["/app#make", "#m-rows tr"], ["/app#clients", "#c-rows tr"],
   ["/app#clients/Alderbrook%20Market", "#cl-form form"], ["/app#settings/business", "#s-biz [data-rows] button"], ["/app#settings/account", "#plan-title:not(:empty)"],
   ["/app#settings/connections", "#key-list li"], ["/app#settings/data", "#chat-list tr"], ["/app#settings/preferences", "#s-hide"],
 ];
@@ -121,7 +121,7 @@ for (const width of [390, 768, 1280, 1440]) test(`at ${width}px every screen of 
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${path} scrolls sideways`);
   }
   if (width === 390) {
-    await p.goto(server.url + "/app#work");
+    await p.goto(server.url + "/app#work/list");
     await p.locator("#w-rows tr").first().waitFor(); await settle(p);
     const hours = await inView(p, "#w-rows td.c-rec:not(:empty), #w-rows td.c-billed");
     assert.ok(hours.length >= 4 && hours.every(Boolean), "recorded and billed hours show on a phone");

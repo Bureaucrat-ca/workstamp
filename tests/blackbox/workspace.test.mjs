@@ -131,7 +131,7 @@ test("signed out, the app sends you to sign in and back to the same place, the d
 
 test("work: Edit opens the entry; billed hours and description change and stay; recorded time doesn't", async () => {
   const p = await page(pro, { width: 390 });
-  await at(p, "/app#work");
+  await at(p, "/app#work/list");
   const row = p.locator("#w-rows tr").first();
   await row.waitFor();
   assert.match(await row.textContent(), /0\.83 h/, "recorded time in decimal hours, as everywhere");
@@ -201,7 +201,7 @@ test("clients: a whole row opens the client; changes not saved are asked about b
 
 test("an entry: an edit not saved is asked about before leaving", async () => {
   const p = await page(pro, { width: 390 });
-  await at(p, "/app#work");
+  await at(p, "/app#work/list");
   await p.locator("#w-rows tr .desc").first().click();
   await p.waitForFunction(() => location.hash.startsWith("#entry/") && !document.querySelector("[data-view=entry]").hidden);
   const entry = await p.evaluate(() => location.hash);

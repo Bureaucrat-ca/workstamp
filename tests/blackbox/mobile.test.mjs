@@ -65,7 +65,7 @@ const SITE = ["/", "/docs", ...readdirSync(new URL("../../site/docs/", import.me
 const go = (path, ready, state = "visible") => async (p) => { await p.goto(server.url + path); await p.locator(ready).first().waitFor({ state }); };
 const APP = [
   ["overview", go("/app#overview", ".rbs li")], ["analytics", go("/app#overview/analytics", "#n-body svg.chart")], ["analytics, time", go("/app#overview/analytics/time", "#n-body svg.chart")], ["analytics, clients", go("/app#overview/analytics/clients", "#n-cycle article")],
-  ["work", go("/app#work", "#w-rows tr")], ["an entry", async (p) => { await go("/app#work", "#w-rows a.view")(p); await p.locator("#w-rows a.view").first().click(); await p.waitForSelector("[data-view=entry]:not([hidden])"); }],
+  ["work", go("/app#work/list", "#w-rows tr")], ["an entry", async (p) => { await go("/app#work/list", "#w-rows a.view")(p); await p.locator("#w-rows a.view").first().click(); await p.waitForSelector("[data-view=entry]:not([hidden])"); }],
   ["documents", go("/app#documents", "#d-rows tr")],
   ["create documents, its preview", async (p) => { await go("/app#make", "#m-client option[value=Northwind]", "attached")(p); await p.selectOption("#m-client", "Northwind"); await p.locator("#m-pages canvas").first().waitFor(); }],
   ["clients", go("/app#clients", "#c-rows tr")], ["a client", go(`/app#clients/${encodeURIComponent(CLIENT)}`, "#cl-form [name=paymentMethods]:checked")],

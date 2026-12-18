@@ -28,7 +28,7 @@ test("work log: Overlaps N sessions leads to them; no session ids or auto chips;
   const p = await newPage({ width: 390 });
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 2);
   await idle(p);
   const text = await p.textContent("#w-list");
@@ -61,7 +61,7 @@ test("invoiced work: a chip to its document, a status filter, no Edit, and left 
   const p = await newPage({ width: 1280 });
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 2);
   await idle(p);
   const alder = p.locator("#w-rows tr", { hasText: "Alderbrook" }), fern = p.locator("#w-rows tr", { hasText: "Fernhill" });
@@ -102,7 +102,7 @@ test("work log on a phone: compact cards, each opened with View", async () => {
   const p = await newPage({ width: 390 });
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 2);
   await idle(p);
   const rows = p.locator("#w-rows tr");
@@ -126,7 +126,7 @@ test("work log: days with their totals on a phone, a compact table on a desktop,
   const p = await newPage({ width: 390 });
   await p.goto(server.url + "/contact");
   await p.evaluate((s) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); }, await siteSessionOf(server, u));
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 3);
   await idle(p);
   // One heading per day, newest first, with the day's billed hours; the rows don't repeat the date.
@@ -138,13 +138,13 @@ test("work log: days with their totals on a phone, a compact table on a desktop,
   assert.equal(await p.locator("#w-rows td.c-date").first().isVisible(), false);
   // The whole row opens the entry; invoiced work stays put.
   await p.locator("#w-rows tr", { hasText: "Alderbrook" }).locator(".desc").click();
-  assert.equal(await p.evaluate(() => location.hash), "#work");
+  assert.equal(await p.evaluate(() => location.hash), "#work/list");
   await p.locator("#w-rows tr", { hasText: "Planning call" }).locator(".desc").click();
   await p.waitForFunction(() => location.hash.startsWith("#entry/") && !document.querySelector("[data-view=entry]").hidden);
   assert.equal(await p.inputValue("#e-desc"), "Planning call");
   // A desktop: no day headings, the date in its column, rows no taller than 64 px.
   await p.setViewportSize({ width: 1280, height: 900 });
-  await p.goto(server.url + "/app#work");
+  await p.goto(server.url + "/app#work/list");
   await p.waitForFunction(() => document.querySelectorAll("#w-rows tr").length === 3);
   await idle(p);
   assert.equal(await p.locator("#w-rows td.c-day:visible").count(), 0);
