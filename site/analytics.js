@@ -1,7 +1,7 @@
 // Google Analytics. In the EU/EEA, the UK, Switzerland and Québec, and wherever the place is
 // unknown (/api/geo, asked once per tab), only after the visitor says yes: until then nothing is
-// loaded or stored (beyond the choice itself). Elsewhere it loads unless turned off. The footer
-// link (data-consent, "Analytics: on/off") turns it off or on anywhere, and the choice stays.
+// loaded or stored (beyond the choice itself). Elsewhere it loads unless turned off. The switch
+// on the privacy page (data-consent, "Analytics: on/off") turns it off or on, and the choice stays.
 // Browsers that ask not to be tracked (Global Privacy Control, Do Not Track) never load it and
 // never see the question.
 //
@@ -21,7 +21,11 @@
   let on = false;
   window.wsTrack = (name, params = {}) => (on ? gtag("event", name, params) : queue.push([name, params]));
 
-  const label = (state) => document.querySelectorAll("[data-consent]").forEach((a) => (a.textContent = "Analytics: " + state));
+  // With GPC or Do Not Track there is nothing to switch: the switch is plain text, off.
+  const label = (state) => document.querySelectorAll("[data-consent]").forEach((a) => {
+    if (quiet && a.tagName === "A") { const t = document.createElement("span"); t.dataset.consent = ""; a.replaceWith(t); a = t; }
+    a.textContent = "Analytics: " + state;
+  });
   const labelled = (state) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => label(state)) : label(state));
 
   function start() {
@@ -62,7 +66,7 @@
     document.body.append(box);
   }
 
-  // A footer link (data-consent) lets anyone change their answer.
+  // The privacy page's switch (data-consent) lets anyone change their answer.
   document.addEventListener("click", (e) => {
     const t = e.target.closest("a");
     if (!t) return;

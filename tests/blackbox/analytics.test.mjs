@@ -59,8 +59,8 @@ test("a yes on a later page still credits the ad, and events go through", async 
   const trial = (await layer(p)).find((a) => a[0] === "event" && a[1] === "trial_click");
   assert.deepEqual(trial?.[2], { page: "/" });
 
-  await p.goto(server.url + "/");
-  // The footer link takes the yes back.
+  // The switch on the privacy page takes the yes back.
+  await p.goto(server.url + "/privacy");
   await p.click("[data-consent]");
   await p.waitForLoadState();
   const before = p.google.length;
@@ -76,15 +76,16 @@ test("Global Privacy Control: never asked, never loaded", async () => {
   await p.goto(server.url + "/");
   await p.waitForTimeout(300);
   assert.equal(await p.$("#ws-consent"), null);
-  await p.click("[data-consent]");
-  assert.equal(await p.$("#ws-consent"), null);
+  await p.goto(server.url + "/privacy");
+  // Nothing to switch: the browser has said no, so it reads off and isn't a link.
+  assert.deepEqual(await p.$eval("[data-consent]", (e) => [e.tagName, e.textContent]), ["SPAN", "Analytics: off"]);
   assert.deepEqual(p.google, []);
   await p.close();
 });
 
 // Where the visitor is (Vercel's geolocation headers, which only Vercel can set): asked in the
 // EU/EEA, the UK, Switzerland and Québec, and when the country is unknown; elsewhere Google
-// Analytics loads at once and the footer link turns it off for good.
+// Analytics loads at once and the privacy page's switch turns it off for good.
 const geo = async (headers) => (await fetch(server.url + "/api/geo", { headers })).json();
 test("the banner is only for the EU/EEA, the UK, Switzerland, Québec and unknown places", async () => {
   assert.deepEqual(await geo({}), { banner: true }, "no country: ask");
@@ -94,24 +95,27 @@ test("the banner is only for the EU/EEA, the UK, Switzerland, Québec and unknow
   for (const [c, r] of [["US", "CA"], ["CA", "ON"], ["CA", "BC"], ["JP", ""], ["BR", "SP"]]) assert.equal((await geo({ "x-vercel-ip-country": c, "x-vercel-ip-country-region": r })).banner, false, `${c}-${r}`);
 });
 
-test("outside those places: analytics loads without a banner; the footer link turns it off and on, and the off stays", async () => {
+test("outside those places: analytics loads without a banner; the privacy page's switch turns it off and on, and the off stays", async () => {
   const p = await watched();
   await p.setExtraHTTPHeaders({ "x-vercel-ip-country": "CA", "x-vercel-ip-country-region": "ON" });
   await p.goto(server.url + "/?utm_source=reddit");
-  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
+  await p.waitForFunction(() => typeof window.gtag === "function");
   assert.equal(await p.$("#ws-consent"), null);
   assert.equal(p.google.length, 1);
   assert.match((await layer(p)).find((a) => a[0] === "config")[2].page_location, /utm_source=reddit/);
+  await p.goto(server.url + "/privacy");
+  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
   await p.click("[data-consent]");
   await p.waitForLoadState();
   await p.goto(server.url + "/docs");
-  await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: off");
   await p.waitForTimeout(200);
-  assert.equal(p.google.length, 1, "nothing loads once turned off");
+  assert.equal(p.google.length, 2, "nothing loads once turned off (the two loads: the homepage, the privacy page)");
   assert.equal(await p.$("#ws-consent"), null);
+  await p.goto(server.url + "/privacy");
+  assert.equal(await p.textContent("[data-consent]"), "Analytics: off");
   await p.click("[data-consent]");
   await p.waitForFunction(() => document.querySelector("[data-consent]")?.textContent === "Analytics: on");
-  assert.equal(p.google.length, 2, "turned back on, it loads");
+  assert.equal(p.google.length, 3, "turned back on, it loads");
   assert.deepEqual(p.errors, []);
   await p.close();
 });
@@ -122,8 +126,17 @@ test("in the EU, or with no country known, it asks first", async () => {
     await p.setExtraHTTPHeaders(headers);
     await p.goto(server.url + "/");
     await p.waitForSelector("#ws-consent");
-    assert.equal(await p.textContent("[data-consent]"), "Analytics: off");
     assert.deepEqual(p.google, [], JSON.stringify(headers));
     await p.close();
   }
+});
+
+test("the switch is on the privacy page only, not in any footer", async () => {
+  for (const path of ["/", "/docs", "/docs/sync", "/verify", "/terms", "/contact", "/account"]) {
+    const html = await (await fetch(server.url + path)).text();
+    assert.ok(!html.includes("data-consent"), path);
+  }
+  const privacy = await (await fetch(server.url + "/privacy")).text();
+  assert.match(privacy, /<section[^>]*id="analytics"|id="analytics"[\s\S]*data-consent/);
+  assert.ok(!/<footer[\s\S]*data-consent[\s\S]*<\/footer>/.test(privacy), "not in the privacy page's footer either");
 });

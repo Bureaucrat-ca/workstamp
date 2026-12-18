@@ -73,7 +73,7 @@ and ledger are deleted after 90 days.
   encrypted records, rate counters. Delivery emails are sent and not kept. Users can
   download or delete it any time. It's kept while the account exists; the documents list
   and ledger are deleted 90 days after a plan ends.
-- GA4 only after a yes in the EU/EEA, UK, Switzerland, Québec and unknown places (site/api/geo.js); elsewhere on until turned off (footer link). Never with GPC or Do Not Track.
+- GA4 only after a yes in the EU/EEA, UK, Switzerland, Québec and unknown places (site/api/geo.js); elsewhere on until turned off (the switch on /privacy). Never with GPC or Do Not Track.
 - Recording, sync, your records, the MCP server, the API, export and delete are never held back
   to sell Professional, during or after a plan. Documents (and their previews' watermark) are
   the paid line.

@@ -498,7 +498,7 @@ ${article}
 </div>
 <footer class="site-f"><div class="wrap">
   <p>Workstub · Bureaucrat Inc.</p>
-  <nav aria-label="Site"><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="${GH}">GitHub</a><a href="${GH}/releases">Releases</a><a href="${GH}/issues">Report a bug</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-consent>Analytics</a></nav>
+  <nav aria-label="Site"><a href="/docs">Docs</a><a href="/verify">Verify</a><a href="${GH}">GitHub</a><a href="${GH}/releases">Releases</a><a href="${GH}/issues">Report a bug</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
 </div></footer>
 <script src="/site.js" defer></script>
 <script src="/pages/docs.js"></script>
