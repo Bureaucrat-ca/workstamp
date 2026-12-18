@@ -36,7 +36,11 @@ test("the round trip: added, kept encrypted (no value readable in what is stored
   const m = await b.add(EFT);
   assert.deepEqual({ ...m, id: "x", added: "x", changed: "x" }, { id: "x", type: "eft", country: "CA", institution: "•••", transit: "•••", account: "•••053", holder: "•••ple", added: "x", changed: "x" });
   const stored = JSON.stringify(box.payment);
-  for (const s of SECRETS) assert.ok(!stored.includes(s), `stored without ${s}`);
+  // A value in the clear stands apart (in quotes, or as a JSON number); inside random ciphertext a
+  // short one like "12345" can turn up by chance (CI run 2bf1768), so only whole values count.
+  const clearIn = (text, s) => new RegExp(`(?<![A-Za-z0-9+/=_-])${s}(?![A-Za-z0-9+/=_-])`).test(text);
+  assert.ok(clearIn('{"transit":"12345"}', "12345") && clearIn('{"holder":"Jordan Sample"}', "Jordan Sample"), "a value in the clear is found");
+  for (const s of SECRETS) assert.ok(!clearIn(stored, s), `stored without ${s}`);
   await b.choose("Alderbrook", [m.id]);
   const [open] = await b.open("Alderbrook");
   assert.deepEqual({ ...open, id: "x" }, { id: "x", ...EFT });
