@@ -244,7 +244,7 @@ async function uploader(t, email) {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const device = { id: "dev-00000001", public: publicKey.export({ format: "jwk" }).x };
   const E = (id, date) => { const entry = { key: `${id}|${date}`, session: id, date, recorded: 36e5 }; return { entry, sig: sign(null, Buffer.from(canonical(entry)), privateKey).toString("base64url") }; };
-  const up = (id, size, dates, meta = {}) => t.call("POST", "/api/sync/session", { device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64), ...meta }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
+  const up = (id, size, dates, { version, ...meta } = {}) => t.call("POST", "/api/sync/session", { device: version ? { ...device, version } : device, keyfp: "0123456789abcdef", session: { id, head: "a".repeat(64), ...meta }, blob: Buffer.alloc(size, 1).toString("base64"), entries: dates.map((d) => E(id, d)) }, ds);
   const counted = async () => (await t.store.get("acct#" + createHash("sha256").update(email).digest("hex"))).bytes;
   return { s, ds, device, up, counted };
 }
@@ -541,6 +541,25 @@ describe("Sync race: a late upload of an older copy of a session never replaces 
     assert.equal(late.body.older, true, JSON.stringify(late.body));
     assert.equal(await stored(t, email, "S"), 900);
     assert.deepEqual(await days(t, ds), ["2026-03-01", "2026-03-02"]);
+  });
+  // Two helper versions on one computer (sessions started before an update keep their own) count
+  // hours differently: an older helper's copy never replaces a newer one's, even with more events.
+  test("a session a newer helper sent isn't replaced by an older helper's copy; the same or a newer version is taken", async () => {
+    const t = make();
+    const email = "versions@example.com";
+    const { up } = await uploader(t, email);
+    const at = (h, count) => ({ head: H(h), count, last: `2026-03-01T${String(count).padStart(2, "0")}:00:00.000Z` });
+    assert.ok((await up("S", 900, ["2026-03-01"], { ...at("b", 10), version: "0.6.29" })).body.receipt);
+    const old = await up("S", 950, ["2026-03-01", "2026-03-02"], { ...at("c", 11), version: "0.6.16" });
+    assert.equal(old.body.older, true, "0.6.16 after 0.6.29");
+    assert.equal(await stored(t, email, "S"), 900);
+    assert.equal((await up("S", 960, ["2026-03-01"], at("c", 11))).body.older, true, "no version: older than any");
+    assert.ok((await up("S", 970, ["2026-03-01"], { ...at("d", 12), version: "0.6.29" })).body.receipt, "the same version");
+    assert.ok((await up("S", 980, ["2026-03-01"], { ...at("e", 13), version: "0.6.100" })).body.receipt, "a newer one, compared as numbers");
+    assert.equal((await up("S", 990, ["2026-03-01"], { ...at("f", 14), version: "0.6.29" })).body.older, true, "then 0.6.29 is the older");
+    assert.equal(await stored(t, email, "S"), 980);
+    assert.ok((await up("T", 500, ["2026-03-01"], at("a", 3))).body.receipt, "a session sent without a version");
+    assert.ok((await up("T", 510, ["2026-03-01"], { ...at("b", 4), version: "0.6.16" })).body.receipt, "takes any version after");
   });
   test("the same copy again is taken (sent again after a key change); more events are taken", async () => {
     const t = make();

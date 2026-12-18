@@ -40,6 +40,10 @@ import { paymentBook } from "./payment.mjs";
 import { maskedOf } from "../lib/payment.mjs";
 import { countryOf } from "../lib/address.mjs";
 
+// A helper's version (x.y.z) and whether a is newer than b, part by part as numbers.
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const newerVersion = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const acctKey = (email) => `acct#${sha(email)}`;
 const SESSION = /^[\w.-]{1,200}$/;
@@ -306,14 +310,20 @@ export function records({ store, blobs, mail, now, sign, signProof = sign, signB
     // it) changes nothing: fewer events than what is kept, or as many in another history whose
     // last event isn't later. Said so (older), which the helper takes as done. With nothing kept
     // any more (a new record key deleted it) any copy is taken.
+    // A copy from an older helper than the one that sent what is kept is older too, whatever it
+    // holds: two versions on one computer (open sessions keep the helper they started with) count
+    // hours differently, and the newer count must not be overwritten every minute. The version is
+    // kept with the head (v).
+    const v = VERSION.test(device.version || "") ? device.version : null;
     if (count !== undefined && was) {
       const kept = JSON.parse((await blobs.get(headKey))?.toString() || "null");
+      if (kept?.v && (!v || newerVersion(kept.v, v))) return { older: true, message: "Your account has this session from a newer Workstub. Restart this agent session to use it." };
       if (kept && (count < kept.count || (count === kept.count && session.head !== kept.head && !(last && (!kept.last || Date.parse(last) > Date.parse(kept.last)))))) return { older: true, message: "Your account has a newer copy of this session already." };
     }
     const bytes = Math.max(0, (a.bytes || 0) - was) + data.length;
     if (bytes > STORAGE_CAP) throw new HttpError(413, "Your account holds 1 GB of records, the most an account can. Write to support@workstub.dev.");
     // What is kept is said first: if storing the record then fails, the same copy is taken again.
-    if (count !== undefined) await blobs.put(headKey, Buffer.from(JSON.stringify({ count, head: session.head, last })));
+    if (count !== undefined) await blobs.put(headKey, Buffer.from(JSON.stringify({ count, head: session.head, last, ...(v ? { v } : {}) })));
     const byMonth = new Map();
     const load = async (m) => { if (!byMonth.has(m)) byMonth.set(m, (await store.get(`entries#${sha(email)}#${m}`)) || {}); return byMonth.get(m); };
     const keys = new Set(entries.map(({ entry }) => entry.key));

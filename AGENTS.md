@@ -69,7 +69,7 @@ and ledger are deleted after 90 days.
   only the user holds.
 - What the account keeps, and nothing more: email (and Stripe's billing), business details,
   clients, assignments, entries, edits and manual entries, invoice numbers, the list of documents
-  made and when they were emailed, devices' public keys, hashes of API keys and MCP tokens,
+  made and when they were emailed, devices' public keys, the helper version that sent each session, hashes of API keys and MCP tokens,
   encrypted records, rate counters. Delivery emails are sent and not kept. Users can
   download or delete it any time. It's kept while the account exists; the documents list
   and ledger are deleted 90 days after a plan ends.
