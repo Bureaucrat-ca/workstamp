@@ -12,11 +12,17 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 /* Homepage (design kit v2: home.html). Shared pieces (header, buttons, tabs, .cmd, footer) are in site.css. */
-.hero{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);align-items:center;gap:48px;padding-top:64px;padding-bottom:56px}
-.hero h1{font-size:48px;letter-spacing:-.045em;line-height:1.03;margin:0}
-.hero .lead{max-width:30em;margin:18px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:44px;padding-top:48px;padding-bottom:48px}
+.hero h1{font-size:clamp(40px,3.5vw,48px);letter-spacing:-.045em;line-height:1.03;margin:0;text-wrap:balance}
+.hero .lead{max-width:30em;margin:18px 0 0;color:#3a4b42}
 .hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.hero .fine{font-size:13px;color:var(--muted);margin:14px 0 0}
+.hero .fine{font-size:13.5px;color:var(--muted);margin:14px 0 0;text-wrap:balance}
+/* The hero's preview: the app's parts in one frame, under a bar with the wordmark and the month */
+.app-frame{border:1px solid var(--line);border-radius:12px;background:var(--canvas);overflow:hidden;box-shadow:0 1px 2px rgba(23,56,43,.05),0 14px 36px rgba(23,56,43,.09)}
+.app-frame img{display:block;width:100%;height:auto}
+.app-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;background:var(--surface);border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.app-mark{display:flex;align-items:center;gap:7px;color:var(--green);font-weight:700;font-size:14px}
+.app-mark svg{width:18px;height:18px}
 /* The app as it is: a plain frame, no perspective */
 .shot{display:block;border:1px solid var(--line);border-radius:12px;background:var(--canvas);overflow:hidden;box-shadow:0 1px 2px rgba(23,56,43,.05),0 14px 36px rgba(23,56,43,.09)}
 .shot img{display:block;width:100%;height:auto}
@@ -26,18 +32,17 @@
 .steps h3::before{content:"0" counter(s) " · ";color:var(--green)}
 .steps p{margin:0;color:var(--muted)}
 .steps .small{margin:8px 0 0}
-.points{list-style:none;padding:0;margin:20px 0 24px;display:flex;flex-wrap:wrap;gap:8px 28px;color:var(--muted)}
-.points b{color:var(--ink);font-weight:600}
-.papers{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start;margin-top:24px}
-.papers .sheet{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
-.papers .sheet img{display:block;width:100%;height:auto}
 .t.v{background:var(--ink)}
+/* Documents: each whole, in the same frame */
+.papers{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px;align-items:start;margin-top:20px}
+.papers .others{display:grid;gap:12px;min-width:0}
+.doc{display:block;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:16px}
+.doc img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 4px 16px rgba(23,56,43,.12)}
+/* The invoice down to its payment line: the blank page under it left out */
+.doc.invoice img{aspect-ratio:680/580;object-fit:cover;object-position:top}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .start{text-align:center}
 .start .actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
-.papers .invoice{display:block;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:20px 20px 0;max-height:520px;overflow:hidden}
-.papers .invoice img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 6px 24px rgba(23,56,43,.16)}
-.papers .others{display:grid;gap:8px}
-.papers .small{grid-column:1/-1;margin:0}
 .chip{border:1px solid var(--line);border-radius:7px;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:52px;background:var(--surface);color:var(--ink);text-decoration:none;min-width:0}
 .chip:hover{border-color:var(--green)}
 .chip b{display:block;font-size:14px}
@@ -47,7 +52,7 @@
 .band{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;color:var(--muted);font-size:14px}
 .band .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
 .band b{color:var(--ink)}
-.mk{padding:56px 0;border-bottom:1px solid var(--line)}
+.mk{padding:48px 0;border-bottom:1px solid var(--line)}
 .mk h2{font-size:30px;letter-spacing:-.025em;margin:0 0 8px}
 .mk .intro{color:var(--muted);margin:0}
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
@@ -72,15 +77,20 @@
 @media (max-width:960px){
   .hero{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:36px;padding-bottom:32px}
   .hero h1{font-size:42px}
-  .steps,.plans{grid-template-columns:minmax(0,1fr)}
+  .steps,.plans,.papers{grid-template-columns:minmax(0,1fr)}
+  .doc{padding:10px}
 }
 @media (max-width:640px){
   .hero h1{font-size:34px}
-  .hero .actions .btn{flex:1 1 auto}
-  .hero .shot{max-width:400px;margin:0 auto;width:calc(100% + 20px);border:0;border-radius:0;box-shadow:none;margin-inline:-10px}
-  .papers{grid-template-columns:minmax(0,1fr)}
-  .papers .invoice{padding:12px 12px 0;max-height:none}
-  .mk{padding:40px 0}
+  .hero{padding-top:22px;padding-bottom:28px;gap:22px}
+  .hero .eyebrow{margin-bottom:8px}
+  .hero .lead{margin-top:12px}
+  .hero .actions{margin-top:18px;gap:4px 10px;align-items:center}
+  .hero .actions .btn-primary{flex:1 1 100%}
+  .hero .actions .quiet{border-color:transparent;background:none;padding-inline:4px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;font-weight:600}
+  .hero .fine{margin-top:4px}
+  .app-frame{border-radius:10px;margin-inline:-6px}
+      .mk{padding:32px 0}
   .mk h2{font-size:25px}
   .plan{padding:20px}
 }
@@ -115,11 +125,12 @@
     <p class="lead">Workstub records your Claude Code and Codex sessions, organizes your work by client, and makes professional timesheets and invoices.</p>
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="#install">Get started for free</a>
-      <a class="btn btn-lg" href="#log">See the work log</a>
+      <a class="btn btn-lg quiet" href="#log">See the work log</a>
     </div>
     <p class="fine">No timers to start. Meetings and calls, added by hand.</p>
   </div>
-  <div class="shot">
+  <div class="app-frame">
+    <div class="app-bar" aria-hidden="true"><span class="app-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</span><span>November 2026</span></div>
     <picture>
       <source media="(max-width:640px)" type="image/avif" srcset="/img/hero-phone-600.avif 600w, /img/hero-phone-764.avif 764w" sizes="min(390px, 100vw - 40px)" width="764" height="1696">
       <source media="(max-width:640px)" type="image/webp" srcset="/img/hero-phone-600.webp 600w, /img/hero-phone-764.webp 764w" sizes="min(390px, 100vw - 40px)" width="764" height="1696">
@@ -158,26 +169,21 @@
     </li>
     <li>
       <h3>Organize</h3>
-      <p>Each session goes to its client, by folder. Add meetings and calls by hand. Sessions from before: <code>Import my past sessions into Workstub.</code></p>
+      <p>Each folder belongs to a client. Sessions from before: <code>Import my past sessions into Workstub.</code></p>
     </li>
     <li>
       <h3>Review</h3>
-      <p>Recorded hours, billable hours and unbilled amounts, by day and by client.</p>
+      <p>In the web app, or ask your agent.</p>
     </li>
     <li>
       <h3>Invoice</h3>
-      <p>The timesheet and invoice for each billing cycle, emailed to you to send.</p>
+      <p>Each billing cycle, emailed to you.</p>
     </li>
   </ol>
 </div></section>
 
 <section class="mk" id="log" aria-labelledby="log-h"><div class="wrap">
   <h2 id="log-h">Your work, day by day.</h2>
-  <ul class="points">
-    <li><b>Claude Code and Codex</b> sessions, recorded</li>
-    <li><b>Meetings and calls</b>, added by hand</li>
-    <li><b>Hours and earnings</b> per client</li>
-  </ul>
   <div class="shot">
     <picture>
       <source type="image/avif" srcset="/img/overview-week-1200.avif 1200w, /img/overview-week-2030.avif 2030w" sizes="(max-width:1180px) calc(100vw - 48px), 1100px">
@@ -190,12 +196,14 @@
 <section class="mk" id="demo" aria-labelledby="demo-h"><div class="wrap">
   <h2 id="demo-h">From work log to invoice.</h2>
   <div class="papers">
-    <a class="invoice" href="/samples/invoice.pdf" download><img src="/samples/preview/invoice.webp" width="680" height="880" alt="A sample invoice made by Workstub: business and client details, invoice number, service period, one line for the period's hours, rate and amount, taxes and the total." loading="lazy"></a>
+    <a class="doc invoice" href="/samples/invoice.pdf" download><img src="/samples/preview/invoice.webp" width="680" height="880" alt="A sample invoice made by Workstub: business and client details, invoice number, service period, one line for the period's hours, rate and amount, taxes and the total." loading="lazy"></a>
     <div class="others">
-      <a class="sheet" href="/samples/timesheet.xlsx" download><img src="/samples/preview/timesheet.webp" width="680" height="415" alt="A sample timesheet made by Workstub: one row per day and task, with its client, hours and description." loading="lazy"></a>
-      <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
-      <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
-      <a class="chip" href="/verify"><span class="t v" aria-hidden="true">PROOF</span><span><b>Verify a document</b><small>Signed and timestamped</small></span></a>
+      <a class="doc sheet" href="/samples/timesheet.xlsx" download><img src="/samples/preview/timesheet.webp" width="680" height="415" alt="A sample timesheet made by Workstub: one row per day and task, with its client, hours and description." loading="lazy"></a>
+      <div class="chips">
+        <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
+        <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
+        <a class="chip" href="/verify"><span class="t v" aria-hidden="true">PROOF</span><span><b>Verify a document</b><small>Signed and timestamped</small></span></a>
+      </div>
     </div>
   </div>
 </div></section>
@@ -208,9 +216,8 @@
       <p class="amount">$0</p>
       <p class="terms">No card.</p>
       <ul>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Automatic recording and sync</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Hours and earnings, in your agent</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Hosted MCP and API</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Recording and sync, on every computer</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Hours and earnings in your agent, the MCP server and the API</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Document previews, marked PREVIEW</span></li>
       </ul>
       <a class="btn btn-lg" href="#install">Install free</a>
@@ -220,10 +227,9 @@
       <p class="amount"><span data-price="19" data-currency="USD">US$19</span><small> / month</small></p>
       <p class="terms">Charged when you start. Cancel anytime.</p>
       <ul>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Timesheets and invoices</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>A proof in each document</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Timesheets and invoices, each with a proof</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Emailed to you each billing cycle</span></li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The web app</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>The web app: Overview, Work log, Analytics</span></li>
       </ul>
       <a class="btn btn-primary btn-lg" href="/account" data-track="trial_click">Get Professional</a>
     </div>

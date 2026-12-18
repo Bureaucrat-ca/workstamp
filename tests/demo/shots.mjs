@@ -25,7 +25,7 @@ const { entries } = (await api("GET", `/v1/entries?from=${MONTH}-01&to=${MONTH}-
 for (const e of entries.filter((x) => x.client === null)) await api("PATCH", `/v1/entries/${encodeURIComponent(e.key)}`, { client: "Personal projects", billable: false });
 const browser = await chromium.launch();
 
-async function shot(who, { width, height = 900, hash, theme = "light", name, clip, now }) {
+async function shot(who, { width, height = 900, hash, theme = "light", name, clip, now, css }) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, timezoneId: ZONE, locale: "en-US" });
   if (now) await ctx.addInitScript(`{ const T = ${Date.parse(now)}, D = Date; globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [T])); } static now() { return T; } }; }`);
   const p = await ctx.newPage(), errors = [];
@@ -34,6 +34,7 @@ async function shot(who, { width, height = 900, hash, theme = "light", name, cli
   await p.evaluate(([s, t]) => { localStorage.setItem("ws-session", s); localStorage.setItem("ws-consent", "no"); localStorage.setItem("ws-theme", t); }, [await siteSessionOf(server, who), theme]);
   await p.goto(server.url + "/app" + hash);
   await p.waitForLoadState("networkidle");
+  if (css) await p.addStyleTag({ content: css });
   await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(400);
   const area = clip ? await clip(p) : undefined;
@@ -57,6 +58,8 @@ await shot(u, { width: 1100, height: 1000, hash: "#overview", name: "hero-sum-de
 await shot(u, { width: 1100, height: 2000, hash: `#work/${DAY}`, name: "hero-cal-desktop", clip: around(["#w-cal-box", "#w-day"]), now });
 await shot(u, { width: 390, height: 1000, hash: "#overview", name: "hero-sum-phone", clip: around(["[data-view=overview] .hero"]), now });
 await shot(u, { width: 390, height: 1400, hash: `#work/${DAY}`, name: "hero-cal-phone", clip: around(["#w-cal-box"]), now });
+// On a phone, the picked day's entries under the month; its figures are on the card above.
+await shot(u, { width: 390, height: 2000, hash: `#work/${DAY}`, name: "hero-day-phone", clip: around(["#w-day"]), now, css: "#w-day > .sec{display:none}" });
 // The Overview's week and clients, for the work log section.
 await shot(u, { width: 1280, height: 1400, hash: "#overview", name: "overview-week", now, clip: around(["#o-week", "#o-clients"], 16) });
 if (all) {

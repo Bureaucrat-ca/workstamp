@@ -166,10 +166,42 @@ test("the homepage leads with its headline, Get started for free, and the app's 
   for (const q of ["#log picture img", "#demo .papers .invoice img", "#demo .papers .sheet img"]) assert.ok(await p.$eval(q, (i) => i.alt.length > 20), q);
   assert.ok(await p.$("#demo a[href='/verify']"), "the proof, checked at /verify");
   assert.equal(await p.getAttribute("#start a.btn-primary", "href"), "#install");
-  // Pricing is what it was: Free at $0, Professional at US$19 a month, the same features.
-  assert.deepEqual(await p.$$eval("#pricing li", (li) => li.map((l) => l.textContent.trim())), ["Automatic recording and sync", "Hours and earnings, in your agent", "Hosted MCP and API", "Document previews, marked PREVIEW", "Timesheets and invoices", "A proof in each document", "Emailed to you each billing cycle", "The web app"]);
+  // Pricing: the same plans and prices, what each gives in a few lines.
+  assert.deepEqual(await p.$$eval("#pricing .plan", (ps) => ps.map((x) => x.querySelector(".amount").textContent.replace(/\s+/g, " ").trim())), ["$0", "US$19 / month"]);
+  assert.deepEqual(await p.$$eval("#pricing li", (li) => li.map((l) => l.textContent.trim())), ["Recording and sync, on every computer", "Hours and earnings in your agent, the MCP server and the API", "Document previews, marked PREVIEW", "Timesheets and invoices, each with a proof", "Emailed to you each billing cycle", "The web app: Overview, Work log, Analytics"]);
+  // One app preview: a bar with the wordmark and the month, the picture inside the same frame.
+  assert.match(await p.textContent(".hero .app-bar"), /Workstub[\s\S]*November 2026/);
+  assert.ok(await p.$(".hero .app-frame > picture img"));
+  // Each section its own job: no list repeating the hero's points.
+  assert.equal(await p.locator("#log .points").count(), 0);
+  // The invoice whole, its total in view; the timesheet in the same frame.
+  const inv = await p.$eval("#demo .papers .invoice", (a) => ({ cut: a.scrollHeight - a.clientHeight, frame: getComputedStyle(a).borderRadius }));
+  assert.ok(inv.cut <= 1, `invoice cut by ${inv.cut}px`);
+  assert.equal(await p.$eval("#demo .papers .sheet", (a) => getComputedStyle(a).borderRadius), inv.frame);
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+test("the homepage fits phones and desktops: no sideways scroll, a headline with no word alone on a line, the amount on a phone's first screen", async () => {
+  for (const [width, height] of [[360, 780], [390, 844], [430, 932], [1280, 800], [1440, 900]]) {
+    const p = await page({ width, height });
+    await p.goto(server.url + "/");
+    await p.waitForFunction(() => [...document.images].filter((i) => i.closest(".hero")).every((i) => i.complete));
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no sideways scroll`);
+    const lines = await p.$eval("h1", (h) => {
+      const t = h.firstChild, words = [...t.data.matchAll(/\S+/g)], by = new Map();
+      for (const w of words) { const r = document.createRange(); r.setStart(t, w.index); r.setEnd(t, w.index + w[0].length); const top = Math.round(r.getBoundingClientRect().top); by.set(top, [...(by.get(top) || []), w[0]]); }
+      return [...by.values()].map((l) => l.join(" "));
+    });
+    assert.ok(lines.every((l) => l.split(" ").length > 1), `${width}px: ${JSON.stringify(lines)}`);
+    if (width < 500) {
+      // The amount is near the top of the picture: the frame's bar and the card's first lines.
+      const top = await p.$eval(".hero .app-frame", (f) => f.getBoundingClientRect().top);
+      assert.ok(top + 200 <= height, `${width}x${height}: the preview starts ${Math.round(top)}px down`);
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
 });
 
 test("on a phone, the homepage shows the app as on a phone, its amount first, under Get started for free, and the invoice large", async () => {

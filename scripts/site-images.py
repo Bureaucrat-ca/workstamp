@@ -13,18 +13,23 @@ from PIL import Image
 
 WIDTHS = {"hero-desktop": [1000, 1500, None], "hero-phone": [600, None], "overview-week": [1200, None]}
 # The hero: the app's parts one under the other, as on the page they come from.
-STACKS = {"hero-desktop": ["hero-sum-desktop", "hero-cal-desktop"], "hero-phone": ["hero-sum-phone", "hero-cal-phone"]}
+STACKS = {"hero-desktop": ["hero-sum-desktop", "hero-cal-desktop"], "hero-phone": ["hero-sum-phone", "hero-cal-phone", "hero-day-phone"]}
 OUT = Path(__file__).resolve().parent.parent / "site" / "img"
+
+
+# Each part comes with 12 px of the app's background around it (24 at 2x); parts overlap by half
+# of that, so they sit 12 px apart, as one screen.
+OVERLAP = 12
 
 
 def stack(src: Path, parts: list[str]) -> Image.Image:
     ims = [Image.open(src / f"{p}.png").convert("RGB") for p in parts]
     bg = ims[0].getpixel((1, 1))  # the app's background, around each part
-    out = Image.new("RGB", (max(i.width for i in ims), sum(i.height for i in ims)), bg)
+    out = Image.new("RGB", (max(i.width for i in ims), sum(i.height for i in ims) - OVERLAP * (len(ims) - 1)), bg)
     y = 0
     for im in ims:
         out.paste(im, ((out.width - im.width) // 2, y))
-        y += im.height
+        y += im.height - OVERLAP
     return out
 
 
