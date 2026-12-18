@@ -16,7 +16,6 @@
 .hero h1{font-size:clamp(40px,3.5vw,48px);letter-spacing:-.045em;line-height:1.03;margin:0;text-wrap:balance}
 .hero .lead{max-width:30em;margin:18px 0 0;color:#3a4b42}
 .hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.hero .fine{font-size:13.5px;color:var(--muted);margin:14px 0 0;text-wrap:balance}
 /* The hero's preview: the app's parts in one frame, under a bar with the wordmark and the month */
 .app-frame{border:1px solid var(--line);border-radius:12px;background:var(--canvas);overflow:hidden;box-shadow:0 1px 2px rgba(23,56,43,.05),0 14px 36px rgba(23,56,43,.09)}
 .app-frame img{display:block;width:100%;height:auto}
@@ -83,12 +82,9 @@
 @media (max-width:640px){
   .hero h1{font-size:34px}
   .hero{padding-top:22px;padding-bottom:28px;gap:22px}
-  .hero .eyebrow{margin-bottom:8px}
   .hero .lead{margin-top:12px}
   .hero .actions{margin-top:18px;gap:4px 10px;align-items:center}
   .hero .actions .btn-primary{flex:1 1 100%}
-  .hero .actions .quiet{border-color:transparent;background:none;padding-inline:4px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;font-weight:600}
-  .hero .fine{margin-top:4px}
   .app-frame{border-radius:10px;margin-inline:-6px}
       .mk{padding:32px 0}
   .mk h2{font-size:25px}
@@ -120,14 +116,11 @@
 <main id="main">
 <section class="wrap hero" id="product" aria-labelledby="hero-h">
   <div>
-    <p class="eyebrow">For independent professionals</p>
     <h1 id="hero-h">Automatic time tracking, from session to invoice.</h1>
     <p class="lead">Workstub records your Claude Code and Codex sessions, organizes your work by client, and makes professional timesheets and invoices.</p>
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="#install">Get started for free</a>
-      <a class="btn btn-lg quiet" href="#log">See the work log</a>
     </div>
-    <p class="fine">No timers to start. Meetings and calls, added by hand.</p>
   </div>
   <div class="app-frame">
     <div class="app-bar" aria-hidden="true"><span class="app-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#20583d"/><path d="M10 13 Q10 9 14 9 H43 L54 20 V53 L50.33 56.6 L46.67 53 L43.00 56.6 L39.33 53 L35.67 56.6 L32.00 53 L28.33 56.6 L24.67 53 L21.00 56.6 L17.33 53 L13.67 56.6 L10.00 53 Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="13" width="36" height="22" rx="3" fill="#20583d"/><path d="M21.5 18.5 L25.8 29.5 L32 21.8 L38.2 29.5 L42.5 18.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 9 L54 20 H46.5 Q43 20 43 16.5 Z" fill="#f5c542" stroke="#f5c542" stroke-width="1.2" stroke-linejoin="round"/><rect x="15" y="39.5" width="34" height="3.4" rx="1.7" fill="#20583d"/><rect x="15" y="45.5" width="20" height="3.4" rx="1.7" fill="#20583d"/></svg>Workstub</span><span>November 2026</span></div>

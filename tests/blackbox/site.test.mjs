@@ -147,6 +147,7 @@ test("the homepage leads with its headline, Get started for free, and the app's 
   assert.doesNotMatch(main, /coding sessions|coding agent|software developers|work reports?\b/i, "not only for code; no document Workstub doesn't make");
   assert.doesNotMatch(await p.getAttribute("meta[name=description]", "content"), /coding sessions/);
   assert.ok(await p.getByRole("link", { name: "Get started for free" }).first().isVisible());
+  assert.deepEqual(await p.$$eval(".hero a, .hero p", (es) => es.map((e) => e.className || e.tagName)), ["lead", "btn btn-primary btn-lg"], "no eyebrow; one action, nothing under it");
   // The picture is the app itself (the Overview's unbilled amount over the Work log's month and a
   // picked day), sharp on a retina screen, in AVIF and WebP; the copy beside it.
   const shot = async (q) => p.$eval(q, (i) => ({ src: i.currentSrc, w: i.getBoundingClientRect().width, x: i.getBoundingClientRect().left, natural: i.naturalWidth, alt: i.alt, ok: i.complete && i.naturalWidth > 0 }));
