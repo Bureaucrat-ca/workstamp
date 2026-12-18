@@ -2,15 +2,19 @@
 # the header block, the green header row, the entries and the totals, as a spreadsheet app shows them.
 import sys, html, datetime, openpyxl
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb["Timesheet"]
-keep = [0, 1, 2, 4, 5, 6, 8]  # Date, Start, End, Description, Recorded h, Billable h, Amount
-letters = "ABCDEFGHI"
+# The columns shown, found by their header (row 6), so the preview follows the timesheet's layout.
+SHOWN = ["Date", "Start", "End", "Description", "Recorded h", "Billable h", "Amount"]
+heads = [c.value for c in ws[6]]
+keep = [heads.index(h) for h in SHOWN]
+letters = "ABCDEFGHIJKLMNOP"
+num = {heads.index(h) for h in ("Recorded h", "Billable h", "Amount")}
 def fmt(c):
     v = c.value
     if v is None: return ""
     if isinstance(v, datetime.datetime): return v.strftime("%Y-%m-%d")
     if isinstance(v, datetime.time): return v.strftime("%H:%M")
     if isinstance(v, str) and v.startswith("="): v = "{:,.2f}".format(sum(ws.cell(r, c.column).value or 0 for r in range(7, c.row)))
-    if isinstance(v, (int, float)): return "{:,.2f}".format(v)
+    if isinstance(v, (int, float)): return "{:,.2f}".format(v) if "0.00" in c.number_format else str(v)
     return html.escape(str(v))
 out = ['<!doctype html><meta charset=utf-8><style>body{margin:0;font:13px/1.3 Arial,sans-serif;background:#fff;width:680px}',
  '.tabs{display:flex;background:#f3f3f3;border-top:1px solid #d0d0d0;font-size:12px}.tabs span{padding:6px 14px;border-right:1px solid #d0d0d0}.tabs .on{background:#fff;font-weight:bold;color:#20583d}',
@@ -30,7 +34,7 @@ for n, row in enumerate(ws.iter_rows(), 1):
     for i in keep:
         c = row[i] if i < len(row) else None
         v = fmt(c) if c is not None else ""
-        k = "n" if i in (5, 6, 8) and n > 6 else ""
+        k = "n" if i in num and n > 6 else ""
         cells.append(f'<td class="{k}">{v}</td>')
     out.append(f'<tr class="{cls}"><th class=rn>{n}</th>' + "".join(cells) + "</tr>")
 out.append('</table><div class=tabs><span class=on>Timesheet</span><span>About</span></div>')
