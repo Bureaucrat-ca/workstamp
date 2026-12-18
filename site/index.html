@@ -12,29 +12,28 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 /* Homepage (design kit v2: home.html). Shared pieces (header, buttons, tabs, .cmd, footer) are in site.css. */
-.hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.25fr);align-items:center;gap:40px;padding-top:64px;padding-bottom:48px}
-.hero h1{font-size:56px;letter-spacing:-.045em;line-height:1.03;margin:0}
+.hero{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);align-items:center;gap:48px;padding-top:64px;padding-bottom:56px}
+.hero h1{font-size:48px;letter-spacing:-.045em;line-height:1.03;margin:0}
 .hero .lead{max-width:30em;margin:18px 0 0}
 .hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .hero .fine{font-size:13px;color:var(--muted);margin:14px 0 0}
-.tw{background:#12392d;color:#e4efe7;border:1px solid #254537;border-radius:12px;overflow:hidden;box-shadow:0 18px 44px #16382719;font:13.5px/1.6 var(--mono)}
-.tw .bar{display:flex;gap:7px;align-items:center;padding:11px 16px;background:#1b352b;border-bottom:1px solid #2c4a3d;color:#b0c7b6;font-size:11px}
-.tw .bar i{width:7px;height:7px;border-radius:50%;background:#6a8373}
-.tw .bar span:last-child{margin-left:auto}
-.tw .body{padding:18px 20px 6px}
-.tw .body p{margin:0 0 10px}
-.tw .you{background:#2b4a3e;margin:0 -8px 10px!important;padding:2px 8px;border-radius:3px;color:#fff}
-.tw .dot{color:#e4efe7}
-.tw .dim{color:#9dbfad;margin-top:-8px!important}
-.tw b{font-weight:700}
-.tw .earn{width:auto;font-size:inherit;margin:0 0 14px 18px;border-collapse:collapse}
-.tw .earn td{border:0;padding:0 18px 0 0;color:#e4efe7;white-space:nowrap}
-.tw .earn tr:first-child td:last-child{color:#f5c542;font-weight:700}
-.tw .input{margin:4px 20px 0;padding:7px 0;border-top:1px solid #6f8a7c;border-bottom:1px solid #6f8a7c}
-.tw .input i{display:inline-block;width:.6em;height:1.1em;vertical-align:-3px;border:1px solid #f5c542}
-.tw .foot{padding:9px 20px 16px;color:#b9cfc1;font-size:12px}
-.tw .foot span{display:inline-block}
-.papers{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
+/* The app as it is: a plain frame, no perspective */
+.shot{display:block;border:1px solid var(--line);border-radius:12px;background:var(--canvas);overflow:hidden;box-shadow:0 1px 2px rgba(23,56,43,.05),0 14px 36px rgba(23,56,43,.09)}
+.shot img{display:block;width:100%;height:auto}
+.steps{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px;counter-reset:s}
+.steps>li{counter-increment:s;min-width:0}
+.steps h3{margin:0 0 10px;font-size:17px}
+.steps h3::before{content:"0" counter(s) " · ";color:var(--green)}
+.steps p{margin:0;color:var(--muted)}
+.steps .small{margin:8px 0 0}
+.points{list-style:none;padding:0;margin:20px 0 24px;display:flex;flex-wrap:wrap;gap:8px 28px;color:var(--muted)}
+.points b{color:var(--ink);font-weight:600}
+.papers{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start;margin-top:24px}
+.papers .sheet{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.papers .sheet img{display:block;width:100%;height:auto}
+.t.v{background:var(--ink)}
+.start{text-align:center}
+.start .actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
 .papers .invoice{display:block;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:20px 20px 0;max-height:520px;overflow:hidden}
 .papers .invoice img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 6px 24px rgba(23,56,43,.16)}
 .papers .others{display:grid;gap:8px}
@@ -51,16 +50,6 @@
 .mk{padding:56px 0;border-bottom:1px solid var(--line)}
 .mk h2{font-size:30px;letter-spacing:-.025em;margin:0 0 8px}
 .mk .intro{color:var(--muted);margin:0}
-.setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:24px}
-.setup h3{margin:0 0 12px;font-size:17px}
-.setup .small{margin:8px 0 0}
-.flow{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px;margin-top:24px;align-items:start}
-.flow ol{list-style:none;padding:0;margin:0;display:grid;gap:18px;counter-reset:s}
-.flow li{counter-increment:s}
-.flow li b{display:block;font-size:17px}
-.flow li b::before{content:"0" counter(s) " · ";color:var(--green)}
-.flow li span{color:var(--muted)}
-.flow .small{margin:12px 0 0}
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
 .plan{border:1px solid var(--line);border-radius:10px;padding:26px;background:var(--surface);display:flex;flex-direction:column}
 .plan.paid{border:2px solid var(--green)}
@@ -83,16 +72,12 @@
 @media (max-width:960px){
   .hero{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:36px;padding-bottom:32px}
   .hero h1{font-size:42px}
-  .setup,.flow,.plans{grid-template-columns:minmax(0,1fr)}
+  .steps,.plans{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
-  .hero h1{font-size:38px}
+  .hero h1{font-size:34px}
   .hero .actions .btn{flex:1 1 auto}
-  .tw{font-size:12.5px;border-radius:10px;margin:0 calc(-1 * var(--pad) + 8px)}
-  .tw .body{padding:14px 14px 4px}
-  .tw .input{margin:4px 14px 0}
-  .tw .foot{padding:8px 14px 14px;font-size:12px}
-  .tw .earn{margin-left:14px}
+  .hero .shot{max-width:390px;margin:0 auto;width:100%}
   .papers{grid-template-columns:minmax(0,1fr)}
   .papers .invoice{padding:12px 12px 0;max-height:none}
   .mk{padding:40px 0}
@@ -126,39 +111,34 @@
 <section class="wrap hero" id="product" aria-labelledby="hero-h">
   <div>
     <p class="eyebrow">Time tracking for Claude Code &amp; Codex</p>
-    <h1 id="hero-h">Your work.<br>On the record.</h1>
-    <p class="lead">Workstub records the hours you work with your coding agent, client by client. No timer to start. Bill from the record, and your clients can check it.</p>
+    <h1 id="hero-h">Your coding sessions, automatically recorded.</h1>
+    <p class="lead">Workstub records your Claude Code and Codex sessions and turns them into organized work logs, timesheets and invoices.</p>
     <div class="actions">
-      <a class="btn btn-primary btn-lg" href="#install">Install for free</a>
-      <a class="btn btn-lg" href="#demo">See how it works</a>
+      <a class="btn btn-primary btn-lg" href="#install">Get started</a>
+      <a class="btn btn-lg" href="#log">See the work log</a>
     </div>
+    <p class="fine">No timers to start. Meetings and calls, added by hand.</p>
   </div>
-  <div>
-    <div class="tw" role="img" aria-label="Example of Claude Code with Workstub. The agent adds pagination to an orders API. Asked how many hours were worked this month, it answers: December so far, Acme, 21 hours, $2,520.00 unbilled; today 2 hours, $240.00. The status line reads: Acme · Orders pagination · Today 2 h · $240.00 │ Dec 21 h · $2,520.00 unbilled.">
-      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Claude Code</span><span>Example</span></div>
-      <div class="body" aria-hidden="true">
-        <p class="you">❯ Add pagination to the orders API</p>
-        <p><span class="dot">●</span> <b>Update</b>(src/api/orders.ts)</p>
-        <p class="dim">&nbsp; ⎿ 50 orders per page, with a link to the next</p>
-        <p class="you">❯ How many hours have I worked this month?</p>
-        <p><span class="dot">●</span> December so far:</p>
-        <table class="earn"><tr><td>Acme</td><td>21 h</td><td>$2,520.00 unbilled</td></tr><tr><td>Today</td><td>2 h</td><td>$240.00</td></tr></table>
-      </div>
-      <div class="input" aria-hidden="true">❯ <i></i></div>
-      <div class="foot" aria-hidden="true"><span>Acme · Orders pagination · Today 2 h · $240.00</span> <span>│ Dec 21 h · $2,520.00 unbilled</span></div>
-    </div>
+  <div class="shot">
+    <picture>
+      <source media="(max-width:640px)" type="image/avif" srcset="/img/worklog-phone-600.avif 600w, /img/worklog-phone-780.avif 780w" sizes="min(390px, 100vw - 40px)" width="780" height="1414">
+      <source media="(max-width:640px)" type="image/webp" srcset="/img/worklog-phone-600.webp 600w, /img/worklog-phone-780.webp 780w" sizes="min(390px, 100vw - 40px)" width="780" height="1414">
+      <source type="image/avif" srcset="/img/worklog-desktop-1200.avif 1200w, /img/worklog-desktop-1800.avif 1800w, /img/worklog-desktop-2350.avif 2350w" sizes="(max-width:960px) calc(100vw - 48px), 720px">
+      <source type="image/webp" srcset="/img/worklog-desktop-1200.webp 1200w, /img/worklog-desktop-1800.webp 1800w, /img/worklog-desktop-2350.webp 2350w" sizes="(max-width:960px) calc(100vw - 48px), 720px">
+      <img src="/img/worklog-desktop-1200.webp" width="2350" height="1728" fetchpriority="high" alt="Workstub's Work log for November: a calendar of the month with the hours of each day, and Monday, November 9 picked: 4.75 h billed and 3.67 h recorded, from 9:00 AM to 3:30 PM, two Claude Code sessions for Acme Systems and weekly planning added by hand.">
+    </picture>
   </div>
 </section>
 
-<div class="band"><div class="wrap">
+<div class="band" id="band"><div class="wrap">
   <span><b>Claude Code + Codex</b></span><span>macOS · Linux · Windows</span><span>MIT-licensed recorder</span><a class="tap" href="/verify">Verify a document</a>
 </div></div>
 
 <section class="mk" id="install" aria-labelledby="install-h"><div class="wrap">
-  <h2 id="install-h">Install in your coding agent.</h2>
-  <p class="intro">Recording starts with your next session.</p>
-  <div class="setup">
-    <div>
+  <h2 id="install-h">How it works</h2>
+  <ol class="steps">
+    <li>
+      <h3>Install in your coding agent</h3>
       <div class="tabs" role="tablist" aria-label="Coding agent">
         <button type="button" role="tab" id="tab-claude" aria-controls="in-claude" aria-selected="true">Claude Code</button>
         <button type="button" role="tab" id="tab-codex" aria-controls="in-codex" aria-selected="false">Codex</button>
@@ -172,31 +152,51 @@
         <div class="cmd"><code>codex plugin add workstub@workstub</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
         <p class="small muted">In a terminal. Then open Codex, type <code>/hooks</code> and trust Workstub's hooks.</p>
       </div>
-    </div>
-    <div>
-      <h3>Then sign in with your agent</h3>
+    </li>
+    <li>
+      <h3>Sign in with your agent</h3>
       <div class="cmd"><code>Sign Workstub in on this computer.</code><button class="copy" type="button" aria-label="Copy" data-copy="install"><svg class="i cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i ok" aria-hidden="true"><use href="#i-check"/></svg><span class="lbl" aria-hidden="true">Copied</span></button></div>
       <p class="small muted">Google or an emailed code. <a href="/docs/install">Install guide</a></p>
-    </div>
+    </li>
+    <li>
+      <h3>Work as usual</h3>
+      <p>Each session is recorded on your computer, under its client. Sessions from before: <code>Import my past sessions into Workstub.</code></p>
+    </li>
+    <li>
+      <h3>Review and bill</h3>
+      <p>Check the month, add meetings by hand, then make the timesheet and invoice.</p>
+    </li>
+  </ol>
+</div></section>
+
+<section class="mk" id="log" aria-labelledby="log-h"><div class="wrap">
+  <h2 id="log-h">Your work, day by day.</h2>
+  <ul class="points">
+    <li><b>Claude Code and Codex</b> sessions, recorded</li>
+    <li><b>Meetings and calls</b>, added by hand</li>
+    <li><b>Hours and earnings</b> per client</li>
+  </ul>
+  <div class="shot">
+    <picture>
+      <source type="image/avif" srcset="/img/overview-week-1200.avif 1200w, /img/overview-week-2030.avif 2030w" sizes="(max-width:1180px) calc(100vw - 48px), 1100px">
+      <source type="image/webp" srcset="/img/overview-week-1200.webp 1200w, /img/overview-week-2030.webp 2030w" sizes="(max-width:1180px) calc(100vw - 48px), 1100px">
+      <img src="/img/overview-week-1200.webp" width="2030" height="632" loading="lazy" alt="Workstub's Overview: this week's recorded hours per day, Monday to Friday, with work added by hand on top; and work by client: Acme Systems 20.75 h, Northwind Labs 18.41 h, Personal projects 3.41 h, with the hours billable and the amounts unbilled.">
+    </picture>
   </div>
 </div></section>
 
 <section class="mk" id="demo" aria-labelledby="demo-h"><div class="wrap">
-  <h2 id="demo-h">From recorded work to paperwork.</h2>
-  <div class="flow">
-    <ol>
-      <li><b>Record</b><span>Work as usual. Each session is logged on your computer.</span></li>
-      <li><b>Review</b><span>Ask your agent: assign clients, change hours, check earnings.</span></li>
-      <li><b>Create and deliver</b><span>Timesheet and invoice, emailed to you each billing cycle.</span></li>
-    </ol>
-    <div class="papers">
-      <a class="invoice" href="/samples/invoice.pdf" download><img src="/samples/preview/invoice.webp" width="680" height="880" alt="A sample invoice made by Workstub: business and client details, invoice number, service period, one line for the period's hours, rate and amount, taxes and the total." loading="lazy"></a>
-      <div class="others">
-        <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
-        <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
-      </div>
+  <h2 id="demo-h">From work log to invoice.</h2>
+  <div class="papers">
+    <a class="invoice" href="/samples/invoice.pdf" download><img src="/samples/preview/invoice.webp" width="680" height="880" alt="A sample invoice made by Workstub: business and client details, invoice number, service period, one line for the period's hours, rate and amount, taxes and the total." loading="lazy"></a>
+    <div class="others">
+      <a class="sheet" href="/samples/timesheet.xlsx" download><img src="/samples/preview/timesheet.webp" width="680" height="415" alt="A sample timesheet made by Workstub: one row per day and task, with its client, hours and description." loading="lazy"></a>
+      <a class="chip" href="/samples/invoice.pdf" download><span class="t" aria-hidden="true">PDF</span><span><b>Invoice</b><small>Sample</small></span></a>
+      <a class="chip" href="/samples/timesheet.xlsx" download><span class="t x" aria-hidden="true">XLSX</span><span><b>Timesheet</b><small>Sample</small></span></a>
+      <a class="chip" href="/verify"><span class="t v" aria-hidden="true">PROOF</span><span><b>Verify a document</b><small>Signed and timestamped</small></span></a>
     </div>
-  </div></section>
+  </div>
+</div></section>
 
 <section class="mk" id="pricing" aria-labelledby="price-h"><div class="wrap">
   <h2 id="price-h">Pricing</h2>
@@ -228,7 +228,7 @@
   </div>
 </div></section>
 
-<section class="mk" id="faq" aria-labelledby="faq-h" style="border-bottom:0"><div class="wrap">
+<section class="mk" id="faq" aria-labelledby="faq-h"><div class="wrap">
   <h2 id="faq-h">Questions</h2>
   <div class="faq">
     <details><summary>Which coding agents does it work with?</summary><p>Claude Code and Codex, on macOS, Linux and Windows.</p></details>
@@ -238,6 +238,11 @@
     <details><summary>What's the difference between a preview and a document?</summary><p>Free accounts download previews marked PREVIEW. Professional makes the real documents, with a proof, and emails them to you each billing cycle.</p></details>
   </div>
   <p class="also small"><a class="tap" href="/docs">Everything else is in the docs</a></p>
+</div></section>
+
+<section class="mk start" id="start" aria-labelledby="start-h" style="border-bottom:0"><div class="wrap">
+  <h2 id="start-h">Start with your next session.</h2>
+  <div class="actions"><a class="btn btn-primary btn-lg" href="#install">Get started</a><a class="btn btn-lg" href="/account" data-signin>Sign in</a></div>
 </div></section>
 </main>
 
