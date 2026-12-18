@@ -77,7 +77,7 @@ function summary(e) {
   else if (sum(e, (c) => c.cycle.unbilled.hours) > 0) box.replaceChildren(amountLine(DASH)); // unbilled work, none of it with a rate
   else box.replaceChildren(amountLine(...moneyParts(0, e.totals[0]?.currency || "CAD")));
   // The amount leads to the work it is for: billable work on no invoice, in the cycles' dates.
-  const unbilled = el("a", { className: "hero-link", href: "#work/list", ariaLabel: "Unbilled work" }, ...box.childNodes);
+  const unbilled = el("a", { className: "hero-link amts", href: "#work/list", ariaLabel: "Unbilled work" }, ...box.childNodes);
   unbilled.addEventListener("click", () => setWork({ client: "", from: cyclesFrom(e), to: e.today, status: "billable" }));
   box.replaceChildren(unbilled);
   box.querySelectorAll(".big").forEach((b) => b.classList.toggle("zero", !e.hidden && !totals.length));

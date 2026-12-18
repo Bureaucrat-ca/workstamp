@@ -322,8 +322,10 @@ test("analytics, from the Overview: Earnings, Time and Clients over one date ran
   const p = await page({ width: 390 });
   await p.goto(url + "#overview");
   await p.locator("#ready li").first().waitFor();
+  // The Overview's work by client leads to Analytics on its clients; Earnings is a tab away.
   await p.getByRole("link", { name: /^Analytics/ }).click();
-  await p.waitForFunction(() => location.hash === "#overview/analytics" && !document.querySelector("[data-view=analytics]").hidden);
+  await p.waitForFunction(() => location.hash === "#overview/analytics/clients" && !document.querySelector("[data-view=analytics]").hidden);
+  await p.click("[data-nview=earnings]");
   const shown = (view) => p.waitForFunction((v) => document.querySelector("#n-body")?.dataset.nview === v && !document.querySelector("#n-body").hidden && document.querySelector("#analysis").getAttribute("aria-busy") === "false", view);
   // Earnings: what the dates earned, per month and by client.
   await shown("earnings");

@@ -92,8 +92,9 @@ const layoutProblems = (p) => p.evaluate(() => {
   // A figure on one line: no amount or number broken in the middle ("$298,000,000.0" / "0").
   for (const e of view.querySelectorAll(".big, .rb-num b, .breakdown dd, .stats dd, .doc-end .num, td.n")) {
     if (!shown(e)) continue;
-    const range = document.createRange(); range.selectNodeContents(e);
-    const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+    // The text's lines only: a link's box around the figure (44 px to touch) isn't a line.
+    const lines = new Set(), walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) { const range = document.createRange(); range.selectNodeContents(t); for (const q of range.getClientRects()) if (q.width > 0) lines.add(Math.round(q.top)); }
     if (lines.size > 1 && !/\s/.test(e.textContent.trim())) out.push(`figure broken over lines: ${name(e)}`);
   }
   // Charts inside their box, every label too.
